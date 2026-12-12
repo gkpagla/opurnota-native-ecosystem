@@ -48,3 +48,11 @@ Private GitHub repository created by owner and initial source commit pushed succ
 - Tests: No install, typecheck, unit test, Supabase reset, EAS build, or live-system test run.
 - Pending: Import reviewed source files selectively, resolve conflicts, then run disposable sandbox tests before any implementation claim.
 - Safeguards: No production DB/API/DNS, financial rule, business rule, or secret changed.
+
+
+## Latest checkpoint — 2026-12-12 (drafted bundle archived)
+
+- Complete: Archived the supplied `OPURNOTA-DRAFTED-BUNDLE.md` under `references/incoming/ai-studio/2026-12-12/`.
+- Tests: No implementation, install, typecheck, sandbox reset, or production check run; work paused per owner request.
+- Pending: Owner review before selective source integration and verification.
+- Safeguards: No live system, database, financial/business rules, or secrets changed.
