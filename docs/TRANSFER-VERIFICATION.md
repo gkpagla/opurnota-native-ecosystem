@@ -5,7 +5,7 @@
 - User and Admin hosting, DNS and HTTPS now operate on Cloudflare. Login, guest registration and both home routes return HTTP 200. Admin route also returns HTTP 200. These checks do not constitute a signed-in user test.
 - Production push trigger uses https://opurnota.app/api/push. Its authenticated empty-device probe from Supabase returned HTTP 200. No real notification was sent in that probe. New device subscriptions require user confirmation to replace the previous VAPID key.
 - Push encryption and signing passed a synthetic workerd runtime check. Legacy Agora configuration fallback, new settings encryption and mismatched App ID rejection passed local mock checks.
-- 48 scenarios passed on actual local PostgreSQL 17.12. The executable runner is in tests/current-live-parity. It uses current schema metadata and synthetic users. Coverage and exclusions are documented there. Production financial rules and user records were not modified by these tests.
+- 104 checks passed on actual local PostgreSQL 17.12. The executable runner is in tests/current-live-parity. It uses current schema metadata and synthetic users. Its second stage reproduces current RLS policies, view security options and grants for real-role privacy, payment, admin MFA, bonus and announcement checks. The Current live rule parity workflow reruns this suite when its files change. Coverage and exclusions are documented there. Production financial rules and user records were not modified by these tests.
 - Private GitHub source and checkpoints saved. The Source backup workflow completed successfully. Artifacts expire after 30 days. Committed files persist independently of artifact retention.
 
 ## Remaining external requirements

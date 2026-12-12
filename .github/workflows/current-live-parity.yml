@@ -1,0 +1,29 @@
+name: Current live rule parity
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/current-live-parity/**'
+      - '.github/workflows/current-live-parity.yml'
+permissions:
+  contents: read
+concurrency:
+  group: current-live-parity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/current-live-parity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tests/current-live-parity/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test

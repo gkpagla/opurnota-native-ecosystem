@@ -129,4 +129,5 @@ export async function runParityTests(client, newClient) {
   await assert.rejects(()=>client.query("SELECT public.cash_start_call('audio',$1)",[lowRate.customer_paisa]),e=>e.message==='Insufficient cash balance'); passed();
   assert.equal(Number((await client.query('SELECT count(*) FROM public.cash_wallets w WHERE w.balance_paisa<>(SELECT coalesce(sum(l.paisa),0) FROM public.cash_ledger l WHERE l.user_id=w.user_id)')).rows[0].count),0); passed();
   console.log(`PASS ${checks} isolated PostgreSQL checks covering billing boundaries, free-usage parity, idempotency, two-connection settlement and answer races, media routing, authorization and ledger reconciliation`);
+  return checks;
 }

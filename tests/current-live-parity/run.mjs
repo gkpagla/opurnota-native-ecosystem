@@ -1,17 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
 import { runParityTests } from './tests.mjs';
+import { runSecurityAndPaymentTests } from './security-tests.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const databaseDir = path.join(root, '.local-data');
+const socketDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opurnota-pg-'));
 const cluster = new EmbeddedPostgres({
   databaseDir, user: 'postgres',
   password: 'synthetic-local-parity-only', port: 55439,
   persistent: true, autoRehydrateSymlinks: true,
   initdbFlags: ['--encoding=UTF8', '--locale=C'],
-  postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-c', `unix_socket_directories=${root}`],
+  postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-c', `unix_socket_directories=${socketDir}`],
   onLog() {}, onError() {},
 });
 let client;
@@ -51,7 +54,11 @@ try {
     await client.query('INSERT INTO public.cash_rates(media,customer_paisa,listener_paisa) VALUES($1,$2,$3)', [rate.media,rate.customer_paisa,rate.listener_paisa]);
   }
   console.log('PASS isolated PostgreSQL 17.12 schema and indexes loaded with configuration fixtures only');
-  await runParityTests(client, () => cluster.getPgClient(database));
+  const foundation = await runParityTests(client, () => cluster.getPgClient(database));
+  await client.query(fs.readFileSync(path.join(root, 'view-options.sql'), 'utf8'));
+  await client.query(fs.readFileSync(path.join(root, 'security.sql'), 'utf8'));
+  const security = await runSecurityAndPaymentTests(client, () => cluster.getPgClient(database));
+  console.log(`TOTAL ${foundation + security} checks passed`);
 } catch (error) {
   console.error(JSON.stringify({ message: error.message, position: error.position, detail: error.detail, context: error.where }));
   process.exitCode = 1;
@@ -59,4 +66,5 @@ try {
   if (client) await client.end();
   if (created) await cluster.dropDatabase(database);
   if (started) await cluster.stop();
+  fs.rmdirSync(socketDir);
 }

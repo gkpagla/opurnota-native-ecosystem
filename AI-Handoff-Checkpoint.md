@@ -1,6 +1,6 @@
 # Opurnota handoff
 
-Current hosting verification and remaining owner-only requirements are tracked in docs/TRANSFER-VERIFICATION.md. The executable 48-check PostgreSQL suite is under tests/current-live-parity. Read its scope limitations before interpreting the results.
+Current hosting verification and remaining owner-only requirements are tracked in docs/TRANSFER-VERIFICATION.md. The executable 104-check PostgreSQL suite is under tests/current-live-parity. Read its scope limitations before interpreting the results. A GitHub Actions workflow runs this isolated suite when its files change.
 
 ## Read first
 
