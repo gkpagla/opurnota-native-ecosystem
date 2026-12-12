@@ -1,0 +1,17 @@
+name: Source backup
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive committed source
+        run: git archive --format=zip --output=source-backup.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opurnota-source-${{ github.sha }}
+          path: source-backup.zip
+          retention-days: 30
