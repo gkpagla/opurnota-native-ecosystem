@@ -12,7 +12,7 @@ Guest Android and Listener Android will be signed APKs distributed from opurnota
 
 Native source from the separate AI development conversation is not yet imported. The app and package directories are planned structure only. Import the latest verified native source before claiming a buildable app or enabling APK releases.
 
-Current web source is archived under references/. Keep archives out of AI context. Extract locally and read relevant functions only. Main user and admin source lives in two separate apps. Supabase migrations overlap. Do not blindly replay them.
+Current web source is available as individual files under references/current-web/user and references/current-web/admin. Read relevant functions only. An additional ZIP snapshot is under references/. Keep archives out of AI context. Supabase migrations overlap. Do not blindly replay them.
 
 ## Hosting transfer
 
@@ -25,3 +25,7 @@ Native development uses a disposable backend and synthetic accounts. Production 
 ## Next developer action
 
 Import latest native source, update this checkpoint with verified changes, then build monorepo, disposable sandbox and parity tests. Keep all existing features. Plan Agora renewal, TURN refresh, native incoming calls, wallet reconciliation and admin permissions against verified current rules. Update test status and missing requirements after every step.
+
+## Storage verification
+
+Private GitHub repository created by owner and initial source commit pushed successfully. Manual Source backup workflow completed successfully and produced a private ZIP artifact with 30-day retention. Source, checkpoint and commits remain in the repository independently of artifact expiry. Google Drive sync is not configured. Domain registration remains at Vercel, with auto-renew enabled and expiry in December 2027. Website hosting, DNS and current push API are now Cloudflare-based. Registrar transfer eligibility and subscription billing require separate follow-up.
