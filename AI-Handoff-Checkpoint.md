@@ -1,5 +1,7 @@
 # Opurnota handoff
 
+Current hosting verification and remaining owner-only requirements are tracked in docs/TRANSFER-VERIFICATION.md. The executable 48-check PostgreSQL suite is under tests/current-live-parity. Read its scope limitations before interpreting the results.
+
 ## Read first
 
 Owner wants concise Banglish updates and complete relevant tests. Read targeted functions using search. Never dump lockfiles, whole migration histories or archived references into chat.
