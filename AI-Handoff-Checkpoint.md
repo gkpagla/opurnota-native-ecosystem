@@ -12,7 +12,7 @@ Guest Android and Listener Android will be signed APKs distributed from opurnota
 
 Native source from the separate AI development conversation is not yet imported. The app and package directories are planned structure only. Import the latest verified native source before claiming a buildable app or enabling APK releases.
 
-Current web source is available as individual files under references/current-web/user and references/current-web/admin. Read relevant functions only. An additional ZIP snapshot is under references/. Keep archives out of AI context. Supabase migrations overlap. Do not blindly replay them.
+Current web source is available as individual files under references/current-web/user and references/current-web/admin. An additional ZIP snapshot is under references/. Keep archives out of AI context. Supabase migrations overlap. Do not blindly replay them.
 
 ## Hosting transfer
 
@@ -29,3 +29,11 @@ Import latest native source, update this checkpoint with verified changes, then 
 ## Storage verification
 
 Private GitHub repository created by owner and initial source commit pushed successfully. Manual Source backup workflow completed successfully and produced a private ZIP artifact with 30-day retention. Source, checkpoint and commits remain in the repository independently of artifact expiry. Google Drive sync is not configured. Domain registration remains at Vercel, with auto-renew enabled and expiry in December 2027. Website hosting, DNS and current push API are now Cloudflare-based. Registrar transfer eligibility and subscription billing require separate follow-up.
+
+## Latest checkpoint — 2026-12-12
+
+- Complete: Read this handoff before repository work.
+- Complete: Verified private repository structure and GitHub connector access; push permission reported as available.
+- Tests: No code or product tests run in this initialization step.
+- Pending: Import the latest verified native source; review future user-supplied code/ZIP/documents into the appropriate existing folders.
+- Safeguards: No secrets, live system, production data, financial rules, or business rules changed.
