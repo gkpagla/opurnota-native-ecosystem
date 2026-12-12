@@ -37,3 +37,14 @@ Private GitHub repository created by owner and initial source commit pushed succ
 - Tests: No code or product tests run in this initialization step.
 - Pending: Import the latest verified native source; review future user-supplied code/ZIP/documents into the appropriate existing folders.
 - Safeguards: No secrets, live system, production data, financial rules, or business rules changed.
+
+
+## Latest checkpoint — 2026-12-12 (AI Studio draft review)
+
+- Complete: Archived the four supplied attachments under `references/incoming/ai-studio/2026-12-12/`; the empty TXT was preserved as received.
+- Review: The large shell draft is an untested generator and must not be run over an existing checkout without a file-by-file diff.
+- Review: It creates scaffolds, not complete Guest/Listener/Admin UI screens; native buildability is not established.
+- Review: Sandbox SQL/Edge Function remains non-production evidence; production parity, RLS, rounding, push provider setup, legal identity and domain configuration require verification/approval.
+- Tests: No install, typecheck, unit test, Supabase reset, EAS build, or live-system test run.
+- Pending: Import reviewed source files selectively, resolve conflicts, then run disposable sandbox tests before any implementation claim.
+- Safeguards: No production DB/API/DNS, financial rule, business rule, or secret changed.
