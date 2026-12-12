@@ -1,0 +1,17 @@
+CREATE INDEX idx_call_signals_call_created ON public.call_signals USING btree (call_id, created_at);
+CREATE INDEX idx_transactions_user ON public.transactions USING btree (user_id, created_at DESC);
+CREATE INDEX cash_offers_listener ON public.cash_offers USING btree (listener_id, state, expires_at);
+CREATE INDEX support_messages_thread ON public.support_messages USING btree (user_id, created_at DESC, id DESC);
+CREATE INDEX idx_topup_messages_topup ON public.topup_messages USING btree (topup_id, created_at);
+CREATE INDEX support_threads_activity ON public.support_threads USING btree (last_message_at DESC NULLS LAST, user_id);
+CREATE INDEX idx_calls_listener ON public.calls USING btree (listener_id);
+CREATE INDEX cash_dispatch_activity ON public.cash_dispatches USING btree (state, expires_at);
+CREATE INDEX cash_ledger_user ON public.cash_ledger USING btree (user_id, id DESC);
+CREATE INDEX account_suspension_events_user ON support_private.account_suspension_events USING btree (user_id, id DESC);
+CREATE INDEX cash_requests_user ON public.cash_requests USING btree (user_id, created_at DESC);
+CREATE INDEX push_subscriptions_user ON support_private.push_subscriptions USING btree (user_id);
+CREATE INDEX idx_calls_caller ON public.calls USING btree (caller_id);
+CREATE INDEX topup_approved_payment_reference ON public.topup_requests USING btree (method, upper(btrim(transaction_id))) WHERE ((status = 'approved'::text) AND (transaction_id IS NOT NULL));
+CREATE INDEX group_announcements_audience_date ON public.group_announcements USING btree (audience, created_at DESC, id DESC);
+CREATE INDEX idx_call_requests_listener ON public.call_requests USING btree (listener_id, status);
+CREATE UNIQUE INDEX cash_dispatch_open_caller ON public.cash_dispatches USING btree (caller_id) WHERE (state = ANY (ARRAY['ringing'::text, 'connected'::text]));

@@ -1,0 +1,6 @@
+node_modules/
+.local-data/
+data/
+isolated-data/
+*.log
+.s.PGSQL.*
