@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "module": "preserve",
+    "customConditions": ["react-native"],
+    "types": [],
+    "paths": {
+      "@opurnota/feature-flags": ["../feature-flags/src/index.ts"],
+      "@opurnota/shared-core": ["../shared-core/src/index.ts"],
+      "@opurnota/native-core": ["../native-core/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

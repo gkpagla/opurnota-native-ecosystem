@@ -76,6 +76,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Not buildable as an APK yet: no Expo/React Native dependencies, no screens, no `android/` project, no EAS or signing setup. RPC names used by `shared-core/src/rpc.ts` exist in the production schema reference.
 - Added AGENTS.md (and GEMINI.md pointer) with rules for every AI: branch + pull request instead of full-repo ZIPs.
 - Safeguards: No production system, database, financial rule or secret changed.
+## Native step 1: live rules audit — 2026-12-13
+
+- Complete: `docs/native/01-live-rules-audit.md` compares the owner's native plan and platform rules with the live web source and the 2026-12-12 schema export. Lists what is live, what is new (additive), and seven owner decisions where new rules differ from live rules (KYC before payout, mandatory adjustment reason, 20% profit guard, direct-to-listener calls, coin table removal, OTP provider, booking money rules).
+- Tests: Documentation only. No code, database or production change.
+- Pending: Owner decisions above; then step 2 (shared TypeScript core).
 
 ## Native step 2: shared TypeScript core — 2026-12-13
 
@@ -84,6 +89,30 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: `npm run typecheck` passes for all workspaces; `npm test` 8/8 (5 new tests cover 0/1/59/60/61/119/120/121-second billing, free time, balance cap, Dhaka day boundary).
 - Safeguards: No database, production, financial rule or secret changed.
 
+## Native step 3: auth, profile, security — 2026-12-13
+
+- Complete: Expo SDK 58 / React Native 0.88 apps for Guest (`app.opurnota.guest`) and Listener (`app.opurnota.listener`) sharing `packages/native-ui`. Phone + 6-digit PIN login and registration with the live identity mapping, role-locked apps (a Listener account in the Guest app is told to use the Listener app and vice versa), profile edit (nickname, language), PIN change verified with a throwaway client, logout (listener goes offline first, live parity), About and Safety pages, light/dark Serene Mint theme, live logo as icon and splash.
+- New, device-only: optional biometric/screen-lock app lock (relocks after 30 s in background). Registration now asks for 18+ and safety-guideline consent in the app (UI gate only, not stored; storing consent needs an additive table later).
+- Build: `.github/workflows/android-apk.yml` runs Expo prebuild + Gradle and uploads APKs. Client values come from repository variables (`EXPO_PUBLIC_*`, sandbox by default). Without signing secrets the APK is debug-signed for testing only.
+- Tests: `npm run typecheck` all workspaces pass; `npm test` 8/8; `expo export --platform android` bundles the Guest app. Not tested on a device yet.
+- Not included: passkey login (needs native passkey support), OTP, international numbers (owner decisions in docs/native/01-live-rules-audit.md).
+- Safeguards: No database, production, financial rule or secret changed.
+
+## Native step 5: Guest app — 2026-12-13
+
+- Complete: Guest app tabs Home, Wallet, Live chat, Profile, plus detailed History and Announcements. Same tables and RPCs as the live web: `cash_wallets`, `daily_free_usage`, `online_listeners_by_media`, `cash_rates`, `cash_requests`/`cash_request` (deposit request opens admin chat), `cash_ledger`, `cash_dispatches` history with ledger charges, `support_messages`/`send_support_message`/`mark_support_read`, `group_announcements`. All amounts in taka.
+- New (additive, display only): listener name search, low-balance hint when today's free time is used and balance is below one minute (same rule `cash_start_call` enforces), free-time explanation next to call rates.
+- Not yet: placing calls from the app (step 9, Agora native). Home shows live per-minute rates and tells guests to use the website for calls until then.
+- Tests: `npm run typecheck` all workspaces pass; `expo export --platform android` bundles the Guest app. Not tested on a device or against a sandbox backend yet.
+- Safeguards: No database, production, financial rule or secret changed.
+
+## Native step 6: Listener app — 2026-12-13
+
+- Complete: Listener app tabs Home, Wallet (withdrawal request with bKash/Nagad/Rocket, earnings history, request status), Live chat, Profile. Home follows the live /home/b page: presence status, audio/video online toggles, balance, listener rates, notice board, optional approximate work-area location (rounded to 0.01°, admin-only, same as live).
+- Safety guard: the app does not let a listener go online until native call answering exists (step 9), so guests' requests are never offered to a phone that cannot answer. Going offline always works. Presence ping (25 s, foreground only) is ready for when calls are enabled.
+- Not yet: Break status, photo/bio/hobby/category, KYC (need additive tables; owner decisions pending), incoming calls (step 9).
+- Tests: `npm run typecheck` all workspaces pass; `expo export --platform android` bundles the Listener app. Not tested on a device or sandbox backend yet.
+- Safeguards: No database, production, financial rule or secret changed.
 ## Latest checkpoint — 2026-12-14 (step 4: admin foundation)
 
 - Complete: `apps/admin-web` is now a Next.js 16 app (light/dark Serene Mint theme, email+password+TOTP login, RBAC-filtered nav). Screens: dashboard, users/listeners + detail (suspend/verify), rates, notice board, feature flags + kill-switch (registration OTP default OFF), maintenance + terms version, audit log, staff roles. Users, rates and notices call the existing live RPCs/tables exactly as the live admin does.
@@ -114,3 +143,39 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: `tests/admin-foundation` 19 checks (23 with V3), root typecheck/tests and `next build` pass.
 - Pending (needs GK's separate OK, production grant change): revoke `authenticated` execute on live `admin_adjust_cash` / `admin_review_cash` so money moves only through the wrappers. Before applying on any project, assign GK an Owner staff row first.
 - Safeguards: no live function body, table, RLS or grant changed.
+## V3 backend foundation — 2026-12-14
+- Complete: Sandbox-only migration `supabase/sandbox/v3/` (growth schema, flags, 13 categories, listener tags, session topics, policy consent, report categories, badges, non-cash Opportunity Centre tasks, append-only audit log). RPC contract in docs/v3/backend-foundation.md.
+- Tests: `tests/v3-growth` loads the live schema reference, applies the migration, runs the unchanged 104 parity/security checks plus 90 V3 checks: 194 passed locally. New CI workflow `v3-growth-sandbox.yml`.
+- Pending: Owner money decisions (reward ledger, budget, referral, wallet transfer), category dispatch, legal-reviewed Terms/Privacy/Refund, app/admin wiring.
+- Safeguards: Not applied to any Supabase project. No live table, function, financial rule or data changed.
+
+## Web V3 Session wording — 2026-12-14 (source only, not deployed)
+- Complete: User website text changed from Call to Session wording (V3 section 02) in history, homes, wallet, profile, call panel, notification setup and push text; Online/Offline/Busy shown as প্রস্তুত/অপ্রস্তুত/সেশনে ব্যস্ত; 10-minute fee estimate under each Start Session button; in-session respectful-conversation reminder; V3 community policy on the Safety page. Text only: no logic, RPC, rate, billing or data change. Camera/microphone error text keeps the accurate word "কল".
+- Tests: `tsc --noEmit` passed in references/current-web/user.
+- Pending: Owner-approved Cloudflare deployment; admin website wording; real-device check of push text.
+
+## V3 approved decisions built in sandbox — 2026-12-14
+- Complete: `supabase/sandbox/v3/003` reward balance (held → one wallet transfer, reversal, KYC gate for referral), fixed task reward locked on accept, referral codes/claims/contribution (30-day window, referrer sessions excluded, expense and refunds subtracted), consent required 7 days after publish. `004` Break: dispatch and incoming filter (replaces live cash_start_call and cash_incoming with one added condition each).
+- Tests: tests/v3-growth 245 passed (104 unchanged live + 90 V3 + 51 money/break/consent).
+- Pending: Production approval for 001–004 separately; KYC step fills growth.kyc_verified_listeners; app/admin wiring.
+- Safeguards: Nothing applied to any Supabase project; cash/referral flags locked OFF.
+
+## Native step 7: Booking Slots v1 — 2026-12-13
+
+- Complete: booking rules in `packages/shared-core/src/booking.ts` (+8 tests), mock `BookingAdapter`, Listener slot screens, Guest browse/book screens, booked session screen (countdown, 2 min warning, extension, auto end, no-show). Details and open interpretations in `TASKS/current-task.md`.
+- Mock data only. The booking tab is hidden in production builds. No database, production, wallet, finish_call, top-up or secret changed.
+- Tests: typecheck all workspaces, `npm test` 16/16, `expo export` bundles both apps. Not tested on a device.
+- Update: settlement now follows the approved BOOKING-DECISION-001..012 (kotha-bolar-platform @ a1ff656). Guest-caused loss = full fee; listener/system loss = started-minute charge of the rest; half-up paisa. Open: BOOKING-OPEN-02, 03, 07 in `TASKS/booking-slots-v1-decisions.md`. V3 D1–D11 live in `docs/decisions/v3-decisions.md` (PR 8). Apps show taka only, no coin anywhere.
+
+## Native: Session wording (V3) — 2026-12-13
+
+- Complete: native screens use the V3 Session terms (SESSION_TERMINOLOGY_V3 / live web map): অডিও/ভিডিও সেশন, সেশন ইতিহাস, সেশন ফি, সেশন আয়, প্রস্তুত/অপ্রস্তুত/সেশনে ব্যস্ত, আয় উত্তোলন. Text only, no logic change. About text left as live.
+- Tests: typecheck pass. Not tested on a device.
+
+## Native step 9: Native calling (Agora) — 2026-12-13
+
+- Complete: `packages/native-ui/src/call/` (CallProvider, AgoraSession, CallScreens). Same live RPCs, order and timers as the web call panel: guest `cash_start_call` → dispatch wait → Agora media → `cash_confirm_call` heartbeat → `cash_end_call`; listener `cash_incoming` → `cash_reserve_call_answer` → `cash_confirm_call_answer` (or `cash_answer_call` reject). Server decides all billing.
+- Guest home: start audio/video session buttons at the live rate, receipt after settlement. Listener: going ready is enabled again; CallProvider follows presence, pings last_seen every 25 s on every tab, rings (vibration) and shows a full-screen incoming request.
+- Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
+- Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
+- Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
