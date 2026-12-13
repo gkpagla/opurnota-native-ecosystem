@@ -9,12 +9,7 @@ export type ClientAuditAction =
   | 'account.unverify'
   | 'rate.customer_set'
   | 'rate.listener_set'
-  | 'notice.publish'
-  | 'cash.deposit_approve'
-  | 'cash.deposit_reject'
-  | 'cash.withdrawal_paid'
-  | 'cash.withdrawal_reject'
-  | 'wallet.credit';
+  | 'notice.publish';
 
 /**
  * Records an action done through an existing live RPC (which we do not modify).

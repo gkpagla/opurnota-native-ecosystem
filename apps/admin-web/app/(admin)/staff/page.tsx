@@ -74,7 +74,7 @@ function Staff() {
     <>
       <PageHeader
         title="Staff roles (RBAC)"
-        description="Jei admin-er kono role set kora nei, tini Owner (live-er moto full access). Role dile shudhu oi kaj-gulo korte parben. Finance alada permission."
+        description="Prothom Owner set korar age role chara admin-ra Owner (live-er moto). Ekbar kono Owner set hole, role chara admin shudhu Viewer. Tai shuru-tei nijeke Owner din. Finance alada permission."
       />
       <div className="grid gap-4">
         <FoundationNotice />
