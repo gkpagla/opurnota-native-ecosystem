@@ -25,7 +25,7 @@
 --   refund otherwise                              -> Guest refund
 --   bonus whose source is a growth.reward_ledger id -> V3 reward released to wallet
 --   bonus otherwise                               -> live monthly gift (admin_cash_bonus_round)
---   adjustment whose source is a booking money event -> booking penalty / due recovery / reversal (Listener)
+--   adjustment matching a booking money event (source + ledger_kind) -> booking penalty / due recovery / reversal
 --   adjustment otherwise                          -> admin wallet credit (live admin_adjust_cash, Guest only)
 --
 -- 20% view (V3 section 07, decision D5): contribution = Guest spend - Guest refund - Listener earning
@@ -86,7 +86,7 @@ begin
   reward_ids := case when to_regclass('growth.reward_ledger') is not null
     then 'select id from growth.reward_ledger' else 'select null::uuid as id where false' end;
   booking_sources := case when to_regclass('booking.money_events') is not null
-    then 'select source from booking.money_events' else 'select null::uuid as source where false' end;
+    then 'select source, ledger_kind from booking.money_events' else 'select null::uuid as source, null::text as ledger_kind where false' end;
   expense_per_minute := 0;
   share_bps := 2000;
   if to_regclass('growth.reward_settings') is not null then
@@ -167,7 +167,7 @@ begin
       select date_trunc($3, l.created_at at time zone 'Asia/Dhaka')::date as period, l.kind, l.paisa,
              exists (select 1 from public.cash_requests q where q.id = l.source and q.kind = 'withdrawal') as from_withdrawal,
              exists (select 1 from (%1$s) rw where rw.id = l.source) as from_reward,
-             exists (select 1 from (%2$s) bs where bs.source = l.source) as from_booking
+             exists (select 1 from (%2$s) bs where bs.source = l.source and bs.ledger_kind = l.kind) as from_booking
         from public.cash_ledger l
        where l.created_at >= $1 and l.created_at < $2
     ),
@@ -322,7 +322,7 @@ begin
     with led as (
       select l.user_id, l.kind, l.paisa,
              exists (select 1 from (%1$s) rw where rw.id = l.source) as from_reward,
-             exists (select 1 from (%2$s) bs where bs.source = l.source) as from_booking
+             exists (select 1 from (%2$s) bs where bs.source = l.source and bs.ledger_kind = l.kind) as from_booking
         from public.cash_ledger l join public.profiles p on p.id = l.user_id
        where p.role = 'b' and l.created_at >= $1 and l.created_at < $2
     ),

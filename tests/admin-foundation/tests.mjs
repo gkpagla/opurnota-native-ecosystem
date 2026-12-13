@@ -412,13 +412,13 @@ export async function runFinanceTests(client) {
     CREATE TABLE IF NOT EXISTS booking.dues(id uuid PRIMARY KEY, listener_id uuid, booking_id uuid, original_paisa bigint, remaining_paisa bigint,
       status text, created_at timestamptz, closed_at timestamptz);
     CREATE TABLE IF NOT EXISTS booking.due_recoveries(id uuid PRIMARY KEY, due_id uuid, listener_id uuid, paisa bigint, origin text, returned boolean, created_at timestamptz);
-    CREATE TABLE IF NOT EXISTS booking.money_events(source uuid PRIMARY KEY, booking_id uuid, purpose text, user_id uuid, ledger_kind text, paisa bigint, created_at timestamptz);
+    CREATE TABLE IF NOT EXISTS booking.money_events(source uuid, booking_id uuid, purpose text, user_id uuid, ledger_kind text, paisa bigint, created_at timestamptz, PRIMARY KEY (source, ledger_kind));
   `);
   const bookingId = id(); const penalty = id(); const due = id();
   await client.query(`INSERT INTO booking.settlements VALUES($1,$2,$3,'listener_no_show',2000,2000,0,200,200,100,100,0,0,'confirmed',now())`, [bookingId, listener, guest]);
   await client.query("INSERT INTO booking.dues VALUES($1,$2,$3,100,60,'open',now(),null)", [due, listener, bookingId]);
   await client.query("INSERT INTO booking.due_recoveries VALUES($1,$2,$3,40,'instant',false,now())", [id(), due, listener]);
-  await client.query("INSERT INTO booking.money_events VALUES($1,$2,'penalty',$3,'adjustment',-100,now())", [penalty, bookingId, listener]);
+  await client.query("INSERT INTO booking.money_events VALUES($1,$2,'penalty',$3,'adjustment',-100,now()),($1,$2,'penalty',null,'platform',100,now())", [penalty, bookingId, listener]);
   await client.query("INSERT INTO public.cash_ledger(user_id,kind,paisa,source,note,created_at) VALUES($1,'adjustment',-100,$2,'বুকিং penalty',now()),(null,'platform',100,$2,'বুকিং penalty',now())", [listener, penalty]);
   await as(finance, async (c) => {
     const d = (await c.query("SELECT * FROM public.admin_finance_report($1,$1,'day')", [today])).rows[0];
