@@ -89,6 +89,7 @@ export function ProfileScreen() {
           <Button variant={biometric.enabled ? 'outline' : 'primary'} label={biometric.enabled ? 'অ্যাপ লক বন্ধ করুন' : 'অ্যাপ লক চালু করুন'}
             onPress={() => void biometric.set(!biometric.enabled)} />
         ) : <P soft small>এই ফোনে আঙুলের ছাপ বা স্ক্রিন লক সেট করা নেই।</P>}
+        <LinkText label="লগইন অপশন: আঙুলের ছাপ / পাসকি" onPress={() => nav.push({ name: 'login-options' })} />
       </Card>
 
       <Card>

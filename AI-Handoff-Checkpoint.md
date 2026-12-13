@@ -157,3 +157,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
 - Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
+
+## Native: international numbers, fingerprint/passkey login, OTP, 18+, duplicate signals — 2026-12-14 (sandbox)
+- Complete: `shared-core/src/phone.ts` (BD numbers keep the exact live `01…@kothabolar.app` identity in every format; international = `00<cc><number>@kothabolar.app`, never collides). Login/Register screens: country picker, birth date (18+), OTP step when Admin switch ON, fingerprint/face quick login (Keystore, nothing new on server), passkey via Supabase passkey API (flag OFF until assetlinks + origin setup). Profile → লগইন অপশন. Sandbox migration `20261216000000_account_guard.sql` (new schema, one new BEFORE INSERT trigger on auth.users; live trigger/functions untouched) + Edge Function `registration-otp`. Docs: `docs/native/auth-passkey-international.md`.
+- Tests: typecheck all workspaces, `npm test` 21/21, `tests/account-guard` 21 checks. Not tested on a device.
+- Pending: GK OK for production, SMS provider choice, passkey assetlinks/origin setup, admin web page for duplicate flags, live web OTP/birth-date step before OTP is switched ON.

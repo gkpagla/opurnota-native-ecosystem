@@ -10,6 +10,7 @@ import { getSupabase } from './supabase';
 import { colors, currentScheme } from './theme';
 import { Banner, Button, Card, H2, Loading, P, Screen } from './ui';
 import { LoginScreen, RegisterScreen } from './screens/AuthScreens';
+import { LoginOptionsScreen } from './screens/LoginOptionsScreen';
 import { AboutScreen, SafetyScreen } from './screens/InfoScreens';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { AnnouncementsScreen } from './screens/Announcements';
@@ -89,6 +90,7 @@ function SignedIn({ tabs }: { tabs?: OpurnotaAppProps['tabs'] }) {
   if (route.name === 'safety') return <SafetyScreen />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
   if (route.name === 'history') return <HistoryScreen />;
+  if (route.name === 'login-options') return <LoginOptionsScreen />;
   if (route.name === 'booking-session' && bookingOn) return <BookingSessionScreen bookingId={route.bookingId} />;
   const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
   const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));

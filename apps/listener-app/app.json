@@ -76,7 +76,8 @@
         {
           "locationWhenInUsePermission": "কাজের এলাকা অ্যাডমিনকে জানাতে আনুমানিক লোকেশন (ঐচ্ছিক)।"
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }

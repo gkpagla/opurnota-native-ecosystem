@@ -56,7 +56,8 @@
           }
         }
       ],
-      "expo-local-authentication"
+      "expo-local-authentication",
+      "expo-secure-store"
     ]
   }
 }
