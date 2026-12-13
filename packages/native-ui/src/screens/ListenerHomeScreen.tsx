@@ -8,6 +8,7 @@ import { useNav } from '../nav';
 import { colors } from '../theme';
 import { Banner, Button, Card, H2, P, Screen } from '../ui';
 import { NoticeBoard } from './Announcements';
+import { BreakCard, RewardsCard } from '../v3-screens';
 import { useCall } from '../call/CallProvider';
 
 type Modes = { audio: boolean; video: boolean };
@@ -164,6 +165,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     <Screen title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
       right={<Pressable accessibilityRole="button" onPress={() => void signOut()} hitSlop={8}><Text style={{ color: colors.muted }}>বের হন</Text></Pressable>}>
       <NoticeBoard />
+      <BreakCard />
 
       <Card dark>
         <H2 light>নতুন সেশন</H2>
@@ -201,6 +203,8 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
         ) : <P soft>আয়ের হার লোড হচ্ছে…</P>}
         <P soft small>কথার সময় অনুযায়ী প্রতি সেকেন্ডে আয় জমবে।</P>
       </Card>
+
+      <RewardsCard />
 
       <Card>
         <H2>কাজের এলাকা (ঐচ্ছিক)</H2>

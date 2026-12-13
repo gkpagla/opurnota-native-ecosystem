@@ -5,10 +5,12 @@ import { useSignedIn } from '../auth';
 import { count, dhakaToday, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Card, H2, P, Screen } from '../ui';
+import { Banner, Button, Card, Chip, H2, P, Screen } from '../ui';
 import { NoticeBoard } from './Announcements';
 import { useCall } from '../call/CallProvider';
 import { GuestCallButtons } from '../call/CallScreens';
+import { useV3 } from '../v3';
+import { useListenerExtras } from '../v3-screens';
 
 type Listener = { id: string; nickname: string; avatar_url: string | null; is_busy: boolean; accepts_audio: boolean; accepts_video: boolean };
 type Media = 'audio' | 'video';
@@ -68,10 +70,15 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
   useEffect(() => onSettled(() => void refreshAll()), [onSettled, refreshAll]);
 
   const freeLeft = freeUsed === null ? null : Math.max(0, DAILY_FREE_SECONDS - freeUsed);
+  const { categories } = useV3();
+  const [category, setCategory] = useState<string | null>(null);
+  const extras = useListenerExtras(listeners.map((l) => l.id));
+  const catLabel = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.label_bn])), [categories]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? listeners.filter((l) => (l.nickname ?? '').toLowerCase().includes(q)) : listeners;
-  }, [listeners, query]);
+    return listeners.filter((l) => (!q || (l.nickname ?? '').toLowerCase().includes(q))
+      && (!category || (extras.tags[l.id] ?? []).includes(category)));
+  }, [listeners, query, category, extras.tags]);
   const lowBalance = balance !== null && rates.audio !== undefined && freeLeft !== null && !canStartCall(freeLeft, balance, rates.audio);
 
   return (
@@ -90,6 +97,12 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
         <H2>শ্রোতার তালিকা</H2>
         <TextInput accessibilityLabel="শ্রোতা খুঁজুন" value={query} onChangeText={setQuery} placeholder="নাম দিয়ে খুঁজুন" placeholderTextColor={colors.muted}
           style={{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, color: colors.text, backgroundColor: colors.input }} />
+        {extras.filterOn && categories.length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <Chip label="সব বিষয়" active={!category} onPress={() => setCategory(null)} />
+            {categories.map((c) => <Chip key={c.id} label={c.label_bn} active={category === c.id} onPress={() => setCategory(c.id)} />)}
+          </View>
+        ) : null}
         {listenerError ? <Banner text={listenerError} /> : null}
         {(['audio', 'video'] as const).map((m) => {
           const online = shown.filter((l) => (m === 'audio' ? l.accepts_audio : l.accepts_video));
@@ -106,7 +119,8 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: colors.text, fontWeight: '700' }}>{l.nickname || 'Listener'}</Text>
-                    <Text style={{ color: l.is_busy ? colors.amber : colors.green, fontSize: 12 }}>● {l.is_busy ? 'ব্যস্ত' : 'ফ্রি'}</Text>
+                    <Text style={{ color: l.is_busy || extras.onBreak.has(l.id) ? colors.amber : colors.green, fontSize: 12 }}>● {extras.onBreak.has(l.id) ? 'বিরতিতে' : l.is_busy ? 'সেশনে ব্যস্ত' : 'ফ্রি'}</Text>
+                    {(extras.tags[l.id] ?? []).length > 0 ? <Text style={{ color: colors.textSoft, fontSize: 11 }}>{(extras.tags[l.id] ?? []).map((id) => catLabel[id] ?? id).join(' · ')}</Text> : null}
                   </View>
                 </View>
               ))}

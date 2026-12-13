@@ -6,6 +6,7 @@ import { taka } from '../format';
 import { colors } from '../theme';
 import { Banner, Button, P } from '../ui';
 import { useCall } from './CallProvider';
+import { TopicPicker, useSessionTopic } from '../v3-screens';
 
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
 
@@ -71,6 +72,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const live = Boolean(state.callId && state.active);
   const elapsed = useElapsed(live && state.remoteUid !== null);
   const visible = Boolean(incoming || waiting || live);
+  const topic = useSessionTopic(incoming?.dispatch_id ?? null);
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent>
@@ -81,6 +83,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>ইনকামিং সেশন</Text>
               <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্নতা অতিথি</Text>
               <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
+              {topic ? <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>{`বিষয়: ${topic}`}</Text> : null}
               {state.prepError?.id === incoming.dispatch_id ? <Banner text={state.prepError.message} /> : null}
               {state.busy && state.status ? <Text style={{ color: '#E2E8F0' }}>{state.status}</Text> : null}
             </View>
@@ -94,6 +97,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
             <View style={{ alignItems: 'center', gap: 10, marginTop: 40 }}>
               <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800' }}>{state.media ? mediaName[state.media] : 'সেশন'}</Text>
               <Text style={{ color: '#E2E8F0', textAlign: 'center' }}>{state.status || 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…'}</Text>
+              {state.requestId ? <TopicPicker dispatchId={state.requestId} /> : null}
             </View>
             <Button variant="danger" label="রিকোয়েস্ট বাতিল করুন" onPress={() => void call.cancelRequest()} />
           </View>

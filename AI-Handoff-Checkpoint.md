@@ -221,3 +221,13 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Complete: `supabase/sandbox/migrations/20261216010000_booking_backend.sql` (new schemas `booking`, `booking_private`; `public.booking_*` + `public.admin_booking_*` RPCs) per BOOKING-DECISION-001..012 + OPEN-02/03/07. Money via existing `cash_post` only; flag `calls.scheduled_bookings` locked OFF gates the apps. `LiveBookingAdapter` added (not default). Docs `docs/booking/backend.md`.
 - Tests: sandbox-e2e 252 passed (booking journey now real DB, 52 checks, matches shared-core); typecheck; npm test 16/16; expo export both apps.
 - Pending: GK approval for staging apply; screen wiring (heartbeat/tick); booking_sweep cron.
+## Native: V3 features in the apps — 2026-12-13
+
+- Complete: `packages/native-ui/src/v3.tsx` (V3Provider: server flags via `v3_feature_flags`, categories, Bangla error map) and `v3-screens.tsx`:
+  - Consent gate (D10): `v3_consent_required` → policy text → 18+ checkbox → `v3_accept_policy`, before the app.
+  - Listener Break (D3): `v3_set_break` / `v3_my_break`; heartbeat keeps running, the server filters requests.
+  - Listener categories editor (`v3_set_my_categories`), guest category filter + tags (`v3_listener_tags`), "বিরতিতে" badge (`v3_listeners_on_break`).
+  - Session topic (D2): guest picks while the request is out (`v3_set_session_topic`), listener sees it on the incoming screen (`v3_session_topic`).
+  - Rewards card (D1/D11, `v3_my_rewards`, `v3_my_referral_code`) and guest referral claim (D5, `v3_claim_referral`): only shown when the server turns the (now locked-off) cash/referral flags on.
+- Safety: on a backend without the V3 RPCs (production today) every V3 part stays hidden. No live table or function is called differently.
+- Tests: typecheck, `npm test` 16/16, `expo export` both apps. Not tested against the sandbox yet.

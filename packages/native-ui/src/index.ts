@@ -14,3 +14,4 @@ export { BookingSessionScreen } from './booking/BookingSessionScreen';
 export { LiveBookingAdapter, bookingErrorText } from './booking/live-adapter';
 export { getBookingAdapter, setBookingAdapter, MockBookingAdapter, type BookingAdapter, type AdminBookingOverview, type AuditEntry, type SettlementRecord } from './booking/adapter';
 export { AppUpdateGate, useAppUpdates } from './app-update';
+export { V3Provider, useV3 } from './v3';
