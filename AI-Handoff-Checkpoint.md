@@ -67,3 +67,9 @@ Owner clarified native APK work belongs to AI Studio. Existing Next.js user webs
 
 ## Web deployment 2026-12-13
 Notice board, About/Safety pages and login links deployed to Cloudflare user Worker. Deployment 44bc40b45f5c4cc498df7e81a9fb3ced. curl verified HTTP 200 on login, about, safety and both homes. Signed-in notice display not device-verified. Python urllib received an environment-specific 403 while curl succeeded. Next batch adds register/profile safety navigation in source, not deployed yet. Existing viewport metadata warnings remain.
+
+## Native step 1: live rules audit — 2026-12-13
+
+- Complete: `docs/native/01-live-rules-audit.md` compares the owner's native plan and platform rules with the live web source and the 2026-12-12 schema export. Lists what is live, what is new (additive), and seven owner decisions where new rules differ from live rules (KYC before payout, mandatory adjustment reason, 20% profit guard, direct-to-listener calls, coin table removal, OTP provider, booking money rules).
+- Tests: Documentation only. No code, database or production change.
+- Pending: Owner decisions above; then step 2 (shared TypeScript core).
