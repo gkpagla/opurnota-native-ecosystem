@@ -1,0 +1,13 @@
+{
+  "name": "অপূর্ণতা অ্যাডমিন",
+  "short_name": "অপূর্ণতা অ্যাডমিন",
+  "description": "অপূর্ণতা অ্যাডমিন কন্ট্রোল প্যানেল",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EDF7F6",
+  "theme_color": "#062C30",
+  "icons": [
+    { "src": "/opurnota-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/opurnota-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
