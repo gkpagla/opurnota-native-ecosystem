@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  ShieldAlert,
   ShieldCheck,
   Tags,
   Users,
@@ -36,6 +37,7 @@ const NAV: NavItem[] = [
   { href: '/notices', label: 'Notice board', Icon: Bell, permission: 'notices.manage' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
   { href: '/maintenance', label: 'Maintenance & Terms', Icon: Wrench, permission: 'settings.manage' },
+  { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, permission: 'users.read' },
   { href: '/audit', label: 'Audit log', Icon: ClipboardList, permission: 'audit.read' },
   { href: '/staff', label: 'Staff roles', Icon: ShieldCheck, permission: 'users.read' },
 ];
