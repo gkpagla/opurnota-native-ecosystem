@@ -183,3 +183,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - CI: listener APK gets `google-services.json` from secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` when set; without it the app still builds and rings in-app only.
 - Docs + phone test checklist: `docs/native/incoming-ringing.md`.
 - Tests: typecheck, `npm test` 18/18, `tests/native-push` 5 checks on embedded Postgres, `expo export` both apps. Not tested on a device.
+
+## Native: Guest/Listener UI redesign (side menu) — 2026-12-14
+
+- Visual/navigation only. No change to data loads, RPCs, billing, wallet, call or flag logic.
+- `packages/native-ui/src/shell/Drawer.tsx`: left side menu like the admin panel sidebar (Deep Ocean panel; Home, Booking, Wallet, History, Notice board, Listener profile/KYC/payout in sandbox, Profile, Live chat, Safety, About, sign out). Replaces the bottom tab bar. Same sandbox-only gates as before.
+- `nav.tsx`: drawer state (`hasDrawer`, `openDrawer`, `closeDrawer`, Android back closes the menu first), `useOptionalNav`. `ui.tsx`: menu button in every page header, `Canopy`, `Dock`, `Tile`, `IconTile`, `SectionTitle`, `StatusPill`; dark-mode fixes for heading colour and outline buttons. `theme.ts`: new tokens only.
+- Guest home: curved canopy with balance + 60 s free-time ring (`shell/FreeRing.tsx`), call dock overlapping it, listener portrait cards with a profile bottom sheet (info only; sessions still start from the dock buttons). Listener home: canopy with balance + status, session dock with the same audio/video toggles.
+- Tests: typecheck, `npm test` 18/18, `expo export` web + android for both apps, light/dark screenshots with the preview mock.

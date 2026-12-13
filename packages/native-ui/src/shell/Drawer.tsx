@@ -64,7 +64,7 @@ export function SideDrawer({ sections, logo, name, roleLabel, footer, onSignOut,
         shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 20, elevation: 16,
       }}>
         {/* Soft teal glow at the bottom of the panel, like the admin sidebar gradient. */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: -60, right: -60, bottom: -140, height: 300, borderRadius: 200, backgroundColor: colors.canopy2, opacity: 0.35 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: -60, right: -60, bottom: -220, height: 360, borderRadius: 260, backgroundColor: colors.canopy2, opacity: 0.18 }} />
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingHorizontal: 14, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 10 }}>
             {logo !== undefined
@@ -114,7 +114,7 @@ export function SideDrawer({ sections, logo, name, roleLabel, footer, onSignOut,
           <Pressable accessibilityRole="button" onPress={onSignOut}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, borderRadius: 14, paddingHorizontal: 10, marginTop: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: pressed ? 'rgba(255,255,255,0.08)' : 'transparent' })}>
             <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(225,29,72,0.25)' }}>
-              <Text style={{ color: '#FECDD3', fontSize: 14, fontWeight: '800' }}>⎋</Text>
+              <Text style={{ color: '#FECDD3', fontSize: 14, fontWeight: '800' }}>←</Text>
             </View>
             <Text style={{ color: '#FECDD3', fontSize: 15, fontWeight: '700' }}>বের হয়ে যান</Text>
           </Pressable>
