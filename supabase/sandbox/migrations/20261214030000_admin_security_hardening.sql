@@ -17,6 +17,8 @@ begin
   if nullif(btrim(p_reason), '') is null or char_length(p_reason) > 200 then
     raise exception 'Reason required' using errcode = '22023';
   end if;
+  -- Same lock the live RPC takes, so a concurrent retry with the same id waits here.
+  perform pg_advisory_xact_lock(hashtextextended(p_id::text, 0));
   -- Same request id retried after success: the live RPC is a no-op, so no second audit entry.
   if exists (select 1 from public.cash_ledger
              where source = p_id and kind = 'adjustment' and user_id = p_user and paisa = p_paisa) then
@@ -41,7 +43,8 @@ begin
   if nullif(btrim(p_reason), '') is null or char_length(p_reason) > 500 then
     raise exception 'Reason required' using errcode = '22023';
   end if;
-  select * into before_row from public.cash_requests where id = p_id;
+  -- Row lock: a second reviewer waits, then sees the request is no longer pending (no double audit).
+  select * into before_row from public.cash_requests where id = p_id for update;
   if not found then
     raise exception 'Request not found' using errcode = '22023';
   end if;
