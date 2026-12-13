@@ -17,6 +17,11 @@ export type { PayoutAccountMethod as PayoutMethod } from '@opurnota/shared-core'
 export interface KycRecord {
   status: KycStatus;
   fullName: string;
+  /**
+   * Live adapter rule (security review): never cache the full NID or the NID/selfie images on the
+   * phone (no AsyncStorage/files). Upload straight to private storage, then keep only a masked
+   * number (last 4 digits) in memory for display.
+   */
   nidNumber: string;
   dateOfBirth: string;
   nidFrontUri: string | null;

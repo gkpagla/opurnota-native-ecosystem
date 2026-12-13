@@ -1,20 +1,20 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import * as Crypto from 'expo-crypto';
 import { AppState } from 'react-native';
 import { phoneToEmail, pinToPassword } from '@opurnota/shared-core';
 import type { ClientRuntimeConfig } from '@opurnota/shared-core';
+import { secureAuthStorage } from './secureStorage';
 
 let client: SupabaseClient | null = null;
 let clientKey = '';
 
-/** One Supabase client per app process, with the session kept in AsyncStorage. */
+/** One Supabase client per app process, with the session kept in encrypted SecureStore (Android Keystore). */
 export function getSupabase(config: ClientRuntimeConfig): SupabaseClient {
   const key = `${config.supabaseUrl}|${config.supabaseAnonKey}`;
   if (client && clientKey === key) return client;
   client = createClient(config.supabaseUrl, config.supabaseAnonKey, {
     auth: {
-      storage: AsyncStorage,
+      storage: secureAuthStorage,
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false,

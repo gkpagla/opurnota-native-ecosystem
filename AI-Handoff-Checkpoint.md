@@ -238,3 +238,12 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Live Wallet tab (deposit via admin chat, live withdrawal request) is unchanged. Guest top-up stays the live flow.
 - Needs staging: live adapter, KYC/payout/profile tables + storage bucket, admin review.
 - Tests: typecheck, `npm test` 18/18, listener `expo export`.
+
+## Native: Listener ringing like a phone call — 2026-12-13
+
+- Complete: `packages/call-native` (local Expo module, Kotlin): FCM service, foreground `phoneCall` service with CallStyle Answer/Decline + full-screen intent, lock-screen `IncomingCallActivity`, looping ringtone + vibration, pending answer/decline handed to JS. `native-ui`: push token register/unregister (`native_push_register`/`native_push_unregister`), in-app ringing via the module, pending action answered through the live RPCs, ring-readiness card (notification, full-screen, battery, OEM autostart).
+- Server (sandbox only): `supabase/sandbox/push/001_native_push.sql` (devices table, trigger on `cash_offers`, one extra branch in `presence_reachable`) + Edge Function `supabase/functions/native-push` (FCM v1 HIGH priority data). Production needs owner OK.
+- CI: listener APK gets `google-services.json` from secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` when set; without it the app still builds and rings in-app only.
+- Docs + phone test checklist: `docs/native/incoming-ringing.md`.
+- Tests: typecheck, `npm test` 18/18, `tests/native-push` 5 checks on embedded Postgres, `expo export` both apps. Not tested on a device.
+- Security review fixes (PR 21 MEDIUM-2/3, LOW-2): while the phone is locked only the session screen or an opaque "unlock" cover shows (never tabs/wallet), over-lock cap 2 h and off as soon as the session ends; Supabase session stored in expo-secure-store (chunked, old AsyncStorage session moved once); `native_push_register` cannot take a token from another signed-in account; KYC live adapter must not cache full NID/images (comment in payout adapter). `tests/native-push` 6 checks.
