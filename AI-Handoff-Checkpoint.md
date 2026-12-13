@@ -199,3 +199,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Security HIGH-1 (PR 21 review): `007_admin_rbac.sql` makes every V3 admin RPC check a staff permission via admin_core.require (rewards.read/manage, flags.manage, settings.manage, users.manage). Includes an identical copy of PR 13's `20261214010000_admin_rewards_permissions.sql` so the permissions exist on this branch. tests/v3-growth: 267 checks (12 new staff-role checks: viewer/support/operations cannot release or change flags, finance can release).
 - Tests: tests/v3-growth 256 passed (104 unchanged live + 92 + 60); admin website tsc passed.
 - Pending: GK-reviewed Terms/Privacy/Refund text; deployment of both websites after GK test.
+## Security review of main + open PRs 13-20 — 2026-12-14
+
+- Complete: report in `docs/security/2026-12-14-security-review.md` (2 HIGH, 4 MEDIUM, 4 LOW). Small fixes in this branch: admin-web security headers (no framing, nosniff, no-referrer, HSTS), `android.allowBackup: false` in both apps.
+- Pending: server-side admin RBAC on V3 money RPCs and live wallet/cash RPCs (needs GK prod OK for live grants), atomic wallet-credit audit, lock-screen scope, SecureStore session, APK signing only from main.
+- No database, production, money rule or secret changed.
