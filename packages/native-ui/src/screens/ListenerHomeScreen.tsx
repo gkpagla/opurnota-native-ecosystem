@@ -9,6 +9,7 @@ import { colors } from '../theme';
 import { Banner, Button, Card, H2, P, Screen } from '../ui';
 import { NoticeBoard } from './Announcements';
 import { BreakCard, RewardsCard } from '../v3-screens';
+import { RingReadinessCard } from '../call/RingReadinessCard';
 import { useCall } from '../call/CallProvider';
 
 type Modes = { audio: boolean; video: boolean };
@@ -165,6 +166,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     <Screen title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
       right={<Pressable accessibilityRole="button" onPress={() => void signOut()} hitSlop={8}><Text style={{ color: colors.muted }}>বের হন</Text></Pressable>}>
       <NoticeBoard />
+      <RingReadinessCard />
       <BreakCard />
 
       <Card dark>

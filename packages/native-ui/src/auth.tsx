@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { ClientRuntimeConfig } from '@opurnota/shared-core';
 import type { AppRole } from './config';
+import { unregisterPush } from './call/push';
 
 export interface Profile {
   id: string;
@@ -74,6 +75,8 @@ export function AppProvider({ role, config, supabase, children }: {
 
   const signOut = useCallback(async () => {
     if (profile?.role === 'b') {
+      // No more ringing on this phone once signed out.
+      await unregisterPush(supabase).catch(() => undefined);
       // Live parity: a listener goes offline before signing out.
       await supabase.from('presence')
         .update({ is_online: false, is_busy: false, last_seen: new Date().toISOString() })

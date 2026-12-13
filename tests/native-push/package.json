@@ -1,0 +1,7 @@
+{
+  "name": "opurnota-native-push-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node run.mjs" },
+  "dependencies": { "embedded-postgres": "17.12.0-beta.19" }
+}

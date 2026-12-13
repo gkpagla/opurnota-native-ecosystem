@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@opurnota/call-native": "*",
     "@opurnota/native-core": "*",
     "@opurnota/shared-core": "*"
   },
