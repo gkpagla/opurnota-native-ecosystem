@@ -76,21 +76,21 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
 
       <Card dark>
         <H2 light>কথা বলার সঙ্গী খুঁজুন</H2>
-        <P light small>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : listenerError ? 'শ্রোতার তথ্য পাওয়া যায়নি' : `অনলাইন শ্রোতা: ${count(listeners.length)} জন`}</P>
+        <P light small>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : listenerError ? 'শ্রোতার তথ্য পাওয়া যায়নি' : `প্রস্তুত শ্রোতা: ${count(listeners.length)} জন`}</P>
         {callSlot ? callSlot(rates, () => void refreshAll()) : (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               {(['audio', 'video'] as const).map((m) => (
                 <View key={m} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, padding: 12 }}>
-                  <Text style={{ color: colors.onDeep, fontSize: 12, fontWeight: '600' }}>{m === 'audio' ? 'ভয়েস কল' : 'ভিডিও কল'}</Text>
+                  <Text style={{ color: colors.onDeep, fontSize: 12, fontWeight: '600' }}>{m === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন'}</Text>
                   <Text style={{ color: colors.white, fontSize: 16, fontWeight: '800' }}>{rates[m] ? `${taka(rates[m])}/মিনিট` : '—'}</Text>
                 </View>
               ))}
             </View>
-            <P light small>অ্যাপ থেকে কল করার সুবিধা পরের আপডেটে আসছে। এখন কল করতে ওয়েবসাইট ব্যবহার করুন।</P>
+            <P light small>অ্যাপ থেকে সেশন শুরু করার সুবিধা পরের আপডেটে আসছে। এখন সেশন শুরু করতে ওয়েবসাইট ব্যবহার করুন।</P>
           </View>
         )}
-        <P light small>{freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত কলে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</P>
+        <P light small>{freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</P>
       </Card>
 
       <Card>
@@ -103,8 +103,8 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           const free = online.filter((l) => !l.is_busy).length;
           return (
             <View key={m} style={{ gap: 6, marginTop: 6 }}>
-              <P bold>{m === 'audio' ? 'অনলাইন অডিও শ্রোতা' : 'অনলাইন ভিডিও শ্রোতা'}</P>
-              <P soft small>{`${count(online.length)} জন অনলাইন · ${count(free)} জন ফ্রি`}</P>
+              <P bold>{m === 'audio' ? 'প্রস্তুত অডিও শ্রোতা' : 'প্রস্তুত ভিডিও শ্রোতা'}</P>
+              <P soft small>{`${count(online.length)} জন প্রস্তুত · ${count(free)} জন ফ্রি`}</P>
               {online.length === 0 && <P soft>এখন কোনো শ্রোতা উপলভ্য নেই।</P>}
               {online.map((l) => (
                 <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 10 }}>
@@ -127,7 +127,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           <P light bold>বর্তমান ব্যালেন্স</P>
           <Text style={{ color: colors.white, fontSize: 34, fontWeight: '800' }}>{balance === null ? '…' : taka(balance)}</Text>
           {walletError ? <P light small>{walletError}</P> : null}
-          {lowBalance ? <P light small>ব্যালেন্স এক মিনিট কলের জন্য যথেষ্ট নয়। কল করতে টাকা যোগ করুন।</P> : null}
+          {lowBalance ? <P light small>ব্যালেন্স এক মিনিট সেশনের জন্য যথেষ্ট নয়। সেশন শুরু করতে টাকা যোগ করুন।</P> : null}
         </Card>
       </Pressable>
 
@@ -138,15 +138,15 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
         <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.tealSoft, overflow: 'hidden' }}>
           <View style={{ height: 8, width: `${Math.min(100, ((freeUsed ?? 0) / DAILY_FREE_SECONDS) * 100)}%`, backgroundColor: colors.mint }} />
         </View>
-        <P soft small>{freeLeft === 0 ? 'আজকের সুযোগ শেষ' : 'প্রথম সংযুক্ত কলের জন্য'}</P>
-        <P soft small>প্রথম সংযুক্ত কল আগেই শেষ করলেও সেদিনের ফ্রি সুযোগ শেষ হবে। বাংলাদেশ সময় রাত ১২টায় নতুন সুযোগ পাবেন।</P>
+        <P soft small>{freeLeft === 0 ? 'আজকের সুযোগ শেষ' : 'প্রথম সংযুক্ত সেশনের জন্য'}</P>
+        <P soft small>প্রথম সংযুক্ত সেশন আগেই শেষ করলেও সেদিনের ফ্রি সুযোগ শেষ হবে। বাংলাদেশ সময় রাত ১২টায় নতুন সুযোগ পাবেন।</P>
       </Card>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[
           ['টাকা যোগ করুন', () => nav.setTab('wallet')],
           ['লাইভ চ্যাট', () => nav.setTab('support')],
-          ['কল ও ওয়ালেটের ইতিহাস', () => nav.push({ name: 'history' })],
+          ['সেশন ও ওয়ালেটের ইতিহাস', () => nav.push({ name: 'history' })],
           ['নিরাপত্তা', () => nav.push({ name: 'safety' })],
         ].map(([label, onPress]) => (
           <Button key={label as string} variant="ghost" label={label as string} onPress={onPress as () => void} style={{ flexBasis: '47%', flexGrow: 1 }} />
