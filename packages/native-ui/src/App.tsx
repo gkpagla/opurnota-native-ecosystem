@@ -17,6 +17,8 @@ import { HistoryScreen } from './screens/HistoryScreen';
 import { BookingSessionScreen } from './booking/BookingSessionScreen';
 import { CallProvider } from './call/CallProvider';
 import { CallOverlay } from './call/CallScreens';
+import { V3Provider } from './v3';
+import { ConsentGate } from './v3-screens';
 
 export interface OpurnotaAppProps {
   role: AppRole;
@@ -63,10 +65,14 @@ function Root(props: OpurnotaAppProps) {
   return (
     <BiometricGate onSignOut={() => void signOut()}>
       <NavProvider initial={{ name: 'tab', tab: 'home' }}>
-        <CallProvider>
-          <SignedIn tabs={props.tabs} />
-          <CallOverlay role={props.role} />
-        </CallProvider>
+        <V3Provider>
+          <ConsentGate>
+            <CallProvider>
+              <SignedIn tabs={props.tabs} />
+              <CallOverlay role={props.role} />
+            </CallProvider>
+          </ConsentGate>
+        </V3Provider>
       </NavProvider>
     </BiometricGate>
   );

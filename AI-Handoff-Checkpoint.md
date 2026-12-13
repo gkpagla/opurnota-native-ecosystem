@@ -128,3 +128,14 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
 - Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
+
+## Native: V3 features in the apps — 2026-12-13
+
+- Complete: `packages/native-ui/src/v3.tsx` (V3Provider: server flags via `v3_feature_flags`, categories, Bangla error map) and `v3-screens.tsx`:
+  - Consent gate (D10): `v3_consent_required` → policy text → 18+ checkbox → `v3_accept_policy`, before the app.
+  - Listener Break (D3): `v3_set_break` / `v3_my_break`; heartbeat keeps running, the server filters requests.
+  - Listener categories editor (`v3_set_my_categories`), guest category filter + tags (`v3_listener_tags`), "বিরতিতে" badge (`v3_listeners_on_break`).
+  - Session topic (D2): guest picks while the request is out (`v3_set_session_topic`), listener sees it on the incoming screen (`v3_session_topic`).
+  - Rewards card (D1/D11, `v3_my_rewards`, `v3_my_referral_code`) and guest referral claim (D5, `v3_claim_referral`): only shown when the server turns the (now locked-off) cash/referral flags on.
+- Safety: on a backend without the V3 RPCs (production today) every V3 part stays hidden. No live table or function is called differently.
+- Tests: typecheck, `npm test` 16/16, `expo export` both apps. Not tested against the sandbox yet.

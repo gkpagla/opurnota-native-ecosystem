@@ -6,6 +6,7 @@ import { useBiometricSetting } from '../security';
 import { changeAccountPin } from '../supabase';
 import { colors } from '../theme';
 import { Banner, Button, Card, Chip, Field, H2, LinkText, P, Screen } from '../ui';
+import { CategoryEditor, ReferralClaimCard } from '../v3-screens';
 
 const digits = (v: string) => v.replace(/\D/g, '');
 
@@ -90,6 +91,8 @@ export function ProfileScreen() {
             onPress={() => void biometric.set(!biometric.enabled)} />
         ) : <P soft small>এই ফোনে আঙুলের ছাপ বা স্ক্রিন লক সেট করা নেই।</P>}
       </Card>
+
+      {profile.role === 'b' ? <CategoryEditor /> : <ReferralClaimCard />}
 
       <Card>
         <P bold>ফোন নম্বর</P>

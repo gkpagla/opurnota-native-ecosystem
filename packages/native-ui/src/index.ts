@@ -12,3 +12,4 @@ export { GuestBookingScreen } from './booking/GuestBookingScreen';
 export { ListenerSlotsScreen } from './booking/ListenerSlotsScreen';
 export { BookingSessionScreen } from './booking/BookingSessionScreen';
 export { getBookingAdapter, MockBookingAdapter, type BookingAdapter, type AdminBookingOverview, type AuditEntry, type SettlementRecord } from './booking/adapter';
+export { V3Provider, useV3 } from './v3';
