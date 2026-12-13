@@ -96,11 +96,17 @@ Workflow nije check kore: beta kokhono production server-e point korbe na, ar pr
 
 Age theke repository-level `ANDROID_*` secret thakle delete kore din.
 
+6. **Tag ruleset** (keu jeno nijer branch-er commit-e release tag push korte na pare): Settings → Rules → Rulesets →
+   New ruleset → **New tag ruleset** → Target tags: `guest-v*` ar `listener-v*` → Restrict creations, Restrict updates,
+   Restrict deletions tick → Bypass list-e shudhu `gkpagla` (ar GitHub Actions app, jate Actions button-e tag hoy) → Active.
+
 ## 5. Release kora
 
 **Sohoj upay (button):** Actions → **Android release** → Run workflow → branch `main` →
 tag likhun (jemon `guest-v1.0.0-beta.1`) → notes (Bangla, app-e dekhabe) → Run.
 Tarpor "Review deployments" → Approve. ~25-40 minute-e build hobe.
+
+Approve korar age dekhe nin: run-er commit `main`-e ache kina (run page-e commit link → "main" branch label), ar tag-ta apni ba apnar Actions button-i baniyeche. Na hole Reject.
 
 **Force update:** `min_supported_version_code`-e versionCode din. Er niche-r shob install-e "update korun" screen asbe, app cholbe na.
 Shudhu joruri hole (jemon security bug) use korun. Shadharon update-e `0` rakhun (choto "notun version" card dekhabe).
