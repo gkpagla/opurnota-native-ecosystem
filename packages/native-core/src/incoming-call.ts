@@ -121,15 +121,18 @@ export class IncomingCallCoordinator {
     options?: { ringTimeoutSeconds?: number; fullScreenEnabled?: boolean; nowMs?: number },
   ): FullScreenPopupCommand | null {
     const now = options?.nowMs ?? Date.now();
+    // Live cash_offers rows carry no call id (it exists only after acceptance) and no caller nickname.
+    // The ring window follows the server's expires_at; ringTimeoutSeconds is only a fallback.
+    const serverTtl = Math.ceil((Date.parse(offer.expires_at) - now) / 1000);
     return this.handlePushPayload(
       {
         type: 'incoming_call',
         dispatchId: offer.dispatch_id,
-        callId: offer.call_id,
+        callId: '',
         media: offer.media,
-        callerNickname: offer.caller_nickname ?? 'অপূর্নতা অতিথি',
+        callerNickname: 'অপূর্নতা অতিথি',
         sentAtMs: now,
-        ttlSeconds: options?.ringTimeoutSeconds ?? 45,
+        ttlSeconds: Number.isFinite(serverTtl) ? Math.max(0, serverTtl) : options?.ringTimeoutSeconds ?? 45,
       },
       { fullScreenEnabled: options?.fullScreenEnabled, nowMs: now },
     );

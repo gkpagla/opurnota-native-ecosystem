@@ -47,12 +47,18 @@ export interface CashLedgerEntry {
   source?: string | null;
 }
 
+/** One row of public.cash_offers, as returned by the live `cash_incoming` RPC (SETOF, at most one row). */
 export interface IncomingCallOffer {
   dispatch_id: string;
-  call_id: string;
+  listener_id: string;
+  caller_id: string;
   media: CallMedia;
-  caller_nickname?: string;
+  expires_at: string;
+  state: string;
 }
+
+/** Live `cash_reserve_call_answer` results. */
+export type CallAnswerReservation = 'reserved' | 'held' | 'taken' | 'unavailable' | 'released';
 
 export type AgoraTokenResponse =
   | { provider: 'webrtc' }
