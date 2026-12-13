@@ -21,6 +21,7 @@ Kono default Supabase project nei, tai env na dile production-e connect hoy na.
 - Notice board: live `group_announcements`.
 - Feature flags + kill-switch (Registration OTP default OFF): ek-i flag store `growth.feature_flags` (V3, PR 8), RPC `v3_admin_feature_flags` / `v3_admin_configure_feature_flag`. Money flag locked OFF.
 - Terms version: V3 `growth.policy_documents` theke (read-only ekhane).
+- Rewards & Referrals (V3 D1, D5, D6, D7, D11): reward ledger (held/released/reversed, release ready, reverse), task review + task cash reward, referral list + hishab + settle, reward settings (hold, window, expense/min, share %). PR 8-er `003` ar `005` RPC lage. Permission `rewards.read` / `rewards.manage` (Owner, Finance).
 - Maintenance mode, Audit log (admin + growth log eksathe), Staff roles (RBAC): notun additive migration `supabase/sandbox/migrations/20261214000000_admin_foundation.sql` lage.
 
 Proti sensitive change-e karon (reason) lage ar audit log-e jay. Live RPC-er pore audit entry panel likhe (`source = client`), admin RPC nije likhe (`source = rpc`), V3 RPC growth log-e likhe (`source = growth`).

@@ -9,7 +9,7 @@ import { runAdminFoundationTests, runGrowthIntegrationTests } from './tests.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const parity = path.join(root, '..', 'current-live-parity');
-const migration = path.join(root, '..', '..', 'supabase', 'sandbox', 'migrations', '20261214000000_admin_foundation.sql');
+const migrationsDir = path.join(root, '..', '..', 'supabase', 'sandbox', 'migrations');
 // V3 growth schema (PR 8). Loaded when present so both merge orders are checked.
 const v3Dir = process.env.V3_SQL_DIR ?? path.join(root, '..', '..', 'supabase', 'sandbox', 'v3');
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opurnota-admin-pg-'));
@@ -60,8 +60,9 @@ try {
   // Schema files in name order, grant files (re-runnable) last, as the V3 thread documents.
   const v3Sql = fs.existsSync(v3Dir) ? fs.readdirSync(v3Dir).filter((f) => f.endsWith('.sql')).sort() : [];
   const v3Files = [...v3Sql.filter((f) => !f.includes('grants')), ...v3Sql.filter((f) => f.includes('grants'))];
-  await client.query(fs.readFileSync(migration, 'utf8'));
-  console.log('PASS live schema reference + admin foundation migration loaded');
+  const migrations = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+  for (const file of migrations) await client.query(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
+  console.log(`PASS live schema reference + admin migrations loaded (${migrations.join(', ')})`);
   let checks = await runAdminFoundationTests(client, { withGrowth: false });
   if (v3Files.length > 0) {
     // V3 merged after the admin foundation: the read model must pick it up without changes.
