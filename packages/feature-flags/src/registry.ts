@@ -112,19 +112,19 @@ export const FEATURE_FLAGS = {
   },
   'categories.listener_profile_tags': {
     key: 'categories.listener_profile_tags',
-    defaultEnabled: true,
+    defaultEnabled: false,
     description: 'Allow Listeners to add comfortable Service Categories to their profile',
     allowedRoles: ['b'],
   },
   'categories.guest_discovery_filter': {
     key: 'categories.guest_discovery_filter',
-    defaultEnabled: true,
+    defaultEnabled: false,
     description: 'Allow Guests to filter and match Listeners by Service Category',
     allowedRoles: ['a'],
   },
   'achievements.listener_tiers': {
     key: 'achievements.listener_tiers',
-    defaultEnabled: true,
+    defaultEnabled: false,
     description: 'Listener achievement badges (Starter to Ambassador) independent of core earnings',
     allowedRoles: ['a', 'b'],
   },
