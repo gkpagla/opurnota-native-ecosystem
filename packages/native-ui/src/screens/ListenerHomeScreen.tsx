@@ -6,7 +6,7 @@ import { useSignedIn } from '../auth';
 import { taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Card, H2, P, Screen } from '../ui';
+import { Banner, Button, Canopy, Card, Dock, H2, IconTile, P, Screen, SectionTitle, Tile } from '../ui';
 import { NoticeBoard } from './Announcements';
 import { BreakCard, RewardsCard } from '../v3-screens';
 import { RingReadinessCard } from '../call/RingReadinessCard';
@@ -20,7 +20,7 @@ type Modes = { audio: boolean; video: boolean };
  * calling, now on by default). Incoming requests are handled by CallProvider on every tab.
  */
 export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeCalls?: boolean; callSlot?: ReactNode }) {
-  const { supabase, profile, signOut } = useSignedIn();
+  const { supabase, profile, config } = useSignedIn();
   const nav = useNav();
   const id = profile.id;
   const [balance, setBalance] = useState<number | null>(null);
@@ -162,28 +162,42 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     : isOnline ? (canTakeCalls ? (presenceFresh ? 'প্রস্তুত আছেন — সেশনের অপেক্ষায়' : 'সংযোগ যাচাই হচ্ছে। সেশন পেতে অ্যাপটি খোলা রাখুন।') : 'প্রস্তুত (অন্য ডিভাইস বা ওয়েবসাইট থেকে)')
     : 'অপ্রস্তুত — এখন সেশন আসবে না';
 
-  return (
-    <Screen title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
-      right={<Pressable accessibilityRole="button" onPress={() => void signOut()} hitSlop={8}><Text style={{ color: colors.muted }}>বের হন</Text></Pressable>}>
-      <NoticeBoard />
-      <RingReadinessCard />
-      <BreakCard />
+  const bookingOn = config.environment !== 'production';
+  const statusTone = isBusy ? '#FDE68A' : isOnline ? colors.mintSoft : '#E2E8F0';
 
-      <Card dark>
+  return (
+    <Screen deep title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
+      right={<Pressable accessibilityRole="button" accessibilityLabel="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} hitSlop={8}
+        style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}>
+        <Text style={{ color: colors.white, fontSize: 16 }}>✦</Text>
+      </Pressable>}>
+      <Canopy>
+        <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} style={{ gap: 4 }}>
+          <Text style={{ color: colors.mintSoft, fontSize: 12, fontWeight: '700' }}>আমার টাকা ব্যালেন্স</Text>
+          <Text style={{ color: colors.white, fontSize: 32, fontWeight: '800' }} adjustsFontSizeToFit numberOfLines={1}>{balance === null ? '—' : taka(balance)}</Text>
+        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 6 }}>
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: statusTone }} />
+          <Text style={{ color: statusTone, fontWeight: '700', fontSize: 12 }}>{isBusy ? 'সেশনে ব্যস্ত' : isOnline ? 'প্রস্তুত' : 'অপ্রস্তুত'}</Text>
+        </View>
+      </Canopy>
+
+      <Dock>
         <H2 light>নতুন সেশন</H2>
         <P light small>সেশন গ্রহণ করে কথা বলুন। সময় অনুযায়ী আয় জমবে।</P>
         {callSlot}
         <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)', paddingTop: 10, gap: 8 }}>
           <P light bold>শ্রোতার অবস্থা</P>
-          <Text accessibilityRole="text" style={{ color: isBusy ? '#FDE68A' : isOnline ? colors.mintSoft : '#E2E8F0', fontWeight: '700' }}>● {statusText}</Text>
+          <Text accessibilityRole="text" style={{ color: statusTone, fontWeight: '700' }}>● {statusText}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['audio', 'video'] as const).map((m) => {
               const on = isOnline && modes[m];
               return (
                 <Pressable key={m} accessibilityRole="switch" accessibilityState={{ checked: on, disabled: statusLoading || isBusy }}
                   disabled={statusLoading || isBusy} onPress={() => void toggle(m)}
-                  style={{ flex: 1, minHeight: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.mintSoft : 'rgba(255,255,255,0.12)', opacity: statusLoading || isBusy ? 0.5 : 1 }}>
-                  <Text style={{ color: on ? colors.deep : colors.white, fontWeight: '700' }}>{m === 'audio' ? 'অডিও' : 'ভিডিও'} · {on ? 'প্রস্তুত' : 'অপ্রস্তুত'}</Text>
+                  style={{ flex: 1, minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? colors.mintSoft : 'rgba(255,255,255,0.12)', opacity: statusLoading || isBusy ? 0.5 : 1 }}>
+                  <Text style={{ color: on ? colors.deep : colors.white, fontWeight: '800' }}>{m === 'audio' ? '♪ অডিও' : '▶ ভিডিও'}</Text>
+                  <Text style={{ color: on ? colors.deep : colors.onDeep, fontSize: 11, fontWeight: '600' }}>{on ? 'প্রস্তুত' : 'অপ্রস্তুত'}</Text>
                 </Pressable>
               );
             })}
@@ -191,12 +205,17 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
           {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
           {statusError ? <Banner text={statusError} /> : null}
         </View>
-      </Card>
+      </Dock>
+
+      <NoticeBoard />
+      <RingReadinessCard />
+      <BreakCard />
 
       <Card>
-        <P bold>আমার টাকা ব্যালেন্স</P>
-        <Text style={{ fontSize: 32, fontWeight: '800', color: colors.text }}>{balance === null ? '—' : taka(balance)}</Text>
-        <H2>আয়ের হার</H2>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <IconTile glyph="৳" size={34} />
+          <H2>আয়ের হার</H2>
+        </View>
         {rates ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1, backgroundColor: colors.tealSoft, borderRadius: 14, padding: 12 }}><P>অডিও</P><P bold>{`${taka(rates.audio)}/মিনিট`}</P></View>
@@ -208,23 +227,21 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
 
       <RewardsCard />
 
+      <SectionTitle>দ্রুত যান</SectionTitle>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Tile glyph="↗" label="আয় উত্তোলন" sub="ওয়ালেট ও আয়ের হিসাব" onPress={() => nav.setTab('wallet')} />
+        {bookingOn ? <Tile glyph="◷" label="বুকিং স্লট" sub="ফ্রি সময় প্রকাশ করুন" onPress={() => nav.setTab('booking')} /> : null}
+        <Tile glyph="◉" label="প্রোফাইল" sub="ছবি, পরিচিতি, বিষয়" onPress={() => nav.setTab('profile')} />
+        <Tile glyph="✉" label="লাইভ চ্যাট" sub="অ্যাডমিনের সাথে কথা বলুন" onPress={() => nav.setTab('support')} />
+        <Tile glyph="⛨" label="নিরাপত্তা" sub="রিপোর্ট, ব্লক ও নির্দেশনা" onPress={() => nav.push({ name: 'safety' })} />
+      </View>
+
       <Card>
         <H2>কাজের এলাকা (ঐচ্ছিক)</H2>
         <P soft small>কাজের এলাকা অ্যাডমিনকে জানাতে আনুমানিক লোকেশন শেয়ার করতে পারেন। এটি প্রায় ১ কিমি পর্যন্ত গোল করা হবে এবং শুধু অ্যাডমিন দেখবেন। অনুমতি ঐচ্ছিক; না দিলেও সব ফিচার ব্যবহার করতে পারবেন।</P>
         <Button variant="ghost" busy={locationBusy} label={locationShared ? 'লোকেশন আবার শেয়ার করুন' : 'আনুমানিক লোকেশন শেয়ার করুন'} onPress={() => void shareLocation()} />
         {locationMsg ? <P small>{locationMsg}</P> : null}
       </Card>
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {[
-          ['আয় উত্তোলন', () => nav.setTab('wallet')],
-          ['লাইভ চ্যাট', () => nav.setTab('support')],
-          ['প্রোফাইল', () => nav.setTab('profile')],
-          ['নিরাপত্তা', () => nav.push({ name: 'safety' })],
-        ].map(([label, onPress]) => (
-          <Button key={label as string} variant="ghost" label={label as string} onPress={onPress as () => void} style={{ flexBasis: '47%', flexGrow: 1 }} />
-        ))}
-      </View>
       <P soft small>Opurnota © 2026</P>
     </Screen>
   );
