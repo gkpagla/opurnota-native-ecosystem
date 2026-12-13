@@ -9,15 +9,11 @@ export interface MaintenanceSetting {
   message: string;
 }
 
-export interface TermsVersionSetting {
-  version: string;
-  effective_at: string | null;
-}
-
 export interface RuntimeConfig {
   flags: FlagOverrideMap;
   maintenance: MaintenanceSetting;
-  termsVersion: TermsVersionSetting;
+  /** Latest published Terms version from growth.policy_documents (PR 8); null until one is published. */
+  termsVersion: number | null;
 }
 
 export type RuntimeConfigResult =

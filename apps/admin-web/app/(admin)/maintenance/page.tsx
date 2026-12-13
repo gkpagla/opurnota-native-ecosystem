@@ -4,18 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { FoundationNotice } from '@/src/components/FoundationNotice';
 import { useAdminSession } from '@/src/lib/admin-session';
-import { dhakaTime } from '@/src/lib/format';
-import { loadRuntimeConfig, type MaintenanceSetting, type TermsVersionSetting } from '@/src/lib/runtime-config';
+import { loadRuntimeConfig, type MaintenanceSetting } from '@/src/lib/runtime-config';
 import { getSupabase } from '@/src/lib/supabase';
-import { Badge, Button, Card, Field, Input, Notice, PageHeader, Switch, Textarea } from '@/src/ui/primitives';
+import { Badge, Button, Card, Field, Notice, PageHeader, Switch, Textarea } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
-type Pending =
-  | { key: 'maintenance'; value: MaintenanceSetting }
-  | { key: 'terms_version'; value: TermsVersionSetting };
+type Pending = { key: 'maintenance'; value: MaintenanceSetting };
 
 const DEFAULT_MAINTENANCE: MaintenanceSetting = { enabled: false, roles: ['a', 'b'], message: '' };
-const DEFAULT_TERMS: TermsVersionSetting = { version: '', effective_at: null };
 
 export default function MaintenancePage() {
   return (
@@ -25,17 +21,10 @@ export default function MaintenancePage() {
   );
 }
 
-/** datetime-local value (Dhaka wall time) to ISO with +06:00 offset. */
-function dhakaLocalToIso(value: string): string | null {
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00+06:00` : null;
-}
-
 function Maintenance() {
   const { foundationReady } = useAdminSession();
-  const [saved, setSaved] = useState<{ maintenance: MaintenanceSetting; terms: TermsVersionSetting } | null>(null);
+  const [saved, setSaved] = useState<{ maintenance: MaintenanceSetting; terms: number | null } | null>(null);
   const [maintenance, setMaintenance] = useState<MaintenanceSetting>(DEFAULT_MAINTENANCE);
-  const [termsVersion, setTermsVersion] = useState('');
-  const [termsEffective, setTermsEffective] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,12 +33,11 @@ function Maintenance() {
   const load = useCallback(async () => {
     const result = await loadRuntimeConfig();
     if (result.state !== 'ok') {
-      setSaved({ maintenance: DEFAULT_MAINTENANCE, terms: DEFAULT_TERMS });
+      setSaved({ maintenance: DEFAULT_MAINTENANCE, terms: null });
       return;
     }
     setSaved({ maintenance: result.config.maintenance, terms: result.config.termsVersion });
     setMaintenance(result.config.maintenance);
-    setTermsVersion(result.config.termsVersion.version);
   }, []);
 
   useEffect(() => {
@@ -123,39 +111,27 @@ function Maintenance() {
             </Button>
           </Card>
 
-          <Card className="grid content-start gap-4">
+          <Card className="grid content-start gap-3">
             <h2 className="text-base font-bold">Terms version</h2>
             <p className="text-sm text-ink-soft">
-              Ekhon: <strong>{saved?.terms.version || '—'}</strong>
-              {saved?.terms.effective_at && <> · cholbe {dhakaTime(saved.terms.effective_at)} theke</>}. Version bodlale app user-ke notun Terms-e
-              abar consent dite bolbe.
+              Ekhon published: <strong>{typeof saved?.terms === 'number' ? saved.terms : 'kono version publish hoyni'}</strong>
             </p>
-            <Field label="Notun version" hint="Format: YYYY-MM-DD ba YYYY-MM-DD.1">
-              <Input disabled={disabled} placeholder="2026-12-20" value={termsVersion} onChange={(e) => setTermsVersion(e.target.value.trim())} />
-            </Field>
-            <Field label="Kobe theke (Dhaka time, optional)">
-              <Input type="datetime-local" disabled={disabled} value={termsEffective} onChange={(e) => setTermsEffective(e.target.value)} />
-            </Field>
-            <Button
-              disabled={disabled || !/^\d{4}-\d{2}-\d{2}(\.\d{1,2})?$/.test(termsVersion)}
-              onClick={() => setPending({ key: 'terms_version', value: { version: termsVersion, effective_at: dhakaLocalToIso(termsEffective) } })}
-            >
-              Terms version save korun
-            </Button>
+            <p className="text-sm text-ink-soft">
+              Terms, Privacy ar Refund-er lekha V3 policy system-e thake (draft, publish, user consent). Lawyer review-er por publish hobe. Notun version
+              publish holei app user-ke abar consent dite bolbe.
+            </p>
           </Card>
         </div>
       </div>
       <ReasonDialog
         open={pending !== null}
-        title={pending?.key === 'maintenance' ? 'Maintenance change confirm korun' : 'Terms version change confirm korun'}
-        summary={pending?.key === 'maintenance' ? (
+        title="Maintenance change confirm korun"
+        summary={pending && (
           <p>
             Maintenance <strong>{pending.value.enabled ? 'ON' : 'OFF'}</strong> · {pending.value.roles.map((r) => (r === 'a' ? 'Guest' : 'Listener')).join(', ')}
           </p>
-        ) : pending ? (
-          <p>Notun version <strong>{pending.value.version}</strong>{pending.value.effective_at ? ` · ${dhakaTime(pending.value.effective_at)} theke` : ''}</p>
-        ) : null}
-        danger={pending?.key === 'maintenance' && pending.value.enabled}
+        )}
+        danger={pending?.value.enabled}
         busy={busy}
         error={error}
         onConfirm={(reason) => void confirm(reason)}

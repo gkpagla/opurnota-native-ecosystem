@@ -5,11 +5,13 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
-import { runAdminFoundationTests } from './tests.mjs';
+import { runAdminFoundationTests, runGrowthIntegrationTests } from './tests.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const parity = path.join(root, '..', 'current-live-parity');
 const migration = path.join(root, '..', '..', 'supabase', 'sandbox', 'migrations', '20261214000000_admin_foundation.sql');
+// V3 growth schema (PR 8). Loaded when present so both merge orders are checked.
+const v3Dir = process.env.V3_SQL_DIR ?? path.join(root, '..', '..', 'supabase', 'sandbox', 'v3');
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opurnota-admin-pg-'));
 const databaseDir = path.join(workDir, 'data');
 const socketDir = path.join(workDir, 'socket');
@@ -55,9 +57,18 @@ try {
   await client.query(fs.readFileSync(path.join(parity, 'view-options.sql'), 'utf8'));
   await client.query(fs.readFileSync(path.join(parity, 'security.sql'), 'utf8'));
   await client.query('SET check_function_bodies=on');
+  const v3Files = fs.existsSync(v3Dir) ? fs.readdirSync(v3Dir).filter((f) => f.endsWith('.sql')).sort() : [];
   await client.query(fs.readFileSync(migration, 'utf8'));
   console.log('PASS live schema reference + admin foundation migration loaded');
-  const checks = await runAdminFoundationTests(client);
+  let checks = await runAdminFoundationTests(client, { withGrowth: false });
+  if (v3Files.length > 0) {
+    // V3 merged after the admin foundation: the read model must pick it up without changes.
+    for (const file of v3Files) await client.query(fs.readFileSync(path.join(v3Dir, file), 'utf8'));
+    console.log(`PASS V3 growth migration loaded (${v3Files.join(', ')})`);
+    checks += await runGrowthIntegrationTests(client);
+  } else {
+    console.log('SKIP V3 growth integration (supabase/sandbox/v3 not in this branch)');
+  }
   console.log(`TOTAL ${checks} admin foundation checks passed`);
 } catch (error) {
   console.error(JSON.stringify({ message: error.message, position: error.position, detail: error.detail, context: error.where, stack: error.stack?.split('\n').slice(0, 3) }));

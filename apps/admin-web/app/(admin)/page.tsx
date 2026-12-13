@@ -16,7 +16,7 @@ interface RateRow {
 }
 
 interface AuditRow {
-  id: number;
+  cursor_key: string;
   actor_name: string | null;
   action: string;
   target_id: string | null;
@@ -36,7 +36,7 @@ export default function DashboardPage() {
     }
     void loadRuntimeConfig().then(setConfig);
     if (foundationReady && can('audit.read')) {
-      void supabase.rpc('admin_audit_log', { p_before_id: null, p_limit: 5 }).then(({ data }) => setAudit((data as AuditRow[] | null) ?? []));
+      void supabase.rpc('admin_audit_log', { p_before_at: null, p_before_key: null, p_limit: 5 }).then(({ data }) => setAudit((data as AuditRow[] | null) ?? []));
     }
   }, [can, foundationReady]);
 
@@ -85,7 +85,7 @@ export default function DashboardPage() {
           ) : (
             <ul className="divide-y divide-line">
               {audit.map((row) => (
-                <li key={row.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
+                <li key={row.cursor_key} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
                   <Badge tone="primary">{row.action}</Badge>
                   <span className="min-w-0 flex-1 truncate text-ink-soft">{row.target_id}</span>
                   <span className="text-xs text-ink-soft">{row.actor_name ?? '—'} · {dhakaTime(row.created_at)}</span>

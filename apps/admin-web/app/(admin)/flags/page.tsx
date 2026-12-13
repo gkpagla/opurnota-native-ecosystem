@@ -3,12 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import type { TargetRole } from '@opurnota/feature-flags';
-import { buildAdminFeatureCatalog, clampRollout, type AdminFeatureControlItem } from '@opurnota/shared-core';
+import { clampRollout } from '@opurnota/shared-core';
 import { RequirePermission } from '@/src/components/AdminShell';
-import { FoundationNotice } from '@/src/components/FoundationNotice';
-import { useAdminSession } from '@/src/lib/admin-session';
-import { loadRuntimeConfig } from '@/src/lib/runtime-config';
-import { getSupabase } from '@/src/lib/supabase';
+import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Button, Card, cx, Input, Notice, PageHeader, Switch } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
@@ -27,15 +24,49 @@ export default function FlagsPage() {
   );
 }
 
-function sameItem(a: AdminFeatureControlItem, b: AdminFeatureControlItem): boolean {
+/** Row of public.v3_admin_feature_flags() (growth.feature_flags, the single flag store from PR 8). */
+interface FlagRow {
+  key: string;
+  enabled: boolean;
+  rollout_percent: number;
+  allowed_roles: TargetRole[];
+  min_app_version: string;
+  kill_switch: boolean;
+  description: string;
+  locked_off: boolean;
+}
+
+interface FlagItem {
+  key: string;
+  enabled: boolean;
+  rolloutPercent: number;
+  allowedRoles: TargetRole[];
+  minAppVersion: string;
+  killSwitch: boolean;
+  description: string;
+  lockedOff: boolean;
+}
+
+const toItem = (row: FlagRow): FlagItem => ({
+  key: row.key,
+  enabled: row.enabled,
+  rolloutPercent: row.rollout_percent,
+  allowedRoles: row.allowed_roles,
+  minAppVersion: row.min_app_version,
+  killSwitch: row.kill_switch,
+  description: row.description,
+  lockedOff: row.locked_off,
+});
+
+function sameItem(a: FlagItem, b: FlagItem): boolean {
   return a.enabled === b.enabled && a.killSwitch === b.killSwitch && a.rolloutPercent === b.rolloutPercent &&
     a.minAppVersion === b.minAppVersion && [...a.allowedRoles].sort().join() === [...b.allowedRoles].sort().join();
 }
 
 function Flags() {
-  const { foundationReady } = useAdminSession();
-  const [saved, setSaved] = useState<AdminFeatureControlItem[] | null>(null);
-  const [items, setItems] = useState<AdminFeatureControlItem[]>([]);
+  const [saved, setSaved] = useState<FlagItem[] | null>(null);
+  const [items, setItems] = useState<FlagItem[]>([]);
+  const [missing, setMissing] = useState(false);
   const [search, setSearch] = useState('');
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,11 +74,16 @@ function Flags() {
   const [message, setMessage] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const result = await loadRuntimeConfig();
-    const catalog = buildAdminFeatureCatalog(result.state === 'ok' ? result.config.flags : {});
-    setSaved(catalog);
-    setItems(catalog);
-    if (result.state === 'error') setMessage({ tone: 'danger', text: 'Saved flag load kora jayni. Default dekhano hocche.' });
+    const { data, error: loadError } = await getSupabase().rpc('v3_admin_feature_flags');
+    if (isMissingFunction(loadError)) {
+      setMissing(true);
+      setSaved([]);
+      return;
+    }
+    if (loadError) setMessage({ tone: 'danger', text: 'Flag load kora jayni.' });
+    const rows = ((data as FlagRow[] | null) ?? []).map(toItem);
+    setSaved(rows);
+    setItems(rows);
   }, []);
 
   useEffect(() => {
@@ -57,7 +93,7 @@ function Flags() {
   const savedByKey = useMemo(() => new Map((saved ?? []).map((item) => [item.key, item])), [saved]);
   const pending = items.find((item) => item.key === pendingKey) ?? null;
 
-  function update(key: string, patch: Partial<AdminFeatureControlItem>) {
+  function update(key: string, patch: Partial<FlagItem>) {
     setItems((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
   }
 
@@ -65,7 +101,7 @@ function Flags() {
     if (!pending) return;
     setBusy(true);
     setError('');
-    const { error: saveError } = await getSupabase().rpc('admin_set_feature_flag', {
+    const { error: saveError } = await getSupabase().rpc('v3_admin_configure_feature_flag', {
       p_key: pending.key,
       p_enabled: pending.enabled,
       p_rollout_percent: clampRollout(pending.rolloutPercent),
@@ -76,7 +112,7 @@ function Flags() {
     });
     setBusy(false);
     if (saveError) {
-      setError('Save hoyni. Version format (1.0.0) ar role check korun.');
+      setError(saveError.message.includes('flag_locked_off') ? 'Ei flag locked OFF, ON kora jabe na.' : 'Save hoyni. Karon (min 5 character), version format (1.0.0) ar role check korun.');
       return;
     }
     setPendingKey(null);
@@ -88,7 +124,8 @@ function Flags() {
   const otp = items.find((item) => item.key === OTP_FLAG);
   const others = items.filter((item) => item.key !== OTP_FLAG && (!query || item.key.includes(query) || item.description.toLowerCase().includes(query)));
 
-  function row(item: AdminFeatureControlItem) {
+  function row(item: FlagItem) {
+    const foundationReady = !missing;
     const original = savedByKey.get(item.key);
     const dirty = original ? !sameItem(original, item) : false;
     const live = item.enabled && !item.killSwitch;
@@ -98,7 +135,7 @@ function Flags() {
           <div className="flex flex-wrap items-center gap-2">
             <code className="rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-semibold">{item.key}</code>
             <Badge tone={live ? 'ok' : item.killSwitch ? 'danger' : 'neutral'}>{item.killSwitch ? 'KILLED' : live ? 'ON' : 'OFF'}</Badge>
-            {item.requiresBackendApproval && <Badge tone="warn">Backend approval lagbe</Badge>}
+            {item.lockedOff && <Badge tone="warn">Locked OFF (GK-er decision lagbe)</Badge>}
           </div>
           <p className="mt-1 text-sm text-ink-soft">{item.description}</p>
         </div>
@@ -148,7 +185,7 @@ function Flags() {
           </label>
         </div>
         <div className="flex items-center gap-3">
-          <Switch label={`${item.key} on/off`} checked={item.enabled} disabled={!foundationReady || item.killSwitch} onChange={(enabled) => update(item.key, { enabled })} />
+          <Switch label={`${item.key} on/off`} checked={item.enabled} disabled={!foundationReady || item.killSwitch || item.lockedOff} onChange={(enabled) => update(item.key, { enabled })} />
           <Button
             variant={item.killSwitch ? 'danger' : 'secondary'}
             className="min-h-8 px-3 text-xs"
@@ -170,10 +207,14 @@ function Flags() {
     <>
       <PageHeader
         title="Feature flags & Kill-switch"
-        description="Notun feature default OFF. Kill-switch dile shob app-e shathe shathe bondho (ON thakleo). Proti change-e karon lagbe."
+        description="Notun feature default OFF. Kill-switch dile shob app-e shathe shathe bondho (ON thakleo). Money-r shathe jora flag locked OFF. Proti change-e karon lagbe (min 5 character)."
       />
       <div className="grid gap-4">
-        <FoundationNotice />
+        {missing && (
+          <Notice tone="warn" title="V3 growth migration ei project-e apply kora nei">
+            Feature flag ekhon growth.feature_flags-e thake (PR 8, <code>supabase/sandbox/v3</code>). Sandbox-e oita apply korle ei page chalu hobe.
+          </Notice>
+        )}
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
         {saved === null ? (
           <p role="status" className="text-sm text-ink-soft">Load hocche…</p>

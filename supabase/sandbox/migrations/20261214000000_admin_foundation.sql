@@ -1,4 +1,7 @@
--- Admin foundation (step 4): RBAC, feature flags, app settings (maintenance, terms version), audit log.
+-- Admin foundation (step 4): RBAC, maintenance mode, audit log, and the public runtime config read model.
+--
+-- Feature flags and Terms live in the V3 growth schema (PR 8: growth.feature_flags, growth.policy_documents),
+-- the single store for both. This migration reads them only if they exist, so PR 7 and PR 8 can merge in either order.
 --
 -- SANDBOX ONLY. Do not apply to production without GK's explicit approval for this migration.
 -- Additive only: creates the new schema admin_core and new public RPCs. It does not alter any
@@ -24,21 +27,8 @@ create table admin_core.staff_roles (
   updated_at timestamptz not null default now()
 );
 
-create table admin_core.feature_flags (
-  key text primary key check (key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$' and char_length(key) <= 80),
-  enabled boolean not null default false,
-  rollout_percent integer not null default 100 check (rollout_percent between 0 and 100),
-  allowed_roles text[] not null default array['a', 'b', 'admin']::text[] check (
-    cardinality(allowed_roles) >= 1 and allowed_roles <@ array['a', 'b', 'admin']::text[]
-  ),
-  min_app_version text not null default '0.1.0' check (min_app_version ~ '^\d{1,3}\.\d{1,3}\.\d{1,3}$'),
-  kill_switch boolean not null default false,
-  updated_by uuid not null,
-  updated_at timestamptz not null default now()
-);
-
 create table admin_core.app_settings (
-  key text primary key check (key in ('maintenance', 'terms_version')),
+  key text primary key check (key in ('maintenance')),
   value jsonb not null,
   updated_by uuid not null,
   updated_at timestamptz not null default now()
@@ -71,8 +61,7 @@ create trigger audit_log_no_truncate before truncate on admin_core.audit_log
   for each statement execute function admin_core.block_audit_change();
 
 insert into admin_core.app_settings(key, value, updated_by) values
-  ('maintenance', '{"enabled": false, "roles": ["a", "b"], "message": ""}', '00000000-0000-0000-0000-000000000000'),
-  ('terms_version', '{"version": "2026-12-01", "effective_at": null}', '00000000-0000-0000-0000-000000000000');
+  ('maintenance', '{"enabled": false, "roles": ["a", "b"], "message": ""}', '00000000-0000-0000-0000-000000000000');
 
 -- Permission check -------------------------------------------------------------------------------
 
@@ -128,37 +117,7 @@ language sql security definer set search_path to '' as $$
   values (p_actor, p_action, p_target_type, p_target_id, nullif(btrim(p_reason), ''), p_before, p_after, p_source);
 $$;
 
--- Feature flags ----------------------------------------------------------------------------------
-
-create function public.admin_set_feature_flag(
-  p_key text, p_enabled boolean, p_rollout_percent integer, p_allowed_roles text[],
-  p_min_app_version text, p_kill_switch boolean, p_reason text
-) returns void
-language plpgsql security definer set search_path to '' as $$
-declare
-  actor uuid := admin_core.require('flags.manage');
-  old_row admin_core.feature_flags%rowtype;
-  new_row admin_core.feature_flags%rowtype;
-begin
-  if nullif(btrim(p_reason), '') is null or char_length(p_reason) > 500 then
-    raise exception 'Reason required' using errcode = '22023';
-  end if;
-  select * into old_row from admin_core.feature_flags where key = p_key for update;
-  insert into admin_core.feature_flags as f(key, enabled, rollout_percent, allowed_roles, min_app_version, kill_switch, updated_by)
-  values (p_key, p_enabled, p_rollout_percent, p_allowed_roles, p_min_app_version, p_kill_switch, actor)
-  on conflict (key) do update set
-    enabled = excluded.enabled, rollout_percent = excluded.rollout_percent,
-    allowed_roles = excluded.allowed_roles, min_app_version = excluded.min_app_version,
-    kill_switch = excluded.kill_switch, updated_by = actor, updated_at = now()
-  returning * into new_row;
-  perform admin_core.write_audit(actor, 'feature_flag.set', 'feature_flag', p_key, p_reason,
-    case when old_row.key is null then null
-      else to_jsonb(old_row) - 'updated_by' - 'updated_at' end,
-    to_jsonb(new_row) - 'updated_by' - 'updated_at', 'rpc');
-end;
-$$;
-
--- App settings: maintenance mode and terms version ----------------------------------------------
+-- App settings: maintenance mode ---------------------------------------------------------------
 
 create function public.admin_set_app_setting(p_key text, p_value jsonb, p_reason text) returns void
 language plpgsql security definer set search_path to '' as $$
@@ -178,13 +137,6 @@ begin
        or (select count(*) from jsonb_object_keys(p_value)) <> 3 then
       raise exception 'Invalid maintenance value' using errcode = '22023';
     end if;
-  elsif p_key = 'terms_version' then
-    if jsonb_typeof(p_value->'version') <> 'string'
-       or (p_value->>'version') !~ '^\d{4}-\d{2}-\d{2}(\.\d{1,2})?$'
-       or (select count(*) from jsonb_object_keys(p_value)) <> 2
-       or not (p_value ? 'effective_at') then
-      raise exception 'Invalid terms version value' using errcode = '22023';
-    end if;
   else
     raise exception 'Unknown setting' using errcode = '22023';
   end if;
@@ -197,16 +149,27 @@ $$;
 -- Read model for apps (Guest, Listener, Admin). Safe for anon: no user data. -------------------
 
 create function public.app_runtime_config() returns jsonb
-language sql stable security definer set search_path to '' as $$
-  select jsonb_build_object(
-    'flags', coalesce((
-      select jsonb_object_agg(key, jsonb_build_object(
+language plpgsql stable security definer set search_path to '' as $$
+declare
+  flags jsonb := '{}'::jsonb;
+  terms integer;
+begin
+  if to_regclass('growth.feature_flags') is not null then
+    execute $q$
+      select coalesce(jsonb_object_agg(key, jsonb_build_object(
         'enabled', enabled, 'rolloutPercent', rollout_percent, 'allowedRoles', to_jsonb(allowed_roles),
-        'minAppVersion', min_app_version, 'killSwitch', kill_switch))
-      from admin_core.feature_flags), '{}'::jsonb),
+        'minAppVersion', min_app_version, 'killSwitch', kill_switch)), '{}'::jsonb)
+      from growth.feature_flags $q$ into flags;
+  end if;
+  if to_regclass('growth.policy_documents') is not null then
+    execute $q$ select max(version) from growth.policy_documents where doc = 'terms' and published_at is not null $q$ into terms;
+  end if;
+  return jsonb_build_object(
+    'flags', flags,
     'maintenance', (select value from admin_core.app_settings where key = 'maintenance'),
-    'termsVersion', (select value from admin_core.app_settings where key = 'terms_version')
+    'termsVersion', terms
   );
+end;
 $$;
 
 -- Staff roles (RBAC) -----------------------------------------------------------------------------
@@ -265,19 +228,37 @@ begin
 end;
 $$;
 
-create function public.admin_audit_log(p_before_id bigint default null, p_limit integer default 50)
-returns table(id bigint, actor_id uuid, actor_name text, action text, target_type text, target_id text,
+-- Newest first across admin_core.audit_log and, when present, growth.audit_log (V3 RPCs).
+-- Cursor is (created_at, cursor_key) of the last row of the previous page.
+create function public.admin_audit_log(
+  p_before_at timestamptz default null, p_before_key text default null, p_limit integer default 50
+)
+returns table(cursor_key text, actor_id uuid, actor_name text, action text, target_type text, target_id text,
               reason text, before_value jsonb, after_value jsonb, source text, created_at timestamptz)
 language plpgsql stable security definer set search_path to '' as $$
+declare
+  growth_rows text := '';
 begin
   perform admin_core.require('audit.read');
-  return query
-    select a.id, a.actor_id, p.nickname, a.action, a.target_type, a.target_id, a.reason,
-           a.before_value, a.after_value, a.source, a.created_at
-    from admin_core.audit_log a left join public.profiles p on p.id = a.actor_id
-    where p_before_id is null or a.id < p_before_id
-    order by a.id desc
-    limit least(greatest(coalesce(p_limit, 50), 1), 200);
+  if to_regclass('growth.audit_log') is not null then
+    growth_rows := $q$
+      union all
+      select 'growth:' || lpad(g.id::text, 19, '0'), g.actor_id, g.action, 'growth', g.target, g.reason,
+             g.details -> 'from', case when g.details ? 'to' then g.details -> 'to' else g.details end, 'growth', g.created_at
+      from growth.audit_log g $q$;
+  end if;
+  return query execute format($q$
+    select e.k, e.actor, p.nickname, e.act, e.ttype, e.tid, e.why, e.bv, e.av, e.src, e.at
+    from (
+      select 'admin:' || lpad(a.id::text, 19, '0') as k, a.actor_id as actor, a.action as act, a.target_type as ttype,
+             a.target_id as tid, a.reason as why, a.before_value as bv, a.after_value as av, a.source as src, a.created_at as at
+      from admin_core.audit_log a
+      %s
+    ) e left join public.profiles p on p.id = e.actor
+    where $1 is null or (e.at, e.k) < ($1, coalesce($2, ''))
+    order by e.at desc, e.k desc
+    limit $3 $q$, growth_rows)
+  using p_before_at, p_before_key, least(greatest(coalesce(p_limit, 50), 1), 200);
 end;
 $$;
 
@@ -286,19 +267,17 @@ $$;
 revoke all on all tables in schema admin_core from public, anon, authenticated;
 revoke all on all functions in schema admin_core from public, anon, authenticated;
 revoke all on function public.admin_permissions() from public, anon;
-revoke all on function public.admin_set_feature_flag(text, boolean, integer, text[], text, boolean, text) from public, anon;
 revoke all on function public.admin_set_app_setting(text, jsonb, text) from public, anon;
 revoke all on function public.admin_staff_list() from public, anon;
 revoke all on function public.admin_set_staff_roles(uuid, text[], text) from public, anon;
 revoke all on function public.admin_record_audit(text, text, text, text, jsonb, jsonb) from public, anon;
-revoke all on function public.admin_audit_log(bigint, integer) from public, anon;
+revoke all on function public.admin_audit_log(timestamptz, text, integer) from public, anon;
 revoke all on function public.app_runtime_config() from public;
 
 grant execute on function public.admin_permissions() to authenticated;
-grant execute on function public.admin_set_feature_flag(text, boolean, integer, text[], text, boolean, text) to authenticated;
 grant execute on function public.admin_set_app_setting(text, jsonb, text) to authenticated;
 grant execute on function public.admin_staff_list() to authenticated;
 grant execute on function public.admin_set_staff_roles(uuid, text[], text) to authenticated;
 grant execute on function public.admin_record_audit(text, text, text, text, jsonb, jsonb) to authenticated;
-grant execute on function public.admin_audit_log(bigint, integer) to authenticated;
+grant execute on function public.admin_audit_log(timestamptz, text, integer) to authenticated;
 grant execute on function public.app_runtime_config() to anon, authenticated;
