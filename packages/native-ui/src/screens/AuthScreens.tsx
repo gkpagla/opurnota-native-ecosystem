@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { PHONE_REGEX, PIN_REGEX } from '@opurnota/shared-core';
+import { PIN_REGEX, checkBirthDate, identityToDisplay, identityToProfilePhone } from '@opurnota/shared-core';
+import {
+  GUARD_ERROR_BN, deviceHash, precheckRegistration, recordDevice, requestRegistrationOtp, useAuthConfig, verifyRegistrationOtp,
+} from '../account-guard';
 import { useApp } from '../auth';
 import { useNav } from '../nav';
+import { passkeySupported, signInWithNativePasskey } from '../passkey';
+import { PhoneField, phoneErrorText, usePhoneValue } from '../phone-input';
+import { biometricReady, enableQuickLogin, quickLoginInfo, signInWithQuickLogin, type QuickLoginInfo } from '../quick-login';
 import { credentialsFor } from '../supabase';
 import { colors } from '../theme';
 import { Banner, Button, Card, Field, LinkText, P, Screen } from '../ui';
@@ -30,29 +36,96 @@ function InfoLinks() {
   );
 }
 
-/** Phone + 6-digit PIN login, identical identity mapping to the live website. */
+function Checkbox({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: string }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle}
+      style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+      <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.brand, marginTop: 2,
+        backgroundColor: checked ? colors.brand : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {checked && <Text style={{ color: colors.white, fontWeight: '800' }}>✓</Text>}
+      </View>
+      <Text style={{ flex: 1, color: colors.text, fontSize: 14, lineHeight: 20 }}>{children}</Text>
+    </Pressable>
+  );
+}
+
+const guardText = (code: string) => GUARD_ERROR_BN[code] ?? 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+
+/**
+ * Phone + 6-digit PIN login (live identity mapping for Bangladesh numbers), plus, when Admin has
+ * them ON: international numbers, fingerprint/face quick login and passkey.
+ */
 export function LoginScreen({ logo }: { logo?: number }) {
   const { supabase, role } = useApp();
   const nav = useNav();
-  const [phone, setPhone] = useState('');
+  const auth = useAuthConfig(supabase, role);
+  const phone = usePhoneValue();
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'pin' | 'quick' | 'passkey' | null>(null);
+  const [quick, setQuick] = useState<QuickLoginInfo | null>(null);
+  const [canBiometric, setCanBiometric] = useState(false);
+  const [rememberBiometric, setRememberBiometric] = useState(true);
+
+  useEffect(() => {
+    void quickLoginInfo().then((info) => setQuick(info && info.role === role ? info : null));
+    void biometricReady().then(setCanBiometric);
+  }, [role]);
+  const biometricOn = auth.biometric_enabled && canBiometric;
+  const passkeyOn = auth.passkey_enabled && passkeySupported();
 
   async function submit() {
     setError(null);
-    if (!PHONE_REGEX.test(phone)) return setError('সঠিক ১১ ডিজিটের ফোন নম্বর দিন (01 দিয়ে শুরু)');
+    const parsed = phone.parsed;
+    const phoneError = phoneErrorText(parsed, auth.international_enabled);
+    if (phoneError || !parsed.ok) return setError(phoneError ?? 'সঠিক ফোন নম্বর দিন');
     if (!PIN_REGEX.test(pin)) return setError('পিন অবশ্যই ৬ ডিজিটের হতে হবে');
-    setBusy(true);
+    setBusy('pin');
     try {
-      const { error: authError } = await supabase.auth.signInWithPassword(await credentialsFor(phone, pin));
+      const credentials = await credentialsFor(parsed.identity, pin);
+      const { error: authError } = await supabase.auth.signInWithPassword(credentials);
       if (authError) {
         setError(/invalid login credentials/i.test(authError.message) ? 'ফোন নম্বর বা পিন সঠিক নয়' : authError.message || 'লগইন ব্যর্থ হয়েছে।');
+        return;
       }
+      if (biometricOn && !quick && rememberBiometric) {
+        // Optional; if the user cancels the fingerprint prompt they are still signed in.
+        await enableQuickLogin(credentials, { display: identityToDisplay(parsed.identity), role }).catch(() => undefined);
+      }
+      void recordDevice(supabase);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'লগইন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।');
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function quickLogin() {
+    setError(null);
+    setBusy('quick');
+    try {
+      const result = await signInWithQuickLogin(supabase);
+      if (result.ok) { void recordDevice(supabase); return; }
+      if (result.reason === 'stale') {
+        setQuick(null);
+        setError('পিন বদলানো হয়েছে বা ফোনের লক বদলেছে। একবার ফোন নম্বর ও পিন দিয়ে লগইন করুন।');
+      } else if (result.reason === 'failed') {
+        setError(result.message || 'লগইন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।');
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function passkeyLogin() {
+    setError(null);
+    setBusy('passkey');
+    try {
+      const result = await signInWithNativePasskey(supabase);
+      if (result.ok) void recordDevice(supabase);
+      else if (!result.cancelled) setError('পাসকি দিয়ে লগইন হয়নি। আবার চেষ্টা করুন অথবা পিন ব্যবহার করুন।');
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -62,12 +135,24 @@ export function LoginScreen({ logo }: { logo?: number }) {
       <InfoLinks />
       <Card>
         <Text style={{ fontSize: 16, fontWeight: '700' }}>লগইন</Text>
-        <Field label="ফোন নম্বর" value={phone} onChangeText={(v) => setPhone(digits(v))} keyboardType="number-pad"
-          autoComplete="tel" placeholder="01712345678" maxLength={11} />
+        {biometricOn && quick && (
+          <Button label={`আঙুলের ছাপ / ফেস দিয়ে লগইন (${quick.display})`} onPress={() => void quickLogin()}
+            busy={busy === 'quick'} disabled={busy !== null} />
+        )}
+        {passkeyOn && (
+          <Button label="পাসকি দিয়ে লগইন করুন" variant="outline" onPress={() => void passkeyLogin()}
+            busy={busy === 'passkey'} disabled={busy !== null} />
+        )}
+        <PhoneField value={phone.value} onChange={phone.setValue} international={auth.international_enabled} />
         <Field label="পিন (৬ ডিজিট)" value={pin} onChangeText={(v) => setPin(digits(v))} keyboardType="number-pad"
           autoComplete="current-password" placeholder="••••••" maxLength={6} secureToggle />
+        {biometricOn && !quick && (
+          <Checkbox checked={rememberBiometric} onToggle={() => setRememberBiometric((v) => !v)}>
+            পরেরবার এই ফোনে আঙুলের ছাপ / ফেস দিয়ে লগইন করব
+          </Checkbox>
+        )}
         {error && <Banner text={error} />}
-        <Button label="লগইন করুন" onPress={() => void submit()} busy={busy} />
+        <Button label="লগইন করুন" onPress={() => void submit()} busy={busy === 'pin'} disabled={busy !== null} />
         <View style={{ alignItems: 'center', marginTop: 10, gap: 4 }}>
           <LinkText label={`${roleName(role)} হিসেবে রেজিস্ট্রেশন করুন`} onPress={() => nav.push({ name: 'register' })} />
         </View>
@@ -76,37 +161,95 @@ export function LoginScreen({ logo }: { logo?: number }) {
   );
 }
 
-/** Registration for this app's role only (Guest app registers guests, Listener app registers listeners). */
+/**
+ * Registration for this app's role only (Guest app registers guests, Listener app registers listeners).
+ * Bangladesh or international number, birth date (18+), and an SMS code when Admin has OTP ON.
+ */
 export function RegisterScreen() {
   const { supabase, role } = useApp();
   const nav = useNav();
-  const [phone, setPhone] = useState('');
+  const auth = useAuthConfig(supabase, role);
+  const phone = usePhoneValue();
   const [nickname, setNickname] = useState('');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
+  const [dob, setDob] = useState({ day: '', month: '', year: '' });
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [otp, setOtp] = useState<{ challengeId: string; identity: string; sentAt: number } | null>(null);
+  const [code, setCode] = useState('');
   const mismatch = confirmPin.length > 0 && pin !== confirmPin;
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!otp) return undefined;
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [otp]);
+
+  /** Validates the form; returns what signUp needs or sets an error. */
+  async function validate() {
+    const parsed = phone.parsed;
+    const phoneError = phoneErrorText(parsed, auth.international_enabled);
+    if (phoneError || !parsed.ok) { setError(phoneError ?? 'সঠিক ফোন নম্বর দিন'); return null; }
+    if (nickname.trim().length < 2) { setError('ডাকনাম কমপক্ষে ২ অক্ষরের হতে হবে'); return null; }
+    const birth = checkBirthDate(`${dob.year}-${dob.month}-${dob.day}`);
+    if (!birth.ok) {
+      setError(birth.error === 'under_18' ? GUARD_ERROR_BN.under_18 ?? '' : 'সঠিক জন্ম তারিখ দিন (দিন / মাস / বছর)');
+      return null;
+    }
+    if (!PIN_REGEX.test(pin)) { setError('পিন অবশ্যই ৬ ডিজিটের হতে হবে'); return null; }
+    if (pin !== confirmPin) { setError('দুটি পিন একই নয়'); return null; }
+    if (!consent) { setError('রেজিস্ট্রেশনের জন্য বয়স ১৮+ এবং নিরাপত্তা নির্দেশনা মেনে চলার সম্মতি দিন।'); return null; }
+    return { identity: parsed.identity, birthDate: birth.iso };
+  }
+
+  async function signUp(identity: string, birthDate: string, ticket: string | null) {
+    const { email, password } = await credentialsFor(identity, pin);
+    const device = auth.server ? await deviceHash() : null;
+    const metadata: Record<string, unknown> = { phone: identityToProfilePhone(identity), role, nickname: nickname.trim() };
+    if (auth.server) {
+      // Read and removed by the server's account guard; the live server never receives these.
+      Object.assign(metadata, { birth_date: birthDate, age_confirmed: true, client: 'native', platform: 'android', device_hash: device });
+      if (ticket) metadata.otp_ticket = ticket;
+    }
+    const { data, error: authError } = await supabase.auth.signUp({ email, password, options: { data: metadata } });
+    if (authError) {
+      const msg = authError.message.toLowerCase();
+      setError(msg.includes('already') ? GUARD_ERROR_BN.already_registered ?? ''
+        : msg.includes('database error') ? 'রেজিস্ট্রেশন সার্ভারে আটকে গেছে। তথ্যগুলো দেখে আবার চেষ্টা করুন বা সাপোর্টে জানান।'
+        : authError.message || 'রেজিস্ট্রেশন ব্যর্থ হয়েছে।');
+    } else if (!data.session) {
+      setError('অ্যাকাউন্ট তৈরি হয়নি। কিছুক্ষণ পর আবার চেষ্টা করুন বা সাপোর্টে জানান।');
+    } else {
+      void recordDevice(supabase);
+    }
+  }
+
+  async function sendCode(identity: string) {
+    const result = await requestRegistrationOtp(supabase, { identity, role, device: await deviceHash() });
+    if (!result.ok) { setError(guardText(result.error)); return; }
+    setOtp({ challengeId: result.challengeId, identity, sentAt: Date.now() });
+    setCode(result.sandboxCode ?? '');
+    setInfo(`${identityToDisplay(identity)} নম্বরে ৬ ডিজিটের কোড পাঠানো হয়েছে।${result.sandboxCode ? ' (স্যান্ডবক্স: কোড বসানো হয়েছে)' : ''}`);
+  }
 
   async function submit() {
     setError(null);
-    if (!PHONE_REGEX.test(phone)) return setError('সঠিক ১১ ডিজিটের ফোন নম্বর দিন (01 দিয়ে শুরু)');
-    if (!PIN_REGEX.test(pin)) return setError('পিন অবশ্যই ৬ ডিজিটের হতে হবে');
-    if (pin !== confirmPin) return setError('দুটি পিন একই নয়');
-    if (nickname.trim().length < 2) return setError('ডাকনাম কমপক্ষে ২ অক্ষরের হতে হবে');
-    if (!consent) return setError('রেজিস্ট্রেশনের জন্য বয়স ১৮+ এবং নিরাপত্তা নির্দেশনা মেনে চলার সম্মতি দিন।');
+    setInfo(null);
+    const form = await validate();
+    if (!form) return;
     setBusy(true);
     try {
-      const { email, password } = await credentialsFor(phone, pin);
-      const { data, error: authError } = await supabase.auth.signUp({
-        email, password, options: { data: { phone, role, nickname: nickname.trim() } },
-      });
-      if (authError) {
-        setError(authError.message.toLowerCase().includes('already') ? 'এই ফোন নম্বরে একটি একাউন্ট আছে, লগইন করুন' : authError.message || 'রেজিস্ট্রেশন ব্যর্থ হয়েছে।');
-      } else if (!data.session) {
-        setError('অ্যাকাউন্ট তৈরি হয়নি। কিছুক্ষণ পর আবার চেষ্টা করুন বা সাপোর্টে জানান।');
+      let otpRequired = false;
+      if (auth.server) {
+        const pre = await precheckRegistration(supabase, { identity: form.identity, role, birthDate: form.birthDate, device: await deviceHash() });
+        if (!pre.ok) return setError(guardText(pre.error));
+        otpRequired = pre.otpRequired;
       }
+      if (otpRequired) return await sendCode(form.identity);
+      await signUp(form.identity, form.birthDate, null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'রেজিস্ট্রেশন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।');
     } finally {
@@ -114,28 +257,69 @@ export function RegisterScreen() {
     }
   }
 
+  async function submitCode() {
+    if (!otp) return;
+    setError(null);
+    const form = await validate();
+    if (!form) return;
+    if (form.identity !== otp.identity) { setOtp(null); return setError('ফোন নম্বর বদলেছে, আবার কোড নিন।'); }
+    if (!/^\d{6}$/.test(code)) return setError('৬ ডিজিটের কোড দিন');
+    setBusy(true);
+    try {
+      const result = await verifyRegistrationOtp(supabase, otp.challengeId, code);
+      if (!result.ok) {
+        if (result.error === 'expired' || result.error === 'too_many_attempts' || result.error === 'invalid_challenge') setOtp(null);
+        return setError(guardText(result.error) + (result.attemptsLeft !== undefined ? ` (আর ${result.attemptsLeft} বার চেষ্টা করা যাবে)` : ''));
+      }
+      await signUp(form.identity, form.birthDate, result.ticket);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'রেজিস্ট্রেশন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (otp) {
+    const waitLeft = Math.max(0, auth.otp_cooldown_seconds - Math.floor((Date.now() - otp.sentAt) / 1000));
+    return (
+      <Screen title="ফোন নম্বর যাচাই" subtitle="SMS-এ পাওয়া কোড দিন" onBack={() => { setOtp(null); setInfo(null); }}>
+        <Card>
+          {info && <Banner text={info} tone="info" />}
+          <Field label="যাচাই কোড (৬ ডিজিট)" value={code} onChangeText={(v) => setCode(digits(v).slice(0, 6))} keyboardType="number-pad"
+            autoComplete="sms-otp" textContentType="oneTimeCode" placeholder="••••••" maxLength={6} />
+          {error && <Banner text={error} />}
+          <Button label="যাচাই করে রেজিস্টার করুন" onPress={() => void submitCode()} busy={busy} />
+          <Button label={waitLeft > 0 ? `আবার কোড পাঠান (${waitLeft} সেকেন্ড পর)` : 'আবার কোড পাঠান'} variant="outline"
+            disabled={busy || waitLeft > 0} onPress={() => { setBusy(true); void sendCode(otp.identity).finally(() => setBusy(false)); }} />
+        </Card>
+      </Screen>
+    );
+  }
+
   return (
     <Screen title={`${roleName(role)} হিসেবে রেজিস্ট্রেশন`} subtitle="অপূর্নতায় স্বাগতম" onBack={() => nav.back()}>
       <InfoLinks />
       <Card>
-        <Field label="ফোন নম্বর" value={phone} onChangeText={(v) => setPhone(digits(v))} keyboardType="number-pad" placeholder="01712345678" maxLength={11} />
+        <PhoneField value={phone.value} onChange={phone.setValue} international={auth.international_enabled} />
         <Field label="ডাকনাম" value={nickname} onChangeText={setNickname} placeholder="যেমন: রাহাত" maxLength={30} />
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>জন্ম তারিখ (১৮+ হতে হবে)</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Field label="দিন" value={dob.day} onChangeText={(v) => setDob((d) => ({ ...d, day: digits(v) }))} keyboardType="number-pad" placeholder="DD" maxLength={2} /></View>
+            <View style={{ flex: 1 }}><Field label="মাস" value={dob.month} onChangeText={(v) => setDob((d) => ({ ...d, month: digits(v) }))} keyboardType="number-pad" placeholder="MM" maxLength={2} /></View>
+            <View style={{ flex: 1.4 }}><Field label="বছর" value={dob.year} onChangeText={(v) => setDob((d) => ({ ...d, year: digits(v) }))} keyboardType="number-pad" placeholder="YYYY" maxLength={4} /></View>
+          </View>
+        </View>
         <Field label="পিন (৬ ডিজিট)" value={pin} onChangeText={(v) => setPin(digits(v))} keyboardType="number-pad"
           autoComplete="new-password" placeholder="••••••" maxLength={6} secureToggle />
         <Field label="পিন আবার লিখুন" value={confirmPin} onChangeText={(v) => setConfirmPin(digits(v))} keyboardType="number-pad"
           autoComplete="new-password" placeholder="••••••" maxLength={6} secureTextEntry error={mismatch ? 'পিন মেলে না' : null} />
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent((c) => !c)}
-          style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-          <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.brand, marginTop: 2,
-            backgroundColor: consent ? colors.brand : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-            {consent && <Text style={{ color: colors.white, fontWeight: '800' }}>✓</Text>}
-          </View>
-          <Text style={{ flex: 1, color: colors.text, fontSize: 14, lineHeight: 20 }}>
-            আমার বয়স ১৮ বছর বা তার বেশি। আমি অপূর্ণতা সম্পর্কে ও নিরাপত্তা নির্দেশনা পড়েছি এবং মেনে চলব।
-          </Text>
-        </Pressable>
+        <Checkbox checked={consent} onToggle={() => setConsent((c) => !c)}>
+          আমার বয়স ১৮ বছর বা তার বেশি। আমি অপূর্ণতা সম্পর্কে ও নিরাপত্তা নির্দেশনা পড়েছি এবং মেনে চলব। একজন মানুষ একটির বেশি একাউন্ট খুলব না।
+        </Checkbox>
+        {info && <Banner text={info} tone="info" />}
         {error && <Banner text={error} />}
-        <Button label="রেজিস্টার করুন" onPress={() => void submit()} busy={busy} />
+        <Button label={auth.otp_required ? 'কোড পাঠান' : 'রেজিস্টার করুন'} onPress={() => void submit()} busy={busy} />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
           <P soft>একাউন্ট আছে?</P>
           <LinkText label="লগইন করুন" onPress={() => nav.back()} />

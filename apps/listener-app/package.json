@@ -33,6 +33,7 @@
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-agora": "4.6.4",
+    "react-native-passkey": "3.7.1",
     "react-native-safe-area-context": "~5.11.1"
   },
   "devDependencies": {

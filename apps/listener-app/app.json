@@ -85,7 +85,8 @@
           "cameraPermission": "NID ও সেলফি তুলতে অপূর্নতা ক্যামেরা ব্যবহার করবে।",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }

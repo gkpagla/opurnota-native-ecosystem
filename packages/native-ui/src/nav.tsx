@@ -13,6 +13,7 @@ export type Route =
   | { name: 'about' }
   | { name: 'safety' }
   | { name: 'login' }
+  | { name: 'login-options' }
   | { name: 'register' };
 
 interface NavValue {

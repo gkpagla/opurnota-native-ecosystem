@@ -152,6 +152,24 @@ export const FEATURE_FLAGS = {
     description: 'Require SMS/OTP verification during Guest & Listener registration (OFF by default; Admin-controlled)',
     allowedRoles: ['a', 'b', 'admin'],
   },
+  'auth.international_phone_enabled': {
+    key: 'auth.international_phone_enabled',
+    defaultEnabled: true,
+    description: 'Register and log in with an international (non-Bangladesh) phone number (Admin can switch OFF)',
+    allowedRoles: ['a', 'b', 'admin'],
+  },
+  'auth.native_passkey_enabled': {
+    key: 'auth.native_passkey_enabled',
+    defaultEnabled: false,
+    description: 'Passkey login in the Android apps (OFF until assetlinks.json and Supabase passkey origins are set up)',
+    allowedRoles: ['a', 'b', 'admin'],
+  },
+  'auth.biometric_quick_login': {
+    key: 'auth.biometric_quick_login',
+    defaultEnabled: true,
+    description: 'Fingerprint/face quick login (credential kept only in the Android Keystore)',
+    allowedRoles: ['a', 'b', 'admin'],
+  },
   'profile.listener_photo_bio': {
     key: 'profile.listener_photo_bio',
     defaultEnabled: true,
