@@ -1,4 +1,4 @@
-import { ListenerHomeScreen, OpurnotaApp, SupportScreen, WalletScreen } from '@opurnota/native-ui';
+import { ListenerSlotsScreen, ListenerHomeScreen, OpurnotaApp, SupportScreen, WalletScreen } from '@opurnota/native-ui';
 import appJson from './app.json';
 
 const logo = require('./assets/icon.png') as number;
@@ -12,6 +12,7 @@ export default function App() {
       logo={logo}
       tabs={{
         home: () => <ListenerHomeScreen />,
+        booking: () => <ListenerSlotsScreen />,
         wallet: () => <WalletScreen />,
         support: () => <SupportScreen />,
       }}

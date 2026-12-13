@@ -137,3 +137,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: tests/v3-growth 245 passed (104 unchanged live + 90 V3 + 51 money/break/consent).
 - Pending: Production approval for 001–004 separately; KYC step fills growth.kyc_verified_listeners; app/admin wiring.
 - Safeguards: Nothing applied to any Supabase project; cash/referral flags locked OFF.
+
+## Native step 7: Booking Slots v1 — 2026-12-13
+
+- Complete: booking rules in `packages/shared-core/src/booking.ts` (+8 tests), mock `BookingAdapter`, Listener slot screens, Guest browse/book screens, booked session screen (countdown, 2 min warning, extension, auto end, no-show). Details and open interpretations in `TASKS/current-task.md`.
+- Mock data only. The booking tab is hidden in production builds. No database, production, wallet, finish_call, top-up or secret changed.
+- Tests: typecheck all workspaces, `npm test` 16/16, `expo export` bundles both apps. Not tested on a device.
+- Update: settlement now follows the approved BOOKING-DECISION-001..012 (kotha-bolar-platform @ a1ff656). Guest-caused loss = full fee; listener/system loss = started-minute charge of the rest; half-up paisa. Open: BOOKING-OPEN-02, 03, 07 in `TASKS/booking-slots-v1-decisions.md`. V3 D1–D11 live in `docs/decisions/v3-decisions.md` (PR 8). Apps show taka only, no coin anywhere.
