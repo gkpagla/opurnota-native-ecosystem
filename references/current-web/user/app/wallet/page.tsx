@@ -35,7 +35,7 @@ const count = new Intl.NumberFormat('bn-BD');
 const filters = [['all', 'সব'], ['waiting', 'অপেক্ষমাণ'], ['done', 'সম্পন্ন'], ['rejected', 'বাতিল']] as const;
 type Filter = (typeof filters)[number][0];
 const statuses: Record<string, string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', paid: 'পরিশোধিত', rejected: 'বাতিল' };
-const kinds: Record<string, string> = { deposit: 'টাকা জমা', charge: 'কল চার্জ', earning: 'কল আয়', adjustment: 'অ্যাডমিন জমা', withdrawal: 'উত্তোলন', refund: 'টাকা ফেরত', bonus: 'মাসিক উপহার' };
+const kinds: Record<string, string> = { deposit: 'টাকা জমা', charge: 'সেশন ফি', earning: 'সেশন আয়', adjustment: 'অ্যাডমিন জমা', withdrawal: 'আয় উত্তোলন', refund: 'টাকা ফেরত', bonus: 'মাসিক উপহার' };
 
 function CashWallet() {
   const { profile } = useAuth();
@@ -186,23 +186,23 @@ function CashWallet() {
             <span className="text-5xl font-extrabold tracking-tight">{balance === null ? '—' : taka(balance).replace('৳', '').trim()}</span>
             <span className="text-3xl font-bold text-emerald-300">৳</span>
           </div>
-          <p className="relative mt-2 text-[11px] text-teal-200/75">{listener ? 'কথা বলে অর্জিত আপনার মোট উত্তোলনযোগ্য ব্যালেন্স' : 'কল করার জন্য আপনার বর্তমান ব্যালেন্স'}</p>
+          <p className="relative mt-2 text-[11px] text-teal-200/75">{listener ? 'কথা বলে অর্জিত আপনার মোট উত্তোলনযোগ্য ব্যালেন্স' : 'সেশনের জন্য আপনার বর্তমান ব্যালেন্স'}</p>
           <p role="status" className="relative text-xs text-teal-100">{refreshFeedback}</p>
         </header>
         {(profile?.role === 'a' || listener) && <nav aria-label="ওয়ালেট শর্টকাট" className="grid grid-cols-3 gap-2">
-          <a href="#money-request" className={shortcut}><ArrowUpRight size={18} className="text-teal-700" /> {listener ? 'টাকা উত্তোলন' : 'টাকা যোগ করুন'}</a>
+          <a href="#money-request" className={shortcut}><ArrowUpRight size={18} className="text-teal-700" /> {listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</a>
           <a href="#request-status" className={shortcut}><Clock size={18} className="text-teal-700" /> রিকোয়েস্টের অবস্থা</a>
           {listener
-            ? <a href="#earnings" className={shortcut}><History size={18} className="text-teal-700" /> কলের আয়ের ইতিহাস</a>
+            ? <a href="#earnings" className={shortcut}><History size={18} className="text-teal-700" /> সেশন আয়ের ইতিহাস</a>
             : <Link href="/history#wallet" className={shortcut}><History size={18} className="text-teal-700" /> ব্যবহারের ইতিহাস</Link>}
         </nav>}
         {listener && <section id="earnings" className="scroll-mt-4 rounded-[26px] border border-teal-100/90 bg-white p-4 shadow-[0_10px_28px_-10px_rgba(13,148,136,0.08)]">
-          <h2 className="mb-2.5 flex items-center gap-2 text-sm font-bold text-teal-950"><span className="grid size-7 place-items-center rounded-lg bg-teal-50 text-teal-700"><History size={14} /></span> কলের আয়ের ইতিহাস</h2>
+          <h2 className="mb-2.5 flex items-center gap-2 text-sm font-bold text-teal-950"><span className="grid size-7 place-items-center rounded-lg bg-teal-50 text-teal-700"><History size={14} /></span> সেশন আয়ের ইতিহাস</h2>
           {historyError && <p role="alert" className="mt-2 text-sm text-rose-800">
             আয়ের সব তথ্য লোড করা যায়নি। <button type="button" className="underline" onClick={() => void loadEarnings()}>আবার চেষ্টা করুন</button>
           </p>}
           {!historyError && earnings === null && <p className="mt-2 text-sm text-slate-600">আয়ের ইতিহাস লোড হচ্ছে…</p>}
-          {!historyError && earnings?.length === 0 && <p className="flex items-center gap-2 rounded-2xl border border-teal-100/60 bg-[#F6FBFB] px-3.5 py-3 text-xs text-slate-500"><Info size={14} className="shrink-0 text-teal-500" /> এখনও কোনো কলের আয় নেই।</p>}
+          {!historyError && earnings?.length === 0 && <p className="flex items-center gap-2 rounded-2xl border border-teal-100/60 bg-[#F6FBFB] px-3.5 py-3 text-xs text-slate-500"><Info size={14} className="shrink-0 text-teal-500" /> এখনও কোনো সেশন আয় নেই।</p>}
           {!!earnings?.length && <ul className="divide-y">{earnings.map((entry) => {
             const call = settledCalls[entry.source];
             const seconds = connectedSeconds(call);
@@ -210,7 +210,7 @@ function CashWallet() {
               <div className="flex min-w-0 items-center gap-3">
                 <Phone size={18} className="shrink-0 text-teal-700" />
                 <div>
-                <p className="font-semibold">{call?.media === 'video' ? 'ভিডিও কল' : call?.media === 'audio' ? 'ভয়েস কল' : 'কল আয়'}</p>
+                <p className="font-semibold">{call?.media === 'video' ? 'ভিডিও সেশন' : call?.media === 'audio' ? 'অডিও সেশন' : 'সেশন আয়'}</p>
                 <p className="mt-1 text-slate-600">{date.format(new Date(entry.created_at))} · {seconds === null ? 'সময় পাওয়া যায়নি' : `${count.format(seconds)} সেকেন্ড`}</p>
               </div>
               </div>
@@ -222,7 +222,7 @@ function CashWallet() {
         {profile && <form id="money-request" onSubmit={submit} className="grid scroll-mt-4 gap-3.5 rounded-[28px] border border-teal-100/90 bg-white p-5 shadow-[0_14px_34px_-10px_rgba(13,148,136,0.1)]">
           <div className="flex items-center gap-2.5">
             <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-400 text-teal-950"><ArrowUpRight size={16} /></span>
-            <div><h2 className="text-base font-bold leading-none text-teal-950">{listener ? 'টাকা উত্তোলন' : 'টাকা যোগ করুন'}</h2><p className="mt-1 text-[10px] text-slate-500">রিকোয়েস্ট সরাসরি অ্যাডমিন লাইভ চ্যাটে যাবে</p></div>
+            <div><h2 className="text-base font-bold leading-none text-teal-950">{listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</h2><p className="mt-1 text-[10px] text-slate-500">রিকোয়েস্ট সরাসরি অ্যাডমিন লাইভ চ্যাটে যাবে</p></div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="wallet-amount" className="text-sm font-semibold">পরিমাণ (টাকা)</label>
