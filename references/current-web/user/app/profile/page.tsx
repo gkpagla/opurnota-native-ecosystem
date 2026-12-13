@@ -213,6 +213,7 @@ function ProfileContent() {
         </footer>
       </div>
 
+      <nav aria-label="সহায়তা ও তথ্য" className="mx-auto flex max-w-md justify-center gap-5 px-4 pb-24 text-sm text-teal-800"><a href="/about">আমাদের সম্পর্কে</a><a href="/safety">নিরাপত্তা নির্দেশনা</a></nav>
       <TabBar active="profile" />
     </main>
   );

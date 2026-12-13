@@ -64,3 +64,6 @@ Shared task/reward foundation and three-role web preview added. Campaigns and re
 
 ## Web V3 batch 2
 Owner clarified native APK work belongs to AI Studio. Existing Next.js user website updated with audience-specific home notice board using existing announcements, public About and Safety pages, and login links. TypeScript check passed. No deployment performed yet. No new Terms/Privacy consent or financial functionality claimed. No production data or rates modified.
+
+## Web deployment 2026-12-13
+Notice board, About/Safety pages and login links deployed to Cloudflare user Worker. Deployment 44bc40b45f5c4cc498df7e81a9fb3ced. curl verified HTTP 200 on login, about, safety and both homes. Signed-in notice display not device-verified. Python urllib received an environment-specific 403 while curl succeeded. Next batch adds register/profile safety navigation in source, not deployed yet. Existing viewport metadata warnings remain.

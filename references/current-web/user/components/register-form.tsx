@@ -95,6 +95,7 @@ export default function RegisterForm({ role }: { role: Role }) {
           </p>
         </div>
 
+        <nav aria-label="প্ল্যাটফর্ম তথ্য" className="mb-4 flex justify-center gap-4 text-sm text-teal-800"><Link href="/about">আমাদের সম্পর্কে</Link><Link href="/safety">নিরাপত্তা</Link></nav>
         <Card className="rounded-[26px] border border-teal-100 bg-white/95 shadow-[0_18px_48px_rgba(13,148,136,0.10)] backdrop-blur-md">
           <CardHeader className="pb-2">
             <p className="text-base font-semibold">রেজিস্ট্রেশন</p>
