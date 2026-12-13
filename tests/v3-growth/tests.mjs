@@ -76,6 +76,23 @@ export async function runV3GrowthTests(client, newClient) {
   await as(admin, c => assert.rejects(() => c.query("SELECT public.v3_admin_set_feature_flag('opportunity.referral_rewards_enabled',true,'try money early')"), msg('flag_locked_off'))); passed();
   await as(admin, c => assert.rejects(() => c.query("SELECT public.v3_admin_set_feature_flag('no.such_flag',true,'unknown flag test')"), msg('unknown_flag'))); passed();
 
+  // Full flag config: kill switch, rollout, roles, version. Locked money flags stay off.
+  const flagFor = async (id, key) => (await as(id, c => one(c, 'SELECT * FROM public.v3_feature_flags() WHERE key=$1', [key])))[0];
+  assert.equal((await flagFor(guest, 'terminology.session_mode_v3')).min_app_version, '0.1.0'); passed();
+  await as(admin, c => c.query("SELECT public.v3_admin_configure_feature_flag('terminology.session_mode_v3',NULL,NULL,NULL,NULL,true,'kill switch drill')"));
+  assert.equal((await flagFor(guest, 'terminology.session_mode_v3')).enabled, false, 'kill switch wins over enabled'); passed();
+  await as(admin, c => c.query("SELECT public.v3_admin_configure_feature_flag('terminology.session_mode_v3',NULL,0,NULL,'1.2.0',false,'rollout zero drill')"));
+  const zero = await flagFor(guest, 'terminology.session_mode_v3');
+  assert.equal(zero.enabled, false); assert.equal(zero.min_app_version, '1.2.0'); passed();
+  await as(admin, c => c.query("SELECT public.v3_admin_configure_feature_flag('terminology.session_mode_v3',NULL,100,ARRAY['b'],'0.1.0',NULL,'listener only drill')"));
+  assert.equal((await flagFor(guest, 'terminology.session_mode_v3')).enabled, false); assert.equal((await flagFor(listener, 'terminology.session_mode_v3')).enabled, true); passed();
+  await as(admin, c => c.query("SELECT public.v3_admin_configure_feature_flag('terminology.session_mode_v3',NULL,NULL,ARRAY['a','b','admin'],NULL,NULL,'restore defaults')"));
+  assert.equal((await flagFor(guest, 'terminology.session_mode_v3')).enabled, true); passed();
+  await as(admin, c => assert.rejects(() => c.query("SELECT public.v3_admin_configure_feature_flag('opportunity.cash_rewards_enabled',true,NULL,NULL,NULL,NULL,'try money early')"), msg('flag_locked_off'))); passed();
+  await as(admin, c => c.query("SELECT public.v3_admin_configure_feature_flag('opportunity.cash_rewards_enabled',NULL,NULL,NULL,NULL,true,'kill switch on money flag is allowed')"));
+  await as(admin, c => assert.rejects(() => c.query("SELECT public.v3_admin_configure_feature_flag('terminology.session_mode_v3',NULL,101,NULL,NULL,NULL,'bad rollout')"), code('23514'))); passed();
+  await as(guest, c => assert.rejects(() => c.query("SELECT public.v3_admin_configure_feature_flag('terminology.session_mode_v3',false,NULL,NULL,NULL,NULL,'not admin')"), msg('admin_required'))); passed();
+
   // --- Categories (flag OFF first) ---------------------------------------------
   await as(listener, c => assert.rejects(() => c.query("SELECT public.v3_set_my_categories(ARRAY['friendly_talk'])"), msg('feature_off:categories.listener_profile_tags'))); passed();
   await as(admin, async c => {
@@ -83,6 +100,7 @@ export async function runV3GrowthTests(client, newClient) {
     await c.query("SELECT public.v3_admin_set_feature_flag('categories.guest_discovery_filter',true,'sandbox test enable')");
   });
   const audit = await one(client, "SELECT * FROM growth.audit_log WHERE action='feature_flag.set' ORDER BY id");
+  assert.equal((await one(client, "SELECT count(*)::int n FROM growth.audit_log WHERE action='feature_flag.configure'"))[0].n, 5); passed();
   assert.equal(audit.length, 2); assert.equal(audit[0].actor_id, admin); assert.equal(audit[0].reason, 'sandbox test enable'); passed();
   await assert.rejects(() => client.query('UPDATE growth.audit_log SET reason=NULL'), msg('growth.audit_log is append-only')); passed();
   await assert.rejects(() => client.query('DELETE FROM growth.audit_log'), msg('growth.audit_log is append-only')); passed();

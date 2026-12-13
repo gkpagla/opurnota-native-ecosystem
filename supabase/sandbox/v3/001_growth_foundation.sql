@@ -52,7 +52,11 @@ CREATE TRIGGER audit_log_append_only
 CREATE TABLE growth.feature_flags (
   key text PRIMARY KEY CHECK (key ~ '^[a-z0-9_]+(\.[a-z0-9_]+)+$'),
   enabled boolean NOT NULL DEFAULT false,
-  audience text[] NOT NULL DEFAULT ARRAY['a','b','admin'] CHECK (audience <@ ARRAY['a','b','admin'] AND cardinality(audience) > 0),
+  -- Same shape as the admin foundation (PR 7) so this is the single flag store.
+  rollout_percent integer NOT NULL DEFAULT 100 CHECK (rollout_percent BETWEEN 0 AND 100),
+  allowed_roles text[] NOT NULL DEFAULT ARRAY['a','b','admin'] CHECK (allowed_roles <@ ARRAY['a','b','admin'] AND cardinality(allowed_roles) > 0),
+  min_app_version text NOT NULL DEFAULT '0.1.0' CHECK (min_app_version ~ '^\d{1,3}\.\d{1,3}\.\d{1,3}$'),
+  kill_switch boolean NOT NULL DEFAULT false,
   description text NOT NULL,
   -- Money-related flags: cannot be switched ON through RPC. Enabling needs a separate,
   -- owner-approved migration after the money decisions (D1, D5, D6, D7, D11).
@@ -62,7 +66,7 @@ CREATE TABLE growth.feature_flags (
   CHECK (NOT (locked_off AND enabled))
 );
 
-INSERT INTO growth.feature_flags(key, enabled, audience, description, locked_off) VALUES
+INSERT INTO growth.feature_flags(key, enabled, allowed_roles, description, locked_off) VALUES
   ('terminology.session_mode_v3',          true,  ARRAY['a','b','admin'], 'Session wording in user-facing text (UI only, no data change)', false),
   ('safety.community_policy_guard',        true,  ARRAY['a','b','admin'], 'Community policy text and in-session safety reminder', false),
   ('categories.listener_profile_tags',     false, ARRAY['b','admin'],     'Listeners pick comfortable service categories', false),
@@ -273,15 +277,24 @@ BEGIN
   RETURN auth.uid();
 END $$;
 
-CREATE FUNCTION growth.flag_on(p_key text, p_role text)
+-- Server-side gate: enabled, not killed, role allowed, and the user falls inside rollout_percent
+-- (stable per user, so the same person always gets the same answer). min_app_version is client-side.
+CREATE FUNCTION growth.flag_on_for(f growth.feature_flags, p_user uuid, p_role text)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT f.enabled AND NOT f.kill_switch AND p_role = ANY (f.allowed_roles)
+     AND (f.rollout_percent >= 100 OR (p_user IS NOT NULL AND
+          mod(abs(hashtext(f.key || ':' || p_user::text))::bigint, 100) < f.rollout_percent))
+$$;
+
+CREATE FUNCTION growth.flag_on(p_key text, p_user uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT COALESCE((SELECT f.enabled AND p_role = ANY (f.audience) FROM growth.feature_flags f WHERE f.key = p_key), false)
+  SELECT COALESCE((SELECT growth.flag_on_for(f, p_user, growth.role_of(p_user)) FROM growth.feature_flags f WHERE f.key = p_key), false)
 $$;
 
 CREATE FUNCTION growth.require_flag(p_key text, p_user uuid)
 RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  IF NOT growth.flag_on(p_key, growth.role_of(p_user)) THEN
+  IF NOT growth.flag_on(p_key, p_user) THEN
     RAISE EXCEPTION 'feature_off:%', p_key USING ERRCODE = '42501';
   END IF;
 END $$;
@@ -303,19 +316,40 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Public RPCs: feature flags
 -- ---------------------------------------------------------------------------
+-- enabled = final server answer for this user; min_app_version is for the app to compare.
 CREATE FUNCTION public.v3_feature_flags()
-RETURNS TABLE(key text, enabled boolean) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
-DECLARE r text := growth.role_of(growth.actor());
+RETURNS TABLE(key text, enabled boolean, min_app_version text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE uid uuid := growth.actor(); r text := growth.role_of(uid);
 BEGIN
-  RETURN QUERY SELECT f.key, (f.enabled AND r = ANY (f.audience)) FROM growth.feature_flags f ORDER BY f.key;
+  RETURN QUERY SELECT f.key, growth.flag_on_for(f, uid, r), f.min_app_version FROM growth.feature_flags f ORDER BY f.key;
 END $$;
 
 CREATE FUNCTION public.v3_admin_feature_flags()
-RETURNS TABLE(key text, enabled boolean, audience text[], description text, locked_off boolean, updated_by uuid, updated_at timestamptz)
+RETURNS TABLE(key text, enabled boolean, rollout_percent integer, allowed_roles text[], min_app_version text, kill_switch boolean,
+              description text, locked_off boolean, updated_by uuid, updated_at timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   PERFORM growth.require_admin();
-  RETURN QUERY SELECT f.key, f.enabled, f.audience, f.description, f.locked_off, f.updated_by, f.updated_at FROM growth.feature_flags f ORDER BY f.key;
+  RETURN QUERY SELECT f.key, f.enabled, f.rollout_percent, f.allowed_roles, f.min_app_version, f.kill_switch,
+                      f.description, f.locked_off, f.updated_by, f.updated_at FROM growth.feature_flags f ORDER BY f.key;
+END $$;
+
+-- Full flag edit for the admin panel. NULL keeps the current value. Kill switch can always be set.
+CREATE FUNCTION public.v3_admin_configure_feature_flag(p_key text, p_enabled boolean, p_rollout_percent integer,
+  p_allowed_roles text[], p_min_app_version text, p_kill_switch boolean, p_reason text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE admin_id uuid := growth.require_admin(); why text := growth.require_reason(p_reason); f growth.feature_flags; n growth.feature_flags;
+BEGIN
+  SELECT * INTO f FROM growth.feature_flags WHERE key = p_key FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'unknown_flag' USING ERRCODE = '22023'; END IF;
+  IF COALESCE(p_enabled, f.enabled) AND f.locked_off THEN RAISE EXCEPTION 'flag_locked_off' USING ERRCODE = '42501'; END IF;
+  UPDATE growth.feature_flags SET enabled = COALESCE(p_enabled, enabled), rollout_percent = COALESCE(p_rollout_percent, rollout_percent),
+         allowed_roles = COALESCE(p_allowed_roles, allowed_roles), min_app_version = COALESCE(p_min_app_version, min_app_version),
+         kill_switch = COALESCE(p_kill_switch, kill_switch), updated_by = admin_id, updated_at = now()
+   WHERE key = p_key RETURNING * INTO n;
+  PERFORM growth.audit(admin_id, 'feature_flag.configure', p_key, why, jsonb_build_object(
+    'from', jsonb_build_object('enabled', f.enabled, 'rollout_percent', f.rollout_percent, 'allowed_roles', f.allowed_roles, 'min_app_version', f.min_app_version, 'kill_switch', f.kill_switch),
+    'to',   jsonb_build_object('enabled', n.enabled, 'rollout_percent', n.rollout_percent, 'allowed_roles', n.allowed_roles, 'min_app_version', n.min_app_version, 'kill_switch', n.kill_switch)));
 END $$;
 
 CREATE FUNCTION public.v3_admin_set_feature_flag(p_key text, p_enabled boolean, p_reason text)
@@ -383,11 +417,11 @@ END $$;
 CREATE FUNCTION public.v3_listener_tags(p_listener_ids uuid[])
 RETURNS TABLE(listener_id uuid, category_ids text[], primary_category_id text, level_code text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
-DECLARE uid uuid := growth.actor(); r text := growth.role_of(uid); show_badges boolean;
+DECLARE uid uuid := growth.actor(); show_badges boolean;
 BEGIN
   PERFORM growth.require_flag('categories.guest_discovery_filter', uid);
   IF cardinality(COALESCE(p_listener_ids, '{}')) > 200 THEN RAISE EXCEPTION 'too_many_ids' USING ERRCODE = '22023'; END IF;
-  show_badges := growth.flag_on('achievements.listener_tiers', r);
+  show_badges := growth.flag_on('achievements.listener_tiers', uid);
   RETURN QUERY
     SELECT p.id,
            COALESCE((SELECT array_agg(lc.category_id ORDER BY lc.is_primary DESC, lc.category_id)

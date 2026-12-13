@@ -18,8 +18,8 @@ Files: `supabase/sandbox/v3/001_growth_foundation.sql`, `002_growth_grants.sql`.
 
 | RPC | Who | Flag |
 |---|---|---|
-| `v3_feature_flags()` → key, enabled (for caller's role) | any | — |
-| `v3_admin_feature_flags()`, `v3_admin_set_feature_flag(key, enabled, reason)` | admin (MFA) | — |
+| `v3_feature_flags()` → key, enabled (final answer for this user), min_app_version | any | — |
+| `v3_admin_feature_flags()`, `v3_admin_set_feature_flag(key, enabled, reason)`, `v3_admin_configure_feature_flag(key, enabled, rollout_percent, allowed_roles, min_app_version, kill_switch, reason)` (NULL keeps value) | admin (MFA) | — |
 | `v3_service_categories()` | any | — |
 | `v3_admin_set_category_active(id, active, reason)` | admin | — |
 | `v3_set_my_categories(ids text[], primary text)`, `v3_my_categories()` | listener | `categories.listener_profile_tags` |
@@ -34,6 +34,8 @@ Files: `supabase/sandbox/v3/001_growth_foundation.sql`, `002_growth_grants.sql`.
 | `v3_admin_save_task(...)`, `v3_admin_task_queue()`, `v3_admin_review_task(participation, approve, reason)` | admin | — |
 
 Errors are raised as `feature_off:<key>`, `admin_required`, `listener_only`, `account_blocked`, `reason_required`, `flag_locked_off`, `task_full`, `invalid_transition…` and similar, so apps can map them to Bangla messages.
+
+`growth.feature_flags` is the single flag store (agreed with the admin thread, PR 7): same columns as the admin foundation (`rollout_percent`, `allowed_roles`, `min_app_version`, `kill_switch`) plus `locked_off`. Server gate = enabled AND NOT kill_switch AND role allowed AND user inside rollout (stable hash per user). Policy versions (`policy_documents`) are the Terms version source.
 
 Default flags: `terminology.session_mode_v3` and `safety.community_policy_guard` ON (text only). Everything else OFF.
 
