@@ -128,6 +128,14 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 12 checks (+3 with V3 loaded). UI checked with screenshots on mocked data.
 - Pending: KYC approval screen (fills `growth.kyc_verified_listeners`) with the KYC step; cash/referral flags stay locked OFF until GK tests and approves.
 - Safeguards: no production change. V3 RPCs check only MFA admin; the reward permissions narrow the admin panel.
+
+## Latest checkpoint — 2026-12-14 (admin operations: bookings, KYC, payouts, wallet)
+
+- Complete: `apps/admin-web` pages /bookings, /kyc, /payouts and Guest wallet credit on user detail. Bookings mirror PR 9's `BookingAdapter` admin methods (overview, admin cancel with full refund, no-show confirm/reverse per BOOKING-OPEN-07); booking server functions do not exist yet, so the page shows a notice and a sandbox-only in-browser demo. Payouts/deposits and wallet credit call the live `admin_cash_requests`, `admin_review_cash`, `admin_adjust_cash` unchanged, then write a client audit entry (reason mandatory).
+- Complete: sandbox migration `supabase/sandbox/migrations/20261214020000_admin_operations.sql`: `admin_core.kyc_requests`, `kyc_submit` (listener, 18+), `kyc_my_status`, `admin_kyc_queue`, `admin_review_kyc`, `admin_revoke_kyc`, `admin_kyc_status`; KYC approve/revoke syncs `growth.kyc_verified_listeners` when V3 is present. New permissions bookings/kyc/payouts/wallet.adjust; `admin_record_audit` accepts cash.* and wallet.credit only with finance permission and a reason.
+- Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 17 checks (21 with V3 loaded). UI checked with screenshots on mocked data.
+- Pending: booking backend RPCs (contract in `apps/admin-web/src/lib/bookings.ts`); KYC document photo storage; server-side "no payout without KYC" needs GK approval because it changes the live payout rule; admin reports queue comes from the safety thread.
+- Safeguards: no production change, no live function/table/RLS modified.
 ## V3 backend foundation — 2026-12-14
 - Complete: Sandbox-only migration `supabase/sandbox/v3/` (growth schema, flags, 13 categories, listener tags, session topics, policy consent, report categories, badges, non-cash Opportunity Centre tasks, append-only audit log). RPC contract in docs/v3/backend-foundation.md.
 - Tests: `tests/v3-growth` loads the live schema reference, applies the migration, runs the unchanged 104 parity/security checks plus 90 V3 checks: 194 passed locally. New CI workflow `v3-growth-sandbox.yml`.

@@ -1,4 +1,4 @@
-/** Mirrors admin_core.role_permissions() in supabase/sandbox/migrations/20261214010000_admin_rewards_permissions.sql. */
+/** Mirrors admin_core.role_permissions() in supabase/sandbox/migrations/20261214020000_admin_operations.sql. */
 export const ADMIN_PERMISSIONS = [
   'users.read',
   'users.manage',
@@ -11,6 +11,13 @@ export const ADMIN_PERMISSIONS = [
   'staff.manage',
   'rewards.read',
   'rewards.manage',
+  'bookings.read',
+  'bookings.manage',
+  'kyc.read',
+  'kyc.manage',
+  'payouts.read',
+  'payouts.manage',
+  'wallet.adjust',
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
@@ -20,17 +27,23 @@ export type StaffRole = (typeof STAFF_ROLES)[number];
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
   owner: ADMIN_PERMISSIONS,
-  operations: ['users.read', 'users.manage', 'rates.read', 'notices.manage', 'flags.manage', 'settings.manage', 'audit.read', 'rewards.read'],
-  finance: ['users.read', 'rates.read', 'rates.manage', 'audit.read', 'rewards.read', 'rewards.manage'],
-  support: ['users.read', 'rates.read'],
-  viewer: ['users.read', 'rates.read', 'audit.read', 'rewards.read'],
+  operations: [
+    'users.read', 'users.manage', 'rates.read', 'notices.manage', 'flags.manage', 'settings.manage', 'audit.read', 'rewards.read',
+    'bookings.read', 'bookings.manage', 'kyc.read', 'kyc.manage', 'payouts.read',
+  ],
+  finance: [
+    'users.read', 'rates.read', 'rates.manage', 'audit.read', 'rewards.read', 'rewards.manage',
+    'bookings.read', 'kyc.read', 'payouts.read', 'payouts.manage', 'wallet.adjust',
+  ],
+  support: ['users.read', 'rates.read', 'bookings.read'],
+  viewer: ['users.read', 'rates.read', 'audit.read', 'rewards.read', 'bookings.read', 'kyc.read', 'payouts.read'],
 };
 
 export const ROLE_LABELS: Record<StaffRole, { name: string; hint: string }> = {
   owner: { name: 'Owner', hint: 'Shob kichu, staff role deya soho' },
-  operations: { name: 'Operations', hint: 'User, notice, feature flag, maintenance' },
-  finance: { name: 'Finance', hint: 'Rate, reward release/reverse, audit' },
-  support: { name: 'Support', hint: 'User ar rate dekha (read-only)' },
+  operations: { name: 'Operations', hint: 'User, notice, flag, maintenance, booking review, KYC' },
+  finance: { name: 'Finance', hint: 'Rate, reward, payout, wallet credit, audit' },
+  support: { name: 'Support', hint: 'User, rate ar booking dekha (read-only)' },
   viewer: { name: 'Viewer', hint: 'Shudhu dekha, audit soho' },
 };
 
