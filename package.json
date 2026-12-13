@@ -1,0 +1,20 @@
+{
+  "name": "opurnota-native-ecosystem",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/feature-flags",
+    "packages/shared-core",
+    "packages/native-core",
+    "apps/admin-web",
+    "apps/guest-app",
+    "apps/listener-app"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspace=packages/feature-flags && npm run typecheck --workspace=packages/shared-core && npm run typecheck --workspace=packages/native-core && npm run typecheck --workspace=apps/admin-web && npm run typecheck --workspace=apps/guest-app && npm run typecheck --workspace=apps/listener-app",
+    "test": "npm test --workspace=packages/shared-core"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

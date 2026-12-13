@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@opurnota/feature-flags": ["../../packages/feature-flags/src/index.ts"],
+      "@opurnota/shared-core": ["../../packages/shared-core/src/index.ts"],
+      "@opurnota/native-core": ["../../packages/native-core/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}
