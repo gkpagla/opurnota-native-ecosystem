@@ -1,0 +1,37 @@
+name: V3 growth sandbox migration
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'supabase/sandbox/v3/**'
+      - 'tests/v3-growth/**'
+      - 'tests/current-live-parity/**'
+      - '.github/workflows/v3-growth-sandbox.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/sandbox/v3/**'
+      - 'tests/v3-growth/**'
+      - 'tests/current-live-parity/**'
+      - '.github/workflows/v3-growth-sandbox.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v3-growth-sandbox-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/v3-growth
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tests/v3-growth/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
