@@ -42,7 +42,7 @@ export async function runAccountGuardTests(client, { before, after }) {
   const added = after.filter((k) => !before.includes(k));
   assert.deepEqual(removed, [], 'nothing live changed or removed');
   for (const k of added) {
-    assert.match(k, /^(fn:(public\.)?(account_guard_|admin_account_guard_)|trg:auth\.users\.account_guard_before_user_insert$)/, k);
+    assert.match(k, /^(fn:(public\.)?(account_guard_|admin_account_guard_|admin_sms_|admin_registration_otp_)|trg:auth\.users\.account_guard_before_user_insert$)/, k);
   }
   assert.ok(added.includes('trg:auth.users.account_guard_before_user_insert'));
   ok(`migration is additive (${added.length} new objects, 0 live objects changed)`);
@@ -131,7 +131,58 @@ export async function runAccountGuardTests(client, { before, after }) {
 
   // --- registration OTP --------------------------------------------------------------------------
   await asService(async () => { await rejects(() => q("SELECT * FROM account_guard.otp_issue('01722222222','a',null)"), /otp_disabled/); });
-  await setFlag('auth.registration_otp_enabled', true);
+
+  // --- SMS provider keys + admin OTP switch --------------------------------------------------------
+  const otpConfig = async () => (await asAnon(() => q("SELECT public.account_guard_public_config('a') c"))).rows[0].c.otp_required;
+  await setFlag('auth.registration_otp_enabled', true); // generic flag page, no keys yet
+  assert.equal(await otpConfig(), false);
+  await signup('01700000001', { role: 'a' });
+  ok('switching the flag ON without SMS keys does not turn OTP on');
+
+  const asAdmin = (cb) => asUser(admin, cb, 'aal2');
+  const status = async () => (await asAdmin(() => q('SELECT public.admin_sms_otp_status() s'))).rows[0].s;
+  await setFlag('auth.registration_otp_enabled', false);
+  await asAdmin(async () => { await rejects(() => q("SELECT public.admin_registration_otp_set(true,'Turn on OTP now')"), /sms_not_ready/); });
+  await asUser(live, async () => { await rejects(() => q(`SELECT public.admin_sms_provider_save('twilio','{}','Set keys please')`), /Admin access required/); });
+  await asAdmin(async () => { await rejects(() => q(`SELECT public.admin_sms_provider_save('ssl_wireless','{"api_token":"abc","sid":"OPURNOTA"}','Set SSL keys')`), /invalid_keys/); });
+  await asAdmin(async () => { await rejects(() => q(`SELECT public.admin_sms_provider_save('nexmo','{}','Set other keys')`), /invalid_provider/); });
+  const SECRET = 'sk_live_SUPERSECRET_9f3a7c21';
+  const saved = await asAdmin(async () => (await q('SELECT public.admin_sms_provider_save($1,$2,$3) s',
+    ['ssl_wireless', JSON.stringify({ api_token: SECRET, sid: 'OPURNOTA' }), 'GK gave SSL Wireless keys'])).rows[0].s);
+  assert.equal(saved.configured, true);
+  assert.equal(saved.provider, 'ssl_wireless');
+  assert.equal(saved.key_hint, '…7c21');
+  assert.equal(saved.vault, true);
+  assert.equal(saved.otp_active, false);
+  assert.ok(!JSON.stringify(saved).includes(SECRET));
+  const auditText = JSON.stringify((await q("SELECT * FROM admin_core.audit_log WHERE action LIKE 'account_guard.sms%'")).rows);
+  assert.ok(auditText.includes('…7c21') && !auditText.includes(SECRET));
+  const row = (await q('SELECT secret_ref, secret_local FROM account_guard.sms_provider')).rows[0];
+  assert.equal(row.secret_local, null);
+  assert.ok(row.secret_ref);
+  assert.ok(!(await q('SELECT secret FROM vault.secrets WHERE id=$1', [row.secret_ref])).rows[0].secret.includes(SECRET), 'stored encrypted');
+  ok('admin saves SMS keys into Vault; status and audit show only the last 4 characters');
+
+  for (const run of [asAnon, (cb) => asUser(live, cb), asAdmin]) {
+    await run(async () => {
+      await rejects(() => q('SELECT public.account_guard_sms_config_service()'), /permission denied/);
+      await rejects(() => q('SELECT public.account_guard_sms_test_result_service(true)'), /permission denied/);
+      await rejects(() => q('SELECT * FROM account_guard.sms_provider'), /permission denied/);
+    });
+  }
+  const svc = await asService(async () => (await q('SELECT public.account_guard_sms_config_service() c')).rows[0].c);
+  assert.deepEqual(svc, { provider: 'ssl_wireless', sender: 'OPURNOTA', keys: { api_token: SECRET } });
+  ok('only the Edge Function (service role) can read the keys back, not admin or apps');
+
+  await asAdmin(async () => { await rejects(() => q("SELECT public.admin_registration_otp_set(true,'Turn on OTP now')"), /sms_not_ready/); });
+  await asService(() => q('SELECT public.account_guard_sms_test_result_service(false)'));
+  await asAdmin(async () => { await rejects(() => q("SELECT public.admin_registration_otp_set(true,'Turn on OTP now')"), /sms_not_ready/); });
+  await asService(() => q('SELECT public.account_guard_sms_test_result_service(true)'));
+  await asAdmin(async () => { await rejects(() => q("SELECT public.admin_registration_otp_set(true,'no')"), /reason_required/); });
+  const on = await asAdmin(async () => (await q("SELECT public.admin_registration_otp_set(true,'Keys tested OK, turn on') s")).rows[0].s);
+  assert.equal(on.otp_active, true);
+  assert.equal(await otpConfig(), true);
+  ok('OTP switch turns ON only after a successful test SMS, with a reason');
   assert.equal((await asAnon(() => q("SELECT public.account_guard_public_config('a') c"))).rows[0].c.otp_required, true);
   await rejects(() => signup('01722222222', { role: 'a' }), /otp_required/);
   ok('OTP switch ON: signup without a verified code is refused (live web included)');
@@ -178,7 +229,16 @@ export async function runAccountGuardTests(client, { before, after }) {
   }
   await asService(async () => { await rejects(() => q('SELECT * FROM account_guard.otp_issue($1,$2,$3)', ['01777777777', 'a', device(10)]), /otp_daily_limit/); });
   ok('per-number daily OTP limit holds');
-  await setFlag('auth.registration_otp_enabled', false);
+  const off = await asAdmin(async () => (await q("SELECT public.admin_registration_otp_set(false,'Pause OTP for now') s")).rows[0].s);
+  assert.equal(off.otp_active, false);
+  await signup('01700000002', { role: 'a' });
+  await asAdmin(() => q("SELECT public.admin_registration_otp_set(true,'Back on again')"));
+  await asAdmin(() => q("SELECT public.admin_sms_provider_clear('Rotate the provider keys')"));
+  assert.equal((await status()).configured, false);
+  assert.equal((await q("SELECT enabled FROM growth.feature_flags WHERE key='auth.registration_otp_enabled'")).rows[0].enabled, false);
+  assert.equal((await q('SELECT count(*)::int n FROM vault.secrets')).rows[0].n, 0);
+  assert.equal(await otpConfig(), false);
+  ok('OTP OFF = no code needed; clearing keys deletes the Vault secret and switches OTP OFF');
 
   // --- duplicate / fake account signals ----------------------------------------------------------
   const d = device(2);

@@ -20,6 +20,7 @@ import {
   Users,
   Wrench,
   X,
+  MessageSquareLock,
 } from 'lucide-react';
 import { useAdminSession } from '../lib/admin-session';
 import type { AdminPermission } from '../lib/permissions';
@@ -44,6 +45,7 @@ const NAV: NavItem[] = [
   { href: '/payouts', label: 'Payouts & wallet', Icon: Banknote, permission: 'payouts.read' },
   { href: '/rewards', label: 'Rewards & Referrals', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
+  { href: '/otp', label: 'SMS OTP', Icon: MessageSquareLock, permission: 'settings.manage' },
   { href: '/maintenance', label: 'Maintenance & Terms', Icon: Wrench, permission: 'settings.manage' },
   { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, permission: 'users.read' },
   { href: '/audit', label: 'Audit log', Icon: ClipboardList, permission: 'audit.read' },

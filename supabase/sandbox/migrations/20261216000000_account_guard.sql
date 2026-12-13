@@ -218,6 +218,45 @@ begin
 end;
 $$;
 
+-- SMS provider for registration OTP ------------------------------------------------------------
+-- Admin enters the provider keys in the admin panel. Keys go to Supabase Vault (encrypted); the
+-- admin panel and apps can never read them back (only a 4-character hint). Only the service role
+-- (the registration-otp Edge Function) can read them. Without Vault (plain Postgres in tests) the
+-- secret is kept in sms_provider.secret_local, which no client role can select.
+
+create table account_guard.sms_provider (
+  id boolean primary key default true check (id),
+  provider text not null check (provider in ('ssl_wireless', 'bulksmsbd', 'twilio')),
+  sender text not null check (char_length(sender) between 1 and 40),
+  secret_ref uuid,
+  secret_local text,
+  key_hint text not null,
+  configured_by uuid not null,
+  configured_at timestamptz not null default now(),
+  last_test_at timestamptz,
+  last_test_ok boolean,
+  check (secret_ref is not null or secret_local is not null)
+);
+alter table account_guard.sms_provider enable row level security;
+
+create function account_guard.vault_available() returns boolean
+language sql stable set search_path to '' as $$
+  select to_regprocedure('vault.create_secret(text,text,text)') is not null
+$$;
+
+create function account_guard.sms_configured() returns boolean
+language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from account_guard.sms_provider)
+$$;
+
+-- OTP is really ON only when Admin switched it ON *and* working SMS keys are saved (a successful
+-- test SMS). Turning the flag ON from the generic flag page alone does nothing.
+create function account_guard.otp_active(p_role text) returns boolean
+language sql stable security definer set search_path to '' as $$
+  select account_guard.flag('auth.registration_otp_enabled', p_role)
+     and exists (select 1 from account_guard.sms_provider where last_test_ok)
+$$;
+
 -- Public, before sign-in ------------------------------------------------------------------------
 
 -- What the registration/login screens need to know. Safe for anon: switches and limits only.
@@ -225,7 +264,7 @@ create function public.account_guard_public_config(p_role text default 'a') retu
 language sql stable security definer set search_path to '' as $$
   select jsonb_build_object(
     'international_enabled', account_guard.flag('auth.international_phone_enabled', account_guard.norm_role(p_role)),
-    'otp_required',          account_guard.flag('auth.registration_otp_enabled', account_guard.norm_role(p_role)),
+    'otp_required',          account_guard.otp_active(account_guard.norm_role(p_role)),
     'passkey_enabled',       account_guard.flag('auth.native_passkey_enabled', account_guard.norm_role(p_role)),
     'biometric_enabled',     account_guard.flag('auth.biometric_quick_login', account_guard.norm_role(p_role)),
     'otp_expiry_seconds',    s.otp_expiry_seconds,
@@ -256,7 +295,7 @@ begin
      and account_guard.device_account_count(p_device_hash) >= s.max_accounts_per_device then
     return jsonb_build_object('ok', false, 'error', 'device_limit');
   end if;
-  return jsonb_build_object('ok', true, 'otp_required', account_guard.flag('auth.registration_otp_enabled', r));
+  return jsonb_build_object('ok', true, 'otp_required', account_guard.otp_active(r));
 end;
 $$;
 
@@ -275,7 +314,7 @@ declare
   new_code text;
 begin
   select * into s from account_guard.settings;
-  if not account_guard.flag('auth.registration_otp_enabled', r) then
+  if not account_guard.otp_active(r) then
     raise exception 'otp_disabled' using errcode = '22023';
   end if;
   if kind is null then raise exception 'invalid_phone' using errcode = '22023'; end if;
@@ -374,7 +413,7 @@ begin
     raise exception 'under_18' using errcode = '22023';
   end if;
 
-  if account_guard.flag('auth.registration_otp_enabled', r) then
+  if account_guard.otp_active(r) then
     update account_guard.otp_challenges
        set consumed_at = now(), consumed_by = new.id
      where ticket_hash = account_guard.sha256_hex(coalesce(meta->>'otp_ticket', ''))
@@ -508,6 +547,135 @@ begin
 end;
 $$;
 
+-- Admin: SMS provider keys + OTP switch ----------------------------------------------------------
+
+create function public.admin_sms_otp_status() returns jsonb
+language plpgsql stable security definer set search_path to '' as $$
+declare
+  p account_guard.sms_provider;
+begin
+  perform admin_core.require('settings.manage');
+  select * into p from account_guard.sms_provider;
+  return jsonb_build_object(
+    'provider', p.provider, 'sender', p.sender, 'key_hint', p.key_hint,
+    'configured', p.provider is not null, 'configured_at', p.configured_at,
+    'last_test_at', p.last_test_at, 'last_test_ok', p.last_test_ok,
+    'otp_switch_on', account_guard.flag('auth.registration_otp_enabled', 'a') or account_guard.flag('auth.registration_otp_enabled', 'b'),
+    'otp_active', account_guard.otp_active('a') or account_guard.otp_active('b'),
+    'vault', account_guard.vault_available());
+end;
+$$;
+
+-- Saves (or replaces) the provider keys. Values are never returned or written to the audit log.
+create function public.admin_sms_provider_save(p_provider text, p_keys jsonb, p_reason text) returns jsonb
+language plpgsql security definer set search_path to '' as $$
+declare
+  actor uuid := admin_core.require('settings.manage');
+  k jsonb := coalesce(p_keys, '{}'::jsonb);
+  secret jsonb;
+  sender text;
+  main_key text;
+  ref uuid := (select secret_ref from account_guard.sms_provider);
+  v text;
+begin
+  if p_reason is null or length(btrim(p_reason)) < 5 then raise exception 'reason_required' using errcode = '22023'; end if;
+  case p_provider
+    when 'ssl_wireless' then
+      secret := jsonb_build_object('api_token', btrim(k->>'api_token')); sender := btrim(k->>'sid'); main_key := secret->>'api_token';
+    when 'bulksmsbd' then
+      secret := jsonb_build_object('api_key', btrim(k->>'api_key')); sender := btrim(k->>'senderid'); main_key := secret->>'api_key';
+    when 'twilio' then
+      secret := jsonb_build_object('account_sid', btrim(k->>'account_sid'), 'auth_token', btrim(k->>'auth_token'));
+      sender := btrim(k->>'from'); main_key := secret->>'auth_token';
+    else raise exception 'invalid_provider' using errcode = '22023';
+  end case;
+  for v in select value from jsonb_each_text(secret) loop
+    if v is null or char_length(v) < 6 or char_length(v) > 200 then raise exception 'invalid_keys' using errcode = '22023'; end if;
+  end loop;
+  if sender is null or char_length(sender) < 1 or char_length(sender) > 40 then raise exception 'invalid_sender' using errcode = '22023'; end if;
+
+  if account_guard.vault_available() then
+    if ref is null then
+      execute 'select vault.create_secret($1, $2, $3)' into ref
+        using secret::text, 'opurnota_sms_provider_' || replace(gen_random_uuid()::text, '-', ''), 'Opurnota registration OTP SMS keys';
+    else
+      execute 'select vault.update_secret($1, $2)' using ref, secret::text;
+    end if;
+  end if;
+
+  insert into account_guard.sms_provider(id, provider, sender, secret_ref, secret_local, key_hint, configured_by, configured_at, last_test_at, last_test_ok)
+  values (true, p_provider, sender, ref, case when ref is null then secret::text end, '…' || right(main_key, 4), actor, now(), null, null)
+  on conflict (id) do update set provider = excluded.provider, sender = excluded.sender, secret_ref = excluded.secret_ref,
+    secret_local = excluded.secret_local, key_hint = excluded.key_hint, configured_by = excluded.configured_by,
+    configured_at = now(), last_test_at = null, last_test_ok = null;
+
+  perform admin_core.write_audit(actor, 'account_guard.sms_keys_saved', 'sms_provider', p_provider, p_reason,
+    null, jsonb_build_object('provider', p_provider, 'sender', sender, 'key_hint', '…' || right(main_key, 4)), 'rpc');
+  return public.admin_sms_otp_status();
+end;
+$$;
+
+-- Removes the keys. OTP stops at once (no keys = no OTP), and the switch is turned OFF too.
+create function public.admin_sms_provider_clear(p_reason text) returns void
+language plpgsql security definer set search_path to '' as $$
+declare
+  actor uuid := admin_core.require('settings.manage');
+  ref uuid := (select secret_ref from account_guard.sms_provider);
+begin
+  if p_reason is null or length(btrim(p_reason)) < 5 then raise exception 'reason_required' using errcode = '22023'; end if;
+  if ref is not null then execute 'delete from vault.secrets where id = $1' using ref; end if;
+  delete from account_guard.sms_provider;
+  if to_regclass('growth.feature_flags') is not null then
+    execute 'update growth.feature_flags set enabled = false, updated_by = $1, updated_at = now() where key = $2'
+      using actor, 'auth.registration_otp_enabled';
+  end if;
+  perform admin_core.write_audit(actor, 'account_guard.sms_keys_cleared', 'sms_provider', 'sms', p_reason, null, null, 'rpc');
+end;
+$$;
+
+-- The OTP switch. ON needs saved keys that passed a test SMS. OFF = no OTP for anyone.
+create function public.admin_registration_otp_set(p_enabled boolean, p_reason text) returns jsonb
+language plpgsql security definer set search_path to '' as $$
+declare
+  actor uuid := admin_core.require('flags.manage');
+begin
+  if p_reason is null or length(btrim(p_reason)) < 5 then raise exception 'reason_required' using errcode = '22023'; end if;
+  if p_enabled and not exists (select 1 from account_guard.sms_provider where last_test_ok) then
+    raise exception 'sms_not_ready' using errcode = '22023';
+  end if;
+  if to_regclass('growth.feature_flags') is null then raise exception 'flags_missing' using errcode = '55000'; end if;
+  execute 'update growth.feature_flags set enabled = $1, kill_switch = false, updated_by = $2, updated_at = now() where key = $3'
+    using p_enabled, actor, 'auth.registration_otp_enabled';
+  perform admin_core.write_audit(actor, 'account_guard.registration_otp_' || case when p_enabled then 'on' else 'off' end,
+    'feature_flag', 'auth.registration_otp_enabled', p_reason, null, jsonb_build_object('enabled', p_enabled), 'rpc');
+  return public.admin_sms_otp_status();
+end;
+$$;
+
+-- Edge Function only (service role): provider, sender and decrypted keys.
+create function public.account_guard_sms_config_service() returns jsonb
+language plpgsql stable security definer set search_path to '' as $$
+declare
+  p account_guard.sms_provider;
+  secret text;
+begin
+  select * into p from account_guard.sms_provider;
+  if not found then return null; end if;
+  if p.secret_ref is not null then
+    execute 'select decrypted_secret from vault.decrypted_secrets where id = $1' into secret using p.secret_ref;
+  else
+    secret := p.secret_local;
+  end if;
+  return jsonb_build_object('provider', p.provider, 'sender', p.sender, 'keys', secret::jsonb);
+end;
+$$;
+
+-- Edge Function only: result of an admin test SMS.
+create function public.account_guard_sms_test_result_service(p_ok boolean) returns void
+language sql security definer set search_path to '' as $$
+  update account_guard.sms_provider set last_test_at = now(), last_test_ok = p_ok
+$$;
+
 -- Existing Bangladesh accounts: record their identity so a new +880 signup can never duplicate them.
 insert into account_guard.phone_identities(user_id, identity, e164, kind, created_at)
 select u.id, account_guard.identity_from_email(u.email),
@@ -538,6 +706,18 @@ grant execute on function public.admin_account_guard_resolve(bigint, text, text)
 grant execute on function public.admin_account_guard_settings() to authenticated;
 grant execute on function public.admin_account_guard_update_settings(jsonb, text) to authenticated;
 revoke all on function public.account_guard_otp_issue_service(text, text, text) from public, anon, authenticated;
+revoke all on function public.admin_sms_otp_status() from public, anon;
+revoke all on function public.admin_sms_provider_save(text, jsonb, text) from public, anon;
+revoke all on function public.admin_sms_provider_clear(text) from public, anon;
+revoke all on function public.admin_registration_otp_set(boolean, text) from public, anon;
+revoke all on function public.account_guard_sms_config_service() from public, anon, authenticated;
+revoke all on function public.account_guard_sms_test_result_service(boolean) from public, anon, authenticated;
+grant execute on function public.admin_sms_otp_status() to authenticated;
+grant execute on function public.admin_sms_provider_save(text, jsonb, text) to authenticated;
+grant execute on function public.admin_sms_provider_clear(text) to authenticated;
+grant execute on function public.admin_registration_otp_set(boolean, text) to authenticated;
+grant execute on function public.account_guard_sms_config_service() to service_role;
+grant execute on function public.account_guard_sms_test_result_service(boolean) to service_role;
 grant usage on schema account_guard to service_role;
 grant execute on function public.account_guard_otp_issue_service(text, text, text) to service_role;
 grant execute on function account_guard.otp_issue(text, text, text) to service_role;
