@@ -54,8 +54,10 @@ export interface AdminBookingOverview {
   slots: AvailabilitySlot[];
   bookings: Booking[];
   settlements: SettlementRecord[];
-  /** Outstanding penalty due per listener. */
+  /** Outstanding penalty due per listener. Recovered from all future earnings (DECISION-002). */
   dues: Record<string, number>;
+  /** Times each listener ended a booked session early, for Admin review (DECISION-007). */
+  earlyEnds: Record<string, number>;
   audit: AuditEntry[];
 }
 
@@ -66,6 +68,7 @@ const MINUTE = 60_000;
 /** In-memory demo adapter. Same rules as production will use; nothing leaves the phone. */
 export class MockBookingAdapter implements BookingAdapter {
   readonly kind = 'mock' as const;
+  /** Demo values. The live adapter reads the current Admin-configured regular rates (DECISION-008). */
   private rates: BookingRate[] = [
     { media: 'audio', customerPaisa: 500, listenerPaisa: 250 },
     { media: 'video', customerPaisa: 1000, listenerPaisa: 500 },
@@ -77,6 +80,7 @@ export class MockBookingAdapter implements BookingAdapter {
   private balances = new Map<string, number>();
   private earnings = new Map<string, number>();
   private dues = new Map<string, number>();
+  private earlyEnds = new Map<string, number>();
   private settlements: SettlementRecord[] = [];
   private audit: AuditEntry[] = [];
   private seq = 0;
@@ -184,6 +188,7 @@ export class MockBookingAdapter implements BookingAdapter {
       this.dues.set(b.listenerId, r.remainingDuePaisa);
       this.earnings.set(b.listenerId, (this.earnings.get(b.listenerId) ?? 0) + r.netEarningPaisa);
     }
+    if (s.listenerEndedEarly) this.earlyEnds.set(b.listenerId, (this.earlyEnds.get(b.listenerId) ?? 0) + 1);
     this.replace({ ...b, status: s.outcome === 'listener_no_show' ? 'listener_no_show' : 'completed' });
     this.settlements.unshift({
       ...s, bookingId, listenerId: b.listenerId, guestId: b.guestId, penaltyDebitPaisa: debit, penaltyDuePaisa: due,
@@ -194,7 +199,7 @@ export class MockBookingAdapter implements BookingAdapter {
   }
 
   async adminOverview(): Promise<AdminBookingOverview> {
-    return { slots: [...this.slots], bookings: [...this.bookings], settlements: [...this.settlements], dues: Object.fromEntries(this.dues), audit: [...this.audit] };
+    return { slots: [...this.slots], bookings: [...this.bookings], settlements: [...this.settlements], dues: Object.fromEntries(this.dues), earlyEnds: Object.fromEntries(this.earlyEnds), audit: [...this.audit] };
   }
 
   async adminCancel(actorId: string, bookingId: string, reason: string) {

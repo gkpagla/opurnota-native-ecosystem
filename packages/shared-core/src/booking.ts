@@ -1,8 +1,11 @@
 /**
  * Booking Slots v1: pure rules shared by the Guest app, Listener app and Admin.
  *
- * Source: GK's Booking Slots spec (2026-12-13), plan section 4.1. Where it differs from the
- * older platform rules, this spec wins.
+ * Sources: GK's Booking Slots spec (2026-12-13) and the approved owner decisions
+ * BOOKING-DECISION-001..012 (gkpagla/kotha-bolar-platform @ a1ff656,
+ * TASKS/booking-slots-v1-decisions.md; summary in TASKS/booking-slots-v1-decisions.md here).
+ * Rates are the current Admin-configured regular rates (DECISION-008). Guests cannot cancel
+ * a confirmed booking; only Admin can, with a full refund (DECISION-001).
  *
  * Every amount is integer paisa (100 paisa = ৳1). Every time is epoch milliseconds.
  * This file has no imports so Node tests can load it directly.
@@ -275,15 +278,17 @@ export function connectedSecondsInWindow(b: Pick<Booking, 'startsAt' | 'endsAt'>
 }
 
 // ---------------------------------------------------------------- settlement
+// Approved owner decisions: BOOKING-DECISION-001..012
+// (gkpagla/kotha-bolar-platform @ a1ff656, TASKS/booking-slots-v1-decisions.md).
 
 export type SessionEndCause =
-  /** Booked time ran out, or the guest left early. Guest-caused unused time is not refunded. */
+  /** Booked time ran out, or the guest left early. Guest-caused unused time is charged (DECISION-010). */
   | 'time_up_or_guest'
-  /** The listener left early, or a system / technical failure ended it. Unused time is refunded. */
+  /** The listener ended early, or a verified system / technical failure ended it (DECISION-007, 010). */
   | 'listener_or_system';
 
 export interface SettlementFacts {
-  readonly booking: Pick<Booking, 'startsAt' | 'endsAt' | 'reservedPaisa' | 'listenerPaisa'>;
+  readonly booking: Pick<Booking, 'startsAt' | 'endsAt' | 'reservedPaisa' | 'customerPaisa' | 'listenerPaisa'>;
   /** First time the guest joined, or null if never. */
   readonly guestJoinedAt: number | null;
   /** First time the listener joined, or null if never. */
@@ -293,6 +298,8 @@ export interface SettlementFacts {
   readonly endCause: SessionEndCause;
   /** Connected seconds inside the booked window (connectedSecondsInWindow). */
   readonly connectedSeconds: number;
+  /** Extra seconds lost to a technical problem that Admin verified (DECISION-010). Default 0. */
+  readonly verifiedTechnicalLossSeconds?: number;
 }
 
 export interface BookingSettlement {
@@ -301,62 +308,78 @@ export interface BookingSettlement {
   readonly guestChargePaisa: number;
   /** Returned to the guest. */
   readonly guestRefundPaisa: number;
-  /** Listener-caused late seconds that were refunded. */
+  /** Listener-caused late seconds (not charged to the guest). */
   readonly listenerLateSeconds: number;
-  /** Unused seconds refunded because the listener or the system ended early. */
+  /** Unused seconds after a listener or system early end (not charged to the guest). */
   readonly refundedEarlyEndSeconds: number;
-  /** Paid by actual connected seconds, same rounding as the live cash_close. */
+  /** Booked seconds the guest pays for (booked minus listener/system-caused time). */
+  readonly chargeableSeconds: number;
+  /** Actual connected seconds × listener minute rate / 60, half-up (DECISION-005, 009). */
   readonly listenerEarningPaisa: number;
   readonly listenerPenaltyPaisa: number;
   readonly platformPaisa: number;
+  /** True when the listener ended early: tracked for Admin review, no automatic penalty (DECISION-007). */
+  readonly listenerEndedEarly: boolean;
 }
 
-/** Live parity: ((seconds × per-minute rate) + 30) / 60, whole paisa. */
+/** Integer paisa from a rational amount, half-up (DECISION-009). */
+function halfUp(numerator: number, denominator: number) {
+  return Math.floor((2 * numerator + denominator) / (2 * denominator));
+}
+
+/** Listener pay: minute rate × connected seconds / 60, half-up. Same as the live ((s × r) + 30) / 60. */
 export function earningForSeconds(seconds: number, listenerPaisa: number) {
-  return Math.floor((int(seconds, 'seconds') * int(listenerPaisa, 'listenerPaisa') + 30) / 60);
+  return halfUp(int(seconds, 'seconds') * int(listenerPaisa, 'listenerPaisa'), 60);
 }
 
+/** Guest started-minute charge: ceil(seconds / 60) × minute rate (DECISION-009). */
+export function startedMinuteChargePaisa(seconds: number, customerPaisa: number) {
+  return Math.ceil(int(seconds, 'seconds') / 60) * int(customerPaisa, 'customerPaisa');
+}
+
+/** 10% of the booking fee, half-up (DECISION-008). */
 export function noShowPenaltyPaisa(pricePaisa: number) {
-  return Math.floor((int(pricePaisa, 'pricePaisa') * BOOKING_RULES.noShowPenaltyPercent + 50) / 100);
+  return halfUp(int(pricePaisa, 'pricePaisa') * BOOKING_RULES.noShowPenaltyPercent, 100);
 }
 
 /**
  * Who pays what after a booked session.
- * - Listener absent 5 minutes after the start: guest gets everything back, listener 10% penalty.
- * - Listener late (after the guest was already waiting): that late part is refunded, pro rata.
- * - Guest late, no-show or early leave: no refund for that time.
- * - Listener or system ended early: the unused part is refunded, pro rata.
- * Pro-rata refunds round up to the guest's favour; the refund never exceeds the reservation.
+ * - Listener absent 5 minutes after the start: guest full refund, listener 10% penalty (spec).
+ * - Guest late, no-show or early leave: that time stays charged, no refund (DECISION-003, 010).
+ * - Listener late (while the guest was waiting), listener early end, or verified technical loss:
+ *   that time is not charged; the guest pays started minutes of the rest (DECISION-006, 009, 010, 012).
+ * - Listener is paid for actual connected seconds only; no automatic penalty for ending early (DECISION-005, 007).
  */
 export function settleBooking(f: SettlementFacts): BookingSettlement {
   const { booking } = f;
   const reserved = int(booking.reservedPaisa, 'reservedPaisa');
-  const total = (booking.endsAt - booking.startsAt) / SECOND;
-  if (!(total > 0)) throw new Error('Invalid booking window');
+  const totalMs = booking.endsAt - booking.startsAt;
+  if (!(totalMs > 0)) throw new Error('Invalid booking window');
+  const total = Math.floor(totalMs / SECOND);
   const deadline = booking.startsAt + BOOKING_RULES.listenerNoShowSeconds * SECOND;
 
   if (f.listenerJoinedAt === null || f.listenerJoinedAt >= deadline) {
-    const penalty = noShowPenaltyPaisa(reserved);
     return {
       outcome: 'listener_no_show', guestChargePaisa: 0, guestRefundPaisa: reserved, listenerLateSeconds: 0,
-      refundedEarlyEndSeconds: 0, listenerEarningPaisa: 0, listenerPenaltyPaisa: penalty, platformPaisa: 0,
+      refundedEarlyEndSeconds: 0, chargeableSeconds: 0, listenerEarningPaisa: 0,
+      listenerPenaltyPaisa: noShowPenaltyPaisa(reserved), platformPaisa: 0, listenerEndedEarly: false,
     };
   }
 
   const waitingFrom = Math.max(booking.startsAt, f.guestJoinedAt ?? Infinity);
   const lateSeconds = Math.max(0, Math.floor((f.listenerJoinedAt - waitingFrom) / SECOND));
-
   const end = Math.min(f.endedAt ?? booking.endsAt, booking.endsAt);
   const earlySeconds = f.endCause === 'listener_or_system' ? Math.max(0, Math.floor((booking.endsAt - end) / SECOND)) : 0;
+  const technical = int(f.verifiedTechnicalLossSeconds ?? 0, 'verifiedTechnicalLossSeconds');
 
-  const refundSeconds = Math.min(total, lateSeconds + earlySeconds);
-  const refund = Math.min(reserved, Math.ceil((reserved * refundSeconds) / total));
-  const charge = reserved - refund;
-  const earning = Math.min(charge, earningForSeconds(Math.min(f.connectedSeconds, total), booking.listenerPaisa));
+  const notChargeable = Math.min(total, lateSeconds + earlySeconds + technical);
+  const chargeable = total - notChargeable;
+  const charge = notChargeable === 0 ? reserved : Math.min(reserved, startedMinuteChargePaisa(chargeable, booking.customerPaisa));
+  const earning = earningForSeconds(Math.min(int(f.connectedSeconds, 'connectedSeconds'), total), booking.listenerPaisa);
   return {
-    outcome: 'completed', guestChargePaisa: charge, guestRefundPaisa: refund, listenerLateSeconds: lateSeconds,
-    refundedEarlyEndSeconds: earlySeconds, listenerEarningPaisa: earning, listenerPenaltyPaisa: 0,
-    platformPaisa: charge - earning,
+    outcome: 'completed', guestChargePaisa: charge, guestRefundPaisa: reserved - charge, listenerLateSeconds: lateSeconds,
+    refundedEarlyEndSeconds: earlySeconds, chargeableSeconds: chargeable, listenerEarningPaisa: earning, listenerPenaltyPaisa: 0,
+    platformPaisa: charge - earning, listenerEndedEarly: f.endCause === 'listener_or_system' && earlySeconds > 0,
   };
 }
 
@@ -368,7 +391,11 @@ export function applyPenalty(balancePaisa: number, penaltyPaisa: number) {
   return { debitPaisa: debit, duePaisa: penaltyPaisa - debit };
 }
 
-/** Recover outstanding due from a new earning before it reaches the listener. */
+/**
+ * Recover outstanding due from a new earning before it reaches the listener.
+ * Applies to ALL future listener earnings, instant calls included, through a separate
+ * due-recovery step; finish_call itself is not changed (DECISION-002).
+ */
 export function recoverDue(earningPaisa: number, duePaisa: number) {
   const recovered = Math.min(int(earningPaisa, 'earningPaisa'), int(duePaisa, 'duePaisa'));
   return { recoveredPaisa: recovered, netEarningPaisa: earningPaisa - recovered, remainingDuePaisa: duePaisa - recovered };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   BOOKING_RULES, validateSlot, canRemoveSlot, slotStatus, freeWindows, validateBooking, extensionOffer,
   sessionPhase, dueReminder, connectedSecondsInWindow, settleBooking, applyPenalty, recoverDue,
-  noShowPenaltyPaisa, earningForSeconds, dhakaTimeToMs, dhakaDay, slotMatches, clashes,
+  noShowPenaltyPaisa, earningForSeconds, startedMinuteChargePaisa, dhakaTimeToMs, dhakaDay, slotMatches, clashes,
 } from './booking.ts';
 
 const M = 60_000;
@@ -84,40 +84,63 @@ test('phases, reminders and connected time inside the window', () => {
   assert.equal(connectedSecondsInWindow(b, [{ from: b.startsAt - 2 * M, to: b.startsAt + M }, { from: b.endsAt - M, to: b.endsAt + 5 * M }]), 120);
 });
 
-test('settlement: on time, guest late/leave, listener late, listener early end, no-show', () => {
-  const b = booking(); // 30 min, ৳150 reserved
-  const full = settleBooking({ booking: b, guestJoinedAt: b.startsAt, listenerJoinedAt: b.startsAt, endedAt: null, endCause: 'time_up_or_guest', connectedSeconds: 1800 });
+test('settlement follows BOOKING-DECISION-003/005/006/007/009/010/012', () => {
+  const b = booking(); // 30 min, ৳150 reserved, ৳5/min guest, ৳2.50/min listener
+  const run = (o) => settleBooking({ booking: b, guestJoinedAt: b.startsAt, listenerJoinedAt: b.startsAt, endedAt: null, endCause: 'time_up_or_guest', connectedSeconds: 1800, ...o });
+
+  const full = run({});
   assert.equal(full.guestChargePaisa, 15_000);
   assert.equal(full.guestRefundPaisa, 0);
   assert.equal(full.listenerEarningPaisa, 7500);
   assert.equal(full.platformPaisa, 7500);
 
-  const guestLate = settleBooking({ booking: b, guestJoinedAt: b.startsAt + 10 * M, listenerJoinedAt: b.startsAt, endedAt: b.startsAt + 20 * M, endCause: 'time_up_or_guest', connectedSeconds: 600 });
+  // DECISION-010: guest late / early leave = full fee; listener paid connected seconds only.
+  const guestLate = run({ guestJoinedAt: b.startsAt + 10 * M, endedAt: b.startsAt + 20 * M, connectedSeconds: 600 });
   assert.equal(guestLate.guestRefundPaisa, 0);
   assert.equal(guestLate.listenerEarningPaisa, 2500);
+  assert.equal(guestLate.platformPaisa, 12_500);
 
-  const lLate = settleBooking({ booking: b, guestJoinedAt: b.startsAt, listenerJoinedAt: b.startsAt + 3 * M, endedAt: null, endCause: 'time_up_or_guest', connectedSeconds: 1620 });
+  // DECISION-003: guest never joins = no refund, listener earns nothing.
+  const guestNoShow = run({ guestJoinedAt: null, connectedSeconds: 0 });
+  assert.equal(guestNoShow.guestRefundPaisa, 0);
+  assert.equal(guestNoShow.listenerEarningPaisa, 0);
+
+  // DECISION-006/009: listener 3 min late -> 27 started minutes charged.
+  const lLate = run({ listenerJoinedAt: b.startsAt + 3 * M, connectedSeconds: 1620 });
   assert.equal(lLate.listenerLateSeconds, 180);
-  assert.equal(lLate.guestRefundPaisa, 1500);
   assert.equal(lLate.guestChargePaisa, 13_500);
+  assert.equal(lLate.guestRefundPaisa, 1500);
   assert.equal(lLate.listenerEarningPaisa, 6750);
 
-  const bothLate = settleBooking({ booking: b, guestJoinedAt: b.startsAt + 2 * M, listenerJoinedAt: b.startsAt + 3 * M, endedAt: null, endCause: 'time_up_or_guest', connectedSeconds: 1620 });
-  assert.equal(bothLate.listenerLateSeconds, 60, 'only the time the guest was waiting');
+  // Started-minute ceiling: 150 s late -> 1650 s chargeable -> 28 minutes.
+  const lLateOdd = run({ listenerJoinedAt: b.startsAt + 150_000, connectedSeconds: 1650 });
+  assert.equal(lLateOdd.guestChargePaisa, 14_000);
+  assert.equal(lLateOdd.listenerEarningPaisa, 6875);
 
-  const early = settleBooking({ booking: b, guestJoinedAt: b.startsAt, listenerJoinedAt: b.startsAt, endedAt: b.startsAt + 20 * M, endCause: 'listener_or_system', connectedSeconds: 1200 });
+  // DECISION-012: listener 2 min late, then guest leaves at minute 5 -> only the 2 late minutes refunded.
+  const mixed = run({ listenerJoinedAt: b.startsAt + 2 * M, endedAt: b.startsAt + 5 * M, connectedSeconds: 180 });
+  assert.equal(mixed.guestRefundPaisa, 1000);
+  assert.equal(mixed.listenerEarningPaisa, 750);
+
+  // Listener late is counted only while the guest was waiting.
+  assert.equal(run({ guestJoinedAt: b.startsAt + 2 * M, listenerJoinedAt: b.startsAt + 3 * M }).listenerLateSeconds, 60);
+
+  // DECISION-007/010: listener ends early -> unused time not charged, no penalty, flagged for review.
+  const early = run({ endedAt: b.startsAt + 20 * M, endCause: 'listener_or_system', connectedSeconds: 1200 });
   assert.equal(early.refundedEarlyEndSeconds, 600);
   assert.equal(early.guestRefundPaisa, 5000);
+  assert.equal(early.listenerPenaltyPaisa, 0);
+  assert.equal(early.listenerEndedEarly, true);
 
-  const ns = settleBooking({ booking: b, guestJoinedAt: b.startsAt, listenerJoinedAt: b.startsAt + 5 * M, endedAt: null, endCause: 'time_up_or_guest', connectedSeconds: 0 });
+  // Verified technical loss is not charged.
+  assert.equal(run({ verifiedTechnicalLossSeconds: 120, connectedSeconds: 1680 }).guestRefundPaisa, 1000);
+
+  // Listener absent 5 minutes: full refund, 10% penalty half-up.
+  const ns = run({ listenerJoinedAt: b.startsAt + 5 * M, connectedSeconds: 0 });
   assert.equal(ns.outcome, 'listener_no_show');
   assert.equal(ns.guestRefundPaisa, 15_000);
   assert.equal(ns.listenerPenaltyPaisa, 1500);
   assert.equal(ns.listenerEarningPaisa, 0);
-  assert.equal(settleBooking({ booking: b, guestJoinedAt: null, listenerJoinedAt: null, endedAt: null, endCause: 'time_up_or_guest', connectedSeconds: 0 }).outcome, 'listener_no_show');
-
-  const odd = settleBooking({ booking: booking({ reservedPaisa: 5000, endsAt: b.startsAt + 10 * M }), guestJoinedAt: b.startsAt, listenerJoinedAt: b.startsAt + 7_000, endedAt: null, endCause: 'time_up_or_guest', connectedSeconds: 593 });
-  assert.equal(odd.guestRefundPaisa, 59, 'pro-rata rounds up for the guest');
 });
 
 test('penalty, due recovery and rounding helpers', () => {
@@ -126,6 +149,10 @@ test('penalty, due recovery and rounding helpers', () => {
   assert.deepEqual(recoverDue(300, 500), { recoveredPaisa: 300, netEarningPaisa: 0, remainingDuePaisa: 200 });
   assert.deepEqual(recoverDue(800, 500), { recoveredPaisa: 500, netEarningPaisa: 300, remainingDuePaisa: 0 });
   assert.equal(noShowPenaltyPaisa(5005), 501);
+  assert.equal(noShowPenaltyPaisa(5004), 500);
+  assert.equal(noShowPenaltyPaisa(5),1);
+  assert.equal(earningForSeconds(1, 250), 4);
+  assert.equal(startedMinuteChargePaisa(61, 500), 1000);
   assert.equal(earningForSeconds(59, 250), 246);
   assert.equal(BOOKING_RULES.minBookingMinutes, 10);
 });
