@@ -28,7 +28,7 @@ Ei file shudhu plan. Kono code, database ba live system change kora hoyni, kono 
 5. **Sandbox age.** Shob notun migration age disposable sandbox Supabase-e, synthetic account diye. Production data diye test kora jabe na.
 6. **Parity test pass thakte hobe.** `tests/current-live-parity`-er 104 check protita notun migration-er pore-o pass korte hobe. Expected financial result kokhono bodlano jabe na.
 7. **Production migration = GK-er alada OK, protita batch-e.** "Ager bar OK diyechilen" dhore neya hobe na.
-8. **Shob taka paisa (integer) te.** Coin kothao na. Percent hobe basis points (2000 = 20%), jate rounding bhul na hoy.
+8. **Shob taka paisa (integer) te.** Onno kono unit nei. Percent hobe basis points (2000 = 20%), jate rounding bhul na hoy.
 9. **Example rate (৳5 / ৳2.50) production default na.** UI shob somoy live `cash_rates` theke rate dekhabe.
 10. **Protita kaj = alada branch + PR**, AGENTS.md onujayi. `AI-Handoff-Checkpoint.md`-e short entry.
 
@@ -275,7 +275,7 @@ GK-er dewa full spec. Ager platform rule-er sathe mile na emon jaygay **ei notun
 - Listener 5 minute-e na ele: guest full refund, listener 10% penalty.
 - Penalty-r moto balance na thakle due hobe, porer aay theke kete newa hobe.
 - Listener-er payment ashol connected second hisebe.
-- Shob hisab taka/paisa-y, coin nei.
+- Shob hisab taka/paisa-y.
 
 **Admin integration**
 - Admin-set rate pora.
@@ -302,7 +302,7 @@ GK-er dewa full spec. Ager platform rule-er sathe mile na emon jaygay **ei notun
 - **Parity:** protita additive migration-er por `tests/current-live-parity` (104 check) — kono expected value bodlano jabe na.
 - **Growth unit test:** shared-core already 22 line test ache; barano: 13 category, copy key missing check, fee display rounding (paisa).
 - **Growth DB test (sandbox Postgres):** double claim, same referral dui bar, same user dui referrer, concurrent credit (2 parallel transaction), budget 0 hole notun task bondho kintu reserved thake, blocked user task korte pare na, refund → reversal, flag OFF hole RPC reject.
-- **Copy test:** UI-te "coin", "therapy", "guaranteed" shobdo na thakar check (CI-te grep).
+- **Copy test:** UI-te "therapy", "guaranteed" shobdo na thakar check (CI-te grep).
 - **Real device:** Android-e session screen, push text, permission text.
 
 ---
@@ -339,7 +339,7 @@ GK-er dewa full spec. Ager platform rule-er sathe mile na emon jaygay **ei notun
 | D10 | Purono user-der consent screen kokhon theke? | W3 deploy-er 1 saptah por, notice board-e age janiye. |
 | D11 | Referral cash reward kader jonno? | Shudhu KYC-verified listener. |
 
-Ager audit-er 7ta decision (KYC kobe theke, manual adjustment reason, 20% guard, specific listener call, coin table, OTP, booking-er 6 proshno) ekhon-o baki — egulo V3-er Dhap B/C-er sathe jora (bishesh kore KYC ar due).
+Ager audit-er 7ta decision (KYC kobe theke, manual adjustment reason, 20% guard, specific listener call, purono table cleanup, OTP, booking-er 6 proshno) ekhon-o baki — egulo V3-er Dhap B/C-er sathe jora (bishesh kore KYC ar due).
 
 ---
 

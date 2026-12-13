@@ -2,7 +2,7 @@
 
 Source plan: `docs/v3/integration-plan.md` section 7. Rule: money, reward, rate, policy and dispatch items wait for the owner. No code uses an OPEN item.
 
-Checked against: GK clarification 2026-12-14 (platform uses taka/paisa only; legacy 1 coin = ৳1 = 100 paisa; Admin controls rates), approved `gkpagla/kotha-bolar-platform@a1ff656:TASKS/booking-slots-v1-decisions.md` (BOOKING-DECISION-001–012), and GK platform rules.
+Checked against: GK clarification 2026-12-14 (all amounts in taka/paisa only; Admin controls rates), approved `gkpagla/kotha-bolar-platform@a1ff656:TASKS/booking-slots-v1-decisions.md` (BOOKING-DECISION-001–012), and GK platform rules.
 
 ## V3-D1 — Opportunity reward into the live wallet
 - Question: Approved task/referral reward goes into the Listener's live wallet (new function posting `cash_ledger` kind `bonus` after Admin batch approval), or stays separate with a manual payout?
@@ -60,5 +60,5 @@ Checked against: GK clarification 2026-12-14 (platform uses taka/paisa only; leg
 - Status: OPEN (GK rule "no payout without KYC" covers withdrawal, not reward eligibility)
 
 ## Notes from the 2026-12-14 clarification
-- Legacy conversion 1 coin = ৳1 = 100 paisa applies to any future coin-to-taka migration (separate task per BOOKING-DECISION-011). V3 code uses integer paisa only and never coins.
+- Every amount is taka (৳) stored as integer paisa. There is no other unit in apps, docs or data models.
 - Rates are never hard-coded; V3 fee display reads live `cash_rates`.
