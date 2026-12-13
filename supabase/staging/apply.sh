@@ -51,10 +51,15 @@ run_file baseline/view-options.sql "$PARITY/view-options.sql"
 run_file baseline/security.sql "$PARITY/security.sql"
 run_file baseline/live-extras.sql "$HERE/02-live-extras.sql"
 
-# Sandbox migrations, tested order: admin/safety/booking (by name), V3 (grants last), push.
-for f in $(ls "$SANDBOX/migrations"/*.sql | sort); do run_file "sandbox/migrations/$(basename "$f")" "$f"; done
+# Sandbox migrations. Order matters: V3 004 REPLACES cash_start_call/cash_incoming, and the safety
+# file 20261215000100 then patches them. So: admin foundation files (before 20261215), then V3
+# (grants last), then every later sandbox migration (safety, account guard, finance, booking), then push.
+EARLY_BEFORE=20261215
+migs=$(ls "$SANDBOX/migrations"/*.sql | sort)
+for f in $migs; do [[ "$(basename "$f")" < "$EARLY_BEFORE" ]] && run_file "sandbox/migrations/$(basename "$f")" "$f"; done
 v3=$(ls "$SANDBOX/v3"/*.sql | sort)
 for f in $(echo "$v3" | grep -v grants) $(echo "$v3" | grep grants); do run_file "sandbox/v3/$(basename "$f")" "$f"; done
+for f in $migs; do [[ "$(basename "$f")" < "$EARLY_BEFORE" ]] || run_file "sandbox/migrations/$(basename "$f")" "$f"; done
 for f in $(ls "$SANDBOX/push"/*.sql 2>/dev/null | sort); do run_file "sandbox/push/$(basename "$f")" "$f"; done
 
 # Re-runnable: grants, cron, synthetic rates. Safe to run every time.

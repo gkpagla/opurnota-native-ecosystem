@@ -7,7 +7,7 @@
 `apply.sh`:
 1. Prothombar: purono khali prototype table (profiles, wallets, coin_packages ...) muche fele, tarpor live schema reference (`tests/current-live-parity`) load kore, parity test-er motoi. Kono table-e data thakle thame jay.
 2. Live-e ache kintu reference-e nei: sign-up trigger (`on_auth_user_created`) ar Realtime table.
-3. Protibar: `supabase/sandbox` theke je migration ekhono deya hoyni, shudhu sheta deya hoy, `tests/sandbox-e2e`-er order-e (admin/safety/booking nam onujayi, tarpor V3 (grants shesh-e), tarpor push).
+3. Protibar: `supabase/sandbox` theke je migration ekhono deya hoyni, shudhu sheta deya hoy, ei order-e: admin foundation (20261214*), V3 (grants shesh-e), tarpor baki migration (safety, account guard, finance, booking), tarpor push. V3 004 instant-session function puro bodlay, ar safety file tar upor block check jog kore, tai V3 age. Smoke check eta pore check kore.
 4. `staging_meta.applied`-e protita file-er checksum thake. Deya file pore bodlale run thame jay: notun migration file likhte hobe.
 5. Protibar: V3 grants, nokol rate (shudhu jodi kono rate na thake), booking sweep cron (protiti minute), tarpor ekta chhoto summary.
 
