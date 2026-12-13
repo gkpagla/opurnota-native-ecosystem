@@ -1,0 +1,205 @@
+# Signed release APKs for the Guest and Listener apps. Guide (Banglish): docs/release/README.md
+#
+# Start a release either way:
+#   - push a tag:  guest-v1.0.0-beta.1, guest-v1.0.0, listener-v1.0.0-beta.1, listener-v1.0.0
+#   - Actions tab -> "Android release" -> Run workflow -> type the same tag
+# "-beta.N" tags build the beta channel (own package id, sandbox server, GitHub pre-release).
+# Tags without it build production. Both environments require GK's approval (docs/release/README.md).
+name: Android release
+on:
+  push:
+    tags: ['guest-v*', 'listener-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. guest-v1.0.0-beta.1 (created on the selected branch if it does not exist)'
+        required: true
+        type: string
+      min_supported_version_code:
+        description: 'Force update: installs below this versionCode must update (0 = no force)'
+        required: false
+        default: '0'
+        type: string
+      notes:
+        description: 'Short release note shown in the app and on the download page (Bangla)'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: android-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.info.outputs.tag }}
+      app: ${{ steps.info.outputs.app }}
+      workspace: ${{ steps.info.outputs.workspace }}
+      channel: ${{ steps.info.outputs.channel }}
+      version: ${{ steps.info.outputs.version }}
+      version_code: ${{ steps.info.outputs.version_code }}
+      prerelease: ${{ steps.info.outputs.prerelease }}
+      apk_name: ${{ steps.info.outputs.apk_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Only main or a release tag may build
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow from the main branch."; exit 1
+      - name: Read version from tag
+        id: info
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: node scripts/release/release-info.mjs "$TAG" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    # GitHub environments "beta" and "production" hold the server values AND the signing secrets
+    # (environment secrets, never repository secrets). Both require GK's approval before this job
+    # starts, so nobody can read the keystore by pushing a changed workflow.
+    environment: ${{ needs.prepare.outputs.channel }}
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      APP_CHANNEL: ${{ needs.prepare.outputs.channel }}
+      APP_VERSION: ${{ needs.prepare.outputs.version }}
+      APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+      APK_NAME: ${{ needs.prepare.outputs.apk_name }}
+      # Each app is its own Expo project. Empty = OTA updates off for this build.
+      EAS_PROJECT_ID: ${{ needs.prepare.outputs.app == 'guest' && vars.GUEST_EAS_PROJECT_ID || vars.LISTENER_EAS_PROJECT_ID }}
+      # Public client values only, inlined into the app. Beta must point at the sandbox project.
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+      EXPO_PUBLIC_APP_ENV: ${{ vars.EXPO_PUBLIC_APP_ENV }}
+      EXPO_PUBLIC_RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
+      EXPO_PUBLIC_DOWNLOAD_BASE_URL: ${{ vars.DOWNLOAD_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # Tag push: build the tag. Manual run: build the selected branch and tag it below.
+          ref: ${{ github.event_name == 'push' && github.ref || github.sha }}
+      - name: Check environment values
+        run: |
+          fail=0
+          for v in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_APP_ENV; do
+            if [ -z "${!v}" ]; then echo "::error::Variable $v is not set in the '$APP_CHANNEL' environment."; fail=1; fi
+          done
+          if [ "$APP_CHANNEL" = "beta" ] && [ "$EXPO_PUBLIC_APP_ENV" = "production" ]; then
+            echo "::error::Beta builds must use the sandbox server (EXPO_PUBLIC_APP_ENV must not be production)."; fail=1
+          fi
+          if [ "$APP_CHANNEL" = "production" ] && [ "$EXPO_PUBLIC_APP_ENV" != "production" ]; then
+            echo "::error::Production builds need EXPO_PUBLIC_APP_ENV=production in the 'production' environment."; fail=1
+          fi
+          exit $fail
+      - name: Tagged commit must be on main
+        if: github.event_name == 'push'
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD || { echo "::error::$TAG does not point at a commit on main."; exit 1; }
+      - name: Tag must not exist yet (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists. Use a new version number."; exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Generate Android project (Expo prebuild)
+        working-directory: ${{ needs.prepare.outputs.workspace }}
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Release signing
+        working-directory: ${{ needs.prepare.outputs.workspace }}/android
+        env:
+          REQUIRE_SIGNING: '1'
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ../../../scripts/release/android-signing.sh
+      - name: Build release APK
+        working-directory: ${{ needs.prepare.outputs.workspace }}/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Verify signature and version
+        env:
+          EXPECTED_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          src=$(ls ${{ needs.prepare.outputs.workspace }}/android/app/build/outputs/apk/release/*.apk | head -1)
+          mkdir -p out && cp "$src" "out/$APK_NAME"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs "out/$APK_NAME" | tee out/certs.txt
+          if grep -qi "CN=Android Debug" out/certs.txt; then echo "::error::APK is debug-signed."; exit 1; fi
+          if [ -n "$EXPECTED_CERT_SHA256" ]; then
+            got=$(grep -m1 'SHA-256 digest' out/certs.txt | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+            want=$(echo "$EXPECTED_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')
+            [ "$got" = "$want" ] || { echo "::error::Signing certificate $got is not the expected $want."; exit 1; }
+          fi
+          "$bt/aapt2" dump badging "out/$APK_NAME" | head -1 | tee out/badging.txt
+          grep -q "versionCode='$APP_VERSION_CODE'" out/badging.txt
+          grep -q "versionName='$APP_VERSION'" out/badging.txt
+          rm out/certs.txt out/badging.txt
+      - name: Write latest.json
+        env:
+          BASE: ${{ vars.DOWNLOAD_BASE_URL }}
+          APP: ${{ needs.prepare.outputs.app }}
+          MIN: ${{ inputs.min_supported_version_code || '0' }}
+          NOTES: ${{ inputs.notes || '' }}
+        run: |
+          if [ -n "$BASE" ]; then url="${BASE%/}/$APP/$APP_CHANNEL/$APK_NAME"
+          else url="https://github.com/${{ github.repository }}/releases/download/$TAG/$APK_NAME"; fi
+          node scripts/release/write-manifest.mjs "$TAG" "out/$APK_NAME" "$url" "$MIN" out/latest.json "$NOTES"
+          (cd out && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
+      - name: Tag the commit (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+      - name: GitHub Release (master copy of every APK)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          NOTES: ${{ inputs.notes || '' }}
+        run: |
+          flag=""; [ "$PRERELEASE" = "true" ] && flag="--prerelease"
+          gh release create "$TAG" out/* $flag --verify-tag \
+            --title "$TAG" \
+            --notes "${NOTES:-$APP_CHANNEL release $APP_VERSION (versionCode $APP_VERSION_CODE)}"
+      - name: Publish to public download storage (only when configured)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.DOWNLOADS_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DOWNLOADS_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ENDPOINT: ${{ vars.DOWNLOADS_S3_ENDPOINT }}
+          BUCKET: ${{ vars.DOWNLOADS_S3_BUCKET }}
+          APP: ${{ needs.prepare.outputs.app }}
+        run: |
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$ENDPOINT" ] || [ -z "$BUCKET" ]; then
+            echo "Public download storage not configured: the APK is only in GitHub Releases (private)."; exit 0
+          fi
+          dest="s3://$BUCKET/$APP/$APP_CHANNEL"
+          # APK first, then latest.json, so phones never see a manifest pointing at a missing file.
+          aws s3 cp "out/$APK_NAME" "$dest/$APK_NAME" --endpoint-url "$ENDPOINT" \
+            --content-type application/vnd.android.package-archive
+          aws s3 cp "out/$APK_NAME.sha256" "$dest/$APK_NAME.sha256" --endpoint-url "$ENDPOINT" --content-type text/plain
+          aws s3 cp out/latest.json "$dest/latest.json" --endpoint-url "$ENDPOINT" \
+            --content-type application/json --cache-control "no-cache, max-age=0"

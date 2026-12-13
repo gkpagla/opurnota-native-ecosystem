@@ -204,3 +204,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Complete: report in `docs/security/2026-12-14-security-review.md` (2 HIGH, 4 MEDIUM, 4 LOW). Small fixes in this branch: admin-web security headers (no framing, nosniff, no-referrer, HSTS), `android.allowBackup: false` in both apps.
 - Pending: server-side admin RBAC on V3 money RPCs and live wallet/cash RPCs (needs GK prod OK for live grants), atomic wallet-credit audit, lock-screen scope, SecureStore session, APK signing only from main.
 - No database, production, money rule or secret changed.
+## APK release pipeline — 2026-12-14
+
+- Complete: `android-release.yml` builds signed Guest/Listener APKs from tags (`guest-v1.0.0-beta.1`, `listener-v1.0.0`) or a manual run on main; signing secrets live only in the `beta`/`production` GitHub environments (GK approval). Checks signature, versionCode, beta never on production server; publishes GitHub Release (+ optional public S3/R2 bucket) with `latest.json`. Beta = own package id `.beta`. `android-apk.yml` PR builds are now always debug-signed (no secrets). `ota-update.yml` + expo-updates (runtimeVersion = app version, channel header). In-app new-version card / forced-update screen (`native-ui/src/app-update.tsx`). Download page design `apps/download-page/` (not deployed). Guide: `docs/release/README.md`.
+- Tests: typecheck all workspaces, `npm test` (+4 release tests), `expo config`/`prebuild` check of versionCode/package, `expo export` guest bundle, actionlint. No real signed build yet (needs GK's keystore secrets).
+- Pending: GK creates keystore + environments; choose public APK storage (R2 suggested) and deploy download page (separate approval); EAS projects for OTA.
