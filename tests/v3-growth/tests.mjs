@@ -166,13 +166,35 @@ export async function runV3GrowthTests(client, newClient) {
   await as(guest, c => c.query("SELECT public.v3_accept_policy('community',1,true)"));
   await as(guest, c => c.query("SELECT public.v3_accept_policy('community',1,true)"));
   assert.equal((await as(guest, c => one(c, 'SELECT accepted FROM public.v3_current_policies()')))[0].accepted, true); passed();
+  // 008: demo Terms/Privacy/Refund are seeded as unpublished demo drafts (never consent, never published).
+  const demos = await one(client, "SELECT doc,version,is_demo,published_at FROM growth.policy_documents WHERE is_demo ORDER BY doc");
+  assert.deepEqual(demos.map(d => [d.doc, d.version, d.published_at]), [['privacy', 1, null], ['refund', 1, null], ['terms', 1, null]]); passed();
+  await client.query("SELECT set_config('request.jwt.claims','{}',false)");
+  await client.query('SET ROLE anon');
+  const anonTerms = (await one(client, "SELECT * FROM public.v3_public_policy('terms')"))[0];
+  assert.equal(anonTerms.is_demo, true, 'anon sees demo terms before anything is published'); passed();
+  assert.ok(anonTerms.body_bn.startsWith('ডেমো খসড়া'), 'demo text says it is a demo'); passed();
+  assert.equal((await one(client, "SELECT * FROM public.v3_public_policy('wallet')")).length, 0, 'unknown doc returns nothing'); passed();
+  await assert.rejects(() => client.query('SELECT * FROM public.v3_admin_policies()'), code('42501')); passed();
+  await assert.rejects(() => client.query('SELECT * FROM public.v3_current_policies()'), code('42501')); passed();
+  await client.query('RESET ROLE');
+  await as(admin, c => assert.rejects(() => c.query("SELECT public.v3_admin_publish_policy('terms',1,'try publishing demo')"), msg('demo_cannot_publish'))); passed();
+  await as(guest, c => assert.rejects(() => c.query('SELECT * FROM public.v3_admin_policies()'), msg('admin_required'))); passed();
+  assert.equal((await as(admin, c => one(c, 'SELECT * FROM public.v3_admin_policies()'))).length, 4); passed();
+  assert.ok((await as(admin, c => one(c, "SELECT body_bn FROM public.v3_admin_policy_version('refund',1)")))[0].body_bn.includes('টাকা')); passed();
+  await as(admin, c => assert.rejects(() => c.query("SELECT public.v3_admin_save_policy('terms','','x',NULL,'empty title')"), code('23514'))); passed();
+
   const termsVersion = (await as(admin, c => one(c, "SELECT public.v3_admin_save_policy('terms','শর্তাবলি','খসড়া',NULL,'legal draft for review') v")))[0].v;
-  assert.equal(termsVersion, 1); passed();
-  await as(guest, c => assert.rejects(() => c.query("SELECT public.v3_accept_policy('terms',1,true)"), msg('unknown_policy'))); passed();
+  assert.equal(termsVersion, 2, 'new version after the demo draft'); passed();
+  await as(guest, c => assert.rejects(() => c.query('SELECT public.v3_accept_policy($1,$2,true)', ['terms', termsVersion]), msg('unknown_policy'))); passed();
   assert.equal((await as(guest, c => one(c, 'SELECT doc FROM public.v3_current_policies()'))).length, 1, 'drafts are hidden'); passed();
-  await as(admin, c => c.query("SELECT public.v3_admin_publish_policy('terms',1,'lawyer approved in sandbox')"));
+  assert.equal((await as(guest, c => one(c, "SELECT is_demo FROM public.v3_public_policy('terms')")))[0].is_demo, true, 'real draft stays hidden, demo still shown'); passed();
+  await as(admin, c => c.query('SELECT public.v3_admin_publish_policy($1,$2,$3)', ['terms', termsVersion, 'lawyer approved in sandbox']));
   assert.deepEqual((await as(guest, c => one(c, 'SELECT doc,accepted FROM public.v3_current_policies()'))).map(r => r.doc), ['community', 'terms']); passed();
-  await as(admin, c => assert.rejects(() => c.query("SELECT public.v3_admin_publish_policy('terms',1,'publish twice')"), msg('not_a_draft'))); passed();
+  const pubTerms = (await as(guest, c => one(c, "SELECT version,is_demo,body_bn FROM public.v3_public_policy('terms')")))[0];
+  assert.deepEqual([pubTerms.version, pubTerms.is_demo, pubTerms.body_bn], [termsVersion, false, 'খসড়া'], 'published text replaces the demo'); passed();
+  assert.equal((await as(admin, c => one(c, "SELECT is_live FROM public.v3_admin_policies() WHERE doc='terms' AND version=$1", [termsVersion])))[0].is_live, true); passed();
+  await as(admin, c => assert.rejects(() => c.query('SELECT public.v3_admin_publish_policy($1,$2,$3)', ['terms', termsVersion, 'publish twice']), msg('not_a_draft'))); passed();
 
   // --- Report category --------------------------------------------------------------
   const report = (await one(client, "INSERT INTO public.reports(id,reporter_id,reported_id,reason,status,created_at) VALUES(gen_random_uuid(),$1,$2,'synthetic','open',now()) RETURNING id", [guest, listener]))[0].id;
