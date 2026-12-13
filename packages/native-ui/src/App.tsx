@@ -12,6 +12,8 @@ import { Banner, Button, Card, H2, Loading, P, Screen } from './ui';
 import { LoginScreen, RegisterScreen } from './screens/AuthScreens';
 import { AboutScreen, SafetyScreen } from './screens/InfoScreens';
 import { ProfileScreen } from './screens/ProfileScreen';
+import { AnnouncementsScreen } from './screens/Announcements';
+import { HistoryScreen } from './screens/HistoryScreen';
 
 export interface OpurnotaAppProps {
   role: AppRole;
@@ -74,6 +76,8 @@ function SignedIn({ tabs }: { tabs?: OpurnotaAppProps['tabs'] }) {
   const { route } = useNav();
   if (route.name === 'about') return <AboutScreen />;
   if (route.name === 'safety') return <SafetyScreen />;
+  if (route.name === 'announcements') return <AnnouncementsScreen />;
+  if (route.name === 'history') return <HistoryScreen />;
   const tab = route.name === 'tab' ? route.tab : 'home';
   const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => k === 'profile' || k === 'home' || tabs?.[k]);
   const body = tab === 'profile' ? <ProfileScreen /> : tabs?.[tab]?.() ?? <HomePlaceholder />;

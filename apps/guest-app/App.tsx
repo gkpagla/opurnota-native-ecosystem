@@ -1,9 +1,20 @@
-import { OpurnotaApp } from '@opurnota/native-ui';
+import { GuestHomeScreen, OpurnotaApp, SupportScreen, WalletScreen } from '@opurnota/native-ui';
 import appJson from './app.json';
 
 const logo = require('./assets/icon.png') as number;
 
 /** Guest (role a) — app.opurnota.guest. */
 export default function App() {
-  return <OpurnotaApp role="a" appVersion={appJson.expo.version} logo={logo} />;
+  return (
+    <OpurnotaApp
+      role="a"
+      appVersion={appJson.expo.version}
+      logo={logo}
+      tabs={{
+        home: () => <GuestHomeScreen />,
+        wallet: () => <WalletScreen />,
+        support: () => <SupportScreen />,
+      }}
+    />
+  );
 }
