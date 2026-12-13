@@ -167,6 +167,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Booking Slots v1 server backend (sandbox) — 2026-12-14
 
-- Complete: `supabase/sandbox/migrations/20261214030000_booking_backend.sql` (new schemas `booking`, `booking_private`; `public.booking_*` + `public.admin_booking_*` RPCs) per BOOKING-DECISION-001..012 + OPEN-02/03/07. Money via existing `cash_post` only; flag `calls.scheduled_bookings` locked OFF gates the apps. `LiveBookingAdapter` added (not default). Docs `docs/booking/backend.md`.
-- Tests: sandbox-e2e 251 passed (booking journey now real DB, 51 checks, matches shared-core); typecheck; npm test 16/16; expo export both apps.
+- Complete: `supabase/sandbox/migrations/20261216010000_booking_backend.sql` (new schemas `booking`, `booking_private`; `public.booking_*` + `public.admin_booking_*` RPCs) per BOOKING-DECISION-001..012 + OPEN-02/03/07. Money via existing `cash_post` only; flag `calls.scheduled_bookings` locked OFF gates the apps. `LiveBookingAdapter` added (not default). Docs `docs/booking/backend.md`.
+- Tests: sandbox-e2e 252 passed (booking journey now real DB, 52 checks, matches shared-core); typecheck; npm test 16/16; expo export both apps.
 - Pending: GK approval for staging apply; screen wiring (heartbeat/tick); booking_sweep cron.

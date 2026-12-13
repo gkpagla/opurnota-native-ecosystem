@@ -394,7 +394,8 @@ declare
   total bigint := 0;
   src uuid;
 begin
-  select least(p_earning, coalesce((select balance_paisa from public.cash_wallets where user_id = p_listener), 0))
+  -- Lock the wallet row so the balance cannot drop between this read and the debit below.
+  select least(p_earning, coalesce((select balance_paisa from public.cash_wallets where user_id = p_listener for update), 0))
     into left_paisa;
   if left_paisa <= 0 then return 0; end if;
   for d in select * from booking.dues where listener_id = p_listener and status = 'open'
@@ -452,7 +453,7 @@ begin
 
   if c.penalty > 0 then
     -- Penalty from the listener balance; what is missing becomes due (DECISION-002).
-    select coalesce((select balance_paisa from public.cash_wallets where user_id = b.listener_id), 0) into bal;
+    select coalesce((select balance_paisa from public.cash_wallets where user_id = b.listener_id for update), 0) into bal;
     debit := least(greatest(bal, 0), c.penalty);
     due := c.penalty - debit;
     pen_src := gen_random_uuid();
@@ -787,6 +788,7 @@ begin
   select * into b from booking.bookings where id = p_booking;
   if not found or b.guest_id <> uid then raise exception 'Booking not found' using errcode = '22023'; end if;
   perform pg_advisory_xact_lock(hashtext('booking:listener:' || b.listener_id));
+  perform pg_advisory_xact_lock(hashtext('booking:guest:' || uid));
   select * into b from booking.bookings where id = p_booking for update;
   if b.status not in ('confirmed', 'active') then raise exception 'Session not running' using errcode = '22023'; end if;
   if b.ends_at - t <= interval '0' or b.ends_at - t > interval '120 seconds' then
@@ -887,6 +889,7 @@ create function public.booking_sweep() returns jsonb
 language plpgsql security definer set search_path to '' as $$
 declare
   settled integer := 0;
+  failed integer := 0;
   recovered bigint := 0;
   id_ uuid;
   e record;
@@ -901,7 +904,13 @@ begin
                   or (b.starts_at + interval '300 seconds' <= booking_private.now() and b.listener_joined_at is null
                       and b.guest_joined_at is not null))
              order by b.ends_at loop
-    if booking_private.settle_if_due(id_) is not null then settled := settled + 1; end if;
+    -- One failing booking must not stop the others: its own work rolls back, the sweep goes on.
+    begin
+      if booking_private.settle_if_due(id_) is not null then settled := settled + 1; end if;
+    exception when others then
+      failed := failed + 1;
+      raise warning 'booking_sweep: booking % not settled: %', id_, sqlerrm;
+    end;
   end loop;
   for e in select l.id, l.user_id, l.paisa from public.cash_ledger l
            where l.kind = 'earning' and l.paisa > 0
@@ -914,7 +923,7 @@ begin
     insert into booking.earning_scan(ledger_id, listener_id, recovered_paisa) values (e.id, e.user_id, got);
     recovered := recovered + got;
   end loop;
-  return jsonb_build_object('settled', settled, 'recoveredPaisa', recovered);
+  return jsonb_build_object('settled', settled, 'failed', failed, 'recoveredPaisa', recovered);
 end;
 $$;
 

@@ -1,5 +1,5 @@
 // Journey 4: Booking Slots v1 against the real sandbox booking backend
-// (supabase/sandbox/migrations/20261214030000_booking_backend.sql), as signed-in Guest, Listener and Admin.
+// (supabase/sandbox/migrations/20261216010000_booking_backend.sql), as signed-in Guest, Listener and Admin.
 //
 // Money goes through the live ledger (support_private.cash_post) so the global "wallet == ledger" check covers it.
 // Every DB settlement is also compared with settleBooking() from packages/shared-core/src/booking.ts, so the apps'
@@ -443,6 +443,29 @@ export default async function booking(w) {
       await at(ext.endsAt - M);
       await assert.rejects(() => call(sc.G, 'booking_extend', [b.id]), w.msg('Listener has the next booking'));
       t.check('no extension over the Listener next confirmed booking');
+    }
+
+    // --- Sweep keeps going when one booking cannot be settled --------------------------------------------------
+    {
+      const a = await scene(); const ba = await book(a.G, a.slot, 0, 10);
+      const c = await scene(); const bc = await book(c.G, c.slot, 0, 10);
+      await client.query(`CREATE FUNCTION booking_private.test_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN IF NEW.booking_id = '${ba.id}' THEN RAISE EXCEPTION 'synthetic failure'; END IF; RETURN NEW; END $$`);
+      await client.query('CREATE TRIGGER test_fail BEFORE INSERT ON booking.settlements FOR EACH ROW EXECUTE FUNCTION booking_private.test_fail()');
+      try {
+        await at(ba.endsAt + M);
+        const r = await sweep();
+        assert.equal(r.failed, 1);
+        assert.equal((await one('SELECT status FROM booking.bookings WHERE id=$1', [ba.id])).status, 'confirmed');
+        assert.equal((await one('SELECT status FROM booking.bookings WHERE id=$1', [bc.id])).status, 'both_no_show');
+        assert.equal(Number((await one("SELECT count(*) n FROM public.cash_ledger WHERE source=$1 AND kind<>'charge'", [ba.id])).n), 0);
+      } finally {
+        await client.query('DROP TRIGGER test_fail ON booking.settlements');
+        await client.query('DROP FUNCTION booking_private.test_fail()');
+      }
+      assert.equal((await sweep()).settled >= 1, true);
+      assert.equal((await one('SELECT status FROM booking.bookings WHERE id=$1', [ba.id])).status, 'both_no_show');
+      t.check('one booking failing to settle rolls back only itself; the sweep settles the others and retries it later');
     }
 
     // --- Concurrency: two Guests race for the same time; one wins, money stays exact ------------------------------

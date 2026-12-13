@@ -6,7 +6,7 @@ import type { AdminBookingOverview, BookingAdapter } from './adapter';
 
 /**
  * Booking adapter backed by the sandbox booking backend
- * (supabase/sandbox/migrations/20261214030000_booking_backend.sql). The server is the authority for every
+ * (supabase/sandbox/migrations/20261216010000_booking_backend.sql). The server is the authority for every
  * rule, every amount and every time: the `at`, `endedAt` and `connectedSeconds` the screens pass are ignored,
  * the server uses its own clock and the connected time it measured from heartbeats.
  *

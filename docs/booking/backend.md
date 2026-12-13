@@ -1,6 +1,6 @@
 # Booking Slots v1: server backend (sandbox only)
 
-File: `supabase/sandbox/migrations/20261214030000_booking_backend.sql`.
+File: `supabase/sandbox/migrations/20261216010000_booking_backend.sql`.
 Rules: `TASKS/booking-slots-v1-decisions.md` (BOOKING-DECISION-001..012 + OPEN-02/03/07, GK approved).
 Ei file shudhu sandbox e chole. Staging/production e apply korte GK-er alada approval lagbe.
 
@@ -63,7 +63,7 @@ Protiti posting `booking.money_events(source, ledger_kind)` e thake (`cash_ledge
 
 ## Test
 
-`tests/sandbox-e2e` journey `booking` (51 check) ekhon real DB e chole (mock na). Test clock `booking_private.now()` override kore. Prottek settlement shared-core `settleBooking()` er sathe mile dekha hoy. `E2E_ONLY=booking npm test`.
+`tests/sandbox-e2e` journey `booking` (52 check) ekhon real DB e chole (mock na). Test clock `booking_private.now()` override kore. Prottek settlement shared-core `settleBooking()` er sathe mile dekha hoy. `E2E_ONLY=booking npm test`.
 
 ## App
 
