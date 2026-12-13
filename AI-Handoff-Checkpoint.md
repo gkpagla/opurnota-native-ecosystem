@@ -231,3 +231,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
   - Rewards card (D1/D11, `v3_my_rewards`, `v3_my_referral_code`) and guest referral claim (D5, `v3_claim_referral`): only shown when the server turns the (now locked-off) cash/referral flags on.
 - Safety: on a backend without the V3 RPCs (production today) every V3 part stays hidden. No live table or function is called differently.
 - Tests: typecheck, `npm test` 16/16, `expo export` both apps. Not tested against the sandbox yet.
+
+## Native step 8: Wallet/payout (mock) — 2026-12-13
+
+- Complete: `packages/shared-core/src/payout.ts` (+2 tests): KYC gate, ৳100 minimum, due kept back, NID / bKash-Nagad number / bank account checks. `packages/native-ui/src/payout/`: mock `PayoutAdapter`, `KycScreen` (NID number, name, date of birth 18+, NID front/back + selfie), `PayoutScreen` (bKash/Nagad/bank accounts, request gated on KYC, due shown and kept back, history), `ListenerProfileEditor` (photo, bio without phone/link/email, hobbies; admin review). Sandbox builds only, reached from the listener Profile tab.
+- Live Wallet tab (deposit via admin chat, live withdrawal request) is unchanged. Guest top-up stays the live flow.
+- Needs staging: live adapter, KYC/payout/profile tables + storage bucket, admin review.
+- Tests: typecheck, `npm test` 18/18, listener `expo export`.

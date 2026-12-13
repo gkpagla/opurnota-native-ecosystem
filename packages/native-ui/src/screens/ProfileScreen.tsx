@@ -94,6 +94,16 @@ export function ProfileScreen() {
 
       {profile.role === 'b' ? <CategoryEditor /> : <ReferralClaimCard />}
 
+      {profile.role === 'b' && config.environment !== 'production' ? (
+        <Card>
+          <H2>শ্রোতা প্রোফাইল ও পেমেন্ট</H2>
+          <P soft small>পরীক্ষামূলক: নমুনা তথ্য দিয়ে চলে</P>
+          <Button variant="outline" label="আমার পরিচিতি (ছবি, পরিচিতি, শখ)" onPress={() => nav.push({ name: 'listener-profile' })} />
+          <Button variant="outline" label="পরিচয় যাচাই (KYC)" onPress={() => nav.push({ name: 'kyc' })} />
+          <Button variant="outline" label="আয় উত্তোলন (বিকাশ, নগদ, ব্যাংক)" onPress={() => nav.push({ name: 'payout' })} />
+        </Card>
+      ) : null}
+
       <Card>
         <P bold>ফোন নম্বর</P>
         <P soft small>গোপন রাখা হয়েছে — অন্য কেউ দেখতে পাবে না</P>

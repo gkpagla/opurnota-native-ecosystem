@@ -11,3 +11,4 @@ export * from './live-call';
 export * from './booking';
 export * from './safety';
 export * from './app-release';
+export * from './payout';

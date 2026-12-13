@@ -19,6 +19,7 @@ import { CallProvider } from './call/CallProvider';
 import { CallOverlay } from './call/CallScreens';
 import { AppUpdateGate } from './app-update';
 import { V3Provider } from './v3';
+import { KycScreen, ListenerProfileEditor, PayoutScreen } from './payout/PayoutScreens';
 import { ConsentGate } from './v3-screens';
 
 export interface OpurnotaAppProps {
@@ -99,6 +100,10 @@ function SignedIn({ tabs }: { tabs?: OpurnotaAppProps['tabs'] }) {
   if (route.name === 'announcements') return <AnnouncementsScreen />;
   if (route.name === 'history') return <HistoryScreen />;
   if (route.name === 'booking-session' && bookingOn) return <BookingSessionScreen bookingId={route.bookingId} />;
+  // Step 8 screens run on demo data until staging is ready, so they are sandbox-only too.
+  if (route.name === 'kyc' && bookingOn) return <KycScreen />;
+  if (route.name === 'payout' && bookingOn) return <PayoutScreen />;
+  if (route.name === 'listener-profile' && bookingOn) return <ListenerProfileEditor />;
   const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
   const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));
   const body = tab === 'profile' ? <ProfileScreen /> : tabs?.[tab]?.() ?? <HomePlaceholder />;
