@@ -7,19 +7,23 @@ import { useSignedIn } from '../auth';
 import { count, formatDuration, taka } from '../format';
 import { useNav } from '../nav';
 import { Banner, Button, Card, H2, P, Row, Screen } from '../ui';
-import { getBookingAdapter } from './adapter';
+import { getBookingAdapter, slotHolds } from './adapter';
 import { DemoBanner, at, clock, countdown, mediaLabel, useNow } from './common';
 
 /**
  * A booked session from either side: countdown, 2-minute warning, extension offer and
  * automatic end at the booked end time. Real audio/video joins in step 9 (native calling);
  * until then the demo buttons stand in for both sides joining.
+ *
+ * With a server-backed adapter (heartbeat/tick present) the server is the clock and the judge:
+ * join = first heartbeat, a heartbeat every 10 s, countdown uses server time, the other side counts
+ * as joined once the server measures connected time, and the end/no-show settlement comes from tick.
  */
 export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
   const { profile, role } = useSignedIn();
   const nav = useNav();
   const adapter = getBookingAdapter();
-  const now = useNow(500);
+  const deviceNow = useNow(500);
   const guest = role === 'a';
   const [booking, setBooking] = useState<Booking | null>(null);
   const [slot, setSlot] = useState<AvailabilitySlot | null>(null);
@@ -30,6 +34,10 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const finishing = useRef(false);
+  const server = Boolean(adapter.heartbeat && adapter.tick);
+  const [offset, setOffset] = useState(0);
+  const [serverConnected, setServerConnected] = useState(0);
+  const now = deviceNow + offset;
 
   const load = useCallback(async () => {
     const mine = await adapter.listBookings(guest ? { guestId: profile.id } : { listenerId: profile.id });
@@ -37,7 +45,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
     setBooking(b);
     if (!b) return;
     const [slots, listenerBookings, bal] = await Promise.all([adapter.listSlots(b.listenerId), adapter.listBookings({ listenerId: b.listenerId }), adapter.getBalance(profile.id)]);
-    setSlot(slots.find((s) => s.id === b.slotId) ?? null); setOthers(listenerBookings); setBalance(bal);
+    setSlot(slots.find((s) => s.id === b.slotId) ?? null); setOthers(slotHolds(adapter, b.slotId, listenerBookings)); setBalance(bal);
   }, [adapter, bookingId, guest, profile.id]);
   useEffect(() => { void load(); }, [load]);
 
@@ -50,11 +58,37 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
     catch (e) { setError(e instanceof Error ? e.message : 'সেশন শেষ করা যায়নি।'); finishing.current = false; }
   }, [adapter, booking, joined]);
 
+  // Server mode: heartbeat every 10 s after joining. The server measures connected time and may settle.
+  useEffect(() => {
+    if (!server || !booking || result || joined.me === null) return;
+    let stop = false;
+    const beat = async () => {
+      try {
+        const sent = Date.now();
+        const h = await adapter.heartbeat!(booking.id);
+        if (stop) return;
+        setOffset(h.serverNow - Math.round((sent + Date.now()) / 2));
+        setServerConnected(h.connectedSeconds);
+        if (h.connectedSeconds > 0) setJoined((j) => ({ ...j, other: j.other ?? Date.now() }));
+        if (h.settlement) setResult(h.settlement);
+      } catch (e) { if (!stop) setError(e instanceof Error ? e.message : 'সংযোগে সমস্যা হচ্ছে।'); }
+    };
+    const t = setInterval(() => void beat(), 10_000);
+    return () => { stop = true; clearInterval(t); };
+  }, [server, adapter, booking, result, joined.me]);
+
   // Disconnect exactly at the booked end, or settle a listener no-show after 5 minutes.
+  // Server mode asks the server (tick) every 2 s once the time has come, until it settles.
+  const lastTick = useRef(0);
   useEffect(() => {
     if (!booking || result) return;
-    if (now >= booking.endsAt) void finish('time_up_or_guest', null);
-  }, [now, booking, result, finish]);
+    const due = now >= booking.endsAt || (server && now >= booking.startsAt + BOOKING_RULES.listenerNoShowSeconds * 1000 && serverConnected === 0);
+    if (!due) return;
+    if (!server) { if (now >= booking.endsAt) void finish('time_up_or_guest', null); return; }
+    if (Date.now() - lastTick.current < 2000) return;
+    lastTick.current = Date.now();
+    void adapter.tick!(booking.id).then((s) => { if (s) setResult(s); }).catch(() => undefined);
+  }, [now, booking, result, finish, server, adapter, serverConnected]);
 
   if (!booking) return <Screen title="সেশন" onBack={() => nav.back()}><Card><P soft>বুকিং পাওয়া যায়নি।</P></Card></Screen>;
 
@@ -64,8 +98,10 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
   const offer = guest && slot && phase === 'ending_soon' ? extensionOffer(booking, { now, slot, listenerBookings: others, balancePaisa: balance }) : null;
 
   const join = async () => {
+    setError('');
     const t = Date.now();
-    await adapter.markJoined(booking.id, guest ? 'guest' : 'listener', t);
+    try { await adapter.markJoined(booking.id, guest ? 'guest' : 'listener', t); }
+    catch (e) { setError(e instanceof Error ? e.message : 'যোগ দেওয়া যায়নি।'); return; }
     setJoined((j) => ({ ...j, me: j.me ?? t }));
   };
   const demoOtherJoins = async () => {
@@ -129,7 +165,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
       {phase !== 'upcoming' && !joined.me && !listenerMissing && <Button label="সেশনে যোগ দিন" onPress={() => void join()} />}
       {phase === 'upcoming' && <P soft small>{`শুরুর ${count(BOOKING_RULES.joinEarlySeconds / 60)} মিনিট আগে থেকে যোগ দেওয়া যাবে।`}</P>}
       <P soft small>আসল অডিও/ভিডিও সংযোগ পরের আপডেটে (নেটিভ সেশন) আসবে। এখন নিচের ডেমো বোতাম দিয়ে অন্য পক্ষের যোগ দেওয়া পরীক্ষা করা যায়।</P>
-      {phase !== 'upcoming' && !joined.other && <Button variant="outline" label={guest ? 'ডেমো: শ্রোতা যোগ দিলেন' : 'ডেমো: অতিথি যোগ দিলেন'} onPress={() => void demoOtherJoins()} />}
+      {!server && phase !== 'upcoming' && !joined.other && <Button variant="outline" label={guest ? 'ডেমো: শ্রোতা যোগ দিলেন' : 'ডেমো: অতিথি যোগ দিলেন'} onPress={() => void demoOtherJoins()} />}
       {joined.me && (phase === 'live' || phase === 'ending_soon') && (
         <Button variant="outline" label="সেশন ছেড়ে দিন" onPress={() => void finish(guest ? 'time_up_or_guest' : 'listener_or_system', Date.now())} />
       )}
