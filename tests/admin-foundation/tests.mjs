@@ -110,6 +110,21 @@ export async function runAdminFoundationTests(client) {
   });
   ok('staff roles restrict a support admin; roles cannot be self-promoted or invalid');
 
+  const third = await account('admin');
+  await as(owner, async (c) => {
+    assert.ok((await c.query('SELECT public.admin_permissions() p')).rows[0].p.includes('rewards.manage'));
+    await c.query("SELECT public.admin_set_staff_roles($1,array['finance'],'Finance desk')", [third]);
+  });
+  await as(third, async (c) => {
+    assert.deepEqual((await c.query('SELECT public.admin_permissions() p')).rows[0].p,
+      ['audit.read', 'rates.manage', 'rates.read', 'rewards.manage', 'rewards.read', 'users.read']);
+  });
+  await as(second, async (c) => {
+    const perms = (await c.query('SELECT public.admin_permissions() p')).rows[0].p;
+    assert.ok(!perms.includes('rewards.read') && !perms.includes('rewards.manage'));
+  });
+  ok('reward money permission: owner and finance manage, support cannot see rewards');
+
   await as(second, async (c) => {
     await c.query("SELECT public.admin_record_audit('account.suspend','account',$1,'Abuse report',null,'{\"status\":\"suspended\"}')", [guest]);
     await assert.rejects(() => c.query("SELECT public.admin_record_audit('wallet.drain','account',$1,'r',null,null)", [guest]), invalid);

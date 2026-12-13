@@ -92,3 +92,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: root typecheck + tests pass; `next build` passes; `tests/admin-foundation` loads the live schema reference and runs 11 checks on local PostgreSQL 17, plus 3 integration checks with PR 8's V3 migration loaded (14 pass). UI checked with screenshots against a mocked Supabase.
 - Pending: booking admin screens (cancel/refund, no-show review) once PR 9's booking backend exists; apply the migration to a sandbox project and test with real admin accounts; GK decisions on 20% profit guard and OTP provider; manual credit, payout, KYC, booking, reports screens.
 - Safeguards: no production DB, live function, policy, rate or secret changed. Migration is sandbox-only until GK approves it.
+
+## Latest checkpoint — 2026-12-14 (admin rewards & referrals)
+
+- Complete: `apps/admin-web` /rewards page (GK-approved V3 D1, D5, D6, D7, D11): reward ledger with release-ready totals, release due, reverse held; task review queue and fixed task cash reward; referral list, contribution preview and settle; reward settings. Uses PR 8 RPCs (`003_rewards_referrals_consent.sql`, `005_admin_reads.sql`). New sandbox migration `20261214010000_admin_rewards_permissions.sql` adds `rewards.read` / `rewards.manage` (owner, finance manage).
+- Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 12 checks (+3 with V3 loaded). UI checked with screenshots on mocked data.
+- Pending: KYC approval screen (fills `growth.kyc_verified_listeners`) with the KYC step; cash/referral flags stay locked OFF until GK tests and approves.
+- Safeguards: no production change. V3 RPCs check only MFA admin; the reward permissions narrow the admin panel.
