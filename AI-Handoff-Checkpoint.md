@@ -67,3 +67,9 @@ Owner clarified native APK work belongs to AI Studio. Existing Next.js user webs
 
 ## Web deployment 2026-12-13
 Notice board, About/Safety pages and login links deployed to Cloudflare user Worker. Deployment 44bc40b45f5c4cc498df7e81a9fb3ced. curl verified HTTP 200 on login, about, safety and both homes. Signed-in notice display not device-verified. Python urllib received an environment-specific 403 while curl succeeded. Next batch adds register/profile safety navigation in source, not deployed yet. Existing viewport metadata warnings remain.
+
+## V3 backend foundation — 2026-12-14
+- Complete: Sandbox-only migration `supabase/sandbox/v3/` (growth schema, flags, 13 categories, listener tags, session topics, policy consent, report categories, badges, non-cash Opportunity Centre tasks, append-only audit log). RPC contract in docs/v3/backend-foundation.md.
+- Tests: `tests/v3-growth` loads the live schema reference, applies the migration, runs the unchanged 104 parity/security checks plus 76 V3 checks: 180 passed locally. New CI workflow `v3-growth-sandbox.yml`.
+- Pending: Owner money decisions (reward ledger, budget, referral, wallet transfer), category dispatch, legal-reviewed Terms/Privacy/Refund, app/admin wiring.
+- Safeguards: Not applied to any Supabase project. No live table, function, financial rule or data changed.
