@@ -83,3 +83,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Added `packages/shared-core/src/live-call.ts`: display-only mirrors of live call money rules (started-minute charge, per-second listener earning, free allowance, balance cap, stop time, estimate, low-balance warning, Dhaka date, connected seconds). The server stays authoritative.
 - Tests: `npm run typecheck` passes for all workspaces; `npm test` 8/8 (5 new tests cover 0/1/59/60/61/119/120/121-second billing, free time, balance cap, Dhaka day boundary).
 - Safeguards: No database, production, financial rule or secret changed.
+
+## Latest checkpoint — 2026-12-14 (step 4: admin foundation)
+
+- Complete: `apps/admin-web` is now a Next.js 16 app (light/dark Serene Mint theme, email+password+TOTP login, RBAC-filtered nav). Screens: dashboard, users/listeners + detail (suspend/verify), rates, notice board, feature flags + kill-switch (registration OTP default OFF), maintenance + terms version, audit log, staff roles. Users, rates and notices call the existing live RPCs/tables exactly as the live admin does.
+- Complete: additive sandbox migration `supabase/sandbox/migrations/20261214000000_admin_foundation.sql` (schema admin_core: staff_roles, feature_flags, app_settings, append-only audit_log; public RPCs admin_permissions, admin_set_feature_flag, admin_set_app_setting, admin_staff_list, admin_set_staff_roles, admin_record_audit, admin_audit_log, app_runtime_config). Admins without a staff role keep full access (live behaviour).
+- Tests: root typecheck + tests pass; `next build` passes; `tests/admin-foundation` loads the live schema reference and runs 12 checks on local PostgreSQL 17 (all pass). UI checked with screenshots against a mocked Supabase.
+- Pending: apply the migration to a sandbox project and test with real admin accounts; GK decisions on 20% profit guard and OTP provider; manual credit, payout, KYC, booking, reports screens.
+- Safeguards: no production DB, live function, policy, rate or secret changed. Migration is sandbox-only until GK approves it.
