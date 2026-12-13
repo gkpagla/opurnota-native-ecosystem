@@ -17,7 +17,7 @@
 --   optional (used only when the schema exists, otherwise 0):
 --          growth.reward_ledger / growth.reward_settings  V3 rewards (supabase/sandbox/v3/003)
 --          booking.settlements / dues / due_recoveries / money_events  booking backend
---          (contract agreed with the booking thread: supabase/sandbox/migrations/20261214030000_booking_backend.sql)
+--          (contract agreed with the booking thread: supabase/sandbox/migrations/20261216010000_booking_backend.sql)
 --          admin_core.kyc_requests  KYC status (20261214020000_admin_operations.sql)
 --
 -- Ledger classification (no new rule, only labels):
