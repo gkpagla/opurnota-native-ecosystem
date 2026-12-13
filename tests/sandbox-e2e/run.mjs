@@ -1,0 +1,146 @@
+// Sandbox end-to-end suite (plan step 10).
+//
+// Builds one throwaway local PostgreSQL with everything the native apps and admin will talk to:
+//   live schema reference -> admin foundation migration -> V3 growth migrations (001, 003, 004, then 002 grants)
+// then runs
+//   1. the unchanged live parity + security suites from ../current-live-parity (104 checks), and
+//   2. the end-to-end journeys in ./journeys with synthetic accounts only.
+//
+// No production or staging connection string is accepted. Nothing here changes app or business code.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { register } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import EmbeddedPostgres from 'embedded-postgres';
+import { runParityTests } from '../current-live-parity/tests.mjs';
+import { runSecurityAndPaymentTests } from '../current-live-parity/security-tests.mjs';
+import { createWorld } from './journeys/world.mjs';
+
+register('./ts-hooks.mjs', import.meta.url);
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+const repo = path.join(root, '..', '..');
+const parity = path.join(repo, 'tests', 'current-live-parity');
+const adminMigrations = path.join(repo, 'supabase', 'sandbox', 'migrations');
+const v3 = path.join(repo, 'supabase', 'sandbox', 'v3');
+const read = (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8');
+
+const EXPECTED_LIVE_CHECKS = 104;
+const only = process.env.E2E_ONLY ? new Set(process.env.E2E_ONLY.split(',')) : null;
+
+const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opurnota-e2e-pg-'));
+const databaseDir = path.join(workDir, 'data');
+const socketDir = path.join(workDir, 'socket');
+fs.mkdirSync(socketDir);
+if (process.getuid?.() === 0) {
+  // embedded-postgres runs initdb as the postgres user when started as root.
+  const { execFileSync } = await import('node:child_process');
+  execFileSync('chown', ['-R', 'postgres', workDir]);
+}
+const cluster = new EmbeddedPostgres({
+  databaseDir, user: 'postgres',
+  password: 'synthetic-local-e2e-only', port: Number(process.env.E2E_PG_PORT ?? 55443),
+  persistent: false,
+  initdbFlags: ['--encoding=UTF8', '--locale=C'],
+  postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-c', `unix_socket_directories=${socketDir}`],
+  onLog() {}, onError(e) { if (process.env.PG_DEBUG) console.error(String(e)); },
+});
+
+const journeys = [
+  ['registration', './journeys/01-registration-consent.mjs'],
+  ['topup', './journeys/02-wallet-topup.mjs'],
+  ['instant', './journeys/03-instant-session.mjs'],
+  ['booking', './journeys/04-booking.mjs'],
+  ['flags', './journeys/05-flags-locked.mjs'],
+  ['rbac', './journeys/06-rbac-audit.mjs'],
+  ['rewards', './journeys/07-rewards-referrals.mjs'],
+];
+
+let client; let started = false; let world;
+const summary = [];
+try {
+  await cluster.initialise();
+  await cluster.start(); started = true;
+  await cluster.createDatabase('sandbox_e2e');
+  const newClient = () => cluster.getPgClient('sandbox_e2e');
+  client = newClient();
+  await client.connect();
+
+  // Local stand-ins for the Supabase platform pieces (roles, auth schema, JWT claims).
+  await client.query(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+    CREATE SCHEMA extensions; CREATE EXTENSION pgcrypto WITH SCHEMA extensions;
+    CREATE SCHEMA auth;
+    CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, phone text, banned_until timestamptz, deleted_at timestamptz, raw_user_meta_data jsonb DEFAULT '{}', raw_app_meta_data jsonb DEFAULT '{}', created_at timestamptz DEFAULT now());
+    CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid,not_after timestamptz);
+    CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT (auth.jwt()->>'sub')::uuid $$;
+    CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT auth.jwt()->>'role' $$;
+    SET check_function_bodies=off;
+  `);
+  await client.query(read(parity, 'production-schema-reference.sql').replace(/(^[ \t]*\$function\$)[ \t]*$/gm, '$1;'));
+  await client.query(read(parity, 'identities.sql'));
+  await client.query(read(parity, 'indexes.sql'));
+  for (const rate of JSON.parse(read(parity, 'rates.json'))) {
+    await client.query('INSERT INTO public.cash_rates(media,customer_paisa,listener_paisa) VALUES($1,$2,$3)', [rate.media, rate.customer_paisa, rate.listener_paisa]);
+  }
+  await client.query('SET check_function_bodies=on');
+
+  // Sandbox migrations in the documented staging order.
+  const adminFiles = fs.readdirSync(adminMigrations).filter((f) => f.endsWith('.sql')).sort();
+  for (const file of adminFiles) await client.query(read(adminMigrations, file));
+  const v3Files = fs.readdirSync(v3).filter((f) => f.endsWith('.sql')).sort();
+  const v3Ordered = [...v3Files.filter((f) => !f.includes('grants')), ...v3Files.filter((f) => f.includes('grants'))];
+  for (const file of v3Ordered) await client.query(read(v3, file));
+  console.log(`PASS sandbox built: live schema reference + ${adminFiles.join(', ')} + v3 ${v3Ordered.join(', ')}`);
+
+  // 1. Live parity, unchanged. Must stay exactly 104 checks.
+  const foundation = await runParityTests(client, newClient);
+  await client.query(read(parity, 'view-options.sql'));
+  await client.query(read(parity, 'security.sql'));
+  // security.sql starts with a blanket REVOKE (live state). Re-apply the sandbox grants on top, as staging will.
+  for (const file of adminFiles) {
+    const grants = read(adminMigrations, file).split(/^-- Grants -+$/m)[1];
+    if (!grants) throw new Error(`${file}: grants section not found`);
+    await client.query(grants);
+  }
+  for (const file of v3Files.filter((f) => f.includes('grants'))) await client.query(read(v3, file));
+  const security = await runSecurityAndPaymentTests(client, newClient);
+  const live = foundation + security;
+  if (live !== EXPECTED_LIVE_CHECKS) throw new Error(`Expected ${EXPECTED_LIVE_CHECKS} unchanged live checks, got ${live}`);
+  console.log(`PASS ${live} unchanged live parity and security checks with every sandbox migration present`);
+  summary.push(['live parity (unchanged)', live]);
+
+  // 2. Journeys. Every earlier suite leaves listeners online; start each journey from a quiet directory.
+  world = createWorld(client, newClient);
+  for (const [name, file] of journeys) {
+    if (only && !only.has(name)) continue;
+    await client.query('UPDATE public.presence SET is_online=false');
+    const mod = await import(file);
+    const n = await mod.default(world);
+    summary.push([name, n]);
+  }
+
+  // Global money invariant after every journey: each wallet equals the sum of its ledger rows.
+  const drift = Number((await client.query('SELECT count(*) FROM public.cash_wallets w WHERE w.balance_paisa <> (SELECT coalesce(sum(l.paisa),0) FROM public.cash_ledger l WHERE l.user_id=w.user_id)')).rows[0].count);
+  if (drift !== 0) throw new Error(`${drift} wallets do not match their ledger`);
+  console.log('PASS every wallet still equals the sum of its ledger after all journeys');
+  summary.push(['final ledger reconciliation', 1]);
+
+  const total = summary.reduce((s, [, n]) => s + n, 0);
+  console.log('\nSUMMARY');
+  for (const [name, n] of summary) console.log(`  ${String(n).padStart(4)}  ${name}`);
+  console.log(`TOTAL ${total} checks passed`);
+  if (world?.knownIssues.length) {
+    console.log(`\nKNOWN ISSUES (${world.knownIssues.length}, reported, not counted as passed):`);
+    for (const k of world.knownIssues) console.log(`  - ${k}`);
+  }
+} catch (error) {
+  console.error(JSON.stringify({ message: error?.message ?? String(error), position: error?.position, detail: error?.detail, context: error?.where, stack: error?.stack?.split('\n').slice(0, 5) }, null, 1));
+  process.exitCode = 1;
+} finally {
+  if (client) await client.end();
+  if (started) await cluster.stop();
+  fs.rmSync(workDir, { recursive: true, force: true });
+}

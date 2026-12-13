@@ -157,3 +157,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
 - Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
+
+## Step 10 prep: sandbox end-to-end journeys — 2026-12-14
+
+- Complete: `tests/sandbox-e2e` builds one local PostgreSQL (live schema reference + admin foundation + V3 001/003/004/002 + live security) and runs the unchanged 104 live checks, then 7 journeys with synthetic accounts: registration/18+ consent, wallet top-up/withdrawal, instant session (app preview vs server ledger), Booking Slots v1 via the mock adapter (DECISION-001..012, OPEN-02/03/07), money flags locked OFF, RBAC/audit log, V3 reward/referral (simulated approval, sandbox only). CI: `.github/workflows/sandbox-e2e.yml`. Manual phone list: `docs/testing/phone-test-checklist.md`.
+- Tests: 237 checks passed locally (Node 22). No app or business code changed.
+- Known issues (printed as KNOWN-ISSUE, suite stays green, `E2E_STRICT=1` fails them): no-show reversal does not return penalty already recovered from later earnings (mock adapter); client flag registry defaults ON for 3 flags the server has OFF; live `admin_adjust_cash` accepts a blank reason.
+- Pending: re-run booking scenarios against the live booking adapter once it exists; staging Supabase run.
