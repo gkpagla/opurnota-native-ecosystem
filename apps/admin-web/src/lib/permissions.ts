@@ -1,4 +1,4 @@
-/** Mirrors admin_core.role_permissions() in supabase/sandbox/migrations/20261214020000_admin_operations.sql. */
+/** Mirrors admin_core.role_permissions() in supabase/sandbox/migrations/20261216000000_finance_reports.sql. */
 export const ADMIN_PERMISSIONS = [
   'users.read',
   'users.manage',
@@ -18,6 +18,8 @@ export const ADMIN_PERMISSIONS = [
   'payouts.read',
   'payouts.manage',
   'wallet.adjust',
+  'finance.read',
+  'finance.export',
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number];
@@ -33,18 +35,18 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
   ],
   finance: [
     'users.read', 'rates.read', 'rates.manage', 'audit.read', 'rewards.read', 'rewards.manage',
-    'bookings.read', 'kyc.read', 'payouts.read', 'payouts.manage', 'wallet.adjust',
+    'bookings.read', 'kyc.read', 'payouts.read', 'payouts.manage', 'wallet.adjust', 'finance.read', 'finance.export',
   ],
   support: ['users.read', 'rates.read', 'bookings.read'],
-  viewer: ['users.read', 'rates.read', 'audit.read', 'rewards.read', 'bookings.read', 'kyc.read', 'payouts.read'],
+  viewer: ['users.read', 'rates.read', 'audit.read', 'rewards.read', 'bookings.read', 'kyc.read', 'payouts.read', 'finance.read'],
 };
 
 export const ROLE_LABELS: Record<StaffRole, { name: string; hint: string }> = {
   owner: { name: 'Owner', hint: 'Shob kichu, staff role deya soho' },
   operations: { name: 'Operations', hint: 'User, notice, flag, maintenance, booking review, KYC' },
-  finance: { name: 'Finance', hint: 'Rate, reward, payout, wallet credit, audit' },
+  finance: { name: 'Finance', hint: 'Rate, reward, payout, wallet credit, report + CSV, audit' },
   support: { name: 'Support', hint: 'User, rate ar booking dekha (read-only)' },
-  viewer: { name: 'Viewer', hint: 'Shudhu dekha, audit soho' },
+  viewer: { name: 'Viewer', hint: 'Shudhu dekha, audit ar report soho' },
 };
 
 export function isAdminPermission(value: unknown): value is AdminPermission {
