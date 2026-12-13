@@ -141,7 +141,7 @@ function ProfileContent() {
             <ShieldCheck size={18} className="text-orange-600" />
             <div>
               <p className="text-sm font-medium">নিরাপদ যোগাযোগ</p>
-              <p className="text-xs text-gray-500">আপনার কল এনক্রিপ্টেড চ্যানেলে হয়</p>
+              <p className="text-xs text-gray-500">আপনার অডিও/ভিডিও সেশন এনক্রিপ্টেড চ্যানেলে হয়</p>
             </div>
           </div>
         </section>

@@ -13,7 +13,7 @@ type Entry = { id: number; kind: string; paisa: number; created_at: string; note
 
 const date = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeZone: 'Asia/Dhaka' });
 const statuses: Record<string, string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', paid: 'পরিশোধিত', rejected: 'বাতিল' };
-const kinds: Record<string, string> = { deposit: 'টাকা জমা', charge: 'কল চার্জ', earning: 'কল আয়', adjustment: 'অ্যাডমিন জমা', withdrawal: 'উত্তোলন', refund: 'টাকা ফেরত', bonus: 'মাসিক উপহার' };
+const kinds: Record<string, string> = { deposit: 'টাকা জমা', charge: 'সেশন ফি', earning: 'সেশন আয়', adjustment: 'অ্যাডমিন জমা', withdrawal: 'উত্তোলন', refund: 'টাকা ফেরত', bonus: 'মাসিক উপহার' };
 
 function CashWallet() {
   const { profile } = useAuth();
@@ -97,7 +97,7 @@ function CashWallet() {
         </header>
         {loadError && <p role="alert" className="text-sm text-rose-800">ওয়ালেটের তথ্য লোড করা যায়নি। <button className="underline" onClick={() => void load()}>আবার চেষ্টা করুন</button></p>}
         <form onSubmit={submit} className="grid gap-3 rounded-2xl border bg-white p-4">
-          <h2 className="text-lg font-bold">{listener ? 'টাকা উত্তোলন' : 'টাকা যোগ করুন'}</h2>
+          <h2 className="text-lg font-bold">{listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</h2>
           <label className="grid gap-1 text-sm">পরিমাণ (টাকা)
             <input name="amount" inputMode="decimal" required placeholder={listener ? '১০০' : '৫০'} className="rounded-lg border p-2.5" />
           </label>

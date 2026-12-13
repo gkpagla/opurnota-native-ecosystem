@@ -119,12 +119,12 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
         setPeerId(data.listener_id);
         setCallId(data.call_id);
         setActive(true);
-        setStatus('কল সংযোগ হচ্ছে…');
+        setStatus('সেশন সংযোগ হচ্ছে…');
       } else if (data.state === 'closed' || Date.parse(data.expires_at) <= Date.now()) {
         if (data.state !== 'closed') void supabase.rpc('cash_end_call', { p_id: requestId, p_connected: false });
         setRequestId(null);
         setBusy(false);
-        setStatus('কেউ কল গ্রহণ করেননি। আবার চেষ্টা করুন।');
+        setStatus('কেউ সেশন গ্রহণ করেননি। আবার চেষ্টা করুন।');
       }
     };
     const refresh = () => void check();
@@ -140,22 +140,22 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
     if (busy || !rates[kind]) return;
     setBusy(true);
     setMediaType(kind);
-    setStatus('কল রিকোয়েস্ট পাঠানো হচ্ছে…');
+    setStatus('সেশন রিকোয়েস্ট পাঠানো হচ্ছে…');
     const { data, error } = await supabase.rpc('cash_start_call', { p_media: kind, p_expected_paisa: rates[kind] });
     if (error || typeof data !== 'string') {
       if (error?.message.includes('rate changed')) {
         const { data: fresh } = await supabase.from('cash_rates').select('media,customer_paisa');
         if (fresh) setRates(Object.fromEntries(fresh.map(row => [row.media, row.customer_paisa])));
-        setStatus('কলের দর বদলেছে। নতুন দর দেখে আবার চাপুন।');
+        setStatus('সেশন ফি বদলেছে। নতুন ফি দেখে আবার চাপুন।');
         setBusy(false);
         return;
       }
-      setStatus(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'কল পাঠানো যায়নি। শ্রোতা উপলব্ধ হলে আবার চেষ্টা করুন।');
+      setStatus(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'সেশন রিকোয়েস্ট পাঠানো যায়নি। শ্রোতা উপলব্ধ হলে আবার চেষ্টা করুন।');
       setBusy(false);
       return;
     }
     setRequestId(data);
-    setStatus('অনলাইন শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…');
+    setStatus('প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…');
   };
 
   const respond = async (accept: boolean) => {
@@ -168,7 +168,7 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
       setMediaType(incoming.media);
       setCallId(data);
       setActive(true);
-      setStatus('কল সংযোগ হচ্ছে…');
+      setStatus('সেশন সংযোগ হচ্ছে…');
     } else {
       setBusy(false);
       setStatus(accept ? 'রিকোয়েস্টটি আর উপলব্ধ নেই।' : 'রিকোয়েস্ট বন্ধ করা হয়েছে।');
@@ -214,7 +214,7 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
           }
         }
         if (!turnAvailable) {
-          setStatus('TURN সার্ভার সেটআপ হয়নি; কিছু মোবাইল নেটওয়ার্কে কল নাও লাগতে পারে।');
+          setStatus('TURN সার্ভার সেটআপ হয়নি; কিছু মোবাইল নেটওয়ার্কে সেশন সংযোগ নাও হতে পারে।');
         }
         const pc = new RTCPeerConnection({ iceServers });
         pcRef.current = pc;
@@ -268,7 +268,7 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
         pc.onconnectionstatechange = () => {
           if (pc.connectionState === 'connected') {
             disconnectedAt = null;
-            setStatus('কল সংযুক্ত হয়েছে');
+            setStatus('সেশন সংযুক্ত হয়েছে');
             void checkCallBudget();
           }
           if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
@@ -283,7 +283,7 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
           const payload = row.payload || {};
           if (row.signal_type === 'hangup') {
             await finish(false);
-            setStatus('অপর পক্ষ কল শেষ করেছেন।');
+            setStatus('অপর পক্ষ সেশন শেষ করেছেন।');
           } else if (row.signal_type === 'offer' && role === 'listener') {
             await pc.setRemoteDescription(new RTCSessionDescription(payload));
             remoteDescriptionReady.current = true;
@@ -364,11 +364,11 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
       <div className="mt-2 flex flex-wrap gap-2">
         <button onClick={() => void startCall('audio')} disabled={busy || !rates.audio}
           className="flex-1 rounded-lg bg-orange-50 text-orange-700 px-3 py-2 text-xs font-bold disabled:opacity-50">
-          <span className="inline-flex items-center gap-1"><Phone size={14}/> ভয়েস কল{rates.audio ? ' · ' + taka(rates.audio) + '/মিনিট' : ''}</span>
+          <span className="inline-flex items-center gap-1"><Phone size={14}/> অডিও সেশন{rates.audio ? ' · ' + taka(rates.audio) + '/মিনিট' : ''}</span>
         </button>
         <button onClick={() => void startCall('video')} disabled={busy || !rates.video}
           className="flex-1 rounded-lg bg-rose-50 text-rose-700 px-3 py-2 text-xs font-bold disabled:opacity-50">
-          <span className="inline-flex items-center gap-1"><Video size={14}/> ভিডিও কল{rates.video ? ' · ' + taka(rates.video) + '/মিনিট' : ''}</span>
+          <span className="inline-flex items-center gap-1"><Video size={14}/> ভিডিও সেশন{rates.video ? ' · ' + taka(rates.video) + '/মিনিট' : ''}</span>
         </button>
         {status && <span className="w-full text-sm" role="status">{status}</span>}
       </div>
@@ -379,7 +379,7 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
     <section className="mt-3 rounded-xl border bg-white p-3 space-y-3">
       {incoming && role === 'listener' && !callId && (
         <div>
-          <p className="text-sm font-semibold">নতুন {incoming.media === 'video' ? 'ভিডিও' : 'ভয়েস'} কল</p>
+          <p className="text-sm font-semibold">ইনকামিং {incoming.media === 'video' ? 'ভিডিও' : 'অডিও'} সেশন</p>
           <div className="flex gap-2 mt-2">
             <button onClick={() => void respond(true)} disabled={busy}
               className="flex-1 rounded-lg bg-green-600 text-white py-2 text-sm font-bold">গ্রহণ</button>
@@ -388,7 +388,7 @@ export default function CallPanel({ role, userId }: CallPanelProps) {
           </div>
         </div>
       )}
-      <p className="text-sm font-medium">{status || 'কল প্রস্তুত হচ্ছে...'}</p>
+      <p className="text-sm font-medium">{status || 'সেশন প্রস্তুত হচ্ছে...'}</p>
       {active && (
         <>
           {mediaType === 'video' && (

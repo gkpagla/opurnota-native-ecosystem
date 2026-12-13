@@ -157,3 +157,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
 - Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
+## V3 admin reads, admin website wording, D9 — 2026-12-14
+- Complete: `supabase/sandbox/v3/005_admin_reads.sql` (v3_admin_tasks, v3_admin_referrals, v3_admin_reward_list with release_blocked_reason). Admin website (references/current-web/admin) Call → Session wording, text only; Agora/WebRTC technical text unchanged. V3-D9: lawyer review done per GK; publishing still needs GK test + OK and GK-supplied text.
+- Tests: tests/v3-growth 254 passed; admin website tsc passed.
+- Pending: GK-reviewed Terms/Privacy/Refund text; deployment of both websites after GK test.

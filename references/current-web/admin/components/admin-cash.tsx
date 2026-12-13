@@ -182,7 +182,7 @@ export function AdminCashSettings({ refresh }: { refresh: number }) {
     setBusy(true);
     const { error } = await supabase.rpc('admin_set_cash_rate', { p_media: rate.media, p_paisa: price });
     setBusy(false);
-    setMessage(error ? 'নতুন দর সেভ হয়নি।' : 'নতুন দর পরবর্তী কল থেকে প্রযোজ্য।');
+    setMessage(error ? 'নতুন দর সেভ হয়নি।' : 'নতুন ফি পরবর্তী সেশন থেকে প্রযোজ্য।');
     if (!error) setChange(change+1);
   }
 
@@ -191,7 +191,7 @@ export function AdminCashSettings({ refresh }: { refresh: number }) {
     if (busy) return;
     const price = parseTaka(listenerAmounts[rate.media] ?? '');
     if (price === null || price <= 0 || price > rate.customer_paisa) {
-      setMessage('শ্রোতার রেট শূন্যের বেশি এবং গ্রাহকের কল রেটের সমান বা কম হতে হবে।');
+      setMessage('শ্রোতার রেট শূন্যের বেশি এবং গ্রাহকের সেশন ফি-র সমান বা কম হতে হবে।');
       return;
     }
     setBusy(true);
@@ -202,7 +202,7 @@ export function AdminCashSettings({ refresh }: { refresh: number }) {
       return;
     }
     setRates((items) => items.map((item) => item.media === rate.media ? { ...item, listener_paisa: price } : item));
-    setMessage('গ্রুপ B-এর নতুন রেট পরবর্তী কল রিকোয়েস্ট থেকে প্রযোজ্য।');
+    setMessage('গ্রুপ B-এর নতুন রেট পরবর্তী সেশন রিকোয়েস্ট থেকে প্রযোজ্য।');
   }
 
   async function tier(event: FormEvent<HTMLFormElement>) {
@@ -232,7 +232,7 @@ export function AdminCashSettings({ refresh }: { refresh: number }) {
   return <div className="space-y-4">
     {message && <p role="status" className="rounded-lg bg-indigo-50 p-3 text-sm">{message}</p>}
     <section className="space-y-3 rounded-2xl border bg-white p-4">
-      <h2 className="font-bold">কলের দর</h2>
+      <h2 className="font-bold">সেশন ফি (কলের দর)</h2>
       {rates.map((rate) => {
         const entered=parseTaka(amounts[rate.media] ?? '') ?? rate.customer_paisa;
         return <form key={rate.media} onSubmit={(e) => void setRate(e,rate)} className="rounded-lg border p-3">
@@ -246,7 +246,7 @@ export function AdminCashSettings({ refresh }: { refresh: number }) {
     </section>
     <section className="space-y-3 rounded-2xl border bg-white p-4">
       <h2 className="font-bold">গ্রুপ B · শ্রোতার আয়ের রেট</h2>
-      <p className="text-sm text-slate-600">টাকা/মিনিটে রেট সেট করুন। নতুন কলে আয় সংযুক্ত সময় অনুযায়ী প্রতি সেকেন্ডে হিসাব হবে।</p>
+      <p className="text-sm text-slate-600">টাকা/মিনিটে রেট সেট করুন। নতুন সেশনে আয় সংযুক্ত সময় অনুযায়ী প্রতি সেকেন্ডে হিসাব হবে।</p>
       {rates.map((rate) => <form key={rate.media} onSubmit={(event) => void setListenerRate(event, rate)} className="rounded-lg border p-3">
         <label className="grid gap-1 text-sm">{rate.media === 'audio' ? 'অডিও' : 'ভিডিও'} · শ্রোতার টাকা/মিনিট
           <input value={listenerAmounts[rate.media] ?? ''} inputMode="decimal" required className="rounded border p-2"
@@ -258,7 +258,7 @@ export function AdminCashSettings({ refresh }: { refresh: number }) {
     </section>
     <section className="space-y-3 rounded-2xl border bg-white p-4">
       <h2 className="font-bold">শ্রোতার মাসিক উপহার</h2>
-      <p className="text-sm text-slate-600">গণনায় যাচাইকৃত পেইড কলের সময় ধরা হয়। প্রযোজ্য সর্বোচ্চ ধাপের বোনাস একবার যোগ হবে।</p>
+      <p className="text-sm text-slate-600">গণনায় যাচাইকৃত পেইড সেশনের সময় ধরা হয়। প্রযোজ্য সর্বোচ্চ ধাপের বোনাস একবার যোগ হবে।</p>
       {tiers.length>0 && <ul className="text-sm">{tiers.map((t) => <li key={t.min_minutes}>{number.format(t.min_minutes)} মিনিট · {taka(t.paisa)}</li>)}</ul>}
       <form onSubmit={tier} className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1 text-sm">ন্যূনতম মিনিট<input name="minutes" type="number" min="1" max="46080" required className="w-28 rounded border p-2" /></label>

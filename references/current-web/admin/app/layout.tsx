@@ -6,7 +6,7 @@ import { ServiceWorkerRegistrar } from '@/components/service-worker-registrar';
 export const metadata: Metadata = {
   title: 'অপূর্নতা অ্যাডমিন',
   applicationName: 'Opurnota Admin',
-  description: 'রিয়েল-টাইম ভয়েস কল মার্কেটপ্লেস',
+  description: 'অপূর্ণতা — মন খুলে কথা বলার আপন জায়গা।',
   manifest: '/manifest.json',
   icons: {
     icon: { url: '/opurnota-app-192.png', sizes: '192x192', type: 'image/png' },

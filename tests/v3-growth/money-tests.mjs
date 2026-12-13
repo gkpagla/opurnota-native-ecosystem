@@ -171,12 +171,35 @@ export async function runV3MoneyTests(client) {
   assert.equal(await as(admin, c => rows(c, "SELECT public.v3_admin_release_due_rewards('after KYC') n")).then(r => r[0].n), 1); passed();
   assert.equal(await wallet(listener), w0 + expected); passed();
 
+  // Admin read RPCs (005)
+  const tasksList = await as(admin, c => rows(c, 'SELECT * FROM public.v3_admin_tasks()'));
+  assert.ok(tasksList.some(t => t.id === task && t.reward_kind === 'cash' && t.reward_paisa === 9000)); passed();
+  const refs = await as(admin, c => rows(c, 'SELECT * FROM public.v3_admin_referrals(true)'));
+  const refRow = refs.find(r => r.referred_guest_id === referred);
+  assert.ok(refRow && refRow.referrer_listener_id === listener && refRow.referrer_kyc_verified === true && refRow.settled_at); passed();
+  assert.ok((await as(admin, c => rows(c, 'SELECT * FROM public.v3_admin_referrals(false)'))).some(r => r.referred_guest_id === fresh)); passed();
+  await as(listener, c => assert.rejects(() => c.query('SELECT * FROM public.v3_admin_reward_list()'), msg('admin_required'))); passed();
+  const holdTask = (await as(admin, c => rows(c,
+    "SELECT public.v3_admin_save_task(NULL,'personal_growth','অডিও','অডিও মান যাচাই করুন।','manual','none','badge',NULL,NULL,NULL,false,false,true,'cash task hold') id")))[0].id;
+  await as(admin, c => c.query("SELECT public.v3_admin_set_task_reward($1,'cash',1500,'audio check reward')", [holdTask]));
+  const ph = (await as(other, c => rows(c, 'SELECT public.v3_start_task($1) id', [holdTask])))[0].id;
+  await as(other, c => c.query('SELECT public.v3_submit_task($1,NULL)', [holdTask]));
+  await as(admin, c => c.query("SELECT public.v3_admin_review_task($1,true,'audio fine')", [ph]));
+  const reason = async id => (await as(admin, c => rows(c, 'SELECT release_blocked_reason r FROM public.v3_admin_reward_list() WHERE source_id=$1', [id])))[0].r;
+  assert.equal(await reason(ph), 'hold'); passed();
+  await client.query("UPDATE growth.reward_ledger SET hold_until=now()-interval '1 second' WHERE source_id=$1", [ph]);
+  assert.equal(await reason(ph), null, 'releasable'); passed();
+  await client.query("INSERT INTO public.support_threads(user_id,nickname,blocked) VALUES($1,'blocked listener',true)", [other]);
+  assert.equal(await reason(ph), 'blocked'); passed();
+  assert.equal(await reason(referred), null, 'released rows carry no reason'); passed();
+
   // Locking the money flags again stops any further release.
   await client.query("UPDATE growth.feature_flags SET enabled=false, locked_off=true WHERE key IN ('opportunity.cash_rewards_enabled','opportunity.referral_rewards_enabled')");
   const task3 = (await as(admin, c => rows(c,
     "SELECT public.v3_admin_save_task(NULL,'personal_growth','প্রোফাইল','প্রোফাইল সম্পূর্ণ করুন।','manual','none','badge',NULL,NULL,NULL,false,false,true,'cash task 3') id")))[0].id;
   await as(admin, c => c.query("SELECT public.v3_admin_set_task_reward($1,'cash',1000,'profile reward')", [task3]));
   await as(listener, c => assert.rejects(() => c.query('SELECT public.v3_start_task($1)', [task3]), msg('feature_off'))); passed();
+  assert.equal(await reason(ph), 'flag_off'); passed();
 
   assert.equal(Number((await rows(client, 'SELECT count(*) FROM public.cash_wallets w WHERE w.balance_paisa<>(SELECT coalesce(sum(l.paisa),0) FROM public.cash_ledger l WHERE l.user_id=w.user_id)'))[0].count), 0, 'wallets reconcile with ledger'); passed();
   console.log(`PASS ${checks} V3 money/break/consent checks covering Break dispatch filter, consent timing, locked amounts, held reward balance, one-time wallet transfer, reversal, referral contribution, referrer exclusion and KYC gate`);

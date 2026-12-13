@@ -64,3 +64,5 @@ KYC hook: `growth.kyc_verified_listeners` (filled by the KYC step). Live has no 
 `004_break_dispatch.sql` (D3) **replaces two live functions** with one added condition each (needs its own production approval): `cash_start_call` skips listeners on Break, `cash_incoming` hides ringing offers during Break. Heartbeat unchanged. RPCs: `v3_set_break(on, minutes)`, `v3_my_break()`, `v3_listeners_on_break(ids)`.
 
 D2 (broadcast + topic) and D8 (badges only, monthly bonus unchanged) needed no new code.
+
+`005_admin_reads.sql` (read-only, admin): `v3_admin_tasks()`, `v3_admin_referrals(settled)` (with window_end and referrer KYC), `v3_admin_reward_list(status)` with `release_blocked_reason` = `hold` | `flag_off` | `blocked` | `kyc` | null, checked in the same order as `v3_admin_release_due_rewards`.

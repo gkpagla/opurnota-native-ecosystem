@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 
 const pageSize = 25;
 const labels: Record<string, string> = {
-  deposit: 'জমা', charge: 'কল চার্জ', earning: 'কল আয়', adjustment: 'সমন্বয়',
+  deposit: 'জমা', charge: 'সেশন ফি', earning: 'সেশন আয়', adjustment: 'সমন্বয়',
   withdrawal: 'উত্তোলন', refund: 'ফেরত', bonus: 'বোনাস',
 };
 const time = new Intl.DateTimeFormat('bn-BD', {
