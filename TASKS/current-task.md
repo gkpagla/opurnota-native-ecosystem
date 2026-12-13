@@ -26,7 +26,7 @@ Spec: GK's Booking Slots message, 2026-12-13 (plan section 4.1) + approved BOOKI
 - Push reminders (needs expo-notifications + server), real joining (step 9).
 
 ## Owner decisions
-Approved BOOKING-DECISION-001..012 are applied. Mapping and the 3 still-open questions (BOOKING-OPEN-02, 03, 07): `TASKS/booking-slots-v1-decisions.md`.
+Approved BOOKING-DECISION-001..012 are applied. BOOKING-OPEN-02, 03, 07 approved by the owner on 2026-12-13 and applied. Mapping: `TASKS/booking-slots-v1-decisions.md`.
 
 ## Checks
 - `npm run typecheck`: pass (all workspaces).
