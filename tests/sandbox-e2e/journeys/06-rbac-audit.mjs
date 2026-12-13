@@ -38,9 +38,12 @@ export default async function rbacAudit(w) {
   await as(finance, (c) => assert.rejects(() => c.query(`SELECT public.admin_set_app_setting('maintenance','{"enabled":true,"roles":["a"],"message":"x"}','finance tries')`), code('42501')));
   t.check('finance can manage rates and read audit, but cannot switch maintenance or manage staff');
   const supportPerms = await perms(support);
-  assert.deepEqual(supportPerms, ['rates.read', 'users.read']);
+  // Support is read-only. Later admin PRs add more *.read permissions (e.g. bookings.read), so check the shape, not the exact list.
+  assert.ok(supportPerms.includes('users.read') && supportPerms.includes('rates.read'));
+  assert.deepEqual(supportPerms.filter((p) => !p.endsWith('.read')), [], `support has only read permissions: ${supportPerms}`);
+  assert.ok(!supportPerms.includes('audit.read'));
   await as(support, (c) => assert.rejects(() => c.query('SELECT * FROM public.admin_audit_log()'), code('42501')));
-  t.check('support can only read users and rates; audit log is hidden from support');
+  t.check('support is read-only (users, rates); audit log is hidden from support');
 
   // Live rate change through the live RPC, then the panel writes the client audit entry.
   const audio = await rate('audio');
@@ -106,6 +109,8 @@ export default async function rbacAudit(w) {
   const sources = new Set([...page1, ...page2, ...(await as(finance, (c) => c.query('SELECT source FROM public.admin_audit_log(NULL,NULL,200)'))).rows].map((r) => r.source));
   assert.ok(sources.has('rpc') && sources.has('client') && sources.has('growth'));
   t.check('audit reader pages newest-first without repeats and merges admin, panel and V3 entries');
+  // Back to "no roles assigned" so later journeys' admins keep the default full access.
+  await client.query('DELETE FROM admin_core.staff_roles');
   void listener; void one;
   return t.count;
 }

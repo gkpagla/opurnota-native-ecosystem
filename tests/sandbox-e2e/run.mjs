@@ -87,6 +87,11 @@ try {
   }
   await client.query('SET check_function_bodies=on');
 
+  // Remember what existed before the sandbox migrations, so their own grants can be restored after
+  // the live security.sql (which starts with a blanket REVOKE) without parsing the migration files.
+  await client.query(`CREATE TEMP TABLE e2e_live_objects AS
+    SELECT 'proc' AS kind, oid FROM pg_proc UNION ALL SELECT 'class', oid FROM pg_class UNION ALL SELECT 'schema', oid FROM pg_namespace`);
+
   // Sandbox migrations in the documented staging order.
   const adminFiles = fs.readdirSync(adminMigrations).filter((f) => f.endsWith('.sql')).sort();
   for (const file of adminFiles) await client.query(read(adminMigrations, file));
@@ -98,14 +103,10 @@ try {
   // 1. Live parity, unchanged. Must stay exactly 104 checks.
   const foundation = await runParityTests(client, newClient);
   await client.query(read(parity, 'view-options.sql'));
+  const sandboxGrants = await snapshotSandboxGrants(client);
   await client.query(read(parity, 'security.sql'));
-  // security.sql starts with a blanket REVOKE (live state). Re-apply the sandbox grants on top, as staging will.
-  for (const file of adminFiles) {
-    const grants = read(adminMigrations, file).split(/^-- Grants -+$/m)[1];
-    if (!grants) throw new Error(`${file}: grants section not found`);
-    await client.query(grants);
-  }
-  for (const file of v3Files.filter((f) => f.includes('grants'))) await client.query(read(v3, file));
+  // security.sql starts with a blanket REVOKE (live state). Put the sandbox objects' own grants back, as staging will have them.
+  await client.query(sandboxGrants);
   const security = await runSecurityAndPaymentTests(client, newClient);
   const live = foundation + security;
   if (live !== EXPECTED_LIVE_CHECKS) throw new Error(`Expected ${EXPECTED_LIVE_CHECKS} unchanged live checks, got ${live}`);
@@ -143,4 +144,38 @@ try {
   if (client) await client.end();
   if (started) await cluster.stop();
   fs.rmSync(workDir, { recursive: true, force: true });
+}
+
+/**
+ * SQL that restores, exactly, the privileges of every object the sandbox migrations created
+ * (functions, tables/views/sequences, schemas), for the client roles. Live objects are left to security.sql.
+ */
+async function snapshotSandboxGrants(db) {
+  const roles = 'PUBLIC, anon, authenticated, service_role';
+  const { rows } = await db.query(`
+    WITH objs AS (
+      SELECT 'FUNCTION ' || p.oid::regprocedure::text AS target, coalesce(p.proacl, acldefault('f', p.proowner)) AS acl, p.proowner AS owner FROM pg_proc p
+       WHERE p.oid NOT IN (SELECT oid FROM e2e_live_objects WHERE kind='proc')
+         AND p.pronamespace NOT IN ('pg_catalog'::regnamespace, 'information_schema'::regnamespace) AND p.prokind IN ('f','p')
+      UNION ALL
+      SELECT CASE WHEN c.relkind = 'S' THEN 'SEQUENCE ' ELSE 'TABLE ' END || c.oid::regclass::text,
+             coalesce(c.relacl, acldefault(CASE WHEN c.relkind = 'S' THEN 's' ELSE 'r' END::"char", c.relowner)), c.relowner FROM pg_class c
+       WHERE c.oid NOT IN (SELECT oid FROM e2e_live_objects WHERE kind='class') AND c.relkind IN ('r','v','m','S','p','f')
+         AND c.relnamespace NOT IN ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
+         AND c.relpersistence <> 't'
+      UNION ALL
+      SELECT 'SCHEMA ' || quote_ident(n.nspname), coalesce(n.nspacl, acldefault('n', n.nspowner)), n.nspowner FROM pg_namespace n
+       WHERE n.oid NOT IN (SELECT oid FROM e2e_live_objects WHERE kind='schema') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+    )
+    SELECT o.target,
+           (SELECT string_agg(format('GRANT %s ON %s TO %s', a.privilege_type, o.target,
+                     CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(a.grantee::regrole::text) END), '; ')
+              FROM aclexplode(o.acl) a WHERE a.grantee <> o.owner) AS grants
+      FROM objs o`);
+  const sql = [];
+  for (const r of rows) {
+    sql.push(`REVOKE ALL ON ${r.target} FROM ${roles}`);
+    if (r.grants) sql.push(r.grants);
+  }
+  return sql.length ? `${sql.join(';\n')};` : '';
 }
