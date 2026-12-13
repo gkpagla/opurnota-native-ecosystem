@@ -157,3 +157,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
 - Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
+
+## APK release pipeline — 2026-12-14
+
+- Complete: `android-release.yml` builds signed Guest/Listener APKs from tags (`guest-v1.0.0-beta.1`, `listener-v1.0.0`) or a manual run on main; signing secrets live only in the `beta`/`production` GitHub environments (GK approval). Checks signature, versionCode, beta never on production server; publishes GitHub Release (+ optional public S3/R2 bucket) with `latest.json`. Beta = own package id `.beta`. `android-apk.yml` PR builds are now always debug-signed (no secrets). `ota-update.yml` + expo-updates (runtimeVersion = app version, channel header). In-app new-version card / forced-update screen (`native-ui/src/app-update.tsx`). Download page design `apps/download-page/` (not deployed). Guide: `docs/release/README.md`.
+- Tests: typecheck all workspaces, `npm test` (+4 release tests), `expo config`/`prebuild` check of versionCode/package, `expo export` guest bundle, actionlint. No real signed build yet (needs GK's keystore secrets).
+- Pending: GK creates keystore + environments; choose public APK storage (R2 suggested) and deploy download page (separate approval); EAS projects for OTA.

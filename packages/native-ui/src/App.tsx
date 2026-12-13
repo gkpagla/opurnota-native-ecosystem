@@ -17,6 +17,7 @@ import { HistoryScreen } from './screens/HistoryScreen';
 import { BookingSessionScreen } from './booking/BookingSessionScreen';
 import { CallProvider } from './call/CallProvider';
 import { CallOverlay } from './call/CallScreens';
+import { AppUpdateGate } from './app-update';
 
 export interface OpurnotaAppProps {
   role: AppRole;
@@ -41,13 +42,15 @@ export function OpurnotaApp(props: OpurnotaAppProps) {
     // Remount on light/dark change so every screen reads the new palette.
     <SafeAreaProvider key={scheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      {config.ok ? (
-        <AppProvider role={props.role} config={config.config} supabase={getSupabase(config.config)}>
-          <Root {...props} />
-        </AppProvider>
-      ) : (
-        <Screen title="অপূর্নতা"><Banner text={config.reason} /></Screen>
-      )}
+      <AppUpdateGate role={props.role}>
+        {config.ok ? (
+          <AppProvider role={props.role} config={config.config} supabase={getSupabase(config.config)}>
+            <Root {...props} />
+          </AppProvider>
+        ) : (
+          <Screen title="অপূর্নতা"><Banner text={config.reason} /></Screen>
+        )}
+      </AppUpdateGate>
     </SafeAreaProvider>
   );
 }
