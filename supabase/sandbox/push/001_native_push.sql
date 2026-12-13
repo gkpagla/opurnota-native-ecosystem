@@ -29,10 +29,18 @@ BEGIN
      OR support_private.is_blocked(actor) THEN
     RAISE EXCEPTION 'Session required' USING ERRCODE = '42501';
   END IF;
+  -- A token already held by another user can only be taken over once that user's session on
+  -- the device has ended (e.g. they signed out on this phone without the app unregistering).
   INSERT INTO native_push.devices(token, user_id, session_id, app, platform)
     VALUES (p_token, actor, sid, p_app, p_platform)
     ON CONFLICT (token) DO UPDATE SET user_id = actor, session_id = sid, app = EXCLUDED.app,
-      platform = EXCLUDED.platform, refreshed_at = now();
+      platform = EXCLUDED.platform, refreshed_at = now()
+    WHERE native_push.devices.user_id = actor OR NOT EXISTS (
+      SELECT 1 FROM auth.sessions a WHERE a.id = native_push.devices.session_id
+        AND a.user_id = native_push.devices.user_id AND (a.not_after IS NULL OR a.not_after > now()));
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Device registered to another account' USING ERRCODE = '42501';
+  END IF;
 END $$;
 
 CREATE FUNCTION public.native_push_unregister(p_token text)

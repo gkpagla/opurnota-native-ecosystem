@@ -183,3 +183,4 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - CI: listener APK gets `google-services.json` from secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` when set; without it the app still builds and rings in-app only.
 - Docs + phone test checklist: `docs/native/incoming-ringing.md`.
 - Tests: typecheck, `npm test` 18/18, `tests/native-push` 5 checks on embedded Postgres, `expo export` both apps. Not tested on a device.
+- Security review fixes (PR 21 MEDIUM-2/3, LOW-2): while the phone is locked only the session screen or an opaque "unlock" cover shows (never tabs/wallet), over-lock cap 2 h and off as soon as the session ends; Supabase session stored in expo-secure-store (chunked, old AsyncStorage session moved once); `native_push_register` cannot take a token from another signed-in account; KYC live adapter must not cache full NID/images (comment in payout adapter). `tests/native-push` 6 checks.
