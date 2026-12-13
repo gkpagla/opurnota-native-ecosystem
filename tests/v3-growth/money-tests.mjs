@@ -201,6 +201,33 @@ export async function runV3MoneyTests(client) {
   await as(listener, c => assert.rejects(() => c.query('SELECT public.v3_start_task($1)', [task3]), msg('feature_off'))); passed();
   assert.equal(await reason(ph), 'flag_off'); passed();
 
+  // --- 007: staff role permissions (security review HIGH-1) -------------------
+  // Only runs when the admin RBAC migrations are present (admin_core.require).
+  if ((await rows(client, "SELECT to_regprocedure('admin_core.require(text)') IS NOT NULL ok"))[0].ok) {
+    const staff = async roles => {
+      const id = await account('admin');
+      await client.query('INSERT INTO admin_core.staff_roles(user_id,roles,updated_by) VALUES($1,$2,$3)', [id, roles, admin]);
+      return id;
+    };
+    const viewer = await staff(['viewer']);
+    const support = await staff(['support']);
+    const finance = await staff(['finance']);
+    const operations = await staff(['operations']);
+    const denied = p => e => e.code === '42501' && String(e.message) === `Permission ${p} required`;
+    await as(viewer, c => assert.rejects(() => c.query("SELECT public.v3_admin_release_due_rewards('viewer tries release')"), denied('rewards.manage'))); passed();
+    await as(viewer, c => assert.rejects(() => c.query("SELECT public.v3_admin_reverse_reward($1,'viewer tries reverse')", [crypto.randomUUID()]), denied('rewards.manage'))); passed();
+    await as(viewer, c => assert.rejects(() => c.query("SELECT public.v3_admin_set_reward_settings(7,NULL,NULL,NULL,'viewer tries settings')"), denied('rewards.manage'))); passed();
+    await as(viewer, c => assert.rejects(() => c.query("SELECT public.v3_admin_set_feature_flag('opportunity.centre_enabled',true,'viewer tries flag')"), denied('flags.manage'))); passed();
+    assert.ok(Array.isArray(await as(viewer, c => rows(c, 'SELECT * FROM public.v3_admin_reward_list(NULL)'))), 'viewer can read rewards'); passed();
+    await as(support, c => assert.rejects(() => c.query('SELECT * FROM public.v3_admin_reward_list(NULL)'), denied('rewards.read'))); passed();
+    await as(support, c => assert.rejects(() => c.query('SELECT * FROM public.v3_admin_referrals(NULL)'), denied('rewards.read'))); passed();
+    await as(finance, c => assert.rejects(() => c.query("SELECT public.v3_admin_set_feature_flag('opportunity.centre_enabled',true,'finance tries flag')"), denied('flags.manage'))); passed();
+    await as(operations, c => assert.rejects(() => c.query("SELECT public.v3_admin_release_due_rewards('ops tries release')"), denied('rewards.manage'))); passed();
+    assert.equal(await as(finance, c => rows(c, "SELECT public.v3_admin_release_due_rewards('finance release') n")).then(r => typeof r[0].n), 'number', 'finance may release'); passed();
+    const deniedRows = await rows(client, "SELECT count(*) n FROM public.cash_ledger WHERE note LIKE '%tries%'");
+    assert.equal(Number(deniedRows[0].n), 0, 'denied calls wrote no money'); passed();
+  }
+
   assert.equal(Number((await rows(client, 'SELECT count(*) FROM public.cash_wallets w WHERE w.balance_paisa<>(SELECT coalesce(sum(l.paisa),0) FROM public.cash_ledger l WHERE l.user_id=w.user_id)'))[0].count), 0, 'wallets reconcile with ledger'); passed();
   console.log(`PASS ${checks} V3 money/break/consent checks covering Break dispatch filter, consent timing, locked amounts, held reward balance, one-time wallet transfer, reversal, referral contribution, referrer exclusion and KYC gate`);
   return checks;
