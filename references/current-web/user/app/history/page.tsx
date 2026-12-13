@@ -80,7 +80,7 @@ const callStatus: Record<CallStatus, { label: string; cls: string }> = {
   completed: { label: 'সংযুক্ত হয়ে শেষ', cls: 'bg-emerald-50 text-emerald-800' },
   not_connected: { label: 'সংযুক্ত হয়নি', cls: 'bg-slate-100 text-slate-700' },
   ringing: { label: 'রিং হচ্ছে', cls: 'bg-amber-50 text-amber-800' },
-  live: { label: 'কল চলছে', cls: 'bg-sky-50 text-sky-800' },
+  live: { label: 'সেশন চলছে', cls: 'bg-sky-50 text-sky-800' },
 };
 
 function CallCard({ call }: { call: CallItem }) {
@@ -94,7 +94,7 @@ function CallCard({ call }: { call: CallItem }) {
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700"><Icon size={16} /></span>
           <div className="min-w-0">
-            <p className="font-semibold text-teal-950">{video ? 'ভিডিও কল' : call.media === 'audio' ? 'ভয়েস কল' : 'কল'}</p>
+            <p className="font-semibold text-teal-950">{video ? 'ভিডিও সেশন' : call.media === 'audio' ? 'অডিও সেশন' : 'সেশন'}</p>
             <p className="mt-0.5 text-xs text-slate-600">{formatDateTime(call.at)}</p>
           </div>
         </div>
@@ -159,15 +159,15 @@ function CallsTab({ userId }: { userId: string }) {
       <section className={card}>
         <div className="mb-1 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-sm font-bold text-teal-950">
-            <span className="grid size-7 place-items-center rounded-lg bg-teal-50 text-teal-700"><Phone size={14} /></span> কলের ইতিহাস
+            <span className="grid size-7 place-items-center rounded-lg bg-teal-50 text-teal-700"><Phone size={14} /></span> সেশন ইতিহাস
           </h2>
           <button type="button" onClick={() => void load(false)} aria-label="রিফ্রেশ" className="grid size-9 place-items-center rounded-full bg-teal-50 text-teal-700">
             <RefreshCw size={14} className={loading ? 'animate-spin' : undefined} />
           </button>
         </div>
         {error && <ErrorLine onRetry={() => void load(false)} />}
-        {!error && loading && <p className="py-3 text-sm text-slate-600">কলের ইতিহাস লোড হচ্ছে…</p>}
-        {!error && !loading && items.length === 0 && <p role="status" className={emptyBox}><Info size={14} className="shrink-0 text-teal-500" /> {(media !== 'all' || status !== 'all' || range.from || range.to) ? 'এই ফিল্টারে কোনো কল পাওয়া যায়নি। ফিল্টার বদলে দেখুন।' : 'এখনও কোনো কলের রেকর্ড নেই।'}</p>}
+        {!error && loading && <p className="py-3 text-sm text-slate-600">সেশন ইতিহাস লোড হচ্ছে…</p>}
+        {!error && !loading && items.length === 0 && <p role="status" className={emptyBox}><Info size={14} className="shrink-0 text-teal-500" /> {(media !== 'all' || status !== 'all' || range.from || range.to) ? 'এই ফিল্টারে কোনো সেশন পাওয়া যায়নি। ফিল্টার বদলে দেখুন।' : 'এখনও কোনো সেশনের রেকর্ড নেই।'}</p>}
         {!loading && items.length > 0 && <ul className="divide-y">{items.map((c) => <CallCard key={c.id} call={c} />)}</ul>}
         {!loading && <LoadMore visible={hasMore} busy={more} onClick={() => void load(true)} />}
       </section>
@@ -189,7 +189,7 @@ const reqStatus: Record<RequestStatus, { label: string; cls: string }> = {
 
 const kindMeta: Record<LedgerKind, { label: string; Icon: typeof Phone; tint: string }> = {
   deposit: { label: 'টাকা জমা', Icon: ArrowDownLeft, tint: 'bg-emerald-50 text-emerald-700' },
-  charge: { label: 'কল চার্জ', Icon: Phone, tint: 'bg-teal-50 text-teal-700' },
+  charge: { label: 'সেশন ফি', Icon: Phone, tint: 'bg-teal-50 text-teal-700' },
   refund: { label: 'টাকা ফেরত', Icon: Undo2, tint: 'bg-sky-50 text-sky-700' },
   adjustment: { label: 'অ্যাডমিন সমন্বয়', Icon: ShieldCheck, tint: 'bg-violet-50 text-violet-700' },
   bonus: { label: 'মাসিক উপহার', Icon: Gift, tint: 'bg-amber-50 text-amber-700' },
@@ -333,7 +333,7 @@ function WalletTab({ userId }: { userId: string }) {
           <dl className="grid grid-cols-2 gap-2.5 text-xs">
             {([
               ['মোট জমা', formatMoney(totals.deposit), 'text-emerald-700'],
-              ['মোট কল চার্জ', formatMoney(totals.charge), 'text-rose-700'],
+              ['মোট সেশন ফি', formatMoney(totals.charge), 'text-rose-700'],
               ['মোট ফেরত', formatMoney(totals.refund), 'text-sky-700'],
               ['সমন্বয় ও উপহার', `${totals.adjustment + totals.bonus < 0 ? '−' : ''}${formatMoney(totals.adjustment + totals.bonus)}`, 'text-violet-700'],
             ] as const).map(([label, value, cls]) => (
@@ -350,7 +350,7 @@ function WalletTab({ userId }: { userId: string }) {
       )}
       <section className={`${card} space-y-3`}>
         <Chips value={filter} onChange={setFilter}
-          options={[['all', 'সব'], ['deposit', 'জমা'], ['charge', 'কল চার্জ'], ['refund', 'ফেরত'], ['adjustment', 'সমন্বয়']]} />
+          options={[['all', 'সব'], ['deposit', 'জমা'], ['charge', 'সেশন ফি'], ['refund', 'ফেরত'], ['adjustment', 'সমন্বয়']]} />
         <DateFilter range={range} onChange={setRange} />
       </section>
       <section className={card}>
@@ -404,11 +404,11 @@ function HistoryContent() {
             <Link href="/home/a" aria-label="হোমে ফিরুন" className="grid size-10 place-items-center rounded-full bg-white/10"><ArrowLeft size={18} /></Link>
             <div>
               <h1 className="text-lg font-extrabold tracking-tight">বিস্তারিত ইতিহাস</h1>
-              <p className="mt-0.5 text-xs text-teal-100/80">আপনার কল ও ওয়ালেটের সব তথ্য</p>
+              <p className="mt-0.5 text-xs text-teal-100/80">আপনার সেশন ও ওয়ালেটের সব তথ্য</p>
             </div>
           </div>
           <div role="tablist" className="relative mt-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-white/10 p-1">
-            {([['calls', 'কলের ইতিহাস', Phone], ['wallet', 'ওয়ালেটের ইতিহাস', Wallet]] as const).map(([key, label, Icon]) => (
+            {([['calls', 'সেশন ইতিহাস', Phone], ['wallet', 'ওয়ালেটের ইতিহাস', Wallet]] as const).map(([key, label, Icon]) => (
               <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => choose(key)}
                 className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-all ${tab === key
                   ? 'bg-gradient-to-tr from-teal-500 to-emerald-400 text-teal-950 shadow-md shadow-teal-500/25' : 'text-teal-100/80'}`}>

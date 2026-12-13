@@ -148,7 +148,7 @@ export class NativeCallController {
     this.setState({
       phase: 'reserving',
       dispatchId: offer.dispatch_id,
-      callId: offer.call_id,
+      callId: null,
       media: offer.media,
       errorMessage: null,
     });
@@ -161,7 +161,13 @@ export class NativeCallController {
         token,
       });
       if (reservation.error) {
-        throw new Error(reservation.error.message || 'কলটি আর উপলব্ধ নেই।');
+        throw new Error('কল গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
+      }
+      if (reservation.data === 'held') {
+        throw new Error('অন্য একজন কলটি গ্রহণ করছেন। কলটি খোলা থাকলে আবার চেষ্টা করুন।');
+      }
+      if (reservation.data !== 'reserved') {
+        throw new Error(reservation.data === 'taken' ? 'অন্য একজন কলটি গ্রহণ করেছেন।' : 'রিকোয়েস্টটি আর উপলব্ধ নেই।');
       }
       reserved = true;
 
@@ -226,7 +232,9 @@ export class NativeCallController {
       });
     }
 
-    await this.deps.rpc.confirmCall({ callId });
+    // cash_confirm_call is a repeating heartbeat in the live flow; call heartbeat() while remote media
+    // is live. The server starts metering only after both sides have confirmed.
+    await this.heartbeat();
     this.connectedAtMs = Date.now();
     this.setState({ phase: 'active', reconnectDeadlineMs: null });
     this.deps.events.emit('call:connected', {
@@ -234,6 +242,16 @@ export class NativeCallController {
       media,
       provider: tokenResponse.provider,
     });
+  }
+
+  /** Live media heartbeat (every ~2.5 s while remote audio/video is live). Returns the server stop time in ms, if set. */
+  async heartbeat(): Promise<number | null> {
+    const callId = this.state.callId;
+    if (!callId) return null;
+    const { data, error } = await this.deps.rpc.confirmCall({ callId });
+    if (error || typeof data !== 'string') return null;
+    const deadline = Date.parse(data);
+    return Number.isFinite(deadline) ? deadline : null;
   }
 
   notifyNetworkStatus(isConnected: boolean): void {
@@ -259,16 +277,22 @@ export class NativeCallController {
       ? Math.max(0, Math.floor((Date.now() - this.connectedAtMs) / 1000))
       : 0;
 
+    const wasOutgoingRequest = this.state.phase === 'ringing_outgoing' && !callId;
     this.setState({ phase: 'ending' });
     await this.safeCleanupMedia(dispatchId ?? undefined);
 
-    if (callId) {
+    // Live web: a connected call ends by call id; a guest request that was never answered ends by dispatch id.
+    const target = callId ?? (wasOutgoingRequest ? dispatchId : null);
+    // Live web always sends p_connected = Boolean(callId); the argument is kept for API compatibility.
+    void connected;
+    const isConnected = Boolean(callId);
+    if (target) {
       // Double-retry mirrors live web `call-panel.tsx` reliability guarantee
-      const first = await this.deps.rpc.endCall({ callId, connected });
+      const first = await this.deps.rpc.endCall({ callId: target, connected: isConnected });
       if (first.error) {
-        await this.deps.rpc.endCall({ callId, connected });
+        await this.deps.rpc.endCall({ callId: target, connected: isConnected });
       }
-      this.deps.events.emit('call:settled', { callId, connectedSeconds: elapsedSeconds });
+      this.deps.events.emit('call:settled', { callId: target, connectedSeconds: elapsedSeconds });
     }
 
     this.connectedAtMs = null;

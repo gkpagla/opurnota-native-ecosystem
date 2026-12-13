@@ -252,15 +252,15 @@ function ListenerDashboard() {
               {isOnline && !isBusy && <span className="absolute inset-0 rounded-2xl border border-emerald-200 motion-safe:animate-ping" />}
               <PhoneIncoming size={28} />
             </div>
-            <h2 className="text-xl font-bold">নতুন কল</h2>
-            <p className="mt-1 text-sm text-teal-100">কল গ্রহণ করে কথা বলুন। সময় অনুযায়ী আয় জমবে।</p>
+            <h2 className="text-xl font-bold">ইনকামিং সেশন</h2>
+            <p className="mt-1 text-sm text-teal-100">সেশন গ্রহণ করে কথা বলুন। সংযুক্ত সময় অনুযায়ী আয় জমবে।</p>
           </div>
           {profile?.id && <CallPanel role="listener" userId={profile.id} onSettled={refreshCallData} />}
           <section className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-t border-white/20 pt-4">
             <div className="flex items-center justify-between gap-1">
               <div className="min-w-0">
                 <h3 className="text-sm font-bold leading-tight">শ্রোতার অবস্থা</h3>
-                <p className="mt-1 text-xs text-teal-100">অনলাইন হয়ে কলের অপেক্ষায় থাকুন</p>
+                <p className="mt-1 text-xs text-teal-100">প্রস্তুত থাকুন, সেশনের অপেক্ষায় থাকুন</p>
               </div>
               <CircleDot size={19} className={`shrink-0 ${isBusy ? 'text-amber-500' : isOnline ? 'text-emerald-500' : 'text-gray-400'}`} />
             </div>
@@ -270,10 +270,10 @@ function ListenerDashboard() {
               <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${
                 statusLoading ? 'animate-pulse bg-white/70' : isBusy ? 'bg-amber-400' : isOnline ? (presenceFresh ? 'bg-emerald-400' : 'animate-pulse bg-emerald-400') : 'bg-slate-400'
               }`} />
-              {statusLoading ? (changingTo === null ? 'অবস্থা দেখা হচ্ছে…' : changingTo ? 'অনলাইন হচ্ছে…' : 'অফলাইন হচ্ছে…') :
-                isBusy ? 'ব্যস্ত — কলে আছেন' :
-                isOnline ? (presenceFresh ? 'অনলাইন — কলের অপেক্ষায়' : 'সংযোগ যাচাই হচ্ছে। কল পেতে পেজটি খোলা রাখুন।') :
-                'অফলাইন — এখন কল আসবে না'}
+              {statusLoading ? (changingTo === null ? 'অবস্থা দেখা হচ্ছে…' : changingTo ? 'প্রস্তুত হচ্ছে…' : 'অপ্রস্তুত হচ্ছে…') :
+                isBusy ? 'সেশনে ব্যস্ত' :
+                isOnline ? (presenceFresh ? 'প্রস্তুত — সেশনের অপেক্ষায়' : 'সংযোগ যাচাই হচ্ছে। সেশন পেতে পেজটি খোলা রাখুন।') :
+                'অপ্রস্তুত — এখন সেশন আসবে না'}
             </p>
             <div className="col-span-2 mt-3 grid grid-cols-2 gap-2">
               {(['audio', 'video'] as const).map((media) => {
@@ -281,7 +281,7 @@ function ListenerDashboard() {
                 return <button key={media} onClick={() => void toggleOnline(media)} disabled={statusLoading || isBusy}
                   aria-pressed={enabled} className={`flex min-h-11 items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-bold disabled:opacity-50 ${enabled ? 'bg-emerald-300 text-teal-950' : 'bg-white/10 text-white'}`}>
                   <Power size={15} aria-hidden="true" />
-                  {media === 'audio' ? 'অডিও' : 'ভিডিও'} · {enabled ? 'অনলাইন' : 'অফলাইন'}
+                  {media === 'audio' ? 'অডিও' : 'ভিডিও'} · {enabled ? 'প্রস্তুত' : 'অপ্রস্তুত'}
                 </button>;
               })}
             </div>
@@ -322,7 +322,7 @@ function ListenerDashboard() {
         {/* Menu */}
         <section className="grid grid-cols-2 gap-3">
           <Link href="/wallet#money-request" className="rounded-[24px] border border-teal-100 bg-teal-50 p-4 font-bold text-teal-950">
-            <Banknote className="mb-2 text-teal-700" size={22} /> টাকা উত্তোলন
+            <Banknote className="mb-2 text-teal-700" size={22} /> আয় উত্তোলন
           </Link>
           <Link href="/support" className="rounded-[24px] border border-teal-100 bg-teal-50 p-4 font-bold text-teal-950">
             <Headphones className="mb-2 text-teal-700" size={22} /> লাইভ চ্যাট
@@ -336,7 +336,7 @@ function ListenerDashboard() {
           <Link href="/wallet#earnings" className="bg-white/95 rounded-[24px] p-4 border border-teal-100 shadow-sm">
             <History className="text-teal-700 mb-3" size={25} />
             <h3 className="font-bold text-sm">আয়ের ইতিহাস</h3>
-            <p className="text-xs text-gray-500 mt-1">কলের সময় ও জমা টাকা</p>
+            <p className="text-xs text-gray-500 mt-1">সেশনের সময় ও জমা টাকা</p>
           </Link>
 
           <Link href="/profile" className="bg-white/95 rounded-[24px] p-4 border border-teal-100 shadow-sm">

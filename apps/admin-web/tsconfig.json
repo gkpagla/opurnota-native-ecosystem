@@ -1,11 +1,36 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "jsx": "react-jsx",
+    "jsx": "preserve",
+    "allowJs": false,
+    "incremental": false,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
     "paths": {
-      "@opurnota/feature-flags": ["../../packages/feature-flags/src/index.ts"],
-      "@opurnota/shared-core": ["../../packages/shared-core/src/index.ts"]
+      "@/*": [
+        "./*"
+      ],
+      "@opurnota/feature-flags": [
+        "../../packages/feature-flags/src/index.ts"
+      ],
+      "@opurnota/shared-core": [
+        "../../packages/shared-core/src/index.ts"
+      ]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+  "include": [
+    "next-env.d.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next"
+  ]
 }

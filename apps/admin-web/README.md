@@ -1,0 +1,31 @@
+# Opurnota Admin (Next.js web + PWA)
+
+Step 4 "Admin foundation". Live admin (admin.opurnota.app, `references/current-web/admin`) ekhono production-e cholche; ei app ta notun admin, sandbox-e test hobe.
+
+## Chalano
+
+```
+cp apps/admin-web/.env.example apps/admin-web/.env.local   # sandbox Supabase URL + anon key din
+npm ci
+npm run dev --workspace=apps/admin-web                      # http://localhost:3100
+```
+
+Kono default Supabase project nei, tai env na dile production-e connect hoy na.
+
+## Ki ache
+
+- Login: email + password + TOTP MFA (live admin-er moto, `is_admin()` aal2 chay).
+- Light/Dark/System theme, Serene Mint & Deep Ocean Teal.
+- Users & Listeners, user detail, suspend/verify: live RPC (`admin_cash_users`, `admin_user_profile`, `admin_set_account_suspended`, `admin_set_user_verified`).
+- Rates: live `admin_set_cash_rate` / `admin_set_listener_rate`, same validation. 20% guard shudhu info (GK decision baki).
+- Notice board: live `group_announcements`.
+- Feature flags + kill-switch (Registration OTP default OFF): ek-i flag store `growth.feature_flags` (V3, PR 8), RPC `v3_admin_feature_flags` / `v3_admin_configure_feature_flag`. Money flag locked OFF.
+- Terms version: V3 `growth.policy_documents` theke (read-only ekhane).
+- Maintenance mode, Audit log (admin + growth log eksathe), Staff roles (RBAC): notun additive migration `supabase/sandbox/migrations/20261214000000_admin_foundation.sql` lage.
+
+Proti sensitive change-e karon (reason) lage ar audit log-e jay. Live RPC-er pore audit entry panel likhe (`source = client`), admin RPC nije likhe (`source = rpc`), V3 RPC growth log-e likhe (`source = growth`).
+
+## Test
+
+- `npm run typecheck` ar `npm test` (repo root).
+- `cd tests/admin-foundation && npm ci && npm test`: live schema reference-er upor migration chalay (11 check). `supabase/sandbox/v3` thakle V3 migration-o load kore aro 3 check chalay (ba `V3_SQL_DIR=<dir>`).
