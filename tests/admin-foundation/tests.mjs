@@ -388,6 +388,19 @@ export async function runFinanceTests(client) {
   });
   ok('report range: from <= to, not in the future, max 366 days per day report');
 
+  // Other suites (operations / security wrappers) may already have written money today.
+  // Every total below is checked as the change caused by this suite's synthetic rows.
+  const dayTotals = async (c) => {
+    const rows = (await c.query("SELECT * FROM public.admin_finance_report($1,$1,'day')", [today])).rows;
+    return rows.at(-1) ?? {};
+  };
+  let baseDay; let baseSummary;
+  await as(finance, async (c) => {
+    baseDay = await dayTotals(c);
+    baseSummary = (await c.query('SELECT public.admin_finance_summary($1,$1) s', [today])).rows[0].s;
+  });
+  const fromBase = (row, k) => Number(row[k] ?? 0) - Number(baseDay[k] ?? 0);
+
   // Synthetic live-shaped money, written the way the live functions write it.
   const id = () => crypto.randomUUID();
   const call = id(); const paidReq = id(); const rejectedReq = id(); const credit = id(); const gift = id(); const deposit = id();
@@ -414,7 +427,7 @@ export async function runFinanceTests(client) {
     assert.equal(days.length, Number(today.slice(8)));
     const d = days.at(-1);
     assert.equal(d.period.toISOString?.().slice(0, 10) ?? d.period, today);
-    const n = (k) => Number(d[k]);
+    const n = (k) => fromBase(d, k);
     assert.deepEqual(
       { spend: n('guest_spend_paisa'), refund: n('guest_refund_paisa'), earn: n('listener_earning_paisa'), platform: n('platform_paisa'),
         gift: n('listener_gift_paisa'), credit: n('admin_credit_paisa'), topup: n('topup_paisa'), requested: n('payout_requested_paisa'),
@@ -433,9 +446,9 @@ export async function runFinanceTests(client) {
     assert.equal(s.profit.contribution_paisa, 1000 - 0 - 375 - 0);
     assert.equal(s.profit.reward_limit_paisa, 125);
     assert.equal(s.profit.within_limit, true);
-    assert.equal(s.profit.net_result_paisa, 625 - 200 - 300);
-    assert.equal(s.open.payout_pending_paisa, 0);
-    assert.equal(s.open.guest_wallets_paisa, 499300);
+    assert.equal(s.profit.net_result_paisa - baseSummary.profit.net_result_paisa, 625 - 200 - 300);
+    assert.equal(s.open.payout_pending_paisa - baseSummary.open.payout_pending_paisa, 0);
+    assert.equal(s.open.guest_wallets_paisa - baseSummary.open.guest_wallets_paisa, 499300);
     const rows = (await c.query('SELECT * FROM public.admin_finance_settlement($1,$1)', [today])).rows;
     const mine = rows.find((r) => r.listener_id === listener);
     assert.deepEqual(
@@ -446,29 +459,30 @@ export async function runFinanceTests(client) {
   });
   ok('summary 20% view (contribution, limit, net) and per-Listener settlement with KYC flag');
 
-  // Booking backend tables (contract from the booking thread) are picked up when present.
-  await client.query(`
-    CREATE SCHEMA IF NOT EXISTS booking;
-    CREATE TABLE IF NOT EXISTS booking.settlements(booking_id uuid PRIMARY KEY, listener_id uuid, guest_id uuid, outcome text,
-      guest_charge_paisa bigint, guest_refund_paisa bigint, listener_earning_paisa bigint, listener_penalty_paisa bigint, platform_paisa bigint,
-      penalty_debit_paisa bigint, penalty_due_paisa bigint, due_recovered_paisa bigint, technical_refund_paisa bigint, review text, settled_at timestamptz);
-    CREATE TABLE IF NOT EXISTS booking.dues(id uuid PRIMARY KEY, listener_id uuid, booking_id uuid, original_paisa bigint, remaining_paisa bigint,
-      status text, created_at timestamptz, closed_at timestamptz);
-    CREATE TABLE IF NOT EXISTS booking.due_recoveries(id uuid PRIMARY KEY, due_id uuid, listener_id uuid, paisa bigint, origin text, returned boolean, created_at timestamptz);
-    CREATE TABLE IF NOT EXISTS booking.money_events(source uuid, booking_id uuid, purpose text, user_id uuid, ledger_kind text, paisa bigint, created_at timestamptz, PRIMARY KEY (source, ledger_kind));
-  `);
+  // Booking backend tables (supabase/sandbox/migrations/20261216010000_booking_backend.sql), written as the backend writes them.
   const bookingId = id(); const penalty = id(); const due = id();
-  await client.query(`INSERT INTO booking.settlements VALUES($1,$2,$3,'listener_no_show',2000,2000,0,200,200,100,100,0,0,'confirmed',now())`, [bookingId, listener, guest]);
-  await client.query("INSERT INTO booking.dues VALUES($1,$2,$3,100,60,'open',now(),null)", [due, listener, bookingId]);
-  await client.query("INSERT INTO booking.due_recoveries VALUES($1,$2,$3,40,'instant',false,now())", [id(), due, listener]);
-  await client.query("INSERT INTO booking.money_events VALUES($1,$2,'penalty',$3,'adjustment',-100,now()),($1,$2,'penalty',null,'platform',100,now())", [penalty, bookingId, listener]);
+  const slot = (await client.query(`INSERT INTO booking.slots(listener_id,starts_at,ends_at,max_minutes,mode)
+    VALUES($1, now() - interval '2 hours', now() - interval '1 hour', 30, 'audio') RETURNING id`, [listener])).rows[0].id;
+  await client.query(`INSERT INTO booking.bookings(id,slot_id,guest_id,listener_id,media,starts_at,ends_at,customer_paisa,listener_paisa,reserved_paisa,status)
+    VALUES($1,$2,$3,$4,'audio', now() - interval '2 hours', now() - interval '100 minutes', 100, 50, 2000, 'listener_no_show')`,
+  [bookingId, slot, guest, listener]);
+  await client.query(`INSERT INTO booking.settlements(booking_id,listener_id,guest_id,outcome,connected_seconds,listener_late_seconds,
+      refunded_early_end_seconds,chargeable_seconds,guest_charge_paisa,guest_refund_paisa,listener_earning_paisa,listener_penalty_paisa,
+      platform_paisa,listener_ended_early,penalty_debit_paisa,penalty_due_paisa,due_recovered_paisa,technical_refund_paisa,review,settled_at)
+    VALUES($1,$2,$3,'listener_no_show',0,0,0,0,2000,2000,0,200,200,false,100,100,0,0,'confirmed',now())`, [bookingId, listener, guest]);
+  await client.query(`INSERT INTO booking.dues(id,listener_id,booking_id,original_paisa,remaining_paisa,status)
+    VALUES($1,$2,$3,100,60,'open')`, [due, listener, bookingId]);
+  await client.query(`INSERT INTO booking.due_recoveries(due_id,listener_id,paisa,origin,origin_ref,ledger_source,returned)
+    VALUES($1,$2,40,'instant','synthetic',$3,false)`, [due, listener, id()]);
+  await client.query(`INSERT INTO booking.money_events(source,booking_id,purpose,user_id,ledger_kind,paisa)
+    VALUES($1,$2,'penalty',$3,'adjustment',-100),($1,$2,'penalty',null,'platform',100)`, [penalty, bookingId, listener]);
   await client.query("INSERT INTO public.cash_ledger(user_id,kind,paisa,source,note,created_at) VALUES($1,'adjustment',-100,$2,'বুকিং penalty',now()),(null,'platform',100,$2,'বুকিং penalty',now())", [listener, penalty]);
   await as(finance, async (c) => {
     const d = (await c.query("SELECT * FROM public.admin_finance_report($1,$1,'day')", [today])).rows[0];
-    assert.deepEqual([d.penalty_paisa, d.due_created_paisa, d.due_recovered_paisa, d.admin_credit_paisa, d.platform_paisa].map(Number),
+    assert.deepEqual(['penalty_paisa', 'due_created_paisa', 'due_recovered_paisa', 'admin_credit_paisa', 'platform_paisa'].map((k) => fromBase(d, k)),
       [200, 100, 40, 300, 725]);
     const s = (await c.query('SELECT public.admin_finance_summary($1,$1) s', [today])).rows[0].s;
-    assert.equal(s.open.due_open_paisa, 60);
+    assert.equal(s.open.due_open_paisa - (baseSummary.open.due_open_paisa ?? 0), 60);
     assert.equal(s.sources.booking, true);
     const mine = (await c.query('SELECT * FROM public.admin_finance_settlement($1,$1)', [today])).rows.find((r) => r.listener_id === listener);
     assert.deepEqual([mine.booking_adjustment_paisa, mine.due_open_paisa].map(Number), [-100, 60]);
