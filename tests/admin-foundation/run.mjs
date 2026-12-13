@@ -57,7 +57,9 @@ try {
   await client.query(fs.readFileSync(path.join(parity, 'view-options.sql'), 'utf8'));
   await client.query(fs.readFileSync(path.join(parity, 'security.sql'), 'utf8'));
   await client.query('SET check_function_bodies=on');
-  const v3Files = fs.existsSync(v3Dir) ? fs.readdirSync(v3Dir).filter((f) => f.endsWith('.sql')).sort() : [];
+  // Schema files in name order, grant files (re-runnable) last, as the V3 thread documents.
+  const v3Sql = fs.existsSync(v3Dir) ? fs.readdirSync(v3Dir).filter((f) => f.endsWith('.sql')).sort() : [];
+  const v3Files = [...v3Sql.filter((f) => !f.includes('grants')), ...v3Sql.filter((f) => f.includes('grants'))];
   await client.query(fs.readFileSync(migration, 'utf8'));
   console.log('PASS live schema reference + admin foundation migration loaded');
   let checks = await runAdminFoundationTests(client, { withGrowth: false });
