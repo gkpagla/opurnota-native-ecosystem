@@ -7,7 +7,8 @@ Checked against: GK clarification 2026-12-14 (all amounts in taka/paisa only; Ad
 ## V3-D1 — Opportunity reward into the live wallet
 - Question: Approved task/referral reward goes into the Listener's live wallet (new function posting `cash_ledger` kind `bonus` after Admin batch approval), or stays separate with a manual payout?
 - Claude recommendation: Live wallet after Admin batch approval, reason + reward id in the note; live wallet rules unchanged.
-- Status: OPEN
+- Owner answer (GK, 2026-12-14): Reward stays in a separate taka/paisa reward balance. After verification and the hold period complete, it is transferred once to the main wallet. Admin sets the reward amount, hold time and eligibility.
+- Status: APPROVED (not built yet; cash flags stay locked OFF, sandbox only)
 
 ## V3-D2 — Category-aware dispatch
 - Question: When a Guest picks a category, offer only to Listeners in that category (new dispatch function), or keep today's broadcast to all and only show the topic?

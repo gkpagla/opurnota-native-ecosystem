@@ -130,7 +130,11 @@ Eta notun taka-r system. Tai **3 dhape** ON hobe:
 - Protita function check korbe: flag ON kina, user blocked/suspended kina (live `closed_accounts`/`is_blocked` **read**), budget ache kina, duplicate kina. Shob ek transaction-e, `FOR UPDATE` lock diye (concurrent claim bondho).
 - Budget shesh → notun task auto pause, kintu reserved payment thake.
 
-#### Reward kivabe listener-er wallet-e jabe? (Decision D1 — shobcheye guruttopurno)
+#### Reward kivabe listener-er wallet-e jabe? (Decision D1 — **GK approved 2026-12-14**)
+
+**GK-er sidhanto:** Reward alada taka/paisa **reward balance**-e thakbe. Verification ar hold time shesh hole **ekbar-i** main wallet-e transfer hobe. Reward amount, hold time ar eligibility Admin set korben. Tai design: `growth.reward_ledger` (pending → held → released / reversed), per-reward idempotency key, release-er shomoy ekta notun function live `cash_post` diye ekbar credit kore (reward id = source, tai double credit hoy na). Hold-er moddhe fraud/refund dhora porle reversal reward balance-ei hobe, wallet chhoy na.
+
+Nicher option duita chhilo GK-er decision-er age:
 
 Live wallet `cash_wallets` + `cash_ledger` (type-e `bonus` already ache). Duita upay:
 
