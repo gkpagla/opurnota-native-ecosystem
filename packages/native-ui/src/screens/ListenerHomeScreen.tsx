@@ -8,16 +8,16 @@ import { useNav } from '../nav';
 import { colors } from '../theme';
 import { Banner, Button, Card, H2, P, Screen } from '../ui';
 import { NoticeBoard } from './Announcements';
+import { useCall } from '../call/CallProvider';
 
 type Modes = { audio: boolean; video: boolean };
 
 /**
  * Listener home, based on the live /home/b page.
  * Going online is only allowed when the app can actually answer calls (`canTakeCalls`, added with native
- * calling). Until then the app never puts a listener online, so guests' requests are not sent to a phone
- * that cannot answer them. Going offline is always allowed.
+ * calling, now on by default). Incoming requests are handled by CallProvider on every tab.
  */
-export function ListenerHomeScreen({ canTakeCalls = false, callSlot }: { canTakeCalls?: boolean; callSlot?: ReactNode }) {
+export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeCalls?: boolean; callSlot?: ReactNode }) {
   const { supabase, profile, signOut } = useSignedIn();
   const nav = useNav();
   const id = profile.id;
@@ -96,6 +96,9 @@ export function ListenerHomeScreen({ canTakeCalls = false, callSlot }: { canTake
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void ping(); });
     return () => { active = false; clearTimeout(expiry); clearInterval(timer); sub.remove(); };
   }, [supabase, id, isOnline, canTakeCalls]);
+
+  const { onSettled } = useCall();
+  useEffect(() => onSettled(() => void refreshAll()), [onSettled, refreshAll]);
 
   async function toggle(media: 'audio' | 'video') {
     if (statusLoading || isBusy) return;

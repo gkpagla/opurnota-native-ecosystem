@@ -149,3 +149,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 - Complete: native screens use the V3 Session terms (SESSION_TERMINOLOGY_V3 / live web map): অডিও/ভিডিও সেশন, সেশন ইতিহাস, সেশন ফি, সেশন আয়, প্রস্তুত/অপ্রস্তুত/সেশনে ব্যস্ত, আয় উত্তোলন. Text only, no logic change. About text left as live.
 - Tests: typecheck pass. Not tested on a device.
+
+## Native step 9: Native calling (Agora) — 2026-12-13
+
+- Complete: `packages/native-ui/src/call/` (CallProvider, AgoraSession, CallScreens). Same live RPCs, order and timers as the web call panel: guest `cash_start_call` → dispatch wait → Agora media → `cash_confirm_call` heartbeat → `cash_end_call`; listener `cash_incoming` → `cash_reserve_call_answer` → `cash_confirm_call_answer` (or `cash_answer_call` reject). Server decides all billing.
+- Guest home: start audio/video session buttons at the live rate, receipt after settlement. Listener: going ready is enabled again; CallProvider follows presence, pings last_seen every 25 s on every tab, rings (vibration) and shows a full-screen incoming request.
+- Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
+- Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
+- Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
