@@ -107,3 +107,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 17 checks (21 with V3 loaded). UI checked with screenshots on mocked data.
 - Pending: booking backend RPCs (contract in `apps/admin-web/src/lib/bookings.ts`); KYC document photo storage; server-side "no payout without KYC" needs GK approval because it changes the live payout rule; admin reports queue comes from the safety thread.
 - Safeguards: no production change, no live function/table/RLS modified.
+
+## Latest checkpoint — 2026-12-14 (admin security hardening, security review PR 21)
+
+- Complete: sandbox migration `supabase/sandbox/migrations/20261214030000_admin_security_hardening.sql`. HIGH-1/2: `admin_wallet_credit` and `admin_review_cash_checked` wrap the unchanged live `admin_adjust_cash` / `admin_review_cash` with permission (wallet.adjust / payouts.manage), mandatory reason and audit in one transaction; admin-web now calls only these. MEDIUM-1: once any Owner staff row exists, an admin without a row gets Viewer (bootstrap stays Owner, like live). LOW-1: `admin_record_audit` requires the permission of each action; cash/wallet actions removed from it.
+- Tests: `tests/admin-foundation` 19 checks (23 with V3), root typecheck/tests and `next build` pass.
+- Pending (needs GK's separate OK, production grant change): revoke `authenticated` execute on live `admin_adjust_cash` / `admin_review_cash` so money moves only through the wrappers. Before applying on any project, assign GK an Owner staff row first.
+- Safeguards: no live function body, table, RLS or grant changed.
