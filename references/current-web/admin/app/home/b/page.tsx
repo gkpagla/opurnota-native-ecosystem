@@ -203,7 +203,7 @@ function ListenerDashboard() {
             <div>
               <h3 className="font-bold">Listener Availability</h3>
               <p className="text-xs text-gray-500 mt-1">
-                আপনার কল গ্রহণের স্ট্যাটাস
+                আপনার সেশন গ্রহণের স্ট্যাটাস
               </p>
             </div>
             <CircleDot
@@ -221,9 +221,9 @@ function ListenerDashboard() {
               isOnline ? 'text-green-600' : 'text-gray-500'
             }`}>
               {statusLoading ? 'লোড হচ্ছে...' :
-                isBusy ? 'Busy – কলে আছেন' :
-                isOnline ? 'Online – কল গ্রহণে প্রস্তুত' :
-                'Offline – কল পাওয়া যাবে না'}
+                isBusy ? 'সেশনে ব্যস্ত' :
+                isOnline ? 'প্রস্তুত — সেশন গ্রহণে প্রস্তুত' :
+                'অপ্রস্তুত — সেশন পাওয়া যাবে না'}
             </p>
 
             <button
@@ -264,7 +264,7 @@ function ListenerDashboard() {
             <div>
               <h3 className="font-bold text-sm">Incoming Call Requests</h3>
               <p className="text-xs text-gray-500 mt-1">
-                নতুন কল রিকোয়েস্ট এখানে দেখা যাবে।
+                নতুন সেশন রিকোয়েস্ট এখানে দেখা যাবে।
               </p>
             </div>
           </div>

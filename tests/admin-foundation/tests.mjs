@@ -320,7 +320,7 @@ export async function runGrowthIntegrationTests(client) {
 
   await as(owner, async (c) => {
     const rows = (await c.query('SELECT * FROM public.admin_audit_log(null, null, 200)')).rows;
-    const growth = rows.find((r) => r.source === 'growth' && r.action === 'feature_flag.configure');
+    const growth = rows.find((r) => r.action === 'feature_flag.configure' && (r.source === 'growth' || (r.source === 'rpc' && r.target_type === 'growth')));
     assert.ok(growth, 'growth audit entry missing');
     assert.equal(growth.target_id, 'terminology.session_mode_v3');
     assert.equal(growth.after_value.kill_switch, true);
@@ -328,7 +328,7 @@ export async function runGrowthIntegrationTests(client) {
     assert.ok(rows.some((r) => r.source === 'rpc'));
     for (let i = 1; i < rows.length; i += 1) assert.ok(rows[i - 1].created_at >= rows[i].created_at);
   });
-  ok('admin audit log merges growth.audit_log entries, newest first');
+  ok('admin audit log shows growth actions, newest first');
 
   // KYC approval keeps the V3 reward/referral KYC table in sync.
   const listener = accounts.kycListener;

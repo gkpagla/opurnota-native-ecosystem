@@ -56,6 +56,12 @@ try {
     await client.query('INSERT INTO public.cash_rates(media,customer_paisa,listener_paisa) VALUES($1,$2,$3)', [rate.media, rate.customer_paisa, rate.listener_paisa]);
   }
   await client.query('SET check_function_bodies=on');
+  // Admin RBAC migrations first (V3 audit writes through admin_core.write_audit and V3 admin RPCs
+  // check admin_core.require(permission) when present).
+  const adminDir = path.join(root, '..', '..', 'supabase', 'sandbox', 'migrations');
+  const adminFiles = fs.existsSync(adminDir)
+    ? fs.readdirSync(adminDir).filter(f => /^\d+_admin_(foundation|rewards_permissions)\.sql$/.test(f)).sort() : [];
+  for (const file of adminFiles) await client.query(fs.readFileSync(path.join(adminDir, file), 'utf8'));
   // Apply every sandbox migration in order; grants file last so it covers all v3_* RPCs.
   const files = fs.readdirSync(migrations).filter(f => f.endsWith('.sql') && f !== '002_growth_grants.sql').sort();
   for (const file of files) await client.query(read(migrations, file));

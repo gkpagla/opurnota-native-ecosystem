@@ -343,8 +343,8 @@ function DashboardContent() {
 
           <div className="bg-white rounded-2xl p-4 border border-gray-100">
             <History className="text-orange-500 mb-3" size={25} />
-            <h3 className="font-bold text-sm">কল হিস্ট্রি</h3>
-            <p className="text-xs text-gray-500 mt-1">পূর্বের কলের তথ্য</p>
+            <h3 className="font-bold text-sm">সেশন ইতিহাস</h3>
+            <p className="text-xs text-gray-500 mt-1">পূর্বের সেশনের তথ্য</p>
           </div>
 
           <div className="bg-white rounded-2xl p-4 border border-gray-100">

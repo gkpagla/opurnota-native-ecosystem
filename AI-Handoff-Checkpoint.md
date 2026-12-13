@@ -193,3 +193,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 24 checks (29 with V3 loaded). UI checked with a screenshot on mocked data.
 - Pending: booking session minutes are not yet in "direct expense" (booking contract has no seconds column); production apply needs GK OK.
 - Safeguards: no production change, no live function/table/RLS modified, no live money written.
+## V3 admin reads, admin website wording, D9 — 2026-12-14
+- Complete: `supabase/sandbox/v3/005_admin_reads.sql` (v3_admin_tasks, v3_admin_referrals, v3_admin_reward_list with release_blocked_reason). Admin website (references/current-web/admin) Call → Session wording, text only; Agora/WebRTC technical text unchanged. V3-D9: lawyer review done per GK; publishing still needs GK test + OK and GK-supplied text.
+- Also: `006_single_audit_log.sql` routes growth audit entries into admin_core.audit_log when the admin foundation is present; tests/v3-growth now loads the admin foundation first.
+- Security HIGH-1 (PR 21 review): `007_admin_rbac.sql` makes every V3 admin RPC check a staff permission via admin_core.require (rewards.read/manage, flags.manage, settings.manage, users.manage). Includes an identical copy of PR 13's `20261214010000_admin_rewards_permissions.sql` so the permissions exist on this branch. tests/v3-growth: 267 checks (12 new staff-role checks: viewer/support/operations cannot release or change flags, finance can release).
+- Tests: tests/v3-growth 256 passed (104 unchanged live + 92 + 60); admin website tsc passed.
+- Pending: GK-reviewed Terms/Privacy/Refund text; deployment of both websites after GK test.
