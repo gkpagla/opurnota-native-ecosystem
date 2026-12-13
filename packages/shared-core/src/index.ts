@@ -9,3 +9,4 @@ export * from './strategy-v3';
 export * from './opportunity-centre';
 export * from './live-call';
 export * from './booking';
+export * from './phone';
