@@ -108,3 +108,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Not yet: Break status, photo/bio/hobby/category, KYC (need additive tables; owner decisions pending), incoming calls (step 9).
 - Tests: `npm run typecheck` all workspaces pass; `expo export --platform android` bundles the Listener app. Not tested on a device or sandbox backend yet.
 - Safeguards: No database, production, financial rule or secret changed.
+
+## Native step 7: Booking Slots v1 — 2026-12-13
+
+- Complete: booking rules in `packages/shared-core/src/booking.ts` (+8 tests), mock `BookingAdapter`, Listener slot screens, Guest browse/book screens, booked session screen (countdown, 2 min warning, extension, auto end, no-show). Details and open interpretations in `TASKS/current-task.md`.
+- Mock data only. The booking tab is hidden in production builds. No database, production, wallet, finish_call, top-up or secret changed.
+- Tests: typecheck all workspaces, `npm test` 16/16, `expo export` bundles both apps. Not tested on a device.

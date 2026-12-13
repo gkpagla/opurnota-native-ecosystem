@@ -14,6 +14,7 @@ import { AboutScreen, SafetyScreen } from './screens/InfoScreens';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { AnnouncementsScreen } from './screens/Announcements';
 import { HistoryScreen } from './screens/HistoryScreen';
+import { BookingSessionScreen } from './booking/BookingSessionScreen';
 
 export interface OpurnotaAppProps {
   role: AppRole;
@@ -23,7 +24,7 @@ export interface OpurnotaAppProps {
   tabs?: Partial<Record<TabKey, () => ReactNode>>;
 }
 
-const tabLabels: Record<TabKey, string> = { home: 'হোম', wallet: 'ওয়ালেট', support: 'লাইভ চ্যাট', profile: 'প্রোফাইল' };
+const tabLabels: Record<TabKey, string> = { home: 'হোম', booking: 'বুকিং', wallet: 'ওয়ালেট', support: 'লাইভ চ্যাট', profile: 'প্রোফাইল' };
 
 /** Root component shared by the Guest and Listener apps. */
 export function OpurnotaApp(props: OpurnotaAppProps) {
@@ -74,12 +75,16 @@ function SignedOut({ logo }: { logo?: number }) {
 
 function SignedIn({ tabs }: { tabs?: OpurnotaAppProps['tabs'] }) {
   const { route } = useNav();
+  const { config } = useApp();
+  // Booking runs on demo data until staging is approved, so it never shows in a production build.
+  const bookingOn = config.environment !== 'production';
   if (route.name === 'about') return <AboutScreen />;
   if (route.name === 'safety') return <SafetyScreen />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
   if (route.name === 'history') return <HistoryScreen />;
-  const tab = route.name === 'tab' ? route.tab : 'home';
-  const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => k === 'profile' || k === 'home' || tabs?.[k]);
+  if (route.name === 'booking-session' && bookingOn) return <BookingSessionScreen bookingId={route.bookingId} />;
+  const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
+  const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));
   const body = tab === 'profile' ? <ProfileScreen /> : tabs?.[tab]?.() ?? <HomePlaceholder />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

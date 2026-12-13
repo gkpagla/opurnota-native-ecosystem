@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler } from 'react-native';
 
-export type TabKey = 'home' | 'wallet' | 'support' | 'profile';
+export type TabKey = 'home' | 'booking' | 'wallet' | 'support' | 'profile';
 export type Route =
   | { name: 'tab'; tab: TabKey }
   | { name: 'history' }
+  | { name: 'booking-session'; bookingId: string }
   | { name: 'announcements' }
   | { name: 'about' }
   | { name: 'safety' }
