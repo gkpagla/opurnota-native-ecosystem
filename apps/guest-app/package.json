@@ -1,0 +1,16 @@
+{
+  "name": "@opurnota/guest-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opurnota/feature-flags": "*",
+    "@opurnota/native-core": "*",
+    "@opurnota/shared-core": "*"
+  }
+}

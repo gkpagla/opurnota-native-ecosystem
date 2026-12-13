@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@opurnota/feature-flags": ["../feature-flags/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

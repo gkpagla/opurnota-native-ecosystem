@@ -12,7 +12,7 @@ Guest Android and Listener Android will be signed APKs distributed from opurnota
 
 ## Current development state
 
-Native source from the separate AI development conversation is not yet imported. The app and package directories are planned structure only. Import the latest verified native source before claiming a buildable app or enabling APK releases.
+Native TypeScript logic layer imported on 2026-12-13 (see latest checkpoint). Screens, Expo/React Native setup and the Android project are not present yet, so no APK can be built.
 
 Current web source is available as individual files under references/current-web/user and references/current-web/admin. An additional ZIP snapshot is under references/. Keep archives out of AI context. Supabase migrations overlap. Do not blindly replay them.
 
@@ -67,3 +67,12 @@ Owner clarified native APK work belongs to AI Studio. Existing Next.js user webs
 
 ## Web deployment 2026-12-13
 Notice board, About/Safety pages and login links deployed to Cloudflare user Worker. Deployment 44bc40b45f5c4cc498df7e81a9fb3ced. curl verified HTTP 200 on login, about, safety and both homes. Signed-in notice display not device-verified. Python urllib received an environment-specific 403 while curl succeeded. Next batch adds register/profile safety navigation in source, not deployed yet. Existing viewport metadata warnings remain.
+
+## Native logic layer import — 2026-12-13
+
+- Complete: Imported the AI Studio native TypeScript logic layer from the owner-supplied ZIP: `packages/feature-flags`, `packages/native-core`, TypeScript sources in `packages/shared-core`, and `apps/guest-app`, `apps/listener-app`, `apps/admin-web`. Root npm workspaces and `tsconfig.base.json` added.
+- Not imported: the ZIP's `references/current-web` (older snapshot that would remove the deployed About/Safety/notice board and contains unreviewed `studio`, call-panel and wallet changes), `bun.lock`, AI Studio metadata, screenshots and AI-generated listener portraits.
+- Tests: `npm run typecheck` passed for all 6 workspaces. `npm test` (shared-core, 3 tests) passed. New workflow `native-typecheck.yml` runs both on pull requests.
+- Not buildable as an APK yet: no Expo/React Native dependencies, no screens, no `android/` project, no EAS or signing setup. RPC names used by `shared-core/src/rpc.ts` exist in the production schema reference.
+- Added AGENTS.md (and GEMINI.md pointer) with rules for every AI: branch + pull request instead of full-repo ZIPs.
+- Safeguards: No production system, database, financial rule or secret changed.
