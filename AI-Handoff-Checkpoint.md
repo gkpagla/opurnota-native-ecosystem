@@ -92,3 +92,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: `npm run typecheck` all workspaces pass; `npm test` 8/8; `expo export --platform android` bundles the Guest app. Not tested on a device yet.
 - Not included: passkey login (needs native passkey support), OTP, international numbers (owner decisions in docs/native/01-live-rules-audit.md).
 - Safeguards: No database, production, financial rule or secret changed.
+
+## Native step 5: Guest app — 2026-12-13
+
+- Complete: Guest app tabs Home, Wallet, Live chat, Profile, plus detailed History and Announcements. Same tables and RPCs as the live web: `cash_wallets`, `daily_free_usage`, `online_listeners_by_media`, `cash_rates`, `cash_requests`/`cash_request` (deposit request opens admin chat), `cash_ledger`, `cash_dispatches` history with ledger charges, `support_messages`/`send_support_message`/`mark_support_read`, `group_announcements`. All amounts in taka.
+- New (additive, display only): listener name search, low-balance hint when today's free time is used and balance is below one minute (same rule `cash_start_call` enforces), free-time explanation next to call rates.
+- Not yet: placing calls from the app (step 9, Agora native). Home shows live per-minute rates and tells guests to use the website for calls until then.
+- Tests: `npm run typecheck` all workspaces pass; `expo export --platform android` bundles the Guest app. Not tested on a device or against a sandbox backend yet.
+- Safeguards: No database, production, financial rule or secret changed.
