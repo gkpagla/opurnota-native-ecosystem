@@ -83,7 +83,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
     return (
       <Screen title="সেশন শেষ" onBack={() => nav.back()}>
         <Card>
-          <H2>{result.outcome === 'listener_no_show' ? 'শ্রোতা আসেননি' : 'সেশনের হিসাব'}</H2>
+          <H2>{result.outcome === 'listener_no_show' ? 'শ্রোতা আসেননি' : result.outcome === 'both_no_show' ? 'কেউ যোগ দেননি' : 'সেশনের হিসাব'}</H2>
           {guest ? (
             <>
               <Row left="কাটা হয়েছে" right={taka(result.guestChargePaisa)} />
@@ -116,7 +116,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
       {error ? <Banner text={error} /> : null}
       {listenerMissing && (
         <Card>
-          <P bold>{guest ? 'শ্রোতা ৫ মিনিটেও আসেননি। পুরো টাকা ফেরত পাবেন।' : 'আপনি ৫ মিনিটের মধ্যে যোগ দেননি। এটি নো-শো হিসেবে গণ্য হবে।'}</P>
+          <P bold>{guest ? (joined.me ? 'শ্রোতা ৫ মিনিটেও আসেননি। পুরো টাকা ফেরত পাবেন।' : 'শ্রোতা ৫ মিনিটেও আসেননি। আপনি যোগ না দিলে টাকা ফেরত হবে না।') : 'আপনি ৫ মিনিটের মধ্যে যোগ দেননি। এটি নো-শো হিসেবে গণ্য হবে।'}</P>
           <Button label="সেশন বন্ধ করুন" onPress={() => void finish('time_up_or_guest', Date.now())} />
         </Card>
       )}

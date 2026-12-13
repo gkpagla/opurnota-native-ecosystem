@@ -189,10 +189,10 @@ export class MockBookingAdapter implements BookingAdapter {
       this.earnings.set(b.listenerId, (this.earnings.get(b.listenerId) ?? 0) + r.netEarningPaisa);
     }
     if (s.listenerEndedEarly) this.earlyEnds.set(b.listenerId, (this.earlyEnds.get(b.listenerId) ?? 0) + 1);
-    this.replace({ ...b, status: s.outcome === 'listener_no_show' ? 'listener_no_show' : 'completed' });
+    this.replace({ ...b, status: s.outcome });
     this.settlements.unshift({
       ...s, bookingId, listenerId: b.listenerId, guestId: b.guestId, penaltyDebitPaisa: debit, penaltyDuePaisa: due,
-      dueRecoveredPaisa: recovered, settledAt: this.now(), review: s.outcome === 'listener_no_show' ? 'pending' : 'none',
+      dueRecoveredPaisa: recovered, settledAt: this.now(), review: s.listenerPenaltyPaisa > 0 ? 'pending' : 'none',
     });
     this.log('system', `booking.settle.${s.outcome}`, bookingId, `refund ${s.guestRefundPaisa}, earning ${s.listenerEarningPaisa}, penalty ${s.listenerPenaltyPaisa}`);
     return s;
@@ -216,7 +216,8 @@ export class MockBookingAdapter implements BookingAdapter {
     const rec = this.settlements.find((x) => x.bookingId === bookingId && x.review === 'pending');
     if (!rec) throw new Error('রিভিউ বাকি এমন নো-শো পাওয়া যায়নি।');
     if (decision === 'reverse') {
-      // Penalty is returned to the listener; the guest refund stays (the guest did nothing wrong).
+      // BOOKING-OPEN-07 (approved): deducted penalty returned, unpaid due cancelled, any guest refund stays.
+      // Reason and audit entry are mandatory (checked above, logged below).
       this.earnings.set(rec.listenerId, (this.earnings.get(rec.listenerId) ?? 0) + rec.penaltyDebitPaisa);
       this.dues.set(rec.listenerId, Math.max(0, (this.dues.get(rec.listenerId) ?? 0) - rec.penaltyDuePaisa));
     }
