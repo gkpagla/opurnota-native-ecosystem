@@ -61,3 +61,6 @@ Private GitHub repository created by owner and initial source commit pushed succ
 
 ## V3 batch 1
 Shared task/reward foundation and three-role web preview added. Campaigns and rewards OFF. Synthetic data only. See docs/V3-IMPLEMENTATION.md for run command, coverage and pending backend/native work. No production modification.
+
+## Web V3 batch 2
+Owner clarified native APK work belongs to AI Studio. Existing Next.js user website updated with audience-specific home notice board using existing announcements, public About and Safety pages, and login links. TypeScript check passed. No deployment performed yet. No new Terms/Privacy consent or financial functionality claimed. No production data or rates modified.

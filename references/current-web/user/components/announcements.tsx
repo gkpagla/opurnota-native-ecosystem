@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 const format = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
 type Announcement = { id: string; body: string; created_at: string };
 
-export default function Announcements({ audience, publish = false }: { audience: 'a' | 'b'; publish?: boolean }) {
+export default function Announcements({ audience, publish = false, compact = false }: { audience: 'a' | 'b'; publish?: boolean; compact?: boolean }) {
   const [rows, setRows] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -81,7 +81,7 @@ export default function Announcements({ audience, publish = false }: { audience:
     {loading && <p role="status">ঘোষণা লোড হচ্ছে…</p>}
     {failed && <p role="alert">ঘোষণা লোড করা যায়নি। <button className="underline" onClick={() => setRevision((value) => value + 1)}>আবার চেষ্টা করুন</button></p>}
     {!loading && !failed && rows.length === 0 && <p className="rounded-xl border bg-white p-4">এখনো কোনো ঘোষণা নেই।</p>}
-    {rows.map((row) => <article key={row.id} className="rounded-2xl border bg-white p-4 shadow-sm">
+    {(compact ? rows.slice(0, 1) : rows).map((row) => <article key={row.id} className="rounded-2xl border bg-white p-4 shadow-sm">
       <time className="text-xs text-slate-600" dateTime={row.created_at}>{format.format(new Date(row.created_at))}</time>
       <p className="mt-2 whitespace-pre-wrap break-words text-slate-900">{row.body}</p>
     </article>)}
