@@ -97,8 +97,8 @@ class OpurnotaCallModule : Module() {
       val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
       val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
       mapOf(
-        "notifications" to (Build.VERSION.SDK_INT < 33 ||
-          ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && nm.areNotificationsEnabled(),
+        "notifications" to ((Build.VERSION.SDK_INT < 33 ||
+          ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && nm.areNotificationsEnabled()),
         "fullScreen" to (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()),
         "batteryUnrestricted" to pm.isIgnoringBatteryOptimizations(context.packageName),
         "firebase" to (FirebaseApp.getApps(context).isNotEmpty() || runCatching { FirebaseApp.initializeApp(context) != null }.getOrDefault(false)),
