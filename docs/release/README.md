@@ -30,6 +30,9 @@ Tai tester-er phone-e beta ar asol app pashapashi thakte pare, beta kokhono asol
 
 ## 3. Signing key banano (ekbar, nijer computer-e)
 
+> 2026-12-14: GK-er onurodhe key already banano hoyeche, project Library-r `release-keys/` folder-e ache (keystore + password README). Notun banate hobe na; shudhu backup + step 4.
+
+
 Java (JDK 17) install thakle Terminal/Command Prompt-e:
 
 ```
@@ -129,21 +132,55 @@ Update shudhu oi exact version-er install-e jabe. App porer bar khulle notun cod
 
 Niyom: native code, permission, app.json, notun native package bodlale OTA na, notun APK. Taka/billing logic bodlano OTA-o owner approval chara na.
 
-## 7. Public download (opurnota.app/download) — GK-er decision dorkar
+## 7. Public download: Cloudflare R2 (`downloads.opurnota.app`)
 
-APK ~40-60 MB. Public storage lagbe (Cloudflare Worker-e 25 MB-er beshi file rakha jay na):
+GK 2026-12-14-e R2 approve korechen. APK ~40-60 MB, Cloudflare Worker-e 25 MB-er beshi file rakha jay na, tai R2 bucket.
+R2 free tier: 10 GB storage, download (egress) free. Ei setup-e live website-er kichu bodlay na.
 
-- **Suggest: Cloudflare R2** bucket + custom domain `downloads.opurnota.app` (download-e egress fee nei).
-- Bikolpo: Supabase Storage public bucket (S3 endpoint).
+**Step 1: Bucket**
+1. dash.cloudflare.com → R2 Object Storage (prothom bar hole "Purchase R2 / Enable", free plan-e card chaite pare, 10 GB porjonto bill hoy na).
+2. **Create bucket** → nam `opurnota-downloads` → Location: Automatic → Create.
 
-Set korle repo Variables `DOWNLOADS_S3_ENDPOINT`, `DOWNLOADS_S3_BUCKET` ar `production`/`beta` environment secrets
-`DOWNLOADS_S3_ACCESS_KEY_ID`, `DOWNLOADS_S3_SECRET_ACCESS_KEY` (shudhu oi bucket-e write permission). Bucket-e CORS-e
-`https://opurnota.app` theke GET allow korun (download page `latest.json` pore).
+**Step 2: Public domain**
+1. Bucket → Settings → **Custom Domains** → Connect Domain → `downloads.opurnota.app` → Continue → Connect.
+   (opurnota.app-er DNS Cloudflare-e thaklei eta kaj kore. Na thakle amake bolun, bikolpo bolbo.)
+2. Status "Active" hote koyek minute lage. `r2.dev` public URL on korben na.
 
-Storage-e file gulo: `<guest|listener>/<production|beta>/latest.json` ar APK.
+**Step 3: CORS** (download page jeno `latest.json` porte pare)
+Bucket → Settings → CORS Policy → Add/Edit → ei JSON paste:
 
-Download page `apps/download-page/index.html` ekhono deploy kora hoyni. Live web/Cloudflare-e deploy GK-er alada approval chara hobe na.
-Beta tester-der jonno: `opurnota.app/download?channel=beta`.
+```
+[
+  {
+    "AllowedOrigins": ["https://opurnota.app", "https://www.opurnota.app"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+**Step 4: API token** (shudhu ei bucket-e likhte parbe)
+1. R2 Object Storage page → **Manage R2 API Tokens** (ba "API" → Manage API tokens) → Create API token.
+2. Permissions: **Object Read & Write**. Specify bucket: **shudhu `opurnota-downloads`**. TTL: Forever.
+3. Create korle 3ta jinis dekhabe, ekbar-i: **Access Key ID**, **Secret Access Key**, ar **S3 endpoint**
+   (`https://<account-id>.r2.cloudflarestorage.com`). Copy kore nijer password manager-e rakhun.
+
+**Step 5: GitHub-e boshano**
+- Repo → Settings → Environments → `beta` ar `production` duitatei **Environment secrets**:
+  - `DOWNLOADS_S3_ACCESS_KEY_ID` = Access Key ID
+  - `DOWNLOADS_S3_SECRET_ACCESS_KEY` = Secret Access Key
+- Repo → Settings → Secrets and variables → Actions → **Variables** (repository):
+  - `DOWNLOADS_S3_ENDPOINT` = S3 endpoint (sheshe bucket nam chara)
+  - `DOWNLOADS_S3_BUCKET` = `opurnota-downloads`
+  - `DOWNLOAD_BASE_URL` = `https://downloads.opurnota.app`
+
+Ekhon theke protiti release-e APK + `.sha256` + `latest.json` bucket-e `<guest|listener>/<production|beta>/` folder-e jabe,
+ar app-er "notun version" check oikhan theke porbe. `DOWNLOAD_BASE_URL` set korar **por** build kora APK-gulo-i check korte parbe.
+
+**Download page** `apps/download-page/index.html` ekhono deploy kora hoyni. opurnota.app/download-e live korar age GK-er alada OK lagbe
+(live web-e notun route). Beta tester-der jonno: `opurnota.app/download?channel=beta`.
+Shoja link-o deya jay (Facebook post-e): `https://downloads.opurnota.app/guest/production/latest.json` theke `apkUrl`.
 
 ## 8. Phone-e prothom test
 
