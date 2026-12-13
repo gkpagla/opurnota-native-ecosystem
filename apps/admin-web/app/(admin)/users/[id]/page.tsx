@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { RequirePermission } from '@/src/components/AdminShell';
+import { WalletCredit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { recordClientAudit, type ClientAuditAction } from '@/src/lib/audit';
 import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
@@ -174,9 +175,12 @@ function UserDetail() {
                     {user.is_verified ? 'Verified tule nin' : 'Verified mark korun'}
                   </Button>
                   <p className="text-xs text-ink-soft">
-                    Manual credit, chat ar permanent close ekhono live admin-e (admin.opurnota.app). Porer dhape ekhane ashbe.
+                    Chat ar permanent close ekhono live admin-e (admin.opurnota.app).
                   </p>
                 </>
+              )}
+              {user.role === 'a' && can('wallet.adjust') && (
+                <WalletCredit userId={user.id} nickname={user.nickname} onDone={() => void load()} />
               )}
             </Card>
           </div>

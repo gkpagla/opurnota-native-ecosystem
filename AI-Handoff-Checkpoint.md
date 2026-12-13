@@ -121,6 +121,28 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: root typecheck + tests pass; `next build` passes; `tests/admin-foundation` loads the live schema reference and runs 11 checks on local PostgreSQL 17, plus 3 integration checks with PR 8's V3 migration loaded (14 pass). UI checked with screenshots against a mocked Supabase.
 - Pending: booking admin screens (cancel/refund, no-show review) once PR 9's booking backend exists; apply the migration to a sandbox project and test with real admin accounts; GK decisions on 20% profit guard and OTP provider; manual credit, payout, KYC, booking, reports screens.
 - Safeguards: no production DB, live function, policy, rate or secret changed. Migration is sandbox-only until GK approves it.
+
+## Latest checkpoint — 2026-12-14 (admin rewards & referrals)
+
+- Complete: `apps/admin-web` /rewards page (GK-approved V3 D1, D5, D6, D7, D11): reward ledger with release-ready totals, release due, reverse held; task review queue and fixed task cash reward; referral list, contribution preview and settle; reward settings. Uses PR 8 RPCs (`003_rewards_referrals_consent.sql`, `005_admin_reads.sql`). New sandbox migration `20261214010000_admin_rewards_permissions.sql` adds `rewards.read` / `rewards.manage` (owner, finance manage).
+- Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 12 checks (+3 with V3 loaded). UI checked with screenshots on mocked data.
+- Pending: KYC approval screen (fills `growth.kyc_verified_listeners`) with the KYC step; cash/referral flags stay locked OFF until GK tests and approves.
+- Safeguards: no production change. V3 RPCs check only MFA admin; the reward permissions narrow the admin panel.
+
+## Latest checkpoint — 2026-12-14 (admin operations: bookings, KYC, payouts, wallet)
+
+- Complete: `apps/admin-web` pages /bookings, /kyc, /payouts and Guest wallet credit on user detail. Bookings mirror PR 9's `BookingAdapter` admin methods (overview, admin cancel with full refund, no-show confirm/reverse per BOOKING-OPEN-07); booking server functions do not exist yet, so the page shows a notice and a sandbox-only in-browser demo. Payouts/deposits and wallet credit call the live `admin_cash_requests`, `admin_review_cash`, `admin_adjust_cash` unchanged, then write a client audit entry (reason mandatory).
+- Complete: sandbox migration `supabase/sandbox/migrations/20261214020000_admin_operations.sql`: `admin_core.kyc_requests`, `kyc_submit` (listener, 18+), `kyc_my_status`, `admin_kyc_queue`, `admin_review_kyc`, `admin_revoke_kyc`, `admin_kyc_status`; KYC approve/revoke syncs `growth.kyc_verified_listeners` when V3 is present. New permissions bookings/kyc/payouts/wallet.adjust; `admin_record_audit` accepts cash.* and wallet.credit only with finance permission and a reason.
+- Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 17 checks (21 with V3 loaded). UI checked with screenshots on mocked data.
+- Pending: booking backend RPCs (contract in `apps/admin-web/src/lib/bookings.ts`); KYC document photo storage; server-side "no payout without KYC" needs GK approval because it changes the live payout rule; admin reports queue comes from the safety thread.
+- Safeguards: no production change, no live function/table/RLS modified.
+
+## Latest checkpoint — 2026-12-14 (admin security hardening, security review PR 21)
+
+- Complete: sandbox migration `supabase/sandbox/migrations/20261214030000_admin_security_hardening.sql`. HIGH-1/2: `admin_wallet_credit` and `admin_review_cash_checked` wrap the unchanged live `admin_adjust_cash` / `admin_review_cash` with permission (wallet.adjust / payouts.manage), mandatory reason and audit in one transaction; admin-web now calls only these. MEDIUM-1: once any Owner staff row exists, an admin without a row gets Viewer (bootstrap stays Owner, like live). LOW-1: `admin_record_audit` requires the permission of each action; cash/wallet actions removed from it.
+- Tests: `tests/admin-foundation` 19 checks (23 with V3), root typecheck/tests and `next build` pass.
+- Pending (needs GK's separate OK, production grant change): revoke `authenticated` execute on live `admin_adjust_cash` / `admin_review_cash` so money moves only through the wrappers. Before applying on any project, assign GK an Owner staff row first.
+- Safeguards: no live function body, table, RLS or grant changed.
 ## V3 backend foundation — 2026-12-14
 - Complete: Sandbox-only migration `supabase/sandbox/v3/` (growth schema, flags, 13 categories, listener tags, session topics, policy consent, report categories, badges, non-cash Opportunity Centre tasks, append-only audit log). RPC contract in docs/v3/backend-foundation.md.
 - Tests: `tests/v3-growth` loads the live schema reference, applies the migration, runs the unchanged 104 parity/security checks plus 90 V3 checks: 194 passed locally. New CI workflow `v3-growth-sandbox.yml`.
@@ -157,9 +179,16 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
 - Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
+
 ## V3 admin reads, admin website wording, D9 — 2026-12-14
 - Complete: `supabase/sandbox/v3/005_admin_reads.sql` (v3_admin_tasks, v3_admin_referrals, v3_admin_reward_list with release_blocked_reason). Admin website (references/current-web/admin) Call → Session wording, text only; Agora/WebRTC technical text unchanged. V3-D9: lawyer review done per GK; publishing still needs GK test + OK and GK-supplied text.
 - Also: `006_single_audit_log.sql` routes growth audit entries into admin_core.audit_log when the admin foundation is present; tests/v3-growth now loads the admin foundation first.
 - Security HIGH-1 (PR 21 review): `007_admin_rbac.sql` makes every V3 admin RPC check a staff permission via admin_core.require (rewards.read/manage, flags.manage, settings.manage, users.manage). Includes an identical copy of PR 13's `20261214010000_admin_rewards_permissions.sql` so the permissions exist on this branch. tests/v3-growth: 267 checks (12 new staff-role checks: viewer/support/operations cannot release or change flags, finance can release).
 - Tests: tests/v3-growth 256 passed (104 unchanged live + 92 + 60); admin website tsc passed.
 - Pending: GK-reviewed Terms/Privacy/Refund text; deployment of both websites after GK test.
+
+## Safety: rating, report, block, admin review — 2026-12-14
+- Complete: sandbox migration `supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql` (new `safety` schema, additive only), shared rules `packages/shared-core/src/safety.ts`, native UI pieces `packages/native-ui/src/safety/` (not yet placed in screens), admin page `/safety` (report queue, review queue, thresholds). Details: `docs/safety/README.md`.
+- Instant-call ring: `20261215000100_safety_block_instant_ring.sql` (GK approved for sandbox) adds one block condition to cash_start_call and cash_incoming; production needs GK's separate OK.
+- Tests: tests/safety 34 DB checks (incl. "no existing table/policy/function changed"), shared-core 22/22, typecheck all workspaces, admin-web `next build`.
+- Pending: booking engine hooks; production approval (both safety files).
