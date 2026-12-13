@@ -7,6 +7,8 @@ import { useNav } from '../nav';
 import { colors } from '../theme';
 import { Banner, Button, Card, H2, P, Screen } from '../ui';
 import { NoticeBoard } from './Announcements';
+import { useCall } from '../call/CallProvider';
+import { GuestCallButtons } from '../call/CallScreens';
 
 type Listener = { id: string; nickname: string; avatar_url: string | null; is_busy: boolean; accepts_audio: boolean; accepts_video: boolean };
 type Media = 'audio' | 'video';
@@ -62,6 +64,9 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
     return () => { clearInterval(timer); sub.remove(); void supabase.removeChannel(channel); };
   }, [supabase, refreshAll, loadListeners, loadFree, loadRates]);
 
+  const { onSettled } = useCall();
+  useEffect(() => onSettled(() => void refreshAll()), [onSettled, refreshAll]);
+
   const freeLeft = freeUsed === null ? null : Math.max(0, DAILY_FREE_SECONDS - freeUsed);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -77,19 +82,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
       <Card dark>
         <H2 light>কথা বলার সঙ্গী খুঁজুন</H2>
         <P light small>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : listenerError ? 'শ্রোতার তথ্য পাওয়া যায়নি' : `প্রস্তুত শ্রোতা: ${count(listeners.length)} জন`}</P>
-        {callSlot ? callSlot(rates, () => void refreshAll()) : (
-          <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              {(['audio', 'video'] as const).map((m) => (
-                <View key={m} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, padding: 12 }}>
-                  <Text style={{ color: colors.onDeep, fontSize: 12, fontWeight: '600' }}>{m === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন'}</Text>
-                  <Text style={{ color: colors.white, fontSize: 16, fontWeight: '800' }}>{rates[m] ? `${taka(rates[m])}/মিনিট` : '—'}</Text>
-                </View>
-              ))}
-            </View>
-            <P light small>অ্যাপ থেকে সেশন শুরু করার সুবিধা পরের আপডেটে আসছে। এখন সেশন শুরু করতে ওয়েবসাইট ব্যবহার করুন।</P>
-          </View>
-        )}
+        {callSlot ? callSlot(rates, () => void refreshAll()) : <GuestCallButtons balancePaisa={balance} />}
         <P light small>{freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</P>
       </Card>
 
