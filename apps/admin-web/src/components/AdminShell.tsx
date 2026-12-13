@@ -4,10 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  Banknote,
   Bell,
+  CalendarClock,
   ClipboardList,
   Flag,
   Gift,
+  IdCard,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -35,6 +38,9 @@ const NAV: NavItem[] = [
   { href: '/users', label: 'Users & Listeners', Icon: Users, permission: 'users.read' },
   { href: '/rates', label: 'Rates', Icon: Tags, permission: 'rates.read' },
   { href: '/notices', label: 'Notice board', Icon: Bell, permission: 'notices.manage' },
+  { href: '/bookings', label: 'Bookings', Icon: CalendarClock, permission: 'bookings.read' },
+  { href: '/kyc', label: 'KYC', Icon: IdCard, permission: 'kyc.read' },
+  { href: '/payouts', label: 'Payouts & wallet', Icon: Banknote, permission: 'payouts.read' },
   { href: '/rewards', label: 'Rewards & Referrals', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
   { href: '/maintenance', label: 'Maintenance & Terms', Icon: Wrench, permission: 'settings.manage' },
