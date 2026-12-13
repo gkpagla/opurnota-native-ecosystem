@@ -1,0 +1,31 @@
+name: Safety DB checks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'supabase/sandbox/**'
+      - 'tests/safety/**'
+      - 'tests/current-live-parity/production-schema-reference.sql'
+      - 'tests/current-live-parity/security.sql'
+      - '.github/workflows/safety.yml'
+permissions:
+  contents: read
+concurrency:
+  group: safety-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/safety
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tests/safety/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test

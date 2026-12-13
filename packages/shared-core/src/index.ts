@@ -10,3 +10,4 @@ export * from './opportunity-centre';
 export * from './live-call';
 export * from './booking';
 export * from './payout';
+export * from './safety';
