@@ -128,9 +128,10 @@ export class MockPayoutAdapter implements PayoutAdapter {
   }
 
   async getBalances(userId: string) {
-    const overview = await getBookingAdapter().adminOverview();
+    const booking = getBookingAdapter();
+    const duePaisa = booking.myDue ? (await booking.myDue()).duePaisa : (await booking.adminOverview()).dues[userId] ?? 0;
     const pending = (this.requests.get(userId) ?? []).filter((r) => r.status === 'pending').reduce((s, r) => s + r.amountPaisa, 0);
-    return { availablePaisa: Math.max(0, 50_000 - pending), duePaisa: overview.dues[userId] ?? 0 };
+    return { availablePaisa: Math.max(0, 50_000 - pending), duePaisa };
   }
 
   async listRequests(userId: string) { return [...(this.requests.get(userId) ?? [])].reverse(); }
