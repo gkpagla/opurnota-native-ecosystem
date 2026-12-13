@@ -110,11 +110,19 @@ alter table account_guard.review_flags enable row level security;
 
 -- Feature switches (single flag store growth.feature_flags) ------------------------------------
 
-insert into growth.feature_flags(key, enabled, allowed_roles, description, locked_off) values
-  ('auth.international_phone_enabled', true,  array['a','b','admin'], 'Register and log in with an international (non-Bangladesh) phone number', false),
-  ('auth.native_passkey_enabled',      false, array['a','b','admin'], 'Passkey login in the Android apps (needs assetlinks.json + Supabase passkey origin setup)', false),
-  ('auth.biometric_quick_login',       true,  array['a','b','admin'], 'Fingerprint/face quick login in the apps (device-only, PIN kept in Android Keystore)', false)
-on conflict (key) do nothing;
+-- Inserted only when the V3 growth schema is present; without it (or before it is applied) the
+-- switches fall back to these same defaults in account_guard.flag().
+do $flags$
+begin
+  if to_regclass('growth.feature_flags') is not null then
+    insert into growth.feature_flags(key, enabled, allowed_roles, description, locked_off) values
+      ('auth.international_phone_enabled', true,  array['a','b','admin'], 'Register and log in with an international (non-Bangladesh) phone number', false),
+      ('auth.native_passkey_enabled',      false, array['a','b','admin'], 'Passkey login in the Android apps (needs assetlinks.json + Supabase passkey origin setup)', false),
+      ('auth.biometric_quick_login',       true,  array['a','b','admin'], 'Fingerprint/face quick login in the apps (device-only, PIN kept in Android Keystore)', false)
+    on conflict (key) do nothing;
+  end if;
+end
+$flags$;
 
 -- Helpers ---------------------------------------------------------------------------------------
 
@@ -147,10 +155,19 @@ language sql immutable set search_path to '' as $$
               then split_part(p_email, '@', 1) end
 $$;
 
--- Flag for a role before sign-in (no user id, so only 100% rollout counts).
+-- Flag for a role before sign-in (no user id, so only 100% rollout counts). Falls back to the
+-- registry default when growth.feature_flags (V3) or the row is missing.
 create function account_guard.flag(p_key text, p_role text) returns boolean
-language sql stable security definer set search_path to '' as $$
-  select coalesce((select growth.flag_on_for(f, null, p_role) from growth.feature_flags f where f.key = p_key), false)
+language plpgsql stable security definer set search_path to '' as $$
+declare
+  result boolean;
+begin
+  if to_regclass('growth.feature_flags') is not null then
+    execute 'select growth.flag_on_for(f, null, $2) from growth.feature_flags f where f.key = $1'
+      into result using p_key, p_role;
+  end if;
+  return coalesce(result, p_key in ('auth.international_phone_enabled', 'auth.biometric_quick_login'));
+end;
 $$;
 
 create function account_guard.norm_role(p_role text) returns text
