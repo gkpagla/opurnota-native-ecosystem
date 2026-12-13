@@ -157,3 +157,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Session wording in all call text. No RPC, table or money rule changed. react-native-agora 4.6.4, expo-keep-awake.
 - Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
+
+## Security review of main + open PRs 13-20 — 2026-12-14
+
+- Complete: report in `docs/security/2026-12-14-security-review.md` (2 HIGH, 4 MEDIUM, 4 LOW). Small fixes in this branch: admin-web security headers (no framing, nosniff, no-referrer, HSTS), `android.allowBackup: false` in both apps.
+- Pending: server-side admin RBAC on V3 money RPCs and live wallet/cash RPCs (needs GK prod OK for live grants), atomic wallet-credit audit, lock-screen scope, SecureStore session, APK signing only from main.
+- No database, production, money rule or secret changed.
