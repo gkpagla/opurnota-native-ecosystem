@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'supabase/sandbox/v3/**'
+      - 'supabase/sandbox/migrations/**'
       - 'tests/v3-growth/**'
       - 'tests/current-live-parity/**'
       - '.github/workflows/v3-growth-sandbox.yml'
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - 'supabase/sandbox/v3/**'
+      - 'supabase/sandbox/migrations/**'
       - 'tests/v3-growth/**'
       - 'tests/current-live-parity/**'
       - '.github/workflows/v3-growth-sandbox.yml'

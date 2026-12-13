@@ -159,5 +159,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
 ## V3 admin reads, admin website wording, D9 — 2026-12-14
 - Complete: `supabase/sandbox/v3/005_admin_reads.sql` (v3_admin_tasks, v3_admin_referrals, v3_admin_reward_list with release_blocked_reason). Admin website (references/current-web/admin) Call → Session wording, text only; Agora/WebRTC technical text unchanged. V3-D9: lawyer review done per GK; publishing still needs GK test + OK and GK-supplied text.
-- Tests: tests/v3-growth 254 passed; admin website tsc passed.
+- Also: `006_single_audit_log.sql` routes growth audit entries into admin_core.audit_log when the admin foundation is present; tests/v3-growth now loads the admin foundation first.
+- Tests: tests/v3-growth 256 passed (104 unchanged live + 92 + 60); admin website tsc passed.
 - Pending: GK-reviewed Terms/Privacy/Refund text; deployment of both websites after GK test.

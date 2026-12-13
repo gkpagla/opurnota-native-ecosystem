@@ -66,3 +66,5 @@ KYC hook: `growth.kyc_verified_listeners` (filled by the KYC step). Live has no 
 D2 (broadcast + topic) and D8 (badges only, monthly bonus unchanged) needed no new code.
 
 `005_admin_reads.sql` (read-only, admin): `v3_admin_tasks()`, `v3_admin_referrals(settled)` (with window_end and referrer KYC), `v3_admin_reward_list(status)` with `release_blocked_reason` = `hold` | `flag_off` | `blocked` | `kyc` | null, checked in the same order as `v3_admin_release_due_rewards`.
+
+`006_single_audit_log.sql`: `growth.audit()` writes through `admin_core.write_audit` (target_type `growth`, before/after from details) when the admin foundation is installed, so admin and V3 actions share one append-only log. Without it, `growth.audit_log` is the fallback. Apply order: admin foundation, then V3 `001, 003, 004, 005, 006`, then `002` (grants).
