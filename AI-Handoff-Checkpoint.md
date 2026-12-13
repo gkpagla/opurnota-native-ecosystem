@@ -58,3 +58,6 @@ Private GitHub repository created by owner and initial source commit pushed succ
 - Tests: No implementation, install, typecheck, sandbox reset, or production check run; work paused per owner request.
 - Pending: Owner review before selective source integration and verification.
 - Safeguards: No live system, database, financial/business rules, or secrets changed.
+
+## V3 batch 1
+Shared task/reward foundation and three-role web preview added. Campaigns and rewards OFF. Synthetic data only. See docs/V3-IMPLEMENTATION.md for run command, coverage and pending backend/native work. No production modification.
