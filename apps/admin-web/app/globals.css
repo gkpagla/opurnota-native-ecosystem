@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Serene Mint & Deep Ocean Teal. Values are RGB channels for Tailwind opacity support. */
+@layer base {
+  :root {
+    color-scheme: light;
+    --canvas: 237 247 246;      /* #EDF7F6 foam */
+    --surface: 255 255 255;
+    --surface-2: 243 250 249;
+    --surface-3: 207 227 224;
+    --ink: 6 44 48;             /* #062C30 deep ocean */
+    --ink-soft: 62 95 98;
+    --line: 207 227 224;
+    --primary: 15 118 110;      /* #0F766E teal */
+    --primary-ink: 15 118 110;
+    --on-primary: 255 255 255;
+    --mint-soft: 227 247 239;
+    --mint-line: 167 227 203;
+    --mint-ink: 6 95 70;
+    --warn-soft: 254 243 199;
+    --warn-line: 252 211 77;
+    --warn-ink: 146 64 14;
+    --danger: 190 18 60;
+    --danger-soft: 255 228 230;
+    --danger-line: 254 205 211;
+    --danger-ink: 159 18 57;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --canvas: 4 29 32;
+    --surface: 6 44 48;         /* #062C30 */
+    --surface-2: 10 58 63;
+    --surface-3: 26 81 87;
+    --ink: 230 244 242;
+    --ink-soft: 159 195 191;
+    --line: 26 81 87;
+    --primary: 16 185 129;      /* #10B981 mint */
+    --primary-ink: 52 211 153;
+    --on-primary: 6 44 48;
+    --mint-soft: 11 59 51;
+    --mint-line: 22 111 87;
+    --mint-ink: 110 231 183;
+    --warn-soft: 58 46 10;
+    --warn-line: 124 94 16;
+    --warn-ink: 252 211 77;
+    --danger: 225 29 72;
+    --danger-soft: 59 13 24;
+    --danger-line: 127 29 53;
+    --danger-ink: 253 164 175;
+  }
+
+  html {
+    @apply bg-canvas text-ink antialiased;
+  }
+
+  body {
+    @apply min-h-screen bg-canvas font-sans;
+  }
+}

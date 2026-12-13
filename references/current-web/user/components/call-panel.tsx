@@ -104,7 +104,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
     setSoundOff(false);
     setRemoteVideoReady(false);
     setFreeRemaining(null);
-    setStatus(message || 'কল শেষ হচ্ছে…');
+    setStatus(message || 'সেশন শেষ হচ্ছে…');
     try {
       if (callId && notify && peerId) {
         await supabase.from('call_signals').insert({
@@ -118,7 +118,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
         if (error) ({ error } = await supabase.rpc('cash_end_call', args).abortSignal(AbortSignal.timeout(4500)));
         if (error) throw error;
       }
-      setStatus(message || 'কল শেষ হয়েছে।');
+      setStatus(message || 'সেশন শেষ হয়েছে।');
       void onSettled?.();
       if (callId) {
         const { data: settled } = await supabase.from('cash_dispatches')
@@ -136,13 +136,13 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
               const amount = taka(Math.abs(Number(entry?.paisa ?? 0)));
               setReceipt(role === 'caller'
                 ? `পেইড সময় ${settled.paid_seconds} সেকেন্ড · চার্জ ${amount}`
-                : `এই কলের আয় ${amount}`);
+                : `এই সেশনের আয় ${amount}`);
             }
           }
         }
       }
     } catch {
-      setStatus('কল বন্ধ হয়েছে। সংযোগ ফিরলে ব্যালেন্স রিফ্রেশ করুন।');
+      setStatus('সেশন বন্ধ হয়েছে। সংযোগ ফিরলে ব্যালেন্স রিফ্রেশ করুন।');
     } finally {
       setBusy(false);
       finishing.current = false;
@@ -210,9 +210,9 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
         setPeerId(data.listener_id);
         setCallId(data.call_id);
         setActive(true);
-        setStatus('কল সংযোগ হচ্ছে…');
+        setStatus('সেশন সংযোগ হচ্ছে…');
       } else if (data.state === 'closed' || Date.parse(data.expires_at) <= Date.now()) {
-        void finish(false, 'কেউ কল গ্রহণ করেননি। আবার চেষ্টা করুন।');
+        void finish(false, 'কেউ সেশন গ্রহণ করেননি। আবার চেষ্টা করুন।');
       }
     };
     const refresh = () => void check();
@@ -238,15 +238,15 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
         return;
       }
       localStreamRef.current = stream;
-      setStatus('কল রিকোয়েস্ট পাঠানো হচ্ছে…');
+      setStatus('সেশন রিকোয়েস্ট পাঠানো হচ্ছে…');
       const { data, error } = await supabase.rpc('cash_start_call', { p_media: kind, p_expected_paisa: rates[kind] });
       if (error || typeof data !== 'string') {
         if (error?.message.includes('rate changed')) {
           const { data: fresh } = await supabase.from('cash_rates').select('media,customer_paisa');
           if (fresh) setRates(Object.fromEntries(fresh.map(row => [row.media, row.customer_paisa])));
-          throw new Error('কলের দর বদলেছে। নতুন দর দেখে আবার চাপুন।');
+          throw new Error('সেশন ফি বদলেছে। নতুন ফি দেখে আবার চাপুন।');
         }
-        throw new Error(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'কল পাঠানো যায়নি। আবার চেষ্টা করুন।');
+        throw new Error(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'সেশন রিকোয়েস্ট পাঠানো যায়নি। আবার চেষ্টা করুন।');
       }
       if (!activeRef.current) {
         await supabase.rpc('cash_end_call', { p_id: data, p_connected: false });
@@ -257,7 +257,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
     } catch (error) {
       stopMedia();
       setBusy(false);
-      setStatus(error instanceof Error ? error.message : 'কল শুরু হয়নি।');
+      setStatus(error instanceof Error ? error.message : 'সেশন শুরু হয়নি।');
     } finally {
       preparing.current = false;
     }
@@ -277,12 +277,12 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
     try {
       if (accept) {
         const reservation = await supabase.rpc('cash_reserve_call_answer', { p_dispatch: offer.dispatch_id, p_token: token });
-        if (reservation.error) throw new Error('কল গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
-        if (reservation.data === 'held') throw new Error('অন্য একজন কলটি গ্রহণ করছেন। কলটি খোলা থাকলে আবার চেষ্টা করুন।');
+        if (reservation.error) throw new Error('সেশন গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
+        if (reservation.data === 'held') throw new Error('অন্য একজন সেশনটি গ্রহণ করছেন। সেশনটি খোলা থাকলে আবার চেষ্টা করুন।');
         if (reservation.data !== 'reserved') {
           setIncoming((current) => current?.dispatch_id === offer.dispatch_id ? null : current);
           setBusy(false);
-          setStatus(reservation.data === 'taken' ? 'অন্য একজন কলটি গ্রহণ করেছেন।' : 'রিকোয়েস্টটি আর উপলব্ধ নেই।');
+          setStatus(reservation.data === 'taken' ? 'অন্য একজন সেশনটি গ্রহণ করেছেন।' : 'রিকোয়েস্টটি আর উপলব্ধ নেই।');
           return;
         }
         reserved = true;
@@ -308,7 +308,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
         setMediaType(offer.media);
         setCallId(data);
         setActive(true);
-        setStatus('কল সংযোগ হচ্ছে…');
+        setStatus('সেশন সংযোগ হচ্ছে…');
       } else {
         stopMedia();
         setBusy(false);
@@ -317,7 +317,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
     } catch (error) {
       stopMedia();
       setBusy(false);
-      const message = error instanceof Error ? error.message : 'কল গ্রহণ করা যায়নি।';
+      const message = error instanceof Error ? error.message : 'সেশন গ্রহণ করা যায়নি।';
       setStatus(message);
       if (accept) setPrepError({ id: offer.dispatch_id, message });
     } finally {
@@ -351,7 +351,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
             body: JSON.stringify({ action: 'token', callId: call }),
             signal: controller.signal,
           });
-          if (!response.ok) throw new Error('কলের সংযোগ সেটিংস পাওয়া যায়নি।');
+          if (!response.ok) throw new Error('সেশনের সংযোগ সেটিংস পাওয়া যায়নি।');
           return response.json() as Promise<{ provider: 'webrtc' } | { provider: 'agora'; appId: string; uid: number; token: string }>;
         };
         const provider = await getProvider();
@@ -400,8 +400,8 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
           if ((deadline === null && now >= setupDeadline) || timedOut ||
               (lostAt !== null && now - lostAt >= 8000)) {
             stoppedByServer = true;
-            await finish(true, timedOut ? 'কলের সময়সীমা শেষ হয়েছে'
-              : deadline === null ? 'কল সংযুক্ত হয়নি। আবার চেষ্টা করুন' : 'সংযোগ বিচ্ছিন্ন হয়েছে');
+            await finish(true, timedOut ? 'সেশনের সময়সীমা শেষ হয়েছে'
+              : deadline === null ? 'সেশন সংযুক্ত হয়নি। আবার চেষ্টা করুন' : 'সংযোগ বিচ্ছিন্ন হয়েছে');
             return;
           }
           const audioLive = remote.getAudioTracks().some((track) => track.readyState === 'live' && !track.muted);
@@ -413,10 +413,10 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
             const { data, error } = await supabase.rpc('cash_confirm_call', { p_call: call }).abortSignal(AbortSignal.timeout(4000));
             if (stopped()) return;
             if (error) {
-              setStatus('কলের সংযোগ যাচাই হচ্ছে…');
+              setStatus('সেশনের সংযোগ যাচাই হচ্ছে…');
             } else if (typeof data === 'string' && Number.isFinite(Date.parse(data))) {
               deadline = Date.parse(data);
-              setStatus('কল সংযুক্ত হয়েছে');
+              setStatus('সেশন সংযুক্ত হয়েছে');
             }
           } finally {
             checking = false;
@@ -476,7 +476,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
           if (stopped() || seen.has(row.id)) return;
           if (row.signal_type === 'hangup') {
             seen.add(row.id);
-            await finish(false, 'অপর পক্ষ কল শেষ করেছেন।');
+            await finish(false, 'অপর পক্ষ সেশন শেষ করেছেন।');
             return;
           }
           if (!pc) return;
@@ -501,7 +501,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
         };
         const enqueue = (row: Signal) => {
           chain = chain.then(() => applySignal(row)).catch(() => {
-            if (!stopped()) setStatus('কলের সিগন্যাল আবার মিলিয়ে দেখা হচ্ছে…');
+            if (!stopped()) setStatus('সেশনের সিগন্যাল আবার মিলিয়ে দেখা হচ্ছে…');
           });
         };
         const pull = async () => {
@@ -515,7 +515,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
             ]);
             if (stopped()) return;
             if (dispatch.data?.state === 'closed') {
-              await finish(false, 'কল শেষ হয়েছে।');
+              await finish(false, 'সেশন শেষ হয়েছে।');
               return;
             }
             if (dispatch.data?.media_at && freeEnd === null) {
@@ -531,7 +531,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
               }
             }
           } catch {
-            if (!stopped()) setStatus('সংযোগ ধীর। কলের অনুরোধ আবার পাঠানো হচ্ছে…');
+            if (!stopped()) setStatus('সংযোগ ধীর। সেশনের অনুরোধ আবার পাঠানো হচ্ছে…');
           } finally {
             pulling = false;
           }
@@ -546,7 +546,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
           .on('postgres_changes', {
             event: 'UPDATE', schema: 'public', table: 'cash_dispatches', filter: 'call_id=eq.' + call,
           }, (payload) => {
-            if (payload.new.state === 'closed' && !stopped()) void finish(false, 'কল শেষ হয়েছে।');
+            if (payload.new.state === 'closed' && !stopped()) void finish(false, 'সেশন শেষ হয়েছে।');
           })
           .subscribe((state) => { if (state === 'SUBSCRIBED') void pull(); });
         signalTimer = setInterval(() => void pull(), 1800);
@@ -618,7 +618,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
           void syncRemote();
         }
       } catch (error) {
-        if (!stopped()) void finish(true, error instanceof Error ? error.message : 'কল সংযুক্ত হয়নি।');
+        if (!stopped()) void finish(true, error instanceof Error ? error.message : 'সেশন সংযুক্ত হয়নি।');
       }
     }
 
@@ -663,8 +663,9 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
               className="flex min-w-0 items-center justify-center gap-2 rounded-2xl border border-emerald-200/70 bg-gradient-to-b from-white to-emerald-50 px-2 py-3.5 text-teal-950 shadow-md disabled:opacity-50">
               <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700"><Icon size={14} /></span>
               <span className="text-left leading-tight">
-                <span className="block text-[10px] font-semibold text-teal-700">{media === 'audio' ? 'ভয়েস কল' : 'ভিডিও কল'}</span>
-                <strong className="text-xs">{rates[media] ? taka(rates[media]) + '/মিনিট' : '—'}</strong>
+                <span className="block text-[10px] font-semibold text-teal-700">{media === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন'}</span>
+                <strong className="text-xs">{rates[media] ? 'সেশন ফি ' + taka(rates[media]) + '/মিনিট' : '—'}</strong>
+                {rates[media] ? <span className="block text-[10px] text-slate-500">১০ মিনিট আনুমানিক {taka(rates[media] * 10)}</span> : null}
               </span>
             </button>
           );
@@ -677,17 +678,18 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
 
   if (active && typeof document !== 'undefined') {
     return createPortal(
-      <section aria-label={mediaType === 'video' ? 'ভিডিও কল' : 'ভয়েস কল'}
+      <section aria-label={mediaType === 'video' ? 'ভিডিও সেশন' : 'অডিও সেশন'}
         className="fixed inset-0 z-[80] flex h-[100dvh] flex-col overflow-hidden bg-[#062C30] text-white">
         <header className="z-10 px-5 pb-3 pt-[max(1.25rem,env(safe-area-inset-top))]">
-          <h1 className="text-lg font-bold">{mediaType === 'video' ? 'ভিডিও কল' : 'ভয়েস কল'}</h1>
+          <h1 className="text-lg font-bold">{mediaType === 'video' ? 'ভিডিও সেশন' : 'অডিও সেশন'}</h1>
           <p role="status" className="mt-1 text-sm text-slate-300">{status}</p>
           {freeRemaining !== null && <p className="mt-1 text-sm font-semibold">
-            {freeRemaining > 0 ? `ফ্রি সময় বাকি ${freeRemaining} সেকেন্ড` : 'পেইড কল চলছে'}
+            {freeRemaining > 0 ? `ফ্রি সময় বাকি ${freeRemaining} সেকেন্ড` : 'পেইড সেশন চলছে'}
           </p>}
           {freeRemaining !== null && <p className="mt-1 text-xs text-slate-300">
             {role === 'caller' ? 'ফ্রি সময়ের পর প্রতি শুরু হওয়া পেইড মিনিটে চার্জ।' : 'ফ্রি ও পেইড উভয় সময়েই প্রতি সংযুক্ত সেকেন্ডে আয়।'}
           </p>}
+          <p className="mt-1 text-xs text-slate-300">সম্মানজনক কথোপকথন বজায় রাখুন। প্রয়োজনে যেকোনো সময় সেশন শেষ করতে পারবেন।</p>
         </header>
         <div className="relative min-h-0 flex-1">
           <audio ref={remoteAudioRef} autoPlay muted={soundOff} />
@@ -720,7 +722,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
             {cameraOff ? <VideoOff size={18}/> : <Video size={18}/>} {cameraOff ? 'ক্যামেরা চালু' : 'ক্যামেরা বন্ধ'}
           </button>}
           <button type="button" onClick={() => void finish(true)} className="inline-flex min-h-14 basis-full items-center justify-center gap-2 rounded-full bg-red-700 px-3 text-sm font-bold">
-            <PhoneOff size={18}/> কল শেষ
+            <PhoneOff size={18}/> সেশন শেষ করুন
           </button>
         </footer>
       </section>, document.body,
@@ -733,7 +735,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
         <div role="dialog" aria-modal="true" aria-labelledby="incoming-call-title" className="fixed inset-0 z-[90] grid place-items-center bg-[#062C30] p-6 text-white">
           <div className="w-full max-w-sm text-center">
             {incoming.media === 'video' ? <Video className="mx-auto mb-6 h-14 w-14" /> : <Phone className="mx-auto mb-6 h-14 w-14" />}
-            <h2 id="incoming-call-title" className="text-3xl font-bold">নতুন {incoming.media === 'video' ? 'ভিডিও' : 'ভয়েস'} কল</h2>
+            <h2 id="incoming-call-title" className="text-3xl font-bold">ইনকামিং {incoming.media === 'video' ? 'ভিডিও' : 'অডিও'} সেশন</h2>
             {busy && <p role="status" className="mt-3">{status}</p>}
             {!busy && prepError?.id === incoming.dispatch_id && <p role="alert" className="mt-3">{prepError.message}</p>}
             <div className="mt-8 grid grid-cols-2 gap-4">
@@ -743,7 +745,7 @@ export default function CallPanel({ role, userId, onSettled }: CallPanelProps) {
           </div>
         </div>, document.body,
       )}
-      <p role="status" className="text-sm font-medium">{status || 'নতুন কলের অপেক্ষায়'}</p>
+      <p role="status" className="text-sm font-medium">{status || 'নতুন সেশনের অপেক্ষায়'}</p>
       {!active && requestId && (
         <button onClick={() => void finish(false)} className="w-full rounded-xl bg-teal-50 py-2 text-sm font-semibold text-teal-900">রিকোয়েস্ট বাতিল</button>
       )}

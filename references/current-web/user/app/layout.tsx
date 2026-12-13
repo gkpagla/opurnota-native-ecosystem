@@ -8,7 +8,7 @@ import InstallStrip from '@/components/install-strip';
 export const metadata: Metadata = {
   title: 'অপূর্নতা',
   applicationName: 'Opurnota',
-  description: 'রিয়েল-টাইম ভয়েস কল মার্কেটপ্লেস',
+  description: 'অপূর্ণতা — মন খুলে কথা বলার আপন জায়গা।',
   manifest: '/manifest.json',
   icons: {
     icon: { url: '/opurnota-app-192.png', sizes: '192x192', type: 'image/png' },
