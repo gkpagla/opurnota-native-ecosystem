@@ -47,7 +47,7 @@ export default async function flags(w) {
   t.check('referral RPCs refuse while the referral flag is OFF');
 
   // Admin controls an ordinary flag: kill switch, role, rollout. Each change needs a reason and is audited.
-  const audits = async () => Number((await one("SELECT count(*) FROM growth.audit_log WHERE action LIKE 'feature_flag.%'")).count);
+  const audits = async () => (await w.auditEntries("action LIKE 'feature_flag.%'")).length;
   const before = await audits();
   await as(admin, (c) => assert.rejects(() => c.query("SELECT public.v3_admin_configure_feature_flag('ux.dark_theme',NULL,NULL,NULL,NULL,true,'no')"), msg('reason_required')));
   await as(admin, (c) => c.query("SELECT public.v3_admin_configure_feature_flag('ux.dark_theme',NULL,NULL,NULL,NULL,true,'e2e kill switch drill')"));
@@ -83,11 +83,12 @@ export default async function flags(w) {
   }
   t.check('app flag resolver + server runtime config = same ON/OFF as the server, for Guest and Listener');
 
-  await t.knownIssue('app registry offline defaults match the server defaults for shared flags', async () => {
+  {
     const server = Object.fromEntries((await rows('SELECT key, enabled FROM growth.feature_flags')).map((r) => [r.key, r.enabled]));
     const differ = Object.values(FEATURE_FLAGS).filter((d) => d.key in server && d.defaultEnabled !== server[d.key]).map((d) => d.key);
-    assert.deepEqual(differ, [], `client default ON but server OFF: ${differ.join(', ')}`);
-  });
+    assert.deepEqual(differ, [], `app default differs from server: ${differ.join(', ')}`);
+    t.check('app registry offline defaults match the server defaults for every shared flag');
+  }
 
   // Maintenance mode is part of the same runtime config.
   await as(admin, (c) => c.query(`SELECT public.admin_set_app_setting('maintenance','{"enabled":true,"roles":["a"],"message":"e2e drill"}','e2e maintenance drill')`));

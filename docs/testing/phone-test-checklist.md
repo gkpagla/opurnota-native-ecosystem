@@ -2,7 +2,7 @@
 
 GK nijer haate phone e test korar jonno. Protiti line e tick din (☐ → ☑). Kono line fail korle: screenshot/screen recording + somoy + phone model likhe rakhun, ar sei line er number ta bolun.
 
-Database er niyom (billing, booking, refund, reward, flag, admin permission) CI te automatic test hoy (`tests/sandbox-e2e`, 237 check). Ei list shudhu sei jinish gulo jeta shudhu asol phone e dekha jay: ring, lock screen, fingerprint, sound, network, battery.
+Database er niyom (billing, booking, refund, reward, flag, admin permission) CI te automatic test hoy (`tests/sandbox-e2e`, 250+ check). Ei list shudhu sei jinish gulo jeta shudhu asol phone e dekha jay: ring, lock screen, fingerprint, sound, network, battery.
 
 ## 0. Prostuti
 

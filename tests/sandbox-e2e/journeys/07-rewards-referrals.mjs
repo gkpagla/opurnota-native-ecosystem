@@ -149,7 +149,7 @@ export default async function rewardsAndReferrals(w) {
   assert.equal(await wallet(ref), refWallet + reward);
   t.check('after KYC the referral reward moves to the wallet once');
 
-  const auditActions = (await rows("SELECT DISTINCT action FROM growth.audit_log WHERE action IN ('reward_settings.set','task.set_reward','task.approve','reward.reverse','reward.release_due','referral.settle')")).map((r) => r.action).sort();
+  const auditActions = [...new Set((await w.auditEntries("action IN ('reward_settings.set','task.set_reward','task.approve','reward.reverse','reward.release_due','referral.settle')")).map((r) => r.action))].sort();
   assert.deepEqual(auditActions, ['referral.settle', 'reward.release_due', 'reward.reverse', 'reward_settings.set', 'task.approve', 'task.set_reward']);
   t.check('every reward and referral money step is in the audit log');
 

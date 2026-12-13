@@ -106,8 +106,11 @@ export default async function rbacAudit(w) {
   const last = page1.at(-1);
   const page2 = (await as(finance, (c) => c.query('SELECT * FROM public.admin_audit_log($1,$2,5)', [last.created_at, last.cursor_key]))).rows;
   assert.ok(page2.length > 0 && page2.every((r) => !page1.some((p) => p.cursor_key === r.cursor_key)));
-  const sources = new Set([...page1, ...page2, ...(await as(finance, (c) => c.query('SELECT source FROM public.admin_audit_log(NULL,NULL,200)'))).rows].map((r) => r.source));
-  assert.ok(sources.has('rpc') && sources.has('client') && sources.has('growth'));
+  const all = (await as(finance, (c) => c.query('SELECT source, target_type FROM public.admin_audit_log(NULL,NULL,200)'))).rows;
+  const sources = new Set(all.map((r) => r.source));
+  assert.ok(sources.has('rpc') && sources.has('client'));
+  // V3 entries: target_type 'growth' (single log, V3 006) or source 'growth' (separate growth log, before 006).
+  assert.ok(all.some((r) => r.target_type === 'growth' || r.source === 'growth'), 'V3 entries visible in the admin audit reader');
   t.check('audit reader pages newest-first without repeats and merges admin, panel and V3 entries');
   // Back to "no roles assigned" so later journeys' admins keep the default full access.
   await client.query('DELETE FROM admin_core.staff_roles');

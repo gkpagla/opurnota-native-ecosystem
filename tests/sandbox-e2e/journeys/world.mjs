@@ -77,12 +77,20 @@ export function createWorld(client, newClient) {
   const simulateApprovedFlag = (key, enabled) => client.query('UPDATE growth.feature_flags SET locked_off=false, kill_switch=false, enabled=$2 WHERE key=$1', [key, enabled]);
   const relockFlag = (key) => client.query('UPDATE growth.feature_flags SET enabled=false, locked_off=true WHERE key=$1', [key]);
 
+  /**
+   * Every audit entry, wherever it is stored: admin_core.audit_log (single log once V3 006 is applied)
+   * and growth.audit_log (V3 RPCs before 006). Columns: action, reason.
+   */
+  const auditEntries = async (where = 'true', params = []) => rows(`SELECT * FROM (
+      SELECT action, reason FROM admin_core.audit_log
+      UNION ALL SELECT action, reason FROM growth.audit_log) a WHERE ${where}`, params);
+
   const code = (c) => (e) => e.code === c;
   const msg = (m) => (e) => String(e.message).startsWith(m);
 
   return {
     client, newClient, rows, one, counter, account, fund, as, asAnon, wallet, rate, useFreeAllowance,
-    simulateApprovedFlag, relockFlag, code, msg, uuid: () => crypto.randomUUID(),
+    simulateApprovedFlag, relockFlag, auditEntries, code, msg, uuid: () => crypto.randomUUID(),
     get total() { return total; },
     knownIssues,
   };
