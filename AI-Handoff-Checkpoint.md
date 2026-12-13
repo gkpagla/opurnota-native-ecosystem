@@ -76,6 +76,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Not buildable as an APK yet: no Expo/React Native dependencies, no screens, no `android/` project, no EAS or signing setup. RPC names used by `shared-core/src/rpc.ts` exist in the production schema reference.
 - Added AGENTS.md (and GEMINI.md pointer) with rules for every AI: branch + pull request instead of full-repo ZIPs.
 - Safeguards: No production system, database, financial rule or secret changed.
+## Native step 1: live rules audit — 2026-12-13
+
+- Complete: `docs/native/01-live-rules-audit.md` compares the owner's native plan and platform rules with the live web source and the 2026-12-12 schema export. Lists what is live, what is new (additive), and seven owner decisions where new rules differ from live rules (KYC before payout, mandatory adjustment reason, 20% profit guard, direct-to-listener calls, coin table removal, OTP provider, booking money rules).
+- Tests: Documentation only. No code, database or production change.
+- Pending: Owner decisions above; then step 2 (shared TypeScript core).
 
 ## Native step 2: shared TypeScript core — 2026-12-13
 
@@ -108,6 +113,30 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Not yet: Break status, photo/bio/hobby/category, KYC (need additive tables; owner decisions pending), incoming calls (step 9).
 - Tests: `npm run typecheck` all workspaces pass; `expo export --platform android` bundles the Listener app. Not tested on a device or sandbox backend yet.
 - Safeguards: No database, production, financial rule or secret changed.
+## Latest checkpoint — 2026-12-14 (step 4: admin foundation)
+
+- Complete: `apps/admin-web` is now a Next.js 16 app (light/dark Serene Mint theme, email+password+TOTP login, RBAC-filtered nav). Screens: dashboard, users/listeners + detail (suspend/verify), rates, notice board, feature flags + kill-switch (registration OTP default OFF), maintenance + terms version, audit log, staff roles. Users, rates and notices call the existing live RPCs/tables exactly as the live admin does.
+- Complete: additive sandbox migration `supabase/sandbox/migrations/20261214000000_admin_foundation.sql` (schema admin_core: staff_roles, app_settings (maintenance), append-only audit_log; public RPCs admin_permissions, admin_set_app_setting, admin_staff_list, admin_set_staff_roles, admin_record_audit, admin_audit_log, app_runtime_config). Admins without a staff role keep full access (live behaviour).
+- Agreed with the V3 thread: feature flags and Terms have one store, `growth.feature_flags` and `growth.policy_documents` (PR 8). Admin-web edits flags through `v3_admin_configure_feature_flag`; `app_runtime_config()` and `admin_audit_log()` read the growth tables only if they exist, so PR 7 and PR 8 merge in either order. Follow-up after both merge: growth.audit() can write into admin_core.audit_log.
+- Tests: root typecheck + tests pass; `next build` passes; `tests/admin-foundation` loads the live schema reference and runs 11 checks on local PostgreSQL 17, plus 3 integration checks with PR 8's V3 migration loaded (14 pass). UI checked with screenshots against a mocked Supabase.
+- Pending: booking admin screens (cancel/refund, no-show review) once PR 9's booking backend exists; apply the migration to a sandbox project and test with real admin accounts; GK decisions on 20% profit guard and OTP provider; manual credit, payout, KYC, booking, reports screens.
+- Safeguards: no production DB, live function, policy, rate or secret changed. Migration is sandbox-only until GK approves it.
+## V3 backend foundation — 2026-12-14
+- Complete: Sandbox-only migration `supabase/sandbox/v3/` (growth schema, flags, 13 categories, listener tags, session topics, policy consent, report categories, badges, non-cash Opportunity Centre tasks, append-only audit log). RPC contract in docs/v3/backend-foundation.md.
+- Tests: `tests/v3-growth` loads the live schema reference, applies the migration, runs the unchanged 104 parity/security checks plus 90 V3 checks: 194 passed locally. New CI workflow `v3-growth-sandbox.yml`.
+- Pending: Owner money decisions (reward ledger, budget, referral, wallet transfer), category dispatch, legal-reviewed Terms/Privacy/Refund, app/admin wiring.
+- Safeguards: Not applied to any Supabase project. No live table, function, financial rule or data changed.
+
+## Web V3 Session wording — 2026-12-14 (source only, not deployed)
+- Complete: User website text changed from Call to Session wording (V3 section 02) in history, homes, wallet, profile, call panel, notification setup and push text; Online/Offline/Busy shown as প্রস্তুত/অপ্রস্তুত/সেশনে ব্যস্ত; 10-minute fee estimate under each Start Session button; in-session respectful-conversation reminder; V3 community policy on the Safety page. Text only: no logic, RPC, rate, billing or data change. Camera/microphone error text keeps the accurate word "কল".
+- Tests: `tsc --noEmit` passed in references/current-web/user.
+- Pending: Owner-approved Cloudflare deployment; admin website wording; real-device check of push text.
+
+## V3 approved decisions built in sandbox — 2026-12-14
+- Complete: `supabase/sandbox/v3/003` reward balance (held → one wallet transfer, reversal, KYC gate for referral), fixed task reward locked on accept, referral codes/claims/contribution (30-day window, referrer sessions excluded, expense and refunds subtracted), consent required 7 days after publish. `004` Break: dispatch and incoming filter (replaces live cash_start_call and cash_incoming with one added condition each).
+- Tests: tests/v3-growth 245 passed (104 unchanged live + 90 V3 + 51 money/break/consent).
+- Pending: Production approval for 001–004 separately; KYC step fills growth.kyc_verified_listeners; app/admin wiring.
+- Safeguards: Nothing applied to any Supabase project; cash/referral flags locked OFF.
 
 ## Native step 7: Booking Slots v1 — 2026-12-13
 

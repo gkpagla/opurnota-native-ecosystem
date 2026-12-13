@@ -58,8 +58,8 @@ export function supportedEndpoint(endpoint: string): boolean {
 
 export function buildPayload(kind: PushKind, tag: string): string {
   return JSON.stringify({
-    title: kind === 'chat' ? 'অপূর্নতা লাইভ চ্যাট' : kind === 'video' ? 'নতুন ভিডিও কল' : 'নতুন ভয়েস কল',
-    body: kind === 'chat' ? 'আপনার জন্য নতুন বার্তা আছে।' : 'কল ধরতে এখানে চাপুন।',
+    title: kind === 'chat' ? 'অপূর্নতা লাইভ চ্যাট' : kind === 'video' ? 'ইনকামিং ভিডিও সেশন' : 'ইনকামিং অডিও সেশন',
+    body: kind === 'chat' ? 'আপনার জন্য নতুন বার্তা আছে।' : 'সেশন গ্রহণ করতে এখানে চাপুন।',
     url: kind === 'chat' ? '/support' : '/home/b',
     tag,
   });
