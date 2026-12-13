@@ -13,12 +13,14 @@ Checked against: GK clarification 2026-12-14 (all amounts in taka/paisa only; Ad
 ## V3-D2 — Category-aware dispatch
 - Question: When a Guest picks a category, offer only to Listeners in that category (new dispatch function), or keep today's broadcast to all and only show the topic?
 - Claude recommendation: Keep broadcast, show topic (built in PR 8, `v3_set_session_topic`). Revisit with data.
-- Status: OPEN
+- Owner answer (GK approved): All available Listeners receive the request and see the Guest-selected topic.
+- Status: APPROVED
 
 ## V3-D3 — Listener Break and live dispatch
 - Question: How should Break stop offers without changing `cash_start_call`?
 - Claude recommendation: Break = app stops presence ping (live rule then treats the Listener as offline) and shows Break separately.
-- Status: OPEN
+- Owner answer (GK approved): Keep presence heartbeat active and display Break. Suppress incoming offers for Listeners on Break through explicit availability/dispatch filtering; stopping presence pings alone is not the approved implementation.
+- Status: APPROVED
 
 ## V3-D4 — Category-wise rate
 - Question: Different rates per service category?
@@ -28,22 +30,26 @@ Checked against: GK clarification 2026-12-14 (all amounts in taka/paisa only; Ad
 ## V3-D5 — Profit protection inputs
 - Question: What counts as "Direct Service Expenses" (Agora, gateway, SMS…), and how many days of a referred Guest's usage count?
 - Claude recommendation: Admin-set per-minute expense; 30-day window.
-- Status: OPEN
+- Owner answer (GK approved): Use Admin-configured per-minute direct service expense. Count verified paid usage during 30 days from referred Guest registration. Exclude refunds, bonus/free balance and chargebacks from qualifying profit.
+- Status: APPROVED
 
 ## V3-D6 — Reward amount
 - Question: Fixed amount per task set by Admin, or Admin picks within the V3 range (e.g. ৳10–30)?
 - Claude recommendation: Fixed per task; the range is a guideline.
-- Status: OPEN
+- Owner answer (GK approved): Admin sets a fixed reward for each task. Lock the amount when the Listener accepts the task.
+- Status: APPROVED
 
 ## V3-D7 — Listener sessions with own referred Guest
 - Question: Does a Listener earn a referral reward when the referred Guest has sessions with that same Listener?
 - Claude recommendation: No (collusion risk); qualify only through sessions with other Listeners.
-- Status: OPEN
+- Owner answer (GK approved): Sessions between a referred Guest and their referring Listener do not qualify for referral rewards. Eligible sessions with other Listeners qualify.
+- Status: APPROVED
 
 ## V3-D8 — Achievement bonus vs live monthly bonus
 - Question: Does an achievement level carry a cash "performance bonus" next to the live monthly bonus (`admin_cash_bonus_round`)?
 - Claude recommendation: Live monthly bonus unchanged; levels give badge + task access only, no cash, in phase 1.
-- Status: OPEN
+- Owner answer (GK approved): Achievement levels grant badges and task access. Existing monthly bonus rules continue.
+- Status: APPROVED
 
 ## V3-D9 — Terms/Privacy/Refund before legal review
 - Question: Publish Terms, Privacy and Refund pages on the live web before legal review?
@@ -53,12 +59,14 @@ Checked against: GK clarification 2026-12-14 (all amounts in taka/paisa only; Ad
 ## V3-D10 — Consent screen for existing users
 - Question: When do existing users see the consent screen (`policy.consent_gate`)?
 - Claude recommendation: One week after the Terms deploy, announced on the notice board first.
-- Status: OPEN
+- Owner answer (GK approved): Announce the policy on the notice board for seven days after deployment. Then require existing users to consent at their next login or before starting a session.
+- Status: APPROVED
 
 ## V3-D11 — Who can earn referral cash
 - Question: Referral cash rewards only for KYC-verified Listeners?
 - Claude recommendation: Yes.
-- Status: OPEN (GK rule "no payout without KYC" covers withdrawal, not reward eligibility)
+- Owner answer (GK approved): Only KYC-verified Listeners may withdraw referral cash rewards. This approval is a withdrawal restriction; reward accrual eligibility is not additionally restricted by this answer.
+- Status: APPROVED
 
 ## Notes from the 2026-12-14 clarification
 - Every amount is taka (৳) stored as integer paisa. There is no other unit in apps, docs or data models.
