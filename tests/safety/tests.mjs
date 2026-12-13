@@ -6,7 +6,7 @@ const denied = (e) => e.code === '42501';
 const invalid = (e) => e.code === '22023';
 const duplicate = (e) => e.code === '23505';
 
-export async function runSafetyTests(client, { before, snapshotLive, withGrowth }) {
+export async function runSafetyTests(client, { before, snapshotLive, callDefs, callDefinitions, withGrowth }) {
   let checks = 0;
   const ok = (label) => { checks += 1; console.log(`PASS ${label}`); };
   const q = (sql, params) => client.query(sql, params);
@@ -266,5 +266,41 @@ export async function runSafetyTests(client, { before, snapshotLive, withGrowth 
 
   await assert.rejects(() => q('DELETE FROM admin_core.audit_log'), denied);
   ok('audit log stays append-only');
+  // ---- Instant-call ring respects blocks (20261215000100) -------------------------------------
+  const nowDefs = await callDefinitions(client);
+  assert.equal(nowDefs.cash_start_call, callDefs.cash_start_call.replace(
+    'AND NOT support_private.is_blocked(p.id)', 'AND NOT support_private.is_blocked(p.id) AND NOT safety.is_blocked_pair(actor, p.id)'));
+  assert.equal(nowDefs.cash_incoming, callDefs.cash_incoming.replace(
+    "WHERE o.listener_id=actor AND o.state='ringing'", "WHERE o.listener_id=actor AND o.state='ringing' AND NOT safety.is_blocked_pair(actor, o.caller_id)"));
+  ok('cash_start_call / cash_incoming differ from before by exactly one added block condition each');
+
+  // Only fresh listeners online for this part.
+  await q('UPDATE public.presence SET is_online=false');
+  const caller = await account('a');
+  const lBlocker = await account('b');
+  const lFree = await account('b');
+  await online(lBlocker); await online(lFree);
+  const audioRate = (await q("SELECT customer_paisa FROM public.cash_rates WHERE media='audio'")).rows[0].customer_paisa;
+  await as(lBlocker, () => q('SELECT public.safety_block_user($1)', [caller]));
+  const dispatch = (await as(caller, () => q("SELECT public.cash_start_call('audio',$1) id", [audioRate]))).rows[0].id;
+  const offered = (await q('SELECT listener_id FROM public.cash_offers WHERE dispatch_id=$1', [dispatch])).rows.map((r) => r.listener_id);
+  assert.deepEqual(offered, [lFree]);
+  assert.equal((await as(lBlocker, () => q('SELECT * FROM public.cash_incoming()'))).rows.length, 0);
+  assert.equal((await as(lFree, () => q('SELECT * FROM public.cash_incoming()'))).rows.length, 1);
+  ok('instant call rings the free Listener but never the one who blocked the Guest (no offer row, no push)');
+
+  await q("UPDATE public.cash_dispatches SET state='closed', closed_at=now() WHERE id=$1", [dispatch]);
+  await q("UPDATE public.cash_offers SET state='closed' WHERE dispatch_id=$1", [dispatch]);
+  await q('UPDATE public.presence SET is_online=false WHERE user_id=$1', [lFree]);
+  await assert.rejects(() => as(caller, () => q("SELECT public.cash_start_call('audio',$1)", [audioRate])), (e) => /No listener available/.test(e.message));
+  ok('if only a blocking Listener is online, the Guest gets the normal "No listener available"');
+
+  // Defence in depth: an offer created before the block no longer shows to the Listener.
+  await online(lFree);
+  const d2 = (await as(caller, () => q("SELECT public.cash_start_call('audio',$1) id", [audioRate]))).rows[0].id;
+  await as(lFree, () => q('SELECT public.safety_block_user($1)', [caller]));
+  assert.equal((await as(lFree, () => q('SELECT * FROM public.cash_incoming()'))).rows.length, 0);
+  void d2;
+  ok('an offer already ringing disappears for the Listener once they block the Guest');
   return checks;
 }

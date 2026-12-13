@@ -69,9 +69,10 @@ try {
   // Snapshot after earlier sandbox work (V3 004 replaces two live call RPCs on purpose), so this
   // proves the safety migration itself changes nothing that already exists.
   const before = await snapshotLive(client);
+  const callDefs = await callDefinitions(client);
   for (const file of rest) await client.query(read(sandbox, 'migrations', file));
   console.log(`PASS migrations applied: ${[foundation, ...v3Files, ...rest].join(', ')}`);
-  const checks = await runSafetyTests(client, { before, snapshotLive, withGrowth: v3Files.length > 0 });
+  const checks = await runSafetyTests(client, { before, snapshotLive, callDefs, callDefinitions, withGrowth: v3Files.length > 0 });
   console.log(`TOTAL ${checks} safety checks passed`);
 } catch (error) {
   console.error(JSON.stringify({ message: error.message, position: error.position, detail: error.detail, context: error.where, stack: error.stack?.split('\n').slice(0, 4) }));
@@ -93,8 +94,15 @@ async function snapshotLive(c) {
     union all select 'fn:' || p.oid::regprocedure || ':' || md5(pg_get_functiondef(p.oid))
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname in ('public', 'support_private') and p.proname not like 'safety\\_%' and p.proname not like 'admin\\_safety\\_%'
+        and p.proname not in ('cash_start_call', 'cash_incoming') -- checked separately: one added condition each
     union all select 'acl:' || c.oid::regclass || ':' || coalesce(c.relacl::text, '')
       from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'
     order by 1`);
   return rows.map((r) => r.k);
+}
+
+async function callDefinitions(c) {
+  const { rows } = await c.query(`select p.proname, pg_get_functiondef(p.oid) d from pg_proc p
+    where p.oid in ('public.cash_start_call(text,integer)'::regprocedure, 'public.cash_incoming()'::regprocedure)`);
+  return Object.fromEntries(rows.map((r) => [r.proname, r.d]));
 }

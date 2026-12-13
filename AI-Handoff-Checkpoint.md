@@ -160,5 +160,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Safety: rating, report, block, admin review — 2026-12-14
 - Complete: sandbox migration `supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql` (new `safety` schema, additive only), shared rules `packages/shared-core/src/safety.ts`, native UI pieces `packages/native-ui/src/safety/` (not yet placed in screens), admin page `/safety` (report queue, review queue, thresholds). Details: `docs/safety/README.md`.
-- Tests: tests/safety 30 DB checks (incl. "no existing table/policy/function changed"), shared-core 22/22, typecheck all workspaces, admin-web `next build`.
-- Pending: GK approval to add the block check to live `cash_start_call` (instant-call ring); booking engine hooks; production approval.
+- Instant-call ring: `20261215000100_safety_block_instant_ring.sql` (GK approved for sandbox) adds one block condition to cash_start_call and cash_incoming; production needs GK's separate OK.
+- Tests: tests/safety 34 DB checks (incl. "no existing table/policy/function changed"), shared-core 22/22, typecheck all workspaces, admin-web `next build`.
+- Pending: booking engine hooks; production approval (both safety files).

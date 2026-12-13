@@ -7,7 +7,7 @@ Safety/Legal: block/report, no sexual content/harassment/blackmail/fraud/unautho
 
 | Part | File |
 | --- | --- |
-| Database (sandbox only) | `supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql` |
+| Database (sandbox only) | `supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql`, `20261215000100_safety_block_instant_ring.sql` |
 | Shared rules + labels | `packages/shared-core/src/safety.ts` (tests: `safety.test.js`) |
 | Native UI pieces | `packages/native-ui/src/safety/` (`api.ts`, `SafetyPanels.tsx`), not yet placed in screens |
 | Admin page | `apps/admin-web/app/(admin)/safety/page.tsx` (`/safety`) |
@@ -32,10 +32,11 @@ Safety/Legal: block/report, no sexual content/harassment/blackmail/fraud/unautho
 
 ## Not done here (needs GK)
 
-1. **Instant calls and block.** Instant calls ring every online Listener inside the live `cash_start_call()`.
-   Keeping a blocked Listener out of that ring needs one added condition in that live financial RPC
-   (same kind of change as V3 `004_break_dispatch.sql`). Not done; needs GK's separate approval.
-   Until then a blocked pair is hidden from each other's lists, but a Guest's instant call can still ring a Listener who blocked them.
+1. **Instant calls and block** (GK approved for sandbox, 2026-12-14): `20261215000100_safety_block_instant_ring.sql`
+   adds one condition each to the current `cash_start_call` (no offer row, so no ring and no push, for a Listener in a
+   blocked pair) and `cash_incoming` (an already ringing offer disappears after a block). It patches whatever
+   definition is current (live or V3 Break), and stops if the expected text is not found. Tests prove nothing else
+   changed. **Production needs GK's separate approval for this file.**
 2. **Booking hooks.** When booking tables exist, the booking engine calls `safety.record_booking_session()` after a session
    and `safety.record_conduct()` for late / no-show / early-end, and refuses blocked pairs.
 3. **Thresholds** above are starting defaults; Admin can change them in `/safety`.
