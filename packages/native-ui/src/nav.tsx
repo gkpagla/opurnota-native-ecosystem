@@ -6,6 +6,9 @@ export type Route =
   | { name: 'tab'; tab: TabKey }
   | { name: 'history' }
   | { name: 'booking-session'; bookingId: string }
+  | { name: 'kyc' }
+  | { name: 'payout' }
+  | { name: 'listener-profile' }
   | { name: 'announcements' }
   | { name: 'about' }
   | { name: 'safety' }
