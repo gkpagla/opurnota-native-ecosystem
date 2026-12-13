@@ -103,12 +103,28 @@ export async function runAdminFoundationTests(client) {
     assert.equal((await c.query('SELECT * FROM public.admin_staff_list()')).rows.length, 2);
   });
   await as(second, async (c) => {
-    assert.deepEqual((await c.query('SELECT public.admin_permissions() p')).rows[0].p, ['rates.read', 'users.read']);
+    assert.deepEqual((await c.query('SELECT public.admin_permissions() p')).rows[0].p, ['bookings.read', 'rates.read', 'users.read']);
     await assert.rejects(() => c.query(`SELECT public.admin_set_app_setting('maintenance','${MAINTENANCE_ON}','r')`), denied);
     await assert.rejects(() => c.query('SELECT * FROM public.admin_audit_log()'), denied);
     await assert.rejects(() => c.query("SELECT public.admin_set_staff_roles($1,array['owner'],'self promote')", [second]), denied);
   });
   ok('staff roles restrict a support admin; roles cannot be self-promoted or invalid');
+
+  const third = await account('admin');
+  await as(owner, async (c) => {
+    assert.ok((await c.query('SELECT public.admin_permissions() p')).rows[0].p.includes('rewards.manage'));
+    await c.query("SELECT public.admin_set_staff_roles($1,array['finance'],'Finance desk')", [third]);
+  });
+  await as(third, async (c) => {
+    assert.deepEqual((await c.query('SELECT public.admin_permissions() p')).rows[0].p,
+      ['audit.read', 'bookings.read', 'kyc.read', 'payouts.manage', 'payouts.read', 'rates.manage', 'rates.read',
+       'rewards.manage', 'rewards.read', 'users.read', 'wallet.adjust']);
+  });
+  await as(second, async (c) => {
+    const perms = (await c.query('SELECT public.admin_permissions() p')).rows[0].p;
+    assert.ok(!perms.includes('rewards.read') && !perms.includes('rewards.manage'));
+  });
+  ok('reward money permission: owner and finance manage, support cannot see rewards');
 
   await as(second, async (c) => {
     await c.query("SELECT public.admin_record_audit('account.suspend','account',$1,'Abuse report',null,'{\"status\":\"suspended\"}')", [guest]);
@@ -139,6 +155,96 @@ export async function runAdminFoundationTests(client) {
   assert.equal(Number((await client.query('SELECT count(*) FROM public.cash_rates')).rows[0].count), 0);
   assert.match((await client.query("SELECT pg_get_functiondef('public.is_admin()'::regprocedure) d")).rows[0].d, /aal2/);
   ok('migration leaves live tables and is_admin() unchanged');
+
+  accounts.finance = third;
+  accounts.support = second;
+  return checks;
+}
+
+/** KYC review, payout/wallet client audit and the new permissions (20261214020000_admin_operations.sql). */
+export async function runOperationsTests(client) {
+  const { pass, account, as } = helpers(client);
+  let checks = 0;
+  const ok = (label) => { checks += 1; pass(label); };
+  const { owner, finance, support } = accounts;
+  const listener = accounts.kycListener = await account('b');
+  const minor = await account('b');
+  const guest = await account('a');
+  const adult = '1990-05-01';
+  const tooYoung = new Date(Date.now() - 17 * 365.25 * 86400000).toISOString().slice(0, 10);
+
+  await as(guest, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.kyc_submit('Rahim Uddin',$1,'nid','1234')", [adult]), denied);
+  });
+  await as(minor, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.kyc_submit('Young One',$1,'nid','1234')", [tooYoung]), invalid);
+  });
+  let requestId;
+  await as(listener, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.kyc_submit('X',$1,'nid','1234')", [adult]), invalid);
+    await assert.rejects(() => c.query("SELECT public.kyc_submit('Nodi Akter',$1,'selfie','1234')", [adult]), invalid);
+    requestId = (await c.query("SELECT public.kyc_submit('Nodi Akter',$1,'nid','ab12') id", [adult])).rows[0].id;
+    await assert.rejects(() => c.query("SELECT public.kyc_submit('Nodi Akter',$1,'nid','ab12')", [adult]), invalid);
+    assert.equal((await c.query('SELECT * FROM public.kyc_my_status()')).rows[0].status, 'pending');
+    await assert.rejects(() => c.query('SELECT * FROM public.admin_kyc_queue()'), denied);
+    await assert.rejects(() => c.query('SELECT * FROM admin_core.kyc_requests'), denied);
+  });
+  ok('KYC submit: listener only, 18+, valid document, one open request; listener cannot see the queue');
+
+  await as(support, async (c) => {
+    await assert.rejects(() => c.query('SELECT * FROM public.admin_kyc_queue()'), denied);
+  });
+  await as(finance, async (c) => {
+    const row = (await c.query('SELECT * FROM public.admin_kyc_queue()')).rows.find((r) => r.id === requestId);
+    assert.equal(row.doc_last4, 'AB12');
+    assert.ok(row.age >= 18);
+    await assert.rejects(() => c.query("SELECT public.admin_review_kyc($1,'approve','ok')", [requestId]), denied);
+  });
+  await as(owner, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.admin_review_kyc($1,'approve','  ')", [requestId]), invalid);
+    await assert.rejects(() => c.query("SELECT public.admin_review_kyc($1,'maybe','r')", [requestId]), invalid);
+    await c.query("SELECT public.admin_review_kyc($1,'approve','NID original dekhechi')", [requestId]);
+    await assert.rejects(() => c.query("SELECT public.admin_review_kyc($1,'reject','again')", [requestId]), invalid);
+    const status = (await c.query('SELECT * FROM public.admin_kyc_status($1::uuid[])', [[listener, guest]])).rows;
+    assert.deepEqual(Object.fromEntries(status.map((r) => [r.user_id, r.verified])), { [listener]: true, [guest]: false });
+  });
+  const kycAudit = (await client.query("SELECT * FROM admin_core.audit_log WHERE action='kyc.approve'")).rows;
+  assert.equal(kycAudit.length, 1);
+  assert.equal(kycAudit[0].actor_id, owner);
+  assert.equal(kycAudit[0].target_id, listener);
+  ok('KYC review: kyc.manage only, reason required, pending only, audited; status visible to payout reviewers');
+
+  await as(owner, async (c) => {
+    await c.query("SELECT public.admin_revoke_kyc($1,'Document jal')", [listener]);
+    await assert.rejects(() => c.query("SELECT public.admin_revoke_kyc($1,'again')", [listener]), invalid);
+    assert.equal((await c.query('SELECT verified FROM public.admin_kyc_status($1::uuid[])', [[listener]])).rows[0].verified, false);
+  });
+  await as(listener, async (c) => {
+    const mine = (await c.query('SELECT * FROM public.kyc_my_status()')).rows[0];
+    assert.equal(mine.status, 'revoked');
+    assert.equal(mine.review_reason, 'Document jal');
+    await c.query("SELECT public.kyc_submit('Nodi Akter',$1,'passport','X9Y8')", [adult]);
+  });
+  ok('KYC revoke is audited, listener sees why, and can submit again');
+
+  await as(support, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.admin_record_audit('cash.withdrawal_paid','withdrawal',$1,'paid',null,null)", [guest]), denied);
+    await assert.rejects(() => c.query("SELECT public.admin_record_audit('wallet.credit','account',$1,'promo',null,null)", [guest]), denied);
+  });
+  await as(finance, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.admin_record_audit('wallet.credit','account',$1,' ',null,null)", [guest]), invalid);
+    await c.query("SELECT public.admin_record_audit('wallet.credit','account',$1,'Bkash delay compensation',null,'{\"paisa\":5000}')", [guest]);
+    await c.query("SELECT public.admin_record_audit('cash.withdrawal_paid','withdrawal',$1,'Sent via bKash',null,null)", [guest]);
+  });
+  const money = (await client.query("SELECT action, actor_id FROM admin_core.audit_log WHERE action IN ('wallet.credit','cash.withdrawal_paid')")).rows;
+  assert.equal(money.length, 2);
+  assert.ok(money.every((r) => r.actor_id === finance));
+  ok('payout and wallet audit entries: finance permission and a reason required');
+
+  const fn = (await client.query("SELECT pg_get_functiondef('public.admin_adjust_cash(uuid,uuid,bigint,text)'::regprocedure) d")).rows[0].d;
+  assert.match(fn, /role = 'a'/);
+  assert.equal((await client.query("SELECT to_regclass('admin_core.kyc_requests') IS NOT NULL ok")).rows[0].ok, true);
+  ok('live cash RPCs untouched (admin_adjust_cash still Guest-only)');
 
   return checks;
 }
@@ -180,6 +286,19 @@ export async function runGrowthIntegrationTests(client) {
     for (let i = 1; i < rows.length; i += 1) assert.ok(rows[i - 1].created_at >= rows[i].created_at);
   });
   ok('admin audit log merges growth.audit_log entries, newest first');
+
+  // KYC approval keeps the V3 reward/referral KYC table in sync.
+  const listener = accounts.kycListener;
+  const req = (await client.query("SELECT id FROM admin_core.kyc_requests WHERE listener_id=$1 AND status='pending'", [listener])).rows[0].id;
+  await as(owner, async (c) => {
+    await c.query("SELECT public.admin_review_kyc($1,'approve','Passport original dekhechi')", [req]);
+  });
+  assert.equal((await client.query('SELECT growth.kyc_verified($1) v', [listener])).rows[0].v, true);
+  await as(owner, async (c) => {
+    await c.query("SELECT public.admin_revoke_kyc($1,'Recheck')", [listener]);
+  });
+  assert.equal((await client.query('SELECT growth.kyc_verified($1) v', [listener])).rows[0].v, false);
+  ok('KYC approve/revoke updates growth.kyc_verified_listeners for V3 reward release');
 
   return checks;
 }

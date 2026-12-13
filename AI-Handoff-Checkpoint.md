@@ -121,6 +121,21 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: root typecheck + tests pass; `next build` passes; `tests/admin-foundation` loads the live schema reference and runs 11 checks on local PostgreSQL 17, plus 3 integration checks with PR 8's V3 migration loaded (14 pass). UI checked with screenshots against a mocked Supabase.
 - Pending: booking admin screens (cancel/refund, no-show review) once PR 9's booking backend exists; apply the migration to a sandbox project and test with real admin accounts; GK decisions on 20% profit guard and OTP provider; manual credit, payout, KYC, booking, reports screens.
 - Safeguards: no production DB, live function, policy, rate or secret changed. Migration is sandbox-only until GK approves it.
+
+## Latest checkpoint — 2026-12-14 (admin rewards & referrals)
+
+- Complete: `apps/admin-web` /rewards page (GK-approved V3 D1, D5, D6, D7, D11): reward ledger with release-ready totals, release due, reverse held; task review queue and fixed task cash reward; referral list, contribution preview and settle; reward settings. Uses PR 8 RPCs (`003_rewards_referrals_consent.sql`, `005_admin_reads.sql`). New sandbox migration `20261214010000_admin_rewards_permissions.sql` adds `rewards.read` / `rewards.manage` (owner, finance manage).
+- Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 12 checks (+3 with V3 loaded). UI checked with screenshots on mocked data.
+- Pending: KYC approval screen (fills `growth.kyc_verified_listeners`) with the KYC step; cash/referral flags stay locked OFF until GK tests and approves.
+- Safeguards: no production change. V3 RPCs check only MFA admin; the reward permissions narrow the admin panel.
+
+## Latest checkpoint — 2026-12-14 (admin operations: bookings, KYC, payouts, wallet)
+
+- Complete: `apps/admin-web` pages /bookings, /kyc, /payouts and Guest wallet credit on user detail. Bookings mirror PR 9's `BookingAdapter` admin methods (overview, admin cancel with full refund, no-show confirm/reverse per BOOKING-OPEN-07); booking server functions do not exist yet, so the page shows a notice and a sandbox-only in-browser demo. Payouts/deposits and wallet credit call the live `admin_cash_requests`, `admin_review_cash`, `admin_adjust_cash` unchanged, then write a client audit entry (reason mandatory).
+- Complete: sandbox migration `supabase/sandbox/migrations/20261214020000_admin_operations.sql`: `admin_core.kyc_requests`, `kyc_submit` (listener, 18+), `kyc_my_status`, `admin_kyc_queue`, `admin_review_kyc`, `admin_revoke_kyc`, `admin_kyc_status`; KYC approve/revoke syncs `growth.kyc_verified_listeners` when V3 is present. New permissions bookings/kyc/payouts/wallet.adjust; `admin_record_audit` accepts cash.* and wallet.credit only with finance permission and a reason.
+- Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 17 checks (21 with V3 loaded). UI checked with screenshots on mocked data.
+- Pending: booking backend RPCs (contract in `apps/admin-web/src/lib/bookings.ts`); KYC document photo storage; server-side "no payout without KYC" needs GK approval because it changes the live payout rule; admin reports queue comes from the safety thread.
+- Safeguards: no production change, no live function/table/RLS modified.
 ## V3 backend foundation — 2026-12-14
 - Complete: Sandbox-only migration `supabase/sandbox/v3/` (growth schema, flags, 13 categories, listener tags, session topics, policy consent, report categories, badges, non-cash Opportunity Centre tasks, append-only audit log). RPC contract in docs/v3/backend-foundation.md.
 - Tests: `tests/v3-growth` loads the live schema reference, applies the migration, runs the unchanged 104 parity/security checks plus 90 V3 checks: 194 passed locally. New CI workflow `v3-growth-sandbox.yml`.
@@ -162,3 +177,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Complete: `shared-core/src/phone.ts` (BD numbers keep the exact live `01…@kothabolar.app` identity in every format; international = `00<cc><number>@kothabolar.app`, never collides). Login/Register screens: country picker, birth date (18+), OTP step when Admin switch ON, fingerprint/face quick login (Keystore, nothing new on server), passkey via Supabase passkey API (flag OFF until assetlinks + origin setup). Profile → লগইন অপশন. Sandbox migration `20261216000000_account_guard.sql` (new schema, one new BEFORE INSERT trigger on auth.users; live trigger/functions untouched) + Edge Function `registration-otp`. Docs: `docs/native/auth-passkey-international.md`.
 - Tests: typecheck all workspaces, `npm test` 21/21, `tests/account-guard` 21 checks. Not tested on a device.
 - Pending: GK OK for production, SMS provider choice, passkey assetlinks/origin setup, admin web page for duplicate flags, live web OTP/birth-date step before OTP is switched ON.
+
+## Safety: rating, report, block, admin review — 2026-12-14
+- Complete: sandbox migration `supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql` (new `safety` schema, additive only), shared rules `packages/shared-core/src/safety.ts`, native UI pieces `packages/native-ui/src/safety/` (not yet placed in screens), admin page `/safety` (report queue, review queue, thresholds). Details: `docs/safety/README.md`.
+- Instant-call ring: `20261215000100_safety_block_instant_ring.sql` (GK approved for sandbox) adds one block condition to cash_start_call and cash_incoming; production needs GK's separate OK.
+- Tests: tests/safety 34 DB checks (incl. "no existing table/policy/function changed"), shared-core 22/22, typecheck all workspaces, admin-web `next build`.
+- Pending: booking engine hooks; production approval (both safety files).
