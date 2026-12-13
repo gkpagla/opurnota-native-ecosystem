@@ -67,6 +67,14 @@ export async function runV3GrowthTests(client, newClient) {
   assert.equal(flags['terminology.session_mode_v3'], true); passed();
   assert.equal(flags['categories.guest_discovery_filter'], false); passed();
   assert.equal(flags['opportunity.cash_rewards_enabled'], false); passed();
+  assert.equal(flags['auth.registration_otp_enabled'], false); assert.equal(flags['ux.dark_theme'], true); passed();
+  assert.equal(Object.keys(flags).length, 26); passed();
+  assert.deepEqual((await one(client, "SELECT key FROM growth.feature_flags WHERE locked_off ORDER BY key")).map(r => r.key),
+    ['calls.scheduled_bookings','gamification.badges_streaks','opportunity.cash_rewards_enabled','opportunity.referral_rewards_enabled','wallet.tips_additive']); passed();
+  await as(admin, c => c.query("SELECT public.v3_admin_configure_feature_flag('auth.registration_otp_enabled',true,NULL,NULL,NULL,NULL,'otp switch drill')"));
+  assert.equal((await as(guest, c => one(c, "SELECT enabled FROM public.v3_feature_flags() WHERE key='auth.registration_otp_enabled'")))[0].enabled, true); passed();
+  await as(admin, c => c.query("SELECT public.v3_admin_set_feature_flag('auth.registration_otp_enabled',false,'otp switch drill off')"));
+  await as(admin, c => assert.rejects(() => c.query("SELECT public.v3_admin_set_feature_flag('wallet.tips_additive',true,'try money early')"), msg('flag_locked_off'))); passed();
   const listenerFlags = Object.fromEntries((await as(listener, c => one(c, 'SELECT * FROM public.v3_feature_flags()'))).map(r => [r.key, r.enabled]));
   assert.equal(listenerFlags['opportunity.centre_enabled'], false); passed();
   await as(guest, c => assert.rejects(() => c.query("SELECT public.v3_admin_set_feature_flag('categories.guest_discovery_filter',true,'not an admin')"), msg('admin_required'))); passed();
@@ -99,8 +107,8 @@ export async function runV3GrowthTests(client, newClient) {
     await c.query("SELECT public.v3_admin_set_feature_flag('categories.listener_profile_tags',true,'sandbox test enable')");
     await c.query("SELECT public.v3_admin_set_feature_flag('categories.guest_discovery_filter',true,'sandbox test enable')");
   });
-  const audit = await one(client, "SELECT * FROM growth.audit_log WHERE action='feature_flag.set' ORDER BY id");
-  assert.equal((await one(client, "SELECT count(*)::int n FROM growth.audit_log WHERE action='feature_flag.configure'"))[0].n, 5); passed();
+  const audit = await one(client, "SELECT * FROM growth.audit_log WHERE action='feature_flag.set' AND target LIKE 'categories.%' ORDER BY id");
+  assert.equal((await one(client, "SELECT count(*)::int n FROM growth.audit_log WHERE action='feature_flag.configure'"))[0].n, 6); passed();
   assert.equal(audit.length, 2); assert.equal(audit[0].actor_id, admin); assert.equal(audit[0].reason, 'sandbox test enable'); passed();
   await assert.rejects(() => client.query('UPDATE growth.audit_log SET reason=NULL'), msg('growth.audit_log is append-only')); passed();
   await assert.rejects(() => client.query('DELETE FROM growth.audit_log'), msg('growth.audit_log is append-only')); passed();

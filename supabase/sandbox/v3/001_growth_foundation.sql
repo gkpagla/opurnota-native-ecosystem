@@ -75,7 +75,26 @@ INSERT INTO growth.feature_flags(key, enabled, allowed_roles, description, locke
   ('achievements.listener_tiers',          false, ARRAY['a','b','admin'], 'Listener achievement badges (no money)', false),
   ('opportunity.centre_enabled',           false, ARRAY['b','admin'],     'Opportunity Centre with non-cash tasks', false),
   ('opportunity.cash_rewards_enabled',     false, ARRAY['b','admin'],     'Cash task rewards (waits for owner money decisions)', true),
-  ('opportunity.referral_rewards_enabled', false, ARRAY['b','admin'],     'Referral rewards (waits for owner money decisions and legal review)', true);
+  ('opportunity.referral_rewards_enabled', false, ARRAY['b','admin'],     'Referral rewards (waits for owner money decisions and legal review)', true),
+  -- Native app flags from packages/feature-flags registry (same defaults and roles).
+  ('ux.dark_theme',                        true,  ARRAY['a','b','admin'], 'Light and Dark theme switcher', false),
+  ('ux.haptics',                           true,  ARRAY['a','b','admin'], 'Native haptic feedback on primary actions and incoming sessions', false),
+  ('ux.skeleton_loaders',                  true,  ARRAY['a','b','admin'], 'Skeleton placeholders during network loads', false),
+  ('ux.auto_responsive_scale',             true,  ARRAY['a','b','admin'], 'Auto-adjust layout across mobile screen sizes', false),
+  ('offline.cache',                        true,  ARRAY['a','b','admin'], 'Offline read-through cache for profile, announcements and history', false),
+  ('calls.network_auto_reconnect',         true,  ARRAY['a','b','admin'], 'Automatic media/signaling recovery on transient mobile drops', false),
+  ('calls.native_incoming_ui',             true,  ARRAY['b'],             'Android full-screen incoming session experience', false),
+  ('calls.fullscreen_incoming_popup',      true,  ARRAY['b'],             'Wake and lock-screen incoming session popup', false),
+  ('calls.oem_battery_guard_prompt',       true,  ARRAY['b'],             'Guided battery optimisation and full-screen intent setup', false),
+  ('calls.proximity_earpiece_routing',     true,  ARRAY['a','b'],         'Earpiece + proximity for audio, speaker for video', false),
+  ('profile.listener_photo_bio',           true,  ARRAY['a','b'],         'Listener profile photo and short bio', false),
+  ('auth.registration_otp_enabled',        false, ARRAY['a','b','admin'], 'Require SMS/OTP at registration (needs an SMS provider)', false),
+  ('ai.smart_matching',                    false, ARRAY['a'],             'Smart listener ranking suggestions', false),
+  ('social.favorites',                     false, ARRAY['a'],             'Favorite listeners quick-access list', false),
+  -- Tied to money or unbuilt backend: locked until owner decisions.
+  ('calls.scheduled_bookings',             false, ARRAY['a','b'],         'Scheduled session booking (booking backend and money rules pending)', true),
+  ('gamification.badges_streaks',          false, ARRAY['a','b'],         'Streaks, referrals and coupons (money decisions pending)', true),
+  ('wallet.tips_additive',                 false, ARRAY['a','b'],         'Tips/gifts (needs separate approved money contract)', true);
 
 -- ---------------------------------------------------------------------------
 -- Service categories (V3 section 03). Ids match packages/shared-core SERVICE_CATEGORIES_V3.

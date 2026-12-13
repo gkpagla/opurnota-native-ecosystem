@@ -70,7 +70,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## V3 backend foundation — 2026-12-14
 - Complete: Sandbox-only migration `supabase/sandbox/v3/` (growth schema, flags, 13 categories, listener tags, session topics, policy consent, report categories, badges, non-cash Opportunity Centre tasks, append-only audit log). RPC contract in docs/v3/backend-foundation.md.
-- Tests: `tests/v3-growth` loads the live schema reference, applies the migration, runs the unchanged 104 parity/security checks plus 85 V3 checks: 189 passed locally. New CI workflow `v3-growth-sandbox.yml`.
+- Tests: `tests/v3-growth` loads the live schema reference, applies the migration, runs the unchanged 104 parity/security checks plus 90 V3 checks: 194 passed locally. New CI workflow `v3-growth-sandbox.yml`.
 - Pending: Owner money decisions (reward ledger, budget, referral, wallet transfer), category dispatch, legal-reviewed Terms/Privacy/Refund, app/admin wiring.
 - Safeguards: Not applied to any Supabase project. No live table, function, financial rule or data changed.
 

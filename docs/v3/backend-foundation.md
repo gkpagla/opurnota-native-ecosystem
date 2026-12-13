@@ -37,7 +37,7 @@ Errors are raised as `feature_off:<key>`, `admin_required`, `listener_only`, `ac
 
 `growth.feature_flags` is the single flag store (agreed with the admin thread, PR 7): same columns as the admin foundation (`rollout_percent`, `allowed_roles`, `min_app_version`, `kill_switch`) plus `locked_off`. Server gate = enabled AND NOT kill_switch AND role allowed AND user inside rollout (stable hash per user). Policy versions (`policy_documents`) are the Terms version source.
 
-Default flags: `terminology.session_mode_v3` and `safety.community_policy_guard` ON (text only). Everything else OFF.
+Seeded flags: the 9 V3 keys plus all 17 native registry keys (26). `terminology`, `safety` and the native UX/call keys follow registry defaults (ON); `auth.registration_otp_enabled` and everything else OFF. Locked OFF: cash rewards, referral rewards, `calls.scheduled_bookings`, `gamification.badges_streaks`, `wallet.tips_additive`.
 
 ## Pending (owner decisions in the V3 integration plan)
 
