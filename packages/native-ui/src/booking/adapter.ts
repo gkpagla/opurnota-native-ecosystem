@@ -228,8 +228,13 @@ export class MockBookingAdapter implements BookingAdapter {
 
 let shared: BookingAdapter | null = null;
 
-/** One adapter per app run. Live adapter comes after staging approval. */
+/** One adapter per app run. Mock by default; the live adapter (./live-adapter) is set only after staging approval. */
 export function getBookingAdapter(): BookingAdapter {
   shared ??= new MockBookingAdapter();
   return shared;
+}
+
+/** Switch to another adapter, e.g. new LiveBookingAdapter(supabase) once the booking backend is approved. */
+export function setBookingAdapter(adapter: BookingAdapter) {
+  shared = adapter;
 }
