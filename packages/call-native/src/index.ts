@@ -18,6 +18,7 @@ interface NativeModule {
   startRinging(): void;
   stopRinging(): void;
   setOverLockScreen(on: boolean): void;
+  isDeviceLocked(): boolean;
   getReadiness(): CallReadiness;
   openSettings(which: 'fullScreen' | 'battery' | 'notifications' | 'app'): void;
   addListener(event: 'onPushToken', listener: (e: { token: string }) => void): EventSubscription;
@@ -36,6 +37,7 @@ export const callNative = native
       startRinging: () => native.startRinging(),
       stopRinging: () => native.stopRinging(),
       setOverLockScreen: (on: boolean) => native.setOverLockScreen(on),
+      isDeviceLocked: () => { try { return native.isDeviceLocked(); } catch { return false; } },
       getReadiness: () => native.getReadiness(),
       openSettings: (which: 'fullScreen' | 'battery' | 'notifications' | 'app') => native.openSettings(which),
       onPushToken: (fn: (token: string) => void) => native.addListener('onPushToken', (e) => fn(e.token)),

@@ -1,6 +1,7 @@
 package app.opurnota.call
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -78,10 +79,18 @@ class OpurnotaCallModule : Module() {
       IncomingCallService.stop(context)
     }
 
-    /** Keep the session screen visible over the lock screen while a session is active. */
+    /**
+     * Keep the session screen visible over the lock screen while a session is active (JS turns it
+     * off as soon as the session ends). Capped at 2 hours in case JS never gets to turn it off.
+     * While the phone is locked, JS shows only the session screen or a cover, never the app tabs.
+     */
     Function("setOverLockScreen") { on: Boolean ->
-      CallStore.setOverLockUntil(context, if (on) System.currentTimeMillis() + 6 * 60 * 60_000L else 0L)
+      CallStore.setOverLockUntil(context, if (on) System.currentTimeMillis() + 2 * 60 * 60_000L else 0L)
       applyOverLock()
+    }
+
+    Function("isDeviceLocked") {
+      (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
     }
 
     Function("getReadiness") {

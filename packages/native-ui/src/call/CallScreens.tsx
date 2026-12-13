@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { AppState, Modal, Pressable, Text, View } from 'react-native';
+import { callNative } from '@opurnota/call-native';
 import { RtcSurfaceView } from 'react-native-agora';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { taka } from '../format';
@@ -59,6 +60,19 @@ function useElapsed(running: boolean) {
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
+/** True while the phone's lock screen is up (Android). Always false without the native module. */
+function useDeviceLocked() {
+  const [locked, setLocked] = useState(() => callNative?.isDeviceLocked() ?? false);
+  useEffect(() => {
+    if (!callNative) return;
+    const check = () => setLocked(callNative?.isDeviceLocked() ?? false);
+    const timer = setInterval(() => { if (AppState.currentState === 'active') check(); }, 1000);
+    const sub = AppState.addEventListener('change', check);
+    return () => { clearInterval(timer); sub.remove(); };
+  }, []);
+  return locked;
+}
+
 /**
  * Full-screen session layer for both apps: guest waiting for a listener, listener incoming
  * request (rings + vibrates), and the live session with controls.
@@ -73,6 +87,20 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const elapsed = useElapsed(live && state.remoteUid !== null);
   const visible = Boolean(incoming || waiting || live);
   const topic = useSessionTopic(incoming?.dispatch_id ?? null);
+  const locked = useDeviceLocked();
+
+  // Over the lock screen only the session screen may show. Anything else (wallet, payout, tabs)
+  // stays behind an opaque cover until the phone is unlocked.
+  if (locked && !visible) {
+    return (
+      <Modal visible animationType="none" onRequestClose={() => undefined} statusBarTranslucent>
+        <View style={{ flex: 1, backgroundColor: colors.deep, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800', textAlign: 'center' }}>অপূর্নতা</Text>
+          <Text style={{ color: '#E2E8F0', marginTop: 8, textAlign: 'center' }}>চালিয়ে যেতে ফোন আনলক করুন।</Text>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent>
