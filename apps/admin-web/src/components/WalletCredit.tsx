@@ -1,16 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { recordClientAudit } from '../lib/audit';
 import { parseTaka, taka } from '../lib/format';
 import { getSupabase } from '../lib/supabase';
 import { Button, Field, Input, Notice } from '../ui/primitives';
 import { ReasonDialog } from '../ui/ReasonDialog';
 
 /**
- * Direct Guest wallet credit through the live admin_adjust_cash (unchanged).
+ * Direct Guest wallet credit through admin_wallet_credit (20261214030000_admin_security_hardening.sql):
+ * wallet.adjust permission + reason + the unchanged live admin_adjust_cash + audit, in one transaction.
  * Like the live ManualCredit, one request id is kept until success, so a retry never credits twice.
- * Difference from live: a reason is mandatory and an audit entry is written (GK rule).
  * The live RPC only credits Group A (Guest) and only positive amounts; there is no debit.
  */
 export function WalletCredit({ userId, nickname, onDone }: { userId: string; nickname: string; onDone: () => void }) {
@@ -28,35 +27,27 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
     setBusy(true);
     setError('');
     // Live note limit is 200 characters.
-    const { error: rpcError } = await getSupabase().rpc('admin_adjust_cash', {
+    const { error: rpcError } = await getSupabase().rpc('admin_wallet_credit', {
       p_id: id, p_user: userId, p_paisa: paisa, p_reason: reason.slice(0, 200),
     });
     if (rpcError) {
       setBusy(false);
       if (rpcError.code === '42501') {
         setRequestId(null);
-        setError('Admin account-e abar login korun (MFA).');
+        setError('Permission nei ba MFA login lagbe.');
+      } else if (rpcError.code === 'PGRST202' || rpcError.code === '42883') {
+        setRequestId(null);
+        setError('Security migration (20261214030000) ekhono apply hoy nai.');
       } else {
         setError('Taka joma nishchit hoyni. Eki tottho diye abar try korun.');
       }
       return;
     }
-    const audited = await recordClientAudit({
-      action: 'wallet.credit',
-      targetType: 'account',
-      targetId: userId,
-      reason,
-      after: { paisa, request_id: id },
-    });
     setBusy(false);
     setPaisa(null);
     setRequestId(null);
     setAmount('');
-    setResult(
-      audited
-        ? { tone: 'ok', text: `${taka(paisa)} jog hoyeche, audit log-e lekha hoyeche.` }
-        : { tone: 'warn', text: `${taka(paisa)} jog hoyeche, kintu audit entry lekha jayni.` },
-    );
+    setResult({ tone: 'ok', text: `${taka(paisa)} jog hoyeche, audit log-e lekha hoyeche.` });
     onDone();
   }
 

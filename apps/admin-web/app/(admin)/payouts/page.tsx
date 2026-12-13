@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
-import { recordClientAudit } from '@/src/lib/audit';
 import { dhakaTime, taka } from '@/src/lib/format';
 import {
   isDue,
@@ -67,30 +66,20 @@ function Payouts() {
     setBusy(true);
     setError('');
     const { row, action, method, reference } = pending;
-    const result = await reviewCash(row.id, action, method, reference);
+    const result = await reviewCash(row.id, action, method, reference, reason);
+    setBusy(false);
     if (result.state !== 'ok') {
-      setBusy(false);
-      setError('Lenden nishchit hoyni. Poriman, tarikh ar TrxID jachai korun.');
+      setError(
+        result.state === 'missing'
+          ? 'Security migration (20261214030000) ekhono apply hoy nai.'
+          : result.message.includes('already processed')
+            ? 'Ei request age-i process hoyeche. Refresh korun.'
+            : 'Lenden nishchit hoyni. Poriman, tarikh ar TrxID jachai korun.',
+      );
       return;
     }
-    const audited = await recordClientAudit({
-      action:
-        kind === 'deposit'
-          ? action === 'rejected' ? 'cash.deposit_reject' : 'cash.deposit_approve'
-          : action === 'rejected' ? 'cash.withdrawal_reject' : 'cash.withdrawal_paid',
-      targetType: kind,
-      targetId: row.id,
-      reason,
-      before: { status: row.status, paisa: row.paisa, user_id: row.user_id },
-      after: { status: action, method: method ?? row.method, ref: reference },
-    });
-    setBusy(false);
     setPending(null);
-    setMessage(
-      audited
-        ? { tone: 'ok', text: 'Save hoyeche, audit log-e lekha hoyeche.' }
-        : { tone: 'warn', text: 'Lenden save hoyeche, kintu audit entry lekha jayni (migration apply hoyeche kina dekhun).' },
-    );
+    setMessage({ tone: 'ok', text: 'Save hoyeche, audit log-e lekha hoyeche.' });
     await load();
   }
 

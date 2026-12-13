@@ -127,13 +127,19 @@ export async function runAdminFoundationTests(client) {
   ok('reward money permission: owner and finance manage, support cannot see rewards');
 
   await as(second, async (c) => {
+    // Support has users.read only: it cannot record an account action it could not do (LOW-1).
+    await assert.rejects(() => c.query("SELECT public.admin_record_audit('account.suspend','account',$1,'Abuse report',null,null)", [guest]), denied);
+    await assert.rejects(() => c.query("SELECT public.admin_record_audit('rate.customer_set','cash_rate','audio','r',null,null)"), denied);
+  });
+  await as(owner, async (c) => {
     await c.query("SELECT public.admin_record_audit('account.suspend','account',$1,'Abuse report',null,'{\"status\":\"suspended\"}')", [guest]);
     await assert.rejects(() => c.query("SELECT public.admin_record_audit('wallet.drain','account',$1,'r',null,null)", [guest]), invalid);
+    await assert.rejects(() => c.query("SELECT public.admin_record_audit('wallet.credit','account',$1,'r',null,null)", [guest]), invalid);
   });
   const clientEntry = (await client.query("SELECT * FROM admin_core.audit_log WHERE source='client'")).rows;
   assert.equal(clientEntry.length, 1);
-  assert.equal(clientEntry[0].actor_id, second);
-  ok('client-side audit entries only accept known actions and record the real actor');
+  assert.equal(clientEntry[0].actor_id, owner);
+  ok('client-side audit entries need the matching permission, accept known actions only and record the real actor');
 
   await as(owner, async (c) => {
     const first = (await c.query('SELECT * FROM public.admin_audit_log(null, null, 2)')).rows;
@@ -227,19 +233,56 @@ export async function runOperationsTests(client) {
   });
   ok('KYC revoke is audited, listener sees why, and can submit again');
 
+  const balance = async (id) => Number((await client.query('SELECT coalesce((SELECT balance_paisa FROM public.cash_wallets WHERE user_id=$1),0) b', [id])).rows[0].b);
+  const creditId = crypto.randomUUID();
   await as(support, async (c) => {
-    await assert.rejects(() => c.query("SELECT public.admin_record_audit('cash.withdrawal_paid','withdrawal',$1,'paid',null,null)", [guest]), denied);
-    await assert.rejects(() => c.query("SELECT public.admin_record_audit('wallet.credit','account',$1,'promo',null,null)", [guest]), denied);
+    await assert.rejects(() => c.query('SELECT public.admin_wallet_credit($1,$2,5000,$3)', [creditId, guest, 'promo']), denied);
   });
   await as(finance, async (c) => {
-    await assert.rejects(() => c.query("SELECT public.admin_record_audit('wallet.credit','account',$1,' ',null,null)", [guest]), invalid);
-    await c.query("SELECT public.admin_record_audit('wallet.credit','account',$1,'Bkash delay compensation',null,'{\"paisa\":5000}')", [guest]);
-    await c.query("SELECT public.admin_record_audit('cash.withdrawal_paid','withdrawal',$1,'Sent via bKash',null,null)", [guest]);
+    await assert.rejects(() => c.query('SELECT public.admin_wallet_credit($1,$2,5000,$3)', [creditId, guest, '  ']), invalid);
+    await assert.rejects(() => c.query('SELECT public.admin_wallet_credit($1,$2,5000,$3)', [creditId, listener, 'listener']));
+    await c.query('SELECT public.admin_wallet_credit($1,$2,5000,$3)', [creditId, guest, 'bKash delay compensation']);
+    await c.query('SELECT public.admin_wallet_credit($1,$2,5000,$3)', [creditId, guest, 'bKash delay compensation']);
   });
-  const money = (await client.query("SELECT action, actor_id FROM admin_core.audit_log WHERE action IN ('wallet.credit','cash.withdrawal_paid')")).rows;
-  assert.equal(money.length, 2);
-  assert.ok(money.every((r) => r.actor_id === finance));
-  ok('payout and wallet audit entries: finance permission and a reason required');
+  assert.equal(await balance(guest), 5000);
+  const credits = (await client.query("SELECT * FROM admin_core.audit_log WHERE action='wallet.credit'")).rows;
+  assert.equal(credits.length, 1);
+  assert.equal(credits[0].actor_id, finance);
+  assert.equal(credits[0].source, 'rpc');
+  assert.equal(credits[0].after_value.paisa, 5000);
+  ok('wallet credit wrapper: wallet.adjust + reason, live credit and audit together, retry credits once');
+
+  await client.query('INSERT INTO public.cash_wallets(user_id,balance_paisa) VALUES($1,0) ON CONFLICT DO NOTHING', [listener]);
+  const payout = crypto.randomUUID();
+  const notDue = crypto.randomUUID();
+  await client.query(`INSERT INTO public.cash_requests(id,user_id,kind,paisa,status,method,account,due_on,created_at)
+    VALUES ($1,$3,'withdrawal',20000,'pending','bkash','01700000001',current_date - 1,now()),
+           ($2,$3,'withdrawal',10000,'pending','bkash','01700000001',current_date + 5,now())`, [payout, notDue, listener]);
+  await as(support, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.admin_review_cash_checked($1,'paid',null,'TRX1234','sent')", [payout]), denied);
+  });
+  await as(finance, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.admin_review_cash_checked($1,'paid',null,'TRX1234','')", [payout]), invalid);
+    await assert.rejects(() => c.query("SELECT public.admin_review_cash_checked($1,'paid',null,'TRX1234','early')", [notDue]));
+    await assert.rejects(() => c.query("SELECT public.admin_review_cash_checked($1,'paid',null,'bad ref!','sent')", [payout]));
+    await c.query("SELECT public.admin_review_cash_checked($1,'paid',null,'trx1234','Sent via bKash')", [payout]);
+    await assert.rejects(() => c.query("SELECT public.admin_review_cash_checked($1,'rejected',null,null,'again')", [payout]), invalid);
+    await c.query("SELECT public.admin_review_cash_checked($1,'rejected',null,null,'Wrong number')", [notDue]);
+  });
+  const reviews = (await client.query("SELECT action, target_id, actor_id, after_value FROM admin_core.audit_log WHERE action LIKE 'cash.%' ORDER BY id")).rows;
+  assert.deepEqual(reviews.map((r) => [r.action, r.target_id]), [['cash.withdrawal_paid', payout], ['cash.withdrawal_reject', notDue]]);
+  assert.equal(reviews[0].after_value.ref, 'TRX1234');
+  assert.ok(reviews.every((r) => r.actor_id === finance));
+  assert.equal(await balance(listener), 10000);
+  ok('cash review wrapper: payouts.manage + reason, live due/TrxID rules kept, audited once, reject refunds (live)');
+
+  const lateAdmin = await account('admin');
+  await as(lateAdmin, async (c) => {
+    const perms = (await c.query('SELECT public.admin_permissions() p')).rows[0].p;
+    assert.ok(perms.includes('audit.read') && !perms.includes('users.manage') && !perms.includes('staff.manage'));
+    await assert.rejects(() => c.query('SELECT public.admin_wallet_credit($1,$2,100,$3)', [crypto.randomUUID(), guest, 'x']), denied);
+  });
+  ok('once an Owner is assigned, an admin without a staff role is a Viewer (MEDIUM-1)');
 
   const fn = (await client.query("SELECT pg_get_functiondef('public.admin_adjust_cash(uuid,uuid,bigint,text)'::regprocedure) d")).rows[0].d;
   assert.match(fn, /role = 'a'/);
