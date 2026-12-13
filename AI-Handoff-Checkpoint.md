@@ -105,3 +105,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Not yet: placing calls from the app (step 9, Agora native). Home shows live per-minute rates and tells guests to use the website for calls until then.
 - Tests: `npm run typecheck` all workspaces pass; `expo export --platform android` bundles the Guest app. Not tested on a device or against a sandbox backend yet.
 - Safeguards: No database, production, financial rule or secret changed.
+
+## Native step 6: Listener app — 2026-12-13
+
+- Complete: Listener app tabs Home, Wallet (withdrawal request with bKash/Nagad/Rocket, earnings history, request status), Live chat, Profile. Home follows the live /home/b page: presence status, audio/video online toggles, balance, listener rates, notice board, optional approximate work-area location (rounded to 0.01°, admin-only, same as live).
+- Safety guard: the app does not let a listener go online until native call answering exists (step 9), so guests' requests are never offered to a phone that cannot answer. Going offline always works. Presence ping (25 s, foreground only) is ready for when calls are enabled.
+- Not yet: Break status, photo/bio/hobby/category, KYC (need additive tables; owner decisions pending), incoming calls (step 9).
+- Tests: `npm run typecheck` all workspaces pass; `expo export --platform android` bundles the Listener app. Not tested on a device or sandbox backend yet.
+- Safeguards: No database, production, financial rule or secret changed.
