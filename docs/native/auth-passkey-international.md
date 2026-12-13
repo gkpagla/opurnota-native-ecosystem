@@ -38,13 +38,19 @@ App Supabase-er `auth.passkey.startAuthentication / verifyAuthentication` use ko
 2. Supabase Auth passkey settings-e Android origin (`android:apk-key-hash:<base64 SHA-256>`) allow kora. **Live auth config change — GK-er OK lagbe.**
 3. Tarpor Admin → Feature flags → `auth.native_passkey_enabled` ON.
 
-## Registration OTP (OFF)
+## Registration OTP (OFF) — Admin panel theke chalu
 
-- Admin `auth.registration_otp_enabled` ON korle: Register → "কোড পাঠান" → SMS code → verify → signup. Server trigger ticket chara signup nite dey na (live web signup-o, tai ON korar age web-eo OTP step lagbe).
-- Code DB-te hash kore rakha, 3 min meyad, 60 s por resend, number-e din-e 5 bar, device-e 10 bar, 5 bar bhul hole lock. Sob Admin settings (`admin_account_guard_update_settings`, reason + audit soho).
-- SMS provider: `SMS_PROVIDER=twilio` (+ `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`) ba `sandbox` (SMS jay na). **Kon provider (BD SMS gateway na Twilio) ar khoroch — GK-er open decision.**
-- `OTP_SANDBOX_ECHO=true` shudhu disposable sandbox-e: code response-e fere, tester SMS chara signup korte pare. Production-e kokhono na.
-- Deploy: `supabase functions deploy registration-otp --no-verify-jwt` (registration-er somoy user signed-in na).
+Admin web → **SMS OTP** page (`/otp`, permission `settings.manage`):
+
+1. Provider bachhun: **SSL Wireless** ba **BulkSMSBD** (Bangladesh gateway) ba **Twilio** (bidesh + BD).
+2. Key box-e API key/token ar Sender ID din → reason diye save. Key **Supabase Vault**-e encrypted thake. Save-er por admin panel-e ar kokhono dekhay na, shudhu shesh 4 character. Audit log-e key thake na.
+3. Nijer number-e **Test SMS** pathan. Safol na hole ON switch chalu-i hoy na.
+4. **Registration OTP** switch ON (reason soho). OFF korle kono user-er OTP lagbe na. "Key muche felun" dile OTP sathe sathe bondho.
+
+- Generic Feature flags page theke shudhu flag ON korleo OTP chalu hoy na: server dekhe key save ache ar test safol kina.
+- OTP ON thakle server trigger ticket chara signup nite dey na. ⚠️ Tai live server-e lagale **live website-er registration-o atke jabe**, jotokkhon na web-e OTP step add hoy. Admin page-e ei warning dekhano ache.
+- Code DB-te hash kore rakha, 3 min meyad, 60 s por resend, number-e din-e 5 bar, device-e 10 bar, 5 bar bhul hole lock (`admin_account_guard_update_settings`).
+- Edge Function `registration-otp` Vault theke key pore (service role only). Deploy: `supabase functions deploy registration-otp --no-verify-jwt`. `OTP_SANDBOX_ECHO=true` shudhu disposable sandbox-e (code response-e fere). Production-e kokhono na.
 
 ## Duplicate / fake account
 
@@ -58,7 +64,7 @@ App Supabase-er `auth.passkey.startAuthentication / verifyAuthentication` use ko
 ## Test
 
 - `packages/shared-core/src/phone.test.js` — BD sob format, live mapping hubohu, international, 18+.
-- `tests/account-guard` (`npm install && node run.mjs`) — 21 check: migration additive (kono live object bodlay ni), live-web BD signup ager motoi, international, under-18, OTP (service role only, hash, cooldown, attempt lock, expiry, one-time ticket), device flag, admin reason + audit, device limit.
+- `tests/account-guard` (`npm install && node run.mjs`) — 26 check (SMS key Vault-e, kokhono fere na, test chara ON hoy na soho): migration additive (kono live object bodlay ni), live-web BD signup ager motoi, international, under-18, OTP (service role only, hash, cooldown, attempt lock, expiry, one-time ticket), device flag, admin reason + audit, device limit.
 - Real phone-e test hoy ni (fingerprint, passkey, SMS).
 
 ## Baki

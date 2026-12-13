@@ -49,6 +49,15 @@ try {
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT (auth.jwt()->>'sub')::uuid $$;
     CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT auth.jwt()->>'role' $$;
     GRANT USAGE ON SCHEMA public, auth TO anon, authenticated;
+    -- Minimal stand-in for Supabase Vault (vault.create_secret / update_secret / decrypted_secrets).
+    CREATE SCHEMA vault;
+    CREATE TABLE vault.secrets(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text UNIQUE, description text, secret text NOT NULL);
+    CREATE FUNCTION vault.create_secret(new_secret text, new_name text DEFAULT NULL, new_description text DEFAULT '') RETURNS uuid
+      LANGUAGE sql AS $$ INSERT INTO vault.secrets(name, description, secret) VALUES (new_name, new_description, encode(convert_to(new_secret, 'UTF8'), 'base64')) RETURNING id $$;
+    CREATE FUNCTION vault.update_secret(secret_id uuid, new_secret text DEFAULT NULL, new_name text DEFAULT NULL, new_description text DEFAULT NULL) RETURNS void
+      LANGUAGE sql AS $$ UPDATE vault.secrets SET secret = encode(convert_to(new_secret, 'UTF8'), 'base64') WHERE id = secret_id $$;
+    CREATE VIEW vault.decrypted_secrets AS SELECT id, name, convert_from(decode(secret, 'base64'), 'UTF8') AS decrypted_secret FROM vault.secrets;
+    REVOKE ALL ON SCHEMA vault FROM PUBLIC;
     SET check_function_bodies=off;
   `);
   await client.query(read(parity, 'production-schema-reference.sql').replace(/(^[ \t]*\$function\$)[ \t]*$/gm, '$1;'));

@@ -183,7 +183,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Native: international numbers, fingerprint/passkey login, OTP, 18+, duplicate signals — 2026-12-14 (sandbox)
 - Complete: `shared-core/src/phone.ts` (BD numbers keep the exact live `01…@kothabolar.app` identity in every format; international = `00<cc><number>@kothabolar.app`, never collides). Login/Register screens: country picker, birth date (18+), OTP step when Admin switch ON, fingerprint/face quick login (Keystore, nothing new on server), passkey via Supabase passkey API (flag OFF until assetlinks + origin setup). Profile → লগইন অপশন. Sandbox migration `20261216000000_account_guard.sql` (new schema, one new BEFORE INSERT trigger on auth.users; live trigger/functions untouched) + Edge Function `registration-otp`. Docs: `docs/native/auth-passkey-international.md`.
 - Tests: typecheck all workspaces, `npm test` 21/21, `tests/account-guard` 21 checks. Not tested on a device.
-- Pending: GK OK for production, SMS provider choice, passkey assetlinks/origin setup, admin web page for duplicate flags, live web OTP/birth-date step before OTP is switched ON.
+- Update: admin `/otp` page: Registration OTP ON/OFF + SMS provider key box (SSL Wireless, BulkSMSBD, Twilio); keys in Supabase Vault, write-only; ON only after a successful test SMS. tests/account-guard 26 checks.
+- Pending: GK OK for production, passkey assetlinks/origin setup, admin web page for duplicate flags, live web OTP/birth-date step before OTP is switched ON.
 
 ## Safety: rating, report, block, admin review — 2026-12-14
 - Complete: sandbox migration `supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql` (new `safety` schema, additive only), shared rules `packages/shared-core/src/safety.ts`, native UI pieces `packages/native-ui/src/safety/` (not yet placed in screens), admin page `/safety` (report queue, review queue, thresholds). Details: `docs/safety/README.md`.
