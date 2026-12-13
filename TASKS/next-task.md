@@ -1,8 +1,8 @@
 # Next tasks
 
-1. GK: answer the remaining V3 D1–D11 in `docs/decisions/v3-decisions.md` (PR 8 branch).
-2. After staging Supabase approval: additive booking tables + SECURITY DEFINER functions (separate from the live wallet, finish_call and top-up), sandbox only, and a `live` BookingAdapter. Server re-checks every rule.
-3. Admin thread: booking review screens in `apps/admin-web` using the adapter's admin methods (overview, cancel, no-show review, audit log).
-4. Session wording (V3 terminology) across native screens.
-5. Step 8: wallet/payout (KYC, due ledger shared with booking penalties).
-6. Step 9: native Agora calling; replace demo join buttons; enable listener online; push reminders.
+1. GK: review/merge booking backend PR; staging e apply korar approval (sandbox only ekhon).
+2. Native thread: booking screen e `LiveBookingAdapter` wire (heartbeat ~10 s, countdown 0 te `tick`, Listener due `myDue()`), staging approval er por.
+3. Admin thread: `/bookings` page live RPC already matches (`admin_booking_overview/cancel/review_no_show`); optional technical refund button (`admin_booking_technical_refund`).
+4. Staging: `booking_sweep()` per-minute cron (service role).
+5. Step 8 wallet/payout: Listener withdrawal screen e booking due dekhano.
+6. Step 11 APK beta, step 12 prod rollout (GK approval).
