@@ -76,3 +76,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Not buildable as an APK yet: no Expo/React Native dependencies, no screens, no `android/` project, no EAS or signing setup. RPC names used by `shared-core/src/rpc.ts` exist in the production schema reference.
 - Added AGENTS.md (and GEMINI.md pointer) with rules for every AI: branch + pull request instead of full-repo ZIPs.
 - Safeguards: No production system, database, financial rule or secret changed.
+## Native step 1: live rules audit — 2026-12-13
+
+- Complete: `docs/native/01-live-rules-audit.md` compares the owner's native plan and platform rules with the live web source and the 2026-12-12 schema export. Lists what is live, what is new (additive), and seven owner decisions where new rules differ from live rules (KYC before payout, mandatory adjustment reason, 20% profit guard, direct-to-listener calls, coin table removal, OTP provider, booking money rules).
+- Tests: Documentation only. No code, database or production change.
+- Pending: Owner decisions above; then step 2 (shared TypeScript core).
