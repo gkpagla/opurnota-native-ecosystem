@@ -1,4 +1,5 @@
 import type {
+  CallAnswerReservation,
   CallMedia,
   CashRequestKind,
   IncomingCallOffer,
@@ -38,6 +39,7 @@ export function createLiveRpcAdapter(client: SupabaseRpcClientLike) {
       return client.rpc<OnlineListener[]>('online_listeners_by_media');
     },
 
+    /** Returns the dispatch (request) id, not a call id. The call id appears on cash_dispatches once a listener accepts. */
     startCall(params: { media: CallMedia; expectedPaisa: number }): PromiseLike<RpcResult<string>> {
       return client.rpc<string>('cash_start_call', {
         p_media: params.media,
@@ -45,6 +47,7 @@ export function createLiveRpcAdapter(client: SupabaseRpcClientLike) {
       });
     },
 
+    /** `callId` is the call id when connected is true (default), otherwise the dispatch id. */
     endCall(params: { callId: string; connected?: boolean }): PromiseLike<RpcResult<unknown>> {
       const args: Record<string, unknown> = { p_id: params.callId };
       if (typeof params.connected === 'boolean') {
@@ -53,25 +56,27 @@ export function createLiveRpcAdapter(client: SupabaseRpcClientLike) {
       return client.rpc('cash_end_call', args);
     },
 
-    confirmCall(params: { callId: string }): PromiseLike<RpcResult<unknown>> {
-      return client.rpc('cash_confirm_call', { p_call: params.callId });
+    /** Media heartbeat. Returns the server stop time (ISO) once both sides are live, null before that. */
+    confirmCall(params: { callId: string }): PromiseLike<RpcResult<string | null>> {
+      return client.rpc<string | null>('cash_confirm_call', { p_call: params.callId });
     },
 
-    checkIncomingCall(): PromiseLike<RpcResult<IncomingCallOffer | null>> {
-      return client.rpc<IncomingCallOffer | null>('cash_incoming');
+    /** Live RPC returns a set (array) with at most one ringing offer. */
+    checkIncomingCall(): PromiseLike<RpcResult<IncomingCallOffer[]>> {
+      return client.rpc<IncomingCallOffer[]>('cash_incoming');
     },
 
     reserveCallAnswer(params: {
       dispatchId: string;
       token: string;
       release?: boolean;
-    }): PromiseLike<RpcResult<unknown>> {
+    }): PromiseLike<RpcResult<CallAnswerReservation>> {
       const args: Record<string, unknown> = {
         p_dispatch: params.dispatchId,
         p_token: params.token,
       };
       if (params.release) args.p_release = true;
-      return client.rpc('cash_reserve_call_answer', args);
+      return client.rpc<CallAnswerReservation>('cash_reserve_call_answer', args);
     },
 
     confirmCallAnswer(params: {
