@@ -128,7 +128,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
       )}
       {phase !== 'upcoming' && !joined.me && !listenerMissing && <Button label="সেশনে যোগ দিন" onPress={() => void join()} />}
       {phase === 'upcoming' && <P soft small>{`শুরুর ${count(BOOKING_RULES.joinEarlySeconds / 60)} মিনিট আগে থেকে যোগ দেওয়া যাবে।`}</P>}
-      <P soft small>আসল অডিও/ভিডিও সংযোগ পরের আপডেটে (নেটিভ কল) আসবে। এখন নিচের ডেমো বোতাম দিয়ে অন্য পক্ষের যোগ দেওয়া পরীক্ষা করা যায়।</P>
+      <P soft small>আসল অডিও/ভিডিও সংযোগ পরের আপডেটে (নেটিভ সেশন) আসবে। এখন নিচের ডেমো বোতাম দিয়ে অন্য পক্ষের যোগ দেওয়া পরীক্ষা করা যায়।</P>
       {phase !== 'upcoming' && !joined.other && <Button variant="outline" label={guest ? 'ডেমো: শ্রোতা যোগ দিলেন' : 'ডেমো: অতিথি যোগ দিলেন'} onPress={() => void demoOtherJoins()} />}
       {joined.me && (phase === 'live' || phase === 'ending_soon') && (
         <Button variant="outline" label="সেশন ছেড়ে দিন" onPress={() => void finish(guest ? 'time_up_or_guest' : 'listener_or_system', Date.now())} />

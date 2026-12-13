@@ -139,12 +139,12 @@ export function WalletScreen() {
       <Card dark>
         <P light bold>বর্তমান ব্যালেন্স</P>
         <Text style={{ color: colors.white, fontSize: 40, fontWeight: '800' }}>{balance === null ? '—' : taka(balance)}</Text>
-        <P light small>{listener ? 'কথা বলে অর্জিত আপনার মোট উত্তোলনযোগ্য ব্যালেন্স' : 'কল করার জন্য আপনার বর্তমান ব্যালেন্স'}</P>
+        <P light small>{listener ? 'কথা বলে অর্জিত আপনার মোট উত্তোলনযোগ্য ব্যালেন্স' : 'সেশনের জন্য আপনার বর্তমান ব্যালেন্স'}</P>
       </Card>
       {loadError && <Banner text="ওয়ালেটের তথ্য লোড করা যায়নি। নিচে টেনে আবার চেষ্টা করুন।" />}
 
       <Card>
-        <H2>{listener ? 'টাকা উত্তোলন' : 'টাকা যোগ করুন'}</H2>
+        <H2>{listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</H2>
         <P soft small>রিকোয়েস্ট সরাসরি অ্যাডমিন লাইভ চ্যাটে যাবে</P>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(listener ? [100, 200, 500] : [50, 100, 200]).map((v) => (
@@ -169,14 +169,14 @@ export function WalletScreen() {
 
       {listener && (
         <Card>
-          <H2>কলের আয়ের ইতিহাস</H2>
+          <H2>সেশন আয়ের ইতিহাস</H2>
           {historyError && <Banner text="আয়ের সব তথ্য লোড করা যায়নি।" />}
           {!historyError && earnings === null && <P soft>আয়ের ইতিহাস লোড হচ্ছে…</P>}
-          {earnings?.length === 0 && <P soft>এখনও কোনো কলের আয় নেই।</P>}
+          {earnings?.length === 0 && <P soft>এখনও কোনো সেশন আয় নেই।</P>}
           {earnings?.map((e) => {
             const call = settled[e.source];
             const seconds = connectedSeconds(call);
-            return <Row key={e.id} left={call?.media === 'video' ? 'ভিডিও কল' : call?.media === 'audio' ? 'ভয়েস কল' : 'কল আয়'}
+            return <Row key={e.id} left={call?.media === 'video' ? 'ভিডিও সেশন' : call?.media === 'audio' ? 'অডিও সেশন' : 'সেশন আয়'}
               sub={`${formatDate(e.created_at)} · ${seconds === null ? 'সময় পাওয়া যায়নি' : `${count(seconds)} সেকেন্ড`}`} right={taka(Number(e.paisa))} />;
           })}
         </Card>
@@ -204,7 +204,7 @@ export function WalletScreen() {
         {ledger.length === 0 ? <P soft>কোনো লেনদেন নেই।</P> : ledger.map((e) => (
           <Row key={e.id} left={`${ledgerKinds[e.kind] ?? e.kind} · ${formatDate(e.created_at)}`} right={taka(e.paisa)} />
         ))}
-        {!listener && <LinkText label="কল ও ওয়ালেটের বিস্তারিত ইতিহাস" onPress={() => nav.push({ name: 'history' })} />}
+        {!listener && <LinkText label="সেশন ও ওয়ালেটের বিস্তারিত ইতিহাস" onPress={() => nav.push({ name: 'history' })} />}
       </Card>
 
       <Modal visible={chat} animationType="slide" onRequestClose={() => setChat(false)}>

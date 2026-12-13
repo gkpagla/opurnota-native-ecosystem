@@ -144,3 +144,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Mock data only. The booking tab is hidden in production builds. No database, production, wallet, finish_call, top-up or secret changed.
 - Tests: typecheck all workspaces, `npm test` 16/16, `expo export` bundles both apps. Not tested on a device.
 - Update: settlement now follows the approved BOOKING-DECISION-001..012 (kotha-bolar-platform @ a1ff656). Guest-caused loss = full fee; listener/system loss = started-minute charge of the rest; half-up paisa. Open: BOOKING-OPEN-02, 03, 07 in `TASKS/booking-slots-v1-decisions.md`. V3 D1–D11 live in `docs/decisions/v3-decisions.md` (PR 8). Apps show taka only, no coin anywhere.
+
+## Native: Session wording (V3) — 2026-12-13
+
+- Complete: native screens use the V3 Session terms (SESSION_TERMINOLOGY_V3 / live web map): অডিও/ভিডিও সেশন, সেশন ইতিহাস, সেশন ফি, সেশন আয়, প্রস্তুত/অপ্রস্তুত/সেশনে ব্যস্ত, আয় উত্তোলন. Text only, no logic change. About text left as live.
+- Tests: typecheck pass. Not tested on a device.

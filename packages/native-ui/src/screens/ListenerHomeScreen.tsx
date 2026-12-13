@@ -102,7 +102,7 @@ export function ListenerHomeScreen({ canTakeCalls = false, callSlot }: { canTake
     const next: Modes = isOnline ? { ...modes, [media]: !modes[media] } : { audio: media === 'audio', video: media === 'video' };
     const nextOnline = next.audio || next.video;
     if (nextOnline && !canTakeCalls) {
-      setStatusError('অ্যাপ থেকে কল গ্রহণের সুবিধা পরের আপডেটে আসছে। কল পেতে এখন ওয়েবসাইটে অনলাইন হন।');
+      setStatusError('অ্যাপ থেকে সেশন গ্রহণের সুবিধা পরের আপডেটে আসছে। সেশন পেতে এখন ওয়েবসাইটে প্রস্তুত হন।');
       return;
     }
     setStatusLoading(true);
@@ -153,9 +153,9 @@ export function ListenerHomeScreen({ canTakeCalls = false, callSlot }: { canTake
   }
 
   const statusText = statusLoading ? 'অবস্থা দেখা হচ্ছে…'
-    : isBusy ? 'ব্যস্ত — কলে আছেন'
-    : isOnline ? (canTakeCalls ? (presenceFresh ? 'অনলাইন — কলের অপেক্ষায়' : 'সংযোগ যাচাই হচ্ছে। কল পেতে অ্যাপটি খোলা রাখুন।') : 'অনলাইন (অন্য ডিভাইস বা ওয়েবসাইট থেকে)')
-    : 'অফলাইন — এখন কল আসবে না';
+    : isBusy ? 'সেশনে ব্যস্ত'
+    : isOnline ? (canTakeCalls ? (presenceFresh ? 'প্রস্তুত আছেন — সেশনের অপেক্ষায়' : 'সংযোগ যাচাই হচ্ছে। সেশন পেতে অ্যাপটি খোলা রাখুন।') : 'প্রস্তুত (অন্য ডিভাইস বা ওয়েবসাইট থেকে)')
+    : 'অপ্রস্তুত — এখন সেশন আসবে না';
 
   return (
     <Screen title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
@@ -163,8 +163,8 @@ export function ListenerHomeScreen({ canTakeCalls = false, callSlot }: { canTake
       <NoticeBoard />
 
       <Card dark>
-        <H2 light>নতুন কল</H2>
-        <P light small>কল গ্রহণ করে কথা বলুন। সময় অনুযায়ী আয় জমবে।</P>
+        <H2 light>নতুন সেশন</H2>
+        <P light small>সেশন গ্রহণ করে কথা বলুন। সময় অনুযায়ী আয় জমবে।</P>
         {callSlot}
         <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)', paddingTop: 10, gap: 8 }}>
           <P light bold>শ্রোতার অবস্থা</P>
@@ -176,12 +176,12 @@ export function ListenerHomeScreen({ canTakeCalls = false, callSlot }: { canTake
                 <Pressable key={m} accessibilityRole="switch" accessibilityState={{ checked: on, disabled: statusLoading || isBusy }}
                   disabled={statusLoading || isBusy} onPress={() => void toggle(m)}
                   style={{ flex: 1, minHeight: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.mintSoft : 'rgba(255,255,255,0.12)', opacity: statusLoading || isBusy ? 0.5 : 1 }}>
-                  <Text style={{ color: on ? colors.deep : colors.white, fontWeight: '700' }}>{m === 'audio' ? 'অডিও' : 'ভিডিও'} · {on ? 'অনলাইন' : 'অফলাইন'}</Text>
+                  <Text style={{ color: on ? colors.deep : colors.white, fontWeight: '700' }}>{m === 'audio' ? 'অডিও' : 'ভিডিও'} · {on ? 'প্রস্তুত' : 'অপ্রস্তুত'}</Text>
                 </Pressable>
               );
             })}
           </View>
-          {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অফলাইন হন" onPress={() => void goOffline()} />}
+          {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
           {statusError ? <Banner text={statusError} /> : null}
         </View>
       </Card>
@@ -208,7 +208,7 @@ export function ListenerHomeScreen({ canTakeCalls = false, callSlot }: { canTake
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[
-          ['টাকা উত্তোলন', () => nav.setTab('wallet')],
+          ['আয় উত্তোলন', () => nav.setTab('wallet')],
           ['লাইভ চ্যাট', () => nav.setTab('support')],
           ['প্রোফাইল', () => nav.setTab('profile')],
           ['নিরাপত্তা', () => nav.push({ name: 'safety' })],

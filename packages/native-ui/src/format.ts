@@ -41,6 +41,6 @@ export function connectedSeconds(call: { media_at: string | null; stop_at: strin
 }
 
 export const ledgerKinds: Record<string, string> = {
-  deposit: 'টাকা জমা', charge: 'কল চার্জ', earning: 'কল আয়', adjustment: 'অ্যাডমিন জমা',
+  deposit: 'টাকা জমা', charge: 'সেশন ফি', earning: 'সেশন আয়', adjustment: 'অ্যাডমিন জমা',
   withdrawal: 'উত্তোলন', refund: 'টাকা ফেরত', bonus: 'মাসিক উপহার',
 };

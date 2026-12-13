@@ -95,7 +95,7 @@ export function ProfileScreen() {
         <P bold>ফোন নম্বর</P>
         <P soft small>গোপন রাখা হয়েছে — অন্য কেউ দেখতে পাবে না</P>
         <P bold>নিরাপদ যোগাযোগ</P>
-        <P soft small>আপনার কল এনক্রিপ্টেড চ্যানেলে হয়</P>
+        <P soft small>আপনার সেশন এনক্রিপ্টেড চ্যানেলে হয়</P>
       </Card>
 
       <Button variant="outline" label="বের হয়ে যান" busy={loggingOut}

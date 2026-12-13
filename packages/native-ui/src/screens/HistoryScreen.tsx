@@ -11,11 +11,11 @@ import { useNav } from '../nav';
 import { Banner, Button, Card, Chip, Field, H2, P, Row, Screen } from '../ui';
 
 const callStatus: Record<string, string> = {
-  completed: 'সংযুক্ত হয়ে শেষ', not_connected: 'সংযুক্ত হয়নি', ringing: 'রিং হচ্ছে', live: 'কল চলছে',
+  completed: 'সংযুক্ত হয়ে শেষ', not_connected: 'সংযুক্ত হয়নি', ringing: 'রিং হচ্ছে', live: 'সেশন চলছে',
 };
 const requestStatus: Record<string, string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', paid: 'পরিশোধিত', rejected: 'বাতিল' };
 const kindLabel: Record<LedgerKind, string> = {
-  deposit: 'টাকা জমা', charge: 'কল চার্জ', refund: 'টাকা ফেরত', adjustment: 'অ্যাডমিন সমন্বয়', bonus: 'মাসিক উপহার',
+  deposit: 'টাকা জমা', charge: 'সেশন ফি', refund: 'টাকা ফেরত', adjustment: 'অ্যাডমিন সমন্বয়', bonus: 'মাসিক উপহার',
 };
 const signed = (paisa: number) => `${paisa < 0 ? '−' : ''}${taka(Math.abs(paisa))}`;
 
@@ -67,7 +67,7 @@ function CallsTab() {
 
   return (
     <Card>
-      <H2>কলের ইতিহাস</H2>
+      <H2>সেশন ইতিহাস</H2>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {([['all', 'সব ধরন'], ['audio', 'ভয়েস'], ['video', 'ভিডিও']] as const).map(([v, l]) => <Chip key={v} label={l} active={media === v} onPress={() => setMedia(v)} />)}
       </View>
@@ -75,10 +75,10 @@ function CallsTab() {
         {([['all', 'সব অবস্থা'], ['completed', 'সংযুক্ত'], ['not_connected', 'সংযুক্ত হয়নি'], ['pending', 'চলমান']] as const).map(([v, l]) => <Chip key={v} label={l} active={status === v} onPress={() => setStatus(v)} />)}
       </View>
       <RangeFields range={range} onChange={setRange} />
-      {error && <Banner text="কলের ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" />}
-      {loading && items.length === 0 && <P soft>কলের ইতিহাস লোড হচ্ছে…</P>}
+      {error && <Banner text="সেশন ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" />}
+      {loading && items.length === 0 && <P soft>সেশন ইতিহাস লোড হচ্ছে…</P>}
       {!loading && !error && items.length === 0 && (
-        <P soft>{media !== 'all' || status !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো কল পাওয়া যায়নি। ফিল্টার বদলে দেখুন।' : 'এখনও কোনো কলের রেকর্ড নেই।'}</P>
+        <P soft>{media !== 'all' || status !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো সেশন পাওয়া যায়নি। ফিল্টার বদলে দেখুন।' : 'এখনও কোনো সেশনের রেকর্ড নেই।'}</P>
       )}
       {items.map((c) => {
         const settled = c.chargePaisa !== null;
@@ -90,7 +90,7 @@ function CallsTab() {
           c.paidSeconds !== null ? `পেইড: ${formatDuration(c.paidSeconds)}` : '',
           settled ? 'কাটা হয়েছে' : 'নিষ্পত্তি হয়নি',
         ].filter(Boolean).join(' · ');
-        return <Row key={c.id} left={c.media === 'video' ? 'ভিডিও কল' : c.media === 'audio' ? 'ভয়েস কল' : 'কল'} sub={details}
+        return <Row key={c.id} left={c.media === 'video' ? 'ভিডিও সেশন' : c.media === 'audio' ? 'অডিও সেশন' : 'সেশন'} sub={details}
           right={settled ? (c.chargePaisa ? `−${taka(c.chargePaisa)}` : taka(0)) : '—'} />;
       })}
       {hasMore && <Button variant="outline" label="আরও দেখুন" busy={loading} onPress={() => void load(true)} />}
@@ -160,7 +160,7 @@ function WalletTab() {
         <Card>
           <H2>মোট হিসাব</H2>
           <Row left="মোট জমা" right={taka(Math.abs(totals.deposit))} />
-          <Row left="মোট কল চার্জ" right={taka(Math.abs(totals.charge))} />
+          <Row left="মোট সেশন ফি" right={taka(Math.abs(totals.charge))} />
           <Row left="মোট ফেরত" right={taka(Math.abs(totals.refund))} />
           <Row left="সমন্বয় ও উপহার" right={signed(totals.adjustment + totals.bonus)} />
           <P soft small>{`মোট হিসাব শুধু ওয়ালেট লেজার থেকে। রিকোয়েস্ট এখানে যোগ হয় না${pending > 0 ? ` (অপেক্ষমাণ রিকোয়েস্ট: ${count(pending)}টি)` : ''}।`}</P>
@@ -169,7 +169,7 @@ function WalletTab() {
       <Card>
         <H2>ওয়ালেটের ইতিহাস</H2>
         <View style={{ flexDirection: 'row', gap: 4 }}>
-          {([['all', 'সব'], ['deposit', 'জমা'], ['charge', 'কল চার্জ'], ['refund', 'ফেরত'], ['adjustment', 'সমন্বয়']] as const)
+          {([['all', 'সব'], ['deposit', 'জমা'], ['charge', 'সেশন ফি'], ['refund', 'ফেরত'], ['adjustment', 'সমন্বয়']] as const)
             .map(([v, l]) => <Chip key={v} label={l} active={filter === v} onPress={() => setFilter(v)} />)}
         </View>
         <RangeFields range={range} onChange={setRange} />
@@ -197,9 +197,9 @@ export function HistoryScreen() {
   const nav = useNav();
   const [tab, setTab] = useState<'calls' | 'wallet'>('calls');
   return (
-    <Screen title="বিস্তারিত ইতিহাস" subtitle="আপনার কল ও ওয়ালেটের সব তথ্য" onBack={() => nav.back()}>
+    <Screen title="বিস্তারিত ইতিহাস" subtitle="আপনার সেশন ও ওয়ালেটের সব তথ্য" onBack={() => nav.back()}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="কলের ইতিহাস" active={tab === 'calls'} onPress={() => setTab('calls')} />
+        <Chip label="সেশন ইতিহাস" active={tab === 'calls'} onPress={() => setTab('calls')} />
         <Chip label="ওয়ালেটের ইতিহাস" active={tab === 'wallet'} onPress={() => setTab('wallet')} />
       </View>
       {tab === 'calls' ? <CallsTab /> : <WalletTab />}
