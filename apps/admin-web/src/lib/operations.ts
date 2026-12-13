@@ -95,9 +95,13 @@ export const METHODS = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' } as c
 export const loadCashQueue = (kind: CashKind, offset: number) =>
   call<CashRequest[]>('admin_cash_requests', { p_kind: kind, p_offset: offset });
 
-/** Same arguments the live admin sends. The live RPC checks amount, due date and the TrxID format. */
-export const reviewCash = (id: string, action: 'approved' | 'paid' | 'rejected', method: string | null, reference: string | null) =>
-  call<null>('admin_review_cash', { p_id: id, p_action: action, p_method: method, p_ref: reference });
+/**
+ * admin_review_cash_checked: payouts.manage + reason + the unchanged live admin_review_cash + audit, one transaction.
+ * The live RPC still checks amount, due date and the TrxID format.
+ */
+export const reviewCash = (
+  id: string, action: 'approved' | 'paid' | 'rejected', method: string | null, reference: string | null, reason: string,
+) => call<null>('admin_review_cash_checked', { p_id: id, p_action: action, p_method: method, p_ref: reference, p_reason: reason });
 
 /** Live payout days are the 10th, 20th and 30th (last day in February), in Dhaka time. */
 export function isDue(dueOn: string | null): boolean {
