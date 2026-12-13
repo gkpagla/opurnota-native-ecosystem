@@ -78,3 +78,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Complete: User website text changed from Call to Session wording (V3 section 02) in history, homes, wallet, profile, call panel, notification setup and push text; Online/Offline/Busy shown as প্রস্তুত/অপ্রস্তুত/সেশনে ব্যস্ত; 10-minute fee estimate under each Start Session button; in-session respectful-conversation reminder; V3 community policy on the Safety page. Text only: no logic, RPC, rate, billing or data change. Camera/microphone error text keeps the accurate word "কল".
 - Tests: `tsc --noEmit` passed in references/current-web/user.
 - Pending: Owner-approved Cloudflare deployment; admin website wording; real-device check of push text.
+
+## V3 approved decisions built in sandbox — 2026-12-14
+- Complete: `supabase/sandbox/v3/003` reward balance (held → one wallet transfer, reversal, KYC gate for referral), fixed task reward locked on accept, referral codes/claims/contribution (30-day window, referrer sessions excluded, expense and refunds subtracted), consent required 7 days after publish. `004` Break: dispatch and incoming filter (replaces live cash_start_call and cash_incoming with one added condition each).
+- Tests: tests/v3-growth 245 passed (104 unchanged live + 90 V3 + 51 money/break/consent).
+- Pending: Production approval for 001–004 separately; KYC step fills growth.kyc_verified_listeners; app/admin wiring.
+- Safeguards: Nothing applied to any Supabase project; cash/referral flags locked OFF.

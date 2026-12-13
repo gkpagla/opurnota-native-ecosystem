@@ -9,6 +9,7 @@ import EmbeddedPostgres from 'embedded-postgres';
 import { runParityTests } from '../current-live-parity/tests.mjs';
 import { runSecurityAndPaymentTests } from '../current-live-parity/security-tests.mjs';
 import { runV3GrowthTests } from './tests.mjs';
+import { runV3MoneyTests } from './money-tests.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const parity = path.join(root, '..', 'current-live-parity');
@@ -55,9 +56,11 @@ try {
     await client.query('INSERT INTO public.cash_rates(media,customer_paisa,listener_paisa) VALUES($1,$2,$3)', [rate.media, rate.customer_paisa, rate.listener_paisa]);
   }
   await client.query('SET check_function_bodies=on');
-  await client.query(read(migrations, '001_growth_foundation.sql'));
+  // Apply every sandbox migration in order; grants file last so it covers all v3_* RPCs.
+  const files = fs.readdirSync(migrations).filter(f => f.endsWith('.sql') && f !== '002_growth_grants.sql').sort();
+  for (const file of files) await client.query(read(migrations, file));
   await client.query(read(migrations, '002_growth_grants.sql'));
-  console.log('PASS live schema reference loaded and V3 sandbox migration applied on top');
+  console.log(`PASS live schema reference loaded and V3 sandbox migrations applied on top: ${files.join(', ')}`);
   const foundation = await runParityTests(client, () => cluster.getPgClient(database));
   await client.query(read(parity, 'view-options.sql'));
   await client.query(read(parity, 'security.sql'));
@@ -65,7 +68,8 @@ try {
   const security = await runSecurityAndPaymentTests(client, () => cluster.getPgClient(database));
   console.log(`PASS ${foundation + security} unchanged live parity and security checks with V3 migration present`);
   const v3 = await runV3GrowthTests(client, () => cluster.getPgClient(database));
-  console.log(`TOTAL ${foundation + security + v3} checks passed`);
+  const money = await runV3MoneyTests(client, () => cluster.getPgClient(database));
+  console.log(`TOTAL ${foundation + security + v3 + money} checks passed`);
 } catch (error) {
   console.error(JSON.stringify({ message: error?.message ?? String(error), position: error?.position, detail: error?.detail, context: error?.where, stack: error?.stack?.split('\n').slice(0, 4) }));
   process.exitCode = 1;

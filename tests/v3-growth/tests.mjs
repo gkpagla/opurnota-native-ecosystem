@@ -181,7 +181,7 @@ export async function runV3GrowthTests(client, newClient) {
   // --- Opportunity Centre (non-cash) -------------------------------------------------
   await as(listener, c => assert.rejects(() => c.query('SELECT * FROM public.v3_opportunity_tasks()'), msg('feature_off:opportunity.centre_enabled'))); passed();
   await as(admin, c => c.query("SELECT public.v3_admin_set_feature_flag('opportunity.centre_enabled',true,'sandbox test enable')"));
-  await assert.rejects(() => client.query("INSERT INTO growth.tasks(track,title_bn,instructions_bn,verification,proof_kind,reward_kind,created_by) VALUES('personal_growth','টাকা','টাকার কাজ পরীক্ষা','manual','none','cash',$1)", [admin]), code('23514'), 'cash rewards cannot exist yet'); passed();
+  await assert.rejects(() => client.query("INSERT INTO growth.tasks(track,title_bn,instructions_bn,verification,proof_kind,reward_kind,created_by) VALUES('personal_growth','টাকা','টাকার কাজ পরীক্ষা','manual','none','cash',$1)", [admin]), code('23514'), 'cash task needs an amount'); passed();
   const save = (c, max, verification = 'manual', proof = 'link', consent = false) => c.query(
     "SELECT public.v3_admin_save_task(NULL,'creative_content','মন ভালো করার বার্তা','নিজের লেখা একটি ছোট বার্তা জমা দিন।',$1,$2,'badge','writer',$3,NULL,false,$4,true,'sandbox task') id",
     [verification, proof, max, consent]);

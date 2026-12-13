@@ -42,3 +42,25 @@ Seeded flags: the 9 V3 keys plus all 17 native registry keys (26). `terminology`
 ## Pending (owner decisions in the V3 integration plan)
 
 Reward ledger, budgets, referral attribution, profit-protection SQL, wallet transfer (D1, D5, D6, D7, D11), category-aware dispatch (D2), Terms/Privacy/Refund text after legal review (D9).
+
+## Approved decisions built (2026-12-14, `docs/decisions/v3-decisions.md` @ 74b5362)
+
+`003_rewards_referrals_consent.sql` (sandbox only; cash flags still locked OFF):
+
+| RPC | Who | Decision |
+|---|---|---|
+| `v3_admin_reward_settings()`, `v3_admin_set_reward_settings(hold_days, referral_window_days, direct_expense_per_minute_paisa, referral_share_bps, reason)` | admin | D1, D5 |
+| `v3_admin_set_task_reward(task, 'cash'\|'badge'\|'none', reward_paisa, reason)`; `v3_start_task` locks the amount on accept | admin / listener | D6 |
+| Approving a cash task creates a **held** reward in `growth.reward_ledger` (hold = `hold_days`) | admin | D1 |
+| `v3_my_rewards()` → held, awaiting_kyc, released, items | listener | D1, D11 |
+| `v3_admin_rewards(status)`, `v3_admin_reverse_reward(id, reason)` (only while held) | admin | D1 |
+| `v3_admin_release_due_rewards(reason)`: one `cash_post(…,'bonus',amount,reward_id,…)` per reward whose hold ended; live UNIQUE(kind, source) blocks a second transfer; referral rewards wait for KYC | admin | D1, D11 |
+| `v3_my_referral_code()` (listener), `v3_claim_referral(code)` (guest, once, within window) | — | D5 |
+| `v3_admin_referral_preview(guest)`, `v3_admin_settle_referral(guest, reason)`: paid usage in 30 days from registration, sessions with the referrer excluded, minus listener earnings, per-minute expense and refunds, × share bps; held reward if positive | admin | D5, D7 |
+| `v3_consent_required()`: published policy docs not yet accepted, 7 days after publish, when `policy.consent_gate` is on | any | D10 |
+
+KYC hook: `growth.kyc_verified_listeners` (filled by the KYC step). Live has no separate bonus-balance or chargeback ledger yet; if one is added, subtract it in `growth.referral_contribution`.
+
+`004_break_dispatch.sql` (D3) **replaces two live functions** with one added condition each (needs its own production approval): `cash_start_call` skips listeners on Break, `cash_incoming` hides ringing offers during Break. Heartbeat unchanged. RPCs: `v3_set_break(on, minutes)`, `v3_my_break()`, `v3_listeners_on_break(ids)`.
+
+D2 (broadcast + topic) and D8 (badges only, monthly bonus unchanged) needed no new code.

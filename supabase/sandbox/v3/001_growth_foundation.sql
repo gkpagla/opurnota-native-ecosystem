@@ -74,8 +74,8 @@ INSERT INTO growth.feature_flags(key, enabled, allowed_roles, description, locke
   ('policy.consent_gate',                  false, ARRAY['a','b','admin'], 'Ask users to accept current policy versions', false),
   ('achievements.listener_tiers',          false, ARRAY['a','b','admin'], 'Listener achievement badges (no money)', false),
   ('opportunity.centre_enabled',           false, ARRAY['b','admin'],     'Opportunity Centre with non-cash tasks', false),
-  ('opportunity.cash_rewards_enabled',     false, ARRAY['b','admin'],     'Cash task rewards (waits for owner money decisions)', true),
-  ('opportunity.referral_rewards_enabled', false, ARRAY['b','admin'],     'Referral rewards (waits for owner money decisions and legal review)', true),
+  ('opportunity.cash_rewards_enabled',     false, ARRAY['b','admin'],     'Cash task rewards (locked until owner approves production)', true),
+  ('opportunity.referral_rewards_enabled', false, ARRAY['a','b','admin'],     'Referral rewards (locked until owner approves production and legal review)', true),
   -- Native app flags from packages/feature-flags registry (same defaults and roles).
   ('ux.dark_theme',                        true,  ARRAY['a','b','admin'], 'Light and Dark theme switcher', false),
   ('ux.haptics',                           true,  ARRAY['a','b','admin'], 'Native haptic feedback on primary actions and incoming sessions', false),

@@ -68,6 +68,9 @@ Checked against: GK clarification 2026-12-14 (all amounts in taka/paisa only; Ad
 - Owner answer (GK approved): Only KYC-verified Listeners may withdraw referral cash rewards. This approval is a withdrawal restriction; reward accrual eligibility is not additionally restricted by this answer.
 - Status: APPROVED
 
+## Implementation status (sandbox, 2026-12-14)
+- Built in `supabase/sandbox/v3/003_rewards_referrals_consent.sql` (D1, D5, D6, D7, D10, D11) and `004_break_dispatch.sql` (D3). D2 and D8 needed no new code. Tests: `tests/v3-growth`. Nothing applied to production; cash and referral flags locked OFF. `004` replaces live `cash_start_call` and `cash_incoming` (one added Break condition each) and needs its own production approval.
+
 ## Notes from the 2026-12-14 clarification
 - Every amount is taka (৳) stored as integer paisa. There is no other unit in apps, docs or data models.
 - Rates are never hard-coded; V3 fee display reads live `cash_rates`.
