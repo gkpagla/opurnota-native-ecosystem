@@ -13,9 +13,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOptionalNav } from './nav';
 import { colors, currentScheme, radius } from './theme';
 
-export function Screen({ title, subtitle, children, onRefresh, refreshing = false, onBack, right, fill = false }: {
+export function Screen({ title, subtitle, children, onRefresh, refreshing = false, onBack, right, fill = false, deep = false }: {
   fill?: boolean;
   title?: string;
   subtitle?: string;
@@ -24,31 +25,106 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
   refreshing?: boolean;
   onBack?: () => void;
   right?: ReactNode;
+  /** Deep Ocean header that flows into a <Canopy> at the top of the page (home screens). */
+  deep?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const nav = useOptionalNav();
+  const showMenu = !onBack && Boolean(nav?.hasDrawer);
+  const st = getStyles();
   return (
-    <View style={[getStyles().screen, { paddingTop: insets.top }]}>
+    <View style={[st.screen, { paddingTop: deep ? 0 : insets.top }]}>
       {title !== undefined && (
-        <View style={getStyles().header}>
+        <View style={[st.header, deep && st.headerDeep, deep && { paddingTop: insets.top + 12 }]}>
           {onBack && (
-            <Pressable accessibilityRole="button" accessibilityLabel="পেছনে যান" onPress={onBack} hitSlop={12} style={getStyles().backBtn}>
-              <Text style={getStyles().backText}>‹</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="পেছনে যান" onPress={onBack} hitSlop={12} style={[st.iconBtn, deep && st.iconBtnDeep]}>
+              <Text style={[st.backText, deep && { color: colors.white }]}>‹</Text>
             </Pressable>
           )}
+          {showMenu && nav && <MenuButton onPress={nav.openDrawer} light={deep} />}
           <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" style={getStyles().headerTitle}>{title}</Text>
-            {subtitle ? <Text style={getStyles().headerSub}>{subtitle}</Text> : null}
+            <Text accessibilityRole="header" numberOfLines={1} style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
+            {subtitle ? <Text numberOfLines={1} style={[st.headerSub, deep && { color: colors.onDeep }]}>{subtitle}</Text> : null}
           </View>
           {right}
         </View>
       )}
       {fill ? <View style={{ flex: 1, padding: 12, paddingBottom: 12 }}>{children}</View> : <ScrollView
-        contentContainerStyle={getStyles().scroll}
+        contentContainerStyle={[st.scroll, { paddingBottom: 40 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} /> : undefined}
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} progressBackgroundColor={colors.card} /> : undefined}
       >
         {children}
       </ScrollView>}
+    </View>
+  );
+}
+
+/** Hamburger button that opens the side menu. */
+export function MenuButton({ onPress, light = false }: { onPress: () => void; light?: boolean }) {
+  const st = getStyles();
+  const bar = { width: 18, height: 2, borderRadius: 1, backgroundColor: light ? colors.white : colors.ink };
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="মেনু খুলুন" onPress={onPress} hitSlop={8}
+      style={({ pressed }) => [st.iconBtn, light && st.iconBtnDeep, { gap: 4 }, pressed && { opacity: 0.7 }]}>
+      <View style={bar} /><View style={[bar, { width: 13, alignSelf: 'flex-start', marginLeft: 11 }]} /><View style={bar} />
+    </Pressable>
+  );
+}
+
+/**
+ * Curved Deep Ocean canopy: continues a `deep` Screen header into the page, with a rounded bottom edge.
+ * Put it first inside a `<Screen deep>`. Content after it can overlap it with `<Dock>`.
+ */
+export function Canopy({ children }: { children: ReactNode }) {
+  return <View style={getStyles().canopy}>{children}</View>;
+}
+
+/** A raised teal card that overlaps the bottom of the canopy (the call dock). Use light text inside. */
+export function Dock({ children }: { children: ReactNode }) {
+  return <View style={[getStyles().card, getStyles().dock]}>{children}</View>;
+}
+
+/** Small round-cornered icon tile with a glyph or a short label. */
+export function IconTile({ glyph, tone = 'soft', size = 40 }: { glyph: string; tone?: 'soft' | 'deep' | 'mint'; size?: number }) {
+  const bg = tone === 'deep' ? 'rgba(255,255,255,0.14)' : tone === 'mint' ? colors.mint : colors.tealSoft;
+  const fg = tone === 'soft' ? colors.brandDark : colors.white;
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: fg, fontSize: size * 0.45, fontWeight: '800' }}>{glyph}</Text>
+    </View>
+  );
+}
+
+/** Tappable shortcut tile for home-screen grids. */
+export function Tile({ glyph, label, sub, onPress }: { glyph: string; label: string; sub?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [getStyles().tile, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
+      <IconTile glyph={glyph} />
+      <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }} numberOfLines={2}>{label}</Text>
+      {sub ? <Text style={{ color: colors.textSoft, fontSize: 12 }} numberOfLines={2}>{sub}</Text> : null}
+    </Pressable>
+  );
+}
+
+/** Section heading outside a card. */
+export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, paddingHorizontal: 2 }}>
+      <Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 16, fontWeight: '800' }}>{children}</Text>
+      {action}
+    </View>
+  );
+}
+
+/** Status dot + label (online / busy / break). */
+export function StatusPill({ label, tone }: { label: string; tone: 'green' | 'amber' | 'muted' }) {
+  const fg = tone === 'green' ? colors.green : tone === 'amber' ? colors.amber : colors.muted;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: colors.tealSoft }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: fg }} />
+      <Text style={{ color: fg, fontSize: 11, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
@@ -100,7 +176,7 @@ export function Button({ label, onPress, disabled = false, busy = false, variant
 
 const buttonVariants = () => ({
   primary: { box: { backgroundColor: colors.brand }, text: { color: colors.white } },
-  outline: { box: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.brand }, text: { color: colors.brandDark } },
+  outline: { box: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.brand }, text: { color: colors.brandDark } },
   danger: { box: { backgroundColor: colors.red }, text: { color: colors.white } },
   success: { box: { backgroundColor: colors.green }, text: { color: colors.white } },
   ghost: { box: { backgroundColor: colors.tealSoft }, text: { color: colors.brandDark } },
@@ -193,17 +269,34 @@ const buildStyles = () => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 12,
     backgroundColor: colors.header, borderBottomWidth: 1, borderBottomColor: colors.border,
   },
-  headerTitle: { fontSize: 20, fontWeight: '800', color: '#134E4A' },
+  headerDeep: { backgroundColor: colors.canopy, borderBottomWidth: 0, paddingBottom: 6 },
+  headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink },
   headerSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  backBtn: { paddingRight: 6 },
-  backText: { fontSize: 32, lineHeight: 32, color: colors.brandDark },
+  iconBtn: {
+    width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.tealSoft,
+  },
+  iconBtnDeep: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  backText: { fontSize: 30, lineHeight: 32, color: colors.brandDark, marginTop: -3 },
   scroll: { padding: 16, gap: 14, paddingBottom: 40 },
   card: {
     backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border,
     padding: 18, gap: 10,
+    shadowColor: colors.shadow, shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1,
   },
   cardDark: { backgroundColor: colors.deep, borderColor: 'rgba(94,234,212,0.2)' },
-  h2: { fontSize: 17, fontWeight: '800', color: '#134E4A' },
+  canopy: {
+    backgroundColor: colors.canopy, marginHorizontal: -16, marginTop: -16, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 64,
+    borderBottomLeftRadius: 36, borderBottomRightRadius: 36, gap: 12,
+  },
+  dock: {
+    marginTop: -62, backgroundColor: colors.canopy2, borderColor: 'rgba(110,231,183,0.25)', shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6,
+  },
+  tile: {
+    flexBasis: '47%', flexGrow: 1, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+    padding: 14, gap: 8, minHeight: 104,
+  },
+  h2: { fontSize: 17, fontWeight: '800', color: colors.ink },
   p: { fontSize: 14, color: colors.text, lineHeight: 21 },
   button: { minHeight: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   buttonText: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
@@ -221,6 +314,6 @@ const buildStyles = () => StyleSheet.create({
   },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#CBD5E1',
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
 });

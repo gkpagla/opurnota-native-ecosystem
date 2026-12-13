@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Appearance, Pressable, Text, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Appearance, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from './auth';
 import { readNativeConfig, type AppRole } from './config';
 import { NavProvider, useNav, type TabKey } from './nav';
@@ -20,6 +20,7 @@ import { CallOverlay } from './call/CallScreens';
 import { V3Provider } from './v3';
 import { KycScreen, ListenerProfileEditor, PayoutScreen } from './payout/PayoutScreens';
 import { ConsentGate } from './v3-screens';
+import { SideDrawer, type DrawerItem, type DrawerSection } from './shell/Drawer';
 
 export interface OpurnotaAppProps {
   role: AppRole;
@@ -65,11 +66,11 @@ function Root(props: OpurnotaAppProps) {
   if (profile.role !== role) return <WrongApp onSignOut={() => void signOut()} />;
   return (
     <BiometricGate onSignOut={() => void signOut()}>
-      <NavProvider initial={{ name: 'tab', tab: 'home' }}>
+      <NavProvider initial={{ name: 'tab', tab: 'home' }} drawer>
         <V3Provider>
           <ConsentGate>
             <CallProvider>
-              <SignedIn tabs={props.tabs} />
+              <SignedIn tabs={props.tabs} logo={props.logo} appVersion={props.appVersion} />
               <CallOverlay role={props.role} />
             </CallProvider>
           </ConsentGate>
@@ -87,11 +88,38 @@ function SignedOut({ logo }: { logo?: number }) {
   return <LoginScreen logo={logo} />;
 }
 
-function SignedIn({ tabs }: { tabs?: OpurnotaAppProps['tabs'] }) {
-  const { route } = useNav();
-  const { config } = useApp();
+type SignedInRoute = ReturnType<typeof useNav>['route'];
+
+/**
+ * Signed-in shell: the page, plus the left side menu that holds every section (like the admin panel).
+ * Routing and the sandbox-only gates are unchanged from the earlier bottom-tab version.
+ */
+function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs']; logo?: number; appVersion: string }) {
+  const nav = useNav();
+  const { route } = nav;
+  const { config, role, profile, signOut } = useApp();
   // Booking runs on demo data until staging is approved, so it never shows in a production build.
   const bookingOn = config.environment !== 'production';
+  const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
+  const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1 }}><Page route={route} tab={tab} tabs={tabs} bookingOn={bookingOn} /></View>
+      <SideDrawer
+        logo={logo}
+        name={profile?.nickname || 'বন্ধু'}
+        roleLabel={role === 'a' ? 'অতিথি অ্যাপ' : 'শ্রোতা অ্যাপ'}
+        envLabel={bookingOn ? 'পরীক্ষামূলক সংস্করণ (স্যান্ডবক্স)' : undefined}
+        footer={`Opurnota © 2026 · v${appVersion}`}
+        onSignOut={() => void signOut()}
+        sections={menuSections({ role, route, tab, available, bookingOn, nav })}
+      />
+    </View>
+  );
+}
+
+function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabKey; tabs?: OpurnotaAppProps['tabs']; bookingOn: boolean }) {
   if (route.name === 'about') return <AboutScreen />;
   if (route.name === 'safety') return <SafetyScreen />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
@@ -101,35 +129,45 @@ function SignedIn({ tabs }: { tabs?: OpurnotaAppProps['tabs'] }) {
   if (route.name === 'kyc' && bookingOn) return <KycScreen />;
   if (route.name === 'payout' && bookingOn) return <PayoutScreen />;
   if (route.name === 'listener-profile' && bookingOn) return <ListenerProfileEditor />;
-  const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
-  const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));
-  const body = tab === 'profile' ? <ProfileScreen /> : tabs?.[tab]?.() ?? <HomePlaceholder />;
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ flex: 1 }}>{body}</View>
-      <TabBar active={tab} tabs={available} />
-    </View>
-  );
+  return tab === 'profile' ? <ProfileScreen /> : <>{tabs?.[tab]?.() ?? <HomePlaceholder />}</>;
 }
 
-function TabBar({ active, tabs }: { active: TabKey; tabs: TabKey[] }) {
-  const { setTab } = useNav();
-  const insets = useSafeAreaInsets();
-  return (
-    <View accessibilityRole="tablist" style={{
-      flexDirection: 'row', backgroundColor: colors.deep, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 8, paddingHorizontal: 8, gap: 6,
-    }}>
-      {tabs.map((key) => {
-        const on = key === active;
-        return (
-          <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(key)}
-            style={{ flex: 1, minHeight: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.mint : 'transparent' }}>
-            <Text style={{ color: on ? colors.deep : colors.onDeep, fontWeight: on ? '800' : '600', fontSize: 12 }}>{tabLabels[key]}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+const tabGlyph: Record<TabKey, string> = { home: '⌂', booking: '◷', wallet: '৳', support: '✉', profile: '◉' };
+
+function menuSections({ role, route, tab, available, bookingOn, nav }: {
+  role: AppRole; route: SignedInRoute; tab: TabKey; available: TabKey[]; bookingOn: boolean; nav: ReturnType<typeof useNav>;
+}): DrawerSection[] {
+  const onTab = route.name === 'tab';
+  const tabItem = (key: TabKey, label = tabLabels[key]): DrawerItem => ({
+    key, label, glyph: tabGlyph[key], active: onTab && tab === key, onPress: () => nav.setTab(key),
+    badge: key === 'booking' ? 'পরীক্ষামূলক' : undefined,
+  });
+  const page = (name: 'history' | 'announcements' | 'safety' | 'about' | 'kyc' | 'payout' | 'listener-profile', label: string, glyph: string, badge?: string): DrawerItem => ({
+    key: name, label, glyph, badge, active: route.name === name,
+    // Home stays underneath, so Android back returns to Home instead of closing the app.
+    onPress: () => { nav.setTab('home'); nav.push({ name } as SignedInRoute); },
+  });
+  const has = (k: TabKey) => available.includes(k);
+  const main: DrawerItem[] = [tabItem('home')];
+  if (has('booking')) main.push(tabItem('booking', role === 'a' ? 'সেশন বুকিং' : 'বুকিং স্লট'));
+  if (has('wallet')) main.push(tabItem('wallet', role === 'a' ? 'ওয়ালেট ও টাকা যোগ' : 'ওয়ালেট ও আয়'));
+  main.push(page('history', 'সেশন ও ওয়ালেটের ইতিহাস', '↻'));
+  main.push(page('announcements', 'নোটিশ বোর্ড', '✦'));
+
+  const sections: DrawerSection[] = [{ items: main }];
+  if (role === 'b' && bookingOn) {
+    sections.push({ title: 'শ্রোতা প্রোফাইল ও পেমেন্ট', items: [
+      page('listener-profile', 'আমার পরিচিতি', '✎', 'পরীক্ষামূলক'),
+      page('kyc', 'পরিচয় যাচাই (KYC)', '✓', 'পরীক্ষামূলক'),
+      page('payout', 'আয় উত্তোলন', '↗', 'পরীক্ষামূলক'),
+    ] });
+  }
+  const account: DrawerItem[] = [tabItem('profile', 'প্রোফাইল ও সেটিংস')];
+  if (has('support')) account.push(tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'));
+  account.push(page('safety', 'নিরাপত্তা নির্দেশনা', '⛨'));
+  account.push(page('about', 'আমাদের সম্পর্কে', 'i'));
+  sections.push({ title: 'একাউন্ট ও সাহায্য', items: account });
+  return sections;
 }
 
 function HomePlaceholder() {
