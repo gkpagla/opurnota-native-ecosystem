@@ -18,3 +18,8 @@ GoogleService-Info.plist
 android/local.properties
 **/build/
 source-backup.zip
+
+# Expo generates these in CI (continuous native generation)
+apps/*/android/
+apps/*/ios/
+apps/*/dist/

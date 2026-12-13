@@ -7,3 +7,7 @@ Shared core exports defaultFeatures, sessionCategories, serviceCopy, taskTypes, 
 Pending implementation includes authenticated campaign APIs, transactional budget reservation, referral attribution and verification, reward ledger, RLS, real Supabase integration, legal document consent, native apps, secure calling and real-device verification. Current live settlement must remain authoritative. No example rate is a production default. Rewards must be disclosed. Satisfaction rewards must not pressure guests to extend paid sessions.
 
 Legal drafts require accurate service disclosure. Session wording does not establish a licensing exemption. No claim of government approval or medical treatment is made.
+
+## V3 backend foundation (sandbox)
+
+Additive `growth` schema and `public.v3_*` RPCs for flags, categories, session topics, policy consent, report categories, badges and non-cash tasks. Sandbox only, money locked OFF. See docs/v3/backend-foundation.md.

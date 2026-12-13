@@ -1,0 +1,105 @@
+name: Android APK
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app to build
+        type: choice
+        options: [both, guest-app, listener-app]
+        default: both
+  pull_request:
+    paths:
+      - 'apps/guest-app/**'
+      - 'apps/listener-app/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-apk.yml'
+permissions:
+  contents: read
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [guest-app, listener-app]
+    env:
+      # Public client values only (Supabase URL + publishable key). Set them as repository
+      # variables. Point them at the sandbox project unless the owner approves a production build.
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+      EXPO_PUBLIC_APP_ENV: ${{ vars.EXPO_PUBLIC_APP_ENV || 'sandbox' }}
+    steps:
+      - name: Skip apps not selected
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.app }}" != "both" ] && [ "${{ inputs.app }}" != "${{ matrix.app }}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.pick.outputs.skip != 'true'
+      - uses: actions/setup-node@v4
+        if: steps.pick.outputs.skip != 'true'
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: steps.pick.outputs.skip != 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --no-audit --no-fund
+        if: steps.pick.outputs.skip != 'true'
+      - name: Generate Android project (Expo prebuild)
+        if: steps.pick.outputs.skip != 'true'
+        working-directory: apps/${{ matrix.app }}
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Release signing (only when the keystore secrets exist)
+        if: steps.pick.outputs.skip != 'true'
+        working-directory: apps/${{ matrix.app }}/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No signing secrets: the APK is signed with the debug key (testing only, not for users)."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
+          {
+            echo "OPURNOTA_STORE_FILE=release.keystore"
+            echo "OPURNOTA_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "OPURNOTA_KEY_ALIAS=$KEY_ALIAS"
+            echo "OPURNOTA_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> gradle.properties
+          cat >> app/build.gradle <<'GRADLE'
+          android {
+              signingConfigs {
+                  opurnotaRelease {
+                      storeFile file(OPURNOTA_STORE_FILE)
+                      storePassword OPURNOTA_STORE_PASSWORD
+                      keyAlias OPURNOTA_KEY_ALIAS
+                      keyPassword OPURNOTA_KEY_PASSWORD
+                  }
+              }
+              buildTypes { release { signingConfig signingConfigs.opurnotaRelease } }
+          }
+          GRADLE
+      - name: Build release APK
+        if: steps.pick.outputs.skip != 'true'
+        working-directory: apps/${{ matrix.app }}/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - uses: actions/upload-artifact@v4
+        if: steps.pick.outputs.skip != 'true'
+        with:
+          name: opurnota-${{ matrix.app }}-${{ github.sha }}
+          path: apps/${{ matrix.app }}/android/app/build/outputs/apk/release/*.apk
+          retention-days: 14

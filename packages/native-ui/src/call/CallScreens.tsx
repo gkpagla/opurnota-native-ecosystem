@@ -1,0 +1,132 @@
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, Text, View } from 'react-native';
+import { RtcSurfaceView } from 'react-native-agora';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { taka } from '../format';
+import { colors } from '../theme';
+import { Banner, Button, P } from '../ui';
+import { useCall } from './CallProvider';
+
+const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
+
+/** Guest home: start an audio or video session at the live rate, and see the last session's receipt. */
+export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | null }) {
+  const { state, rates, startCall } = useCall();
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {(['audio', 'video'] as const).map((m) => {
+          const rate = rates[m];
+          return (
+            <Pressable key={m} accessibilityRole="button" disabled={state.busy || !rate} onPress={() => void startCall(m)}
+              style={{ flex: 1, backgroundColor: colors.mintSoft, borderRadius: 16, padding: 12, opacity: state.busy || !rate ? 0.5 : 1 }}>
+              <Text style={{ color: colors.deep, fontSize: 12, fontWeight: '700' }}>{mediaName[m]}</Text>
+              <Text style={{ color: colors.deep, fontSize: 16, fontWeight: '800' }}>{rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
+              <Text style={{ color: colors.deep, fontSize: 12 }}>শুরু করুন</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {!state.busy && state.status ? <P light small>{state.status}</P> : null}
+      {state.receipt ? <P light small bold>{state.receipt}</P> : null}
+      {balancePaisa === 0 ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
+    </View>
+  );
+}
+
+function RoundButton({ label, onPress, on = false, danger = false }: { label: string; onPress: () => void; on?: boolean; danger?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
+      style={{ minWidth: 72, minHeight: 56, paddingHorizontal: 12, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: danger ? '#E11D48' : on ? colors.mintSoft : 'rgba(255,255,255,0.16)' }}>
+      <Text style={{ color: danger ? '#FFFFFF' : on ? colors.deep : '#FFFFFF', fontWeight: '700', fontSize: 12, textAlign: 'center' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function useElapsed(running: boolean) {
+  const [start, setStart] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!running) { setStart(null); return; }
+    setStart((s) => s ?? Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  return start === null ? 0 : Math.floor((now - start) / 1000);
+}
+
+const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+/**
+ * Full-screen session layer for both apps: guest waiting for a listener, listener incoming
+ * request (rings + vibrates), and the live session with controls.
+ */
+export function CallOverlay({ role }: { role: 'a' | 'b' }) {
+  const call = useCall();
+  const { state } = call;
+  const insets = useSafeAreaInsets();
+  const incoming = role === 'b' && state.incoming && !state.callId ? state.incoming : null;
+  const waiting = role === 'a' && state.requestId && !state.callId;
+  const live = Boolean(state.callId && state.active);
+  const elapsed = useElapsed(live && state.remoteUid !== null);
+  const visible = Boolean(incoming || waiting || live);
+
+  return (
+    <Modal visible={visible} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: colors.deep, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
+        {incoming ? (
+          <View style={{ flex: 1, justifyContent: 'space-between' }}>
+            <View style={{ alignItems: 'center', gap: 8, marginTop: 40 }}>
+              <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>ইনকামিং সেশন</Text>
+              <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্নতা অতিথি</Text>
+              <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
+              {state.prepError?.id === incoming.dispatch_id ? <Banner text={state.prepError.message} /> : null}
+              {state.busy && state.status ? <Text style={{ color: '#E2E8F0' }}>{state.status}</Text> : null}
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+              <RoundButton label="প্রত্যাখ্যান" danger onPress={() => void call.respond(false)} />
+              <RoundButton label="সেশন গ্রহণ করুন" on onPress={() => void call.respond(true)} />
+            </View>
+          </View>
+        ) : waiting ? (
+          <View style={{ flex: 1, justifyContent: 'space-between' }}>
+            <View style={{ alignItems: 'center', gap: 10, marginTop: 40 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800' }}>{state.media ? mediaName[state.media] : 'সেশন'}</Text>
+              <Text style={{ color: '#E2E8F0', textAlign: 'center' }}>{state.status || 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…'}</Text>
+            </View>
+            <Button variant="danger" label="রিকোয়েস্ট বাতিল করুন" onPress={() => void call.cancelRequest()} />
+          </View>
+        ) : live ? (
+          <View style={{ flex: 1, gap: 12 }}>
+            <View style={{ alignItems: 'center', gap: 4 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 20, fontWeight: '800' }}>{state.media ? mediaName[state.media] : 'সেশন'}</Text>
+              <Text style={{ color: colors.mintSoft, fontSize: 28, fontWeight: '800' }}>{mmss(elapsed)}</Text>
+              <Text style={{ color: '#E2E8F0', fontSize: 12 }}>{state.status}</Text>
+              {state.freeRemaining !== null && state.freeRemaining > 0 && role === 'a'
+                ? <Text style={{ color: colors.mintSoft, fontSize: 12 }}>{`ফ্রি সময় বাকি ${state.freeRemaining} সেকেন্ড`}</Text> : null}
+            </View>
+            <View style={{ flex: 1, borderRadius: 20, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' }}>
+              {state.media === 'video' && state.remoteUid !== null && state.remoteVideoReady
+                ? <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: state.remoteUid }} />
+                : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#E2E8F0' }}>{state.media === 'video' ? 'ভিডিও আসছে…' : 'সম্মানজনক কথোপকথন বজায় রাখুন।'}</Text></View>}
+              {state.media === 'video' && state.agoraUid !== null && !state.cameraOff ? (
+                <View style={{ position: 'absolute', right: 12, top: 12, width: 110, height: 150, borderRadius: 14, overflow: 'hidden' }}>
+                  <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: 0 }} zOrderMediaOverlay />
+                </View>
+              ) : null}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+              <RoundButton label={state.muted ? 'মাইক চালু' : 'মাইক বন্ধ'} on={state.muted} onPress={call.toggleMute} />
+              <RoundButton label={state.speakerOn ? 'ইয়ারপিস' : 'স্পিকার'} on={state.speakerOn} onPress={call.toggleSpeaker} />
+              <RoundButton label={state.soundOff ? 'শব্দ চালু' : 'শব্দ বন্ধ'} on={state.soundOff} onPress={call.toggleRemoteSound} />
+              {state.media === 'video' && <RoundButton label={state.cameraOff ? 'ক্যামেরা চালু' : 'ক্যামেরা বন্ধ'} on={state.cameraOff} onPress={call.toggleCamera} />}
+              {state.media === 'video' && <RoundButton label="ক্যামেরা ঘোরান" onPress={call.switchCamera} />}
+            </View>
+            <RoundButton label="সেশন শেষ করুন" danger onPress={() => void call.finish(true)} />
+          </View>
+        ) : null}
+      </View>
+    </Modal>
+  );
+}
