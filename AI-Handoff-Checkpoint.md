@@ -81,3 +81,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Complete: `docs/native/01-live-rules-audit.md` compares the owner's native plan and platform rules with the live web source and the 2026-12-12 schema export. Lists what is live, what is new (additive), and seven owner decisions where new rules differ from live rules (KYC before payout, mandatory adjustment reason, 20% profit guard, direct-to-listener calls, coin table removal, OTP provider, booking money rules).
 - Tests: Documentation only. No code, database or production change.
 - Pending: Owner decisions above; then step 2 (shared TypeScript core).
+
+## Native step 2: shared TypeScript core — 2026-12-13
+
+- Complete: Corrected the shared RPC contract to the live schema: `cash_start_call` returns a dispatch id, `cash_incoming` returns a set of `cash_offers` rows (no call id or nickname), `cash_reserve_call_answer` returns reserved/held/taken/unavailable/released, `cash_confirm_call` is a repeating heartbeat returning the stop time. `NativeCallController` and the listener runtime follow this flow.
+- Added `packages/shared-core/src/live-call.ts`: display-only mirrors of live call money rules (started-minute charge, per-second listener earning, free allowance, balance cap, stop time, estimate, low-balance warning, Dhaka date, connected seconds). The server stays authoritative.
+- Tests: `npm run typecheck` passes for all workspaces; `npm test` 8/8 (5 new tests cover 0/1/59/60/61/119/120/121-second billing, free time, balance cap, Dhaka day boundary).
+- Safeguards: No database, production, financial rule or secret changed.

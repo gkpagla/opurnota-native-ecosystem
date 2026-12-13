@@ -149,8 +149,9 @@ export function createListenerAppRuntime(options: ListenerAppBootstrapOptions) {
     },
     pollIncomingOffer: async (viewport: ViewportMetrics) => {
       const { data } = await rpc.checkIncomingCall();
-      if (!data) return null;
-      const command = incomingCalls.handleRpcOffer(data, {
+      const offer = Array.isArray(data) ? data[0] : undefined;
+      if (!offer) return null;
+      const command = incomingCalls.handleRpcOffer(offer, {
         ringTimeoutSeconds,
         fullScreenEnabled: flags.isEnabled('calls.fullscreen_incoming_popup', {
           role: 'b',
@@ -158,7 +159,7 @@ export function createListenerAppRuntime(options: ListenerAppBootstrapOptions) {
         }),
       });
       return {
-        offer: data,
+        offer,
         command,
         screenModel: buildIncomingCallScreenModel({
           command,
