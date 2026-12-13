@@ -41,7 +41,7 @@ const SECOND = 1_000;
 export type SlotMode = 'audio' | 'audio_video';
 export type SessionMedia = 'audio' | 'video';
 export type SlotStatus = 'available' | 'booked' | 'active' | 'completed' | 'cancelled';
-export type BookingStatus = 'confirmed' | 'active' | 'completed' | 'cancelled' | 'listener_no_show';
+export type BookingStatus = 'confirmed' | 'active' | 'completed' | 'cancelled' | 'listener_no_show' | 'both_no_show';
 
 /** Admin-configured per-minute rates for booked sessions. */
 export interface BookingRate {
@@ -303,7 +303,7 @@ export interface SettlementFacts {
 }
 
 export interface BookingSettlement {
-  readonly outcome: 'completed' | 'listener_no_show';
+  readonly outcome: 'completed' | 'listener_no_show' | 'both_no_show';
   /** Kept from the reservation. */
   readonly guestChargePaisa: number;
   /** Returned to the guest. */
@@ -345,6 +345,7 @@ export function noShowPenaltyPaisa(pricePaisa: number) {
 /**
  * Who pays what after a booked session.
  * - Listener absent 5 minutes after the start: guest full refund, listener 10% penalty (spec).
+ * - Neither side came: guest no refund, listener no pay, 10% penalty to the platform (OPEN-03).
  * - Guest late, no-show or early leave: that time stays charged, no refund (DECISION-003, 010).
  * - Listener late (while the guest was waiting), listener early end, or verified technical loss:
  *   that time is not charged; the guest pays started minutes of the rest (DECISION-006, 009, 010, 012).
@@ -359,6 +360,15 @@ export function settleBooking(f: SettlementFacts): BookingSettlement {
   const deadline = booking.startsAt + BOOKING_RULES.listenerNoShowSeconds * SECOND;
 
   if (f.listenerJoinedAt === null || f.listenerJoinedAt >= deadline) {
+    // BOOKING-OPEN-03 (approved): neither side came -> guest no refund, listener no pay,
+    // listener 10% penalty goes to the platform. "Guest came" = the guest joined at any time.
+    if (f.guestJoinedAt === null) {
+      return {
+        outcome: 'both_no_show', guestChargePaisa: reserved, guestRefundPaisa: 0, listenerLateSeconds: 0,
+        refundedEarlyEndSeconds: 0, chargeableSeconds: total, listenerEarningPaisa: 0,
+        listenerPenaltyPaisa: noShowPenaltyPaisa(reserved), platformPaisa: reserved, listenerEndedEarly: false,
+      };
+    }
     return {
       outcome: 'listener_no_show', guestChargePaisa: 0, guestRefundPaisa: reserved, listenerLateSeconds: 0,
       refundedEarlyEndSeconds: 0, chargeableSeconds: 0, listenerEarningPaisa: 0,
@@ -366,6 +376,8 @@ export function settleBooking(f: SettlementFacts): BookingSettlement {
     };
   }
 
+  // BOOKING-OPEN-02 (approved): listener delay counts from when the guest was ready (never before the start).
+  // The 5-minute no-show deadline always counts from the booked start.
   const waitingFrom = Math.max(booking.startsAt, f.guestJoinedAt ?? Infinity);
   const lateSeconds = Math.max(0, Math.floor((f.listenerJoinedAt - waitingFrom) / SECOND));
   const end = Math.min(f.endedAt ?? booking.endsAt, booking.endsAt);

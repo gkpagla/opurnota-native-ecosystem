@@ -25,18 +25,22 @@ Applied in `packages/shared-core/src/booking.ts`:
 | Ref | Status |
 |---|---|
 | BOOKING-OPEN-01 refund rounding | Answered by 006 + 009 (half-up, started minutes). Code changed. |
-| BOOKING-OPEN-02 when listener lateness starts | **Open** (below). |
-| BOOKING-OPEN-03 neither side joins | **Open** (below). |
+| BOOKING-OPEN-02 when listener lateness starts | **Approved** by owner 2026-12-13 (below). |
+| BOOKING-OPEN-03 neither side joins | **Approved** by owner 2026-12-13 (below). |
 | BOOKING-OPEN-04 extension must fit inside the listener's slot | Answered by the spec ("only when next slot is free"). |
 | BOOKING-OPEN-05 penalty base and rounding | Answered by 008 (10% of the booking fee, half-up). |
 | BOOKING-OPEN-06 listener/system early end | Answered by 007 + 010. |
-| BOOKING-OPEN-07 Admin reverses a no-show | **Open** (below). |
+| BOOKING-OPEN-07 Admin reverses a no-show | **Approved** by owner 2026-12-13 (below). |
 | BOOKING-OPEN-08 guest cancel | Answered by 001. |
 | BOOKING-OPEN-09 which rate | Answered by 008. |
 | BOOKING-OPEN-10 listener pay on guest no-show | Answered by 003. |
 
+## Approved by owner on 2026-12-13 (project thread)
+
+- **BOOKING-OPEN-02.** If both are late, the refunded listener delay counts from when the guest was ready until the listener arrives. The listener's 5-minute no-show deadline always counts from the booked start. Code: `settleBooking` (`waitingFrom`).
+- **BOOKING-OPEN-03.** If neither joins: guest gets no refund, listener gets no payment, and the listener's 10% no-show penalty goes to the platform. Code: outcome `both_no_show`. "Guest joined" means the guest joined at any time during the booking.
+- **BOOKING-OPEN-07.** If Admin reverses a no-show after a verified review: the deducted penalty is returned and any unpaid due is cancelled; a refund already given to the guest stays. A reason and an audit log entry are mandatory. Code: `adminReviewNoShow` in the mock adapter.
+
 ## Still open
 
-- **BOOKING-OPEN-02.** If the guest also joins late, is the listener "late" from the booked start, or only from the moment the guest was waiting? Current code: only while the guest was waiting (example: guest joins at minute 2, listener at minute 3 → 1 minute refunded).
-- **BOOKING-OPEN-03.** If neither the guest nor the listener joins, is it a listener no-show (guest full refund + listener 10% penalty) or a guest no-show (no refund, no penalty)? Current code: listener no-show (literal spec: "Listener absent for 5 minutes").
-- **BOOKING-OPEN-07.** If Admin reverses a listener no-show after review, does the listener get the penalty back, and does the guest keep the full refund? Current mock: penalty returned, guest keeps the refund.
+None.

@@ -135,6 +135,21 @@ test('settlement follows BOOKING-DECISION-003/005/006/007/009/010/012', () => {
   // Verified technical loss is not charged.
   assert.equal(run({ verifiedTechnicalLossSeconds: 120, connectedSeconds: 1680 }).guestRefundPaisa, 1000);
 
+  // OPEN-02: both late -> delay counted from guest ready; deadline still from booked start.
+  const bothLate = run({ guestJoinedAt: b.startsAt + 4 * M, listenerJoinedAt: b.startsAt + 5 * M - 1000, connectedSeconds: 1500 });
+  assert.equal(bothLate.outcome, 'completed');
+  assert.equal(bothLate.listenerLateSeconds, 59);
+  assert.equal(run({ guestJoinedAt: b.startsAt + 4 * M, listenerJoinedAt: b.startsAt + 5 * M, connectedSeconds: 0 }).outcome, 'listener_no_show');
+
+  // OPEN-03: neither came -> no refund, no pay, penalty to platform.
+  const both = run({ guestJoinedAt: null, listenerJoinedAt: null, connectedSeconds: 0 });
+  assert.equal(both.outcome, 'both_no_show');
+  assert.equal(both.guestRefundPaisa, 0);
+  assert.equal(both.guestChargePaisa, 15_000);
+  assert.equal(both.listenerEarningPaisa, 0);
+  assert.equal(both.listenerPenaltyPaisa, 1500);
+  assert.equal(both.platformPaisa, 15_000);
+
   // Listener absent 5 minutes: full refund, 10% penalty half-up.
   const ns = run({ listenerJoinedAt: b.startsAt + 5 * M, connectedSeconds: 0 });
   assert.equal(ns.outcome, 'listener_no_show');

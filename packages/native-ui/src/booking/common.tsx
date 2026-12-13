@@ -18,7 +18,7 @@ export const slotStatusLabel: Record<SlotStatus, string> = {
   available: 'খালি আছে', booked: 'বুক হয়েছে', active: 'চলছে', completed: 'শেষ', cancelled: 'বাতিল',
 };
 export const bookingStatusLabel: Record<BookingStatus, string> = {
-  confirmed: 'নিশ্চিত', active: 'চলছে', completed: 'শেষ', cancelled: 'বাতিল', listener_no_show: 'শ্রোতা আসেননি (টাকা ফেরত)',
+  confirmed: 'নিশ্চিত', active: 'চলছে', completed: 'শেষ', cancelled: 'বাতিল', listener_no_show: 'শ্রোতা আসেননি (টাকা ফেরত)', both_no_show: 'কেউ যোগ দেননি',
 };
 export const modeLabel: Record<SlotMode, string> = { audio: 'শুধু অডিও', audio_video: 'অডিও + ভিডিও' };
 export const mediaLabel: Record<SessionMedia, string> = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' };
