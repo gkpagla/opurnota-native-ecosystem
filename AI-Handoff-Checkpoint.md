@@ -192,3 +192,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Instant-call ring: `20261215000100_safety_block_instant_ring.sql` (GK approved for sandbox) adds one block condition to cash_start_call and cash_incoming; production needs GK's separate OK.
 - Tests: tests/safety 34 DB checks (incl. "no existing table/policy/function changed"), shared-core 22/22, typecheck all workspaces, admin-web `next build`.
 - Pending: booking engine hooks; production approval (both safety files).
+
+## Terms / Privacy / Refund admin editing — 2026-12-14
+- Complete: sandbox `supabase/sandbox/v3/008_policy_admin.sql` (demo drafts that can never be published, `v3_public_policy` readable by anon, `v3_admin_policies`, `v3_admin_policy_version`; all admin calls need settings.manage). Admin page `/policies` ("Terms & Policies"). Website pages `/terms`, `/privacy`, `/refund` with demo fallback. See docs/v3/legal-pages.md.
+- Tests: tests/v3-growth 284 passed (104 live + 106 + 74); admin-web tsc + next build; user website tsc.
+- Pending: GK pastes lawyer text and publishes in admin panel; production apply of 008 and website deploy need GK OK.
+- Warning: V3 `004_break_dispatch.sql` and `20261215000100_safety_block_instant_ring.sql` both replace cash_start_call/cash_incoming. Apply 004 BEFORE the safety ring file; the safety file patches whatever is current, but 004 is a full replace and would drop the block condition if applied after it.
+
