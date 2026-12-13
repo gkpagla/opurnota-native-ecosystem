@@ -185,3 +185,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Instant-call ring: `20261215000100_safety_block_instant_ring.sql` (GK approved for sandbox) adds one block condition to cash_start_call and cash_incoming; production needs GK's separate OK.
 - Tests: tests/safety 34 DB checks (incl. "no existing table/policy/function changed"), shared-core 22/22, typecheck all workspaces, admin-web `next build`.
 - Pending: booking engine hooks; production approval (both safety files).
+
+## Latest checkpoint — 2026-12-14 (admin finance reports & settlement)
+
+- Complete: `apps/admin-web` /reports page ("Reports & settlement", menu under Payouts): daily/monthly report (Guest spend, Guest refund, Listener earning, platform share, no-show penalty, due created/recovered, monthly gift, V3 reward cost/release, admin credit, top-up, payout requested/paid/returned, direct expense), period totals, open amounts (pending payouts, wallets, dues, held rewards), the V3 20% marketing profit view, per-Listener settlement with KYC flag, CSV export (Excel-safe, audit logged). Read-only; paid/reject stays on /payouts.
+- Complete: sandbox migration `supabase/sandbox/migrations/20261216000000_finance_reports.sql`: `admin_finance_report`, `admin_finance_summary`, `admin_finance_settlement` (all SELECT only, `finance.read`), `admin_finance_log_export` (`finance.export`, writes `admin_core.audit_log`). Reads live `cash_ledger`/`cash_requests`/`cash_dispatches`/`cash_wallets`; uses `growth.*` and the booking thread's `booking.settlements/dues/due_recoveries/money_events` only when present. New permissions: owner + finance both, viewer `finance.read`.
+- Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 24 checks (29 with V3 loaded). UI checked with a screenshot on mocked data.
+- Pending: booking session minutes are not yet in "direct expense" (booking contract has no seconds column); production apply needs GK OK.
+- Safeguards: no production change, no live function/table/RLS modified, no live money written.

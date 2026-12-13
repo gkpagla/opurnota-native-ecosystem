@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
-import { runAdminFoundationTests, runGrowthIntegrationTests, runOperationsTests } from './tests.mjs';
+import { runAdminFoundationTests, runFinanceGrowthTests, runFinanceTests, runGrowthIntegrationTests, runOperationsTests } from './tests.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const parity = path.join(root, '..', 'current-live-parity');
@@ -65,11 +65,13 @@ try {
   console.log(`PASS live schema reference + admin migrations loaded (${migrations.join(', ')})`);
   let checks = await runAdminFoundationTests(client, { withGrowth: false });
   checks += await runOperationsTests(client);
+  checks += await runFinanceTests(client);
   if (v3Files.length > 0) {
     // V3 merged after the admin foundation: the read model must pick it up without changes.
     for (const file of v3Files) await client.query(fs.readFileSync(path.join(v3Dir, file), 'utf8'));
     console.log(`PASS V3 growth migration loaded (${v3Files.join(', ')})`);
     checks += await runGrowthIntegrationTests(client);
+    checks += await runFinanceGrowthTests(client);
   } else {
     console.log('SKIP V3 growth integration (supabase/sandbox/v3 not in this branch)');
   }
