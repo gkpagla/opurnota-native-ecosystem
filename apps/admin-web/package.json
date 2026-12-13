@@ -11,9 +11,9 @@
   "dependencies": {
     "@opurnota/feature-flags": "*",
     "@opurnota/shared-core": "*",
-    "react": "19.3.1"
+    "react": "19.3.0"
   },
   "devDependencies": {
-    "@types/react": "19.3.3"
+    "@types/react": "~19.3.0"
   }
 }

@@ -88,3 +88,12 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Added `packages/shared-core/src/live-call.ts`: display-only mirrors of live call money rules (started-minute charge, per-second listener earning, free allowance, balance cap, stop time, estimate, low-balance warning, Dhaka date, connected seconds). The server stays authoritative.
 - Tests: `npm run typecheck` passes for all workspaces; `npm test` 8/8 (5 new tests cover 0/1/59/60/61/119/120/121-second billing, free time, balance cap, Dhaka day boundary).
 - Safeguards: No database, production, financial rule or secret changed.
+
+## Native step 3: auth, profile, security — 2026-12-13
+
+- Complete: Expo SDK 58 / React Native 0.88 apps for Guest (`app.opurnota.guest`) and Listener (`app.opurnota.listener`) sharing `packages/native-ui`. Phone + 6-digit PIN login and registration with the live identity mapping, role-locked apps (a Listener account in the Guest app is told to use the Listener app and vice versa), profile edit (nickname, language), PIN change verified with a throwaway client, logout (listener goes offline first, live parity), About and Safety pages, light/dark Serene Mint theme, live logo as icon and splash.
+- New, device-only: optional biometric/screen-lock app lock (relocks after 30 s in background). Registration now asks for 18+ and safety-guideline consent in the app (UI gate only, not stored; storing consent needs an additive table later).
+- Build: `.github/workflows/android-apk.yml` runs Expo prebuild + Gradle and uploads APKs. Client values come from repository variables (`EXPO_PUBLIC_*`, sandbox by default). Without signing secrets the APK is debug-signed for testing only.
+- Tests: `npm run typecheck` all workspaces pass; `npm test` 8/8; `expo export --platform android` bundles the Guest app. Not tested on a device yet.
+- Not included: passkey login (needs native passkey support), OTP, international numbers (owner decisions in docs/native/01-live-rules-audit.md).
+- Safeguards: No database, production, financial rule or secret changed.
