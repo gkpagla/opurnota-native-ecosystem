@@ -261,3 +261,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Guest home: curved canopy with balance + 60 s free-time ring (`shell/FreeRing.tsx`), call dock overlapping it, listener portrait cards with a profile bottom sheet (info only; sessions still start from the dock buttons). Listener home: canopy with balance + status, session dock with the same audio/video toggles.
 - Tests: typecheck, `npm test` 18/18, `expo export` web + android for both apps, light/dark screenshots with the preview mock.
 - Security review fixes (PR 21 MEDIUM-2/3, LOW-2): while the phone is locked only the session screen or an opaque "unlock" cover shows (never tabs/wallet), over-lock cap 2 h and off as soon as the session ends; Supabase session stored in expo-secure-store (chunked, old AsyncStorage session moved once); `native_push_register` cannot take a token from another signed-in account; KYC live adapter must not cache full NID/images (comment in payout adapter). `tests/native-push` 6 checks.
+
+## Firebase for Listener ringing — 2026-12-14
+
+- Firebase project `opurnota-5a2bd` has Android apps `app.opurnota.guest`, `app.opurnota.listener` and both `.beta` ids; one `google-services.json` covers all 4 (kept out of git, owner holds it).
+- `android-release.yml`: signed Listener builds (beta + production) now write `google-services.json` from secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` before prebuild, and stop with an error if it is missing (a signed Listener APK must ring with the app closed). Guest builds unchanged.
+- Pending: owner sets the GitHub secret; on staging only: `FCM_SERVICE_ACCOUNT_JSON` + `NATIVE_PUSH_SECRET` function secrets, deploy `native-push`, vault `opurnota_native_push_url` / `opurnota_native_push_secret` (SQL itself is applied by `supabase/staging/apply.sh`).
+- Tests: workflow YAML parses; no app code changed.

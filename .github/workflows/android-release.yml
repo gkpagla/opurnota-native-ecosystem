@@ -124,6 +124,20 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      # Listener only: closed-app session ringing (FCM) needs google-services.json at prebuild.
+      # One file holds all 4 package ids (guest, listener and their .beta). A signed Listener APK
+      # without it would never ring when the app is closed, so the build stops instead.
+      - name: Firebase config for incoming-session push (Listener)
+        if: needs.prepare.outputs.app == 'listener'
+        working-directory: ${{ needs.prepare.outputs.workspace }}
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.LISTENER_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "::error::Secret LISTENER_GOOGLE_SERVICES_JSON_BASE64 is not set. Signed Listener APKs need it for closed-app ringing."
+            exit 1
+          fi
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > google-services.json
       - name: Generate Android project (Expo prebuild)
         working-directory: ${{ needs.prepare.outputs.workspace }}
         run: npx expo prebuild --platform android --no-install --clean
