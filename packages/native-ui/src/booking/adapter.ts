@@ -29,6 +29,20 @@ export interface BookingAdapter {
   adminOverview(): Promise<AdminBookingOverview>;
   adminCancel(actorId: string, bookingId: string, reason: string): Promise<void>;
   adminReviewNoShow(actorId: string, bookingId: string, decision: 'confirm' | 'reverse', reason: string): Promise<void>;
+  // Server-backed adapters only (LiveBookingAdapter). The screens use these when present:
+  /** Join + keep-alive about every 10 s; the server measures connected time and may settle. */
+  heartbeat?(bookingId: string): Promise<{ connectedSeconds: number; serverNow: number; settlement: BookingSettlement | null }>;
+  /** Settle if due (end reached or listener no-show). Null when nothing is due yet. */
+  tick?(bookingId: string): Promise<BookingSettlement | null>;
+  /** Booked windows inside a slot without guest identity, for free-window maths. */
+  takenWindows?(slotId: string): Booking[];
+  /** Listener's outstanding no-show penalty due. */
+  myDue?(): Promise<{ duePaisa: number; recoveredPaisa: number }>;
+}
+
+/** Bookings that hold time inside a slot: the server's anonymous windows when available, else the list. */
+export function slotHolds(adapter: BookingAdapter, slotId: string, bookings: Booking[]): Booking[] {
+  return adapter.takenWindows ? adapter.takenWindows(slotId) : bookings.filter((b) => b.slotId === slotId);
 }
 
 export interface SettlementRecord extends BookingSettlement {
