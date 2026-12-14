@@ -32,6 +32,7 @@ function InfoLinks() {
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20 }}>
       <LinkText label="আমাদের সম্পর্কে" onPress={() => nav.push({ name: 'about' })} />
       <LinkText label="নিরাপত্তা" onPress={() => nav.push({ name: 'safety' })} />
+      <LinkText label="শর্তাবলী ও নীতিমালা" onPress={() => nav.push({ name: 'policy', doc: 'terms' })} />
     </View>
   );
 }
