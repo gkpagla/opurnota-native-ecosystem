@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { FoundationNotice } from '@/src/components/FoundationNotice';
@@ -67,7 +68,7 @@ function Maintenance() {
 
   return (
     <>
-      <PageHeader title="Maintenance & Terms" description="Maintenance ON korle bachai kora app-e notun call/booking bondho kore message dekhabe. Admin panel shob shomoy khola thake." />
+      <PageHeader title="Maintenance" description="Maintenance ON korle bachai kora app-e notun call/booking bondho kore message dekhabe. Admin panel shob shomoy khola thake." />
       <div className="grid gap-4">
         <FoundationNotice />
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -117,8 +118,9 @@ function Maintenance() {
               Ekhon published: <strong>{typeof saved?.terms === 'number' ? saved.terms : 'kono version publish hoyni'}</strong>
             </p>
             <p className="text-sm text-ink-soft">
-              Terms, Privacy ar Refund-er lekha V3 policy system-e thake (draft, publish, user consent). Lawyer review-er por publish hobe. Notun version
-              publish holei app user-ke abar consent dite bolbe.
+              Terms, Privacy ar Refund-er lekha edit, preview ar publish korun{' '}
+              <Link className="font-semibold text-primary underline" href="/policies">Terms &amp; Policies</Link> page-e. Notun version publish
+              holei app user-ke abar consent dite bolbe. Publish na kora porjonto website-e demo lekha dekhay.
             </p>
           </Card>
         </div>
