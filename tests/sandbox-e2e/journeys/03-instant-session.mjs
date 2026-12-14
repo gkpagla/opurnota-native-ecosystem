@@ -156,6 +156,19 @@ export default async function instantSession(w) {
   await as(breaker, (c) => c.query('SELECT public.v3_set_break(false)'));
   t.check('a Listener on Break is not rung');
 
+  // Guest blocked this Listener (safety): the Listener is not rung; after unblock it is.
+  const g7 = await account('a', { balance: 5_000 });
+  await useFreeAllowance(g7);
+  await client.query('UPDATE public.presence SET is_online=false');
+  const blockedListener = await account('b', { online: true });
+  await as(g7, (c) => c.query('SELECT public.safety_block_user($1)', [blockedListener]));
+  await as(g7, (c) => assert.rejects(() => c.query('SELECT public.cash_start_call($1,$2)', ['audio', audio.customer_paisa]), msg('No listener available')));
+  await as(g7, (c) => c.query('SELECT public.safety_unblock_user($1)', [blockedListener]));
+  const d7 = (await as(g7, (c) => c.query('SELECT public.cash_start_call($1,$2) id', ['audio', audio.customer_paisa]))).rows[0].id;
+  assert.equal((await as(blockedListener, (c) => c.query('SELECT dispatch_id FROM public.cash_incoming()'))).rows[0]?.dispatch_id, d7);
+  await as(g7, (c) => c.query('SELECT public.cash_end_call($1,false)', [d7]));
+  t.check('a Listener the Guest blocked is not rung; after unblock the ring works again');
+
   // Other users cannot read this session's money rows.
   await as(g6, async (c) => assert.equal((await c.query('SELECT id FROM public.cash_ledger WHERE source=$1', [s1.dispatch])).rows.length, 0));
   t.check("one Guest cannot see another Guest's session ledger");
