@@ -92,13 +92,27 @@ try {
   await client.query(`CREATE TEMP TABLE e2e_live_objects AS
     SELECT 'proc' AS kind, oid FROM pg_proc UNION ALL SELECT 'class', oid FROM pg_class UNION ALL SELECT 'schema', oid FROM pg_namespace`);
 
-  // Sandbox migrations in the documented staging order.
+  // Sandbox migrations in the same order as supabase/staging/apply.sh. Order matters: V3 004 REPLACES
+  // cash_start_call/cash_incoming, and the later safety migration patches them again. So: admin files
+  // before 20261215, then V3 (grants last), then every later sandbox migration.
+  const EARLY_BEFORE = '20261215';
   const adminFiles = fs.readdirSync(adminMigrations).filter((f) => f.endsWith('.sql')).sort();
-  for (const file of adminFiles) await client.query(read(adminMigrations, file));
+  const early = adminFiles.filter((f) => f < EARLY_BEFORE);
+  const late = adminFiles.filter((f) => f >= EARLY_BEFORE);
   const v3Files = fs.readdirSync(v3).filter((f) => f.endsWith('.sql')).sort();
   const v3Ordered = [...v3Files.filter((f) => !f.includes('grants')), ...v3Files.filter((f) => f.includes('grants'))];
+  for (const file of early) await client.query(read(adminMigrations, file));
   for (const file of v3Ordered) await client.query(read(v3, file));
-  console.log(`PASS sandbox built: live schema reference + ${adminFiles.join(', ')} + v3 ${v3Ordered.join(', ')}`);
+  for (const file of late) await client.query(read(adminMigrations, file));
+  console.log(`PASS sandbox built (staging order): live schema reference + ${early.join(', ')} + v3 ${v3Ordered.join(', ')} + ${late.join(', ')}`);
+
+  // Both patches to the live dispatch functions must survive the build: V3 Break (004) and safety blocked pair.
+  for (const fn of ['public.cash_start_call(text,integer)', 'public.cash_incoming()']) {
+    const body = (await client.query('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).rows[0].prosrc;
+    if (!body.includes('growth.on_break')) throw new Error(`${fn} lost the V3 Break condition`);
+    if (!body.includes('is_blocked_pair')) throw new Error(`${fn} lost the safety blocked-pair condition`);
+  }
+  console.log('PASS cash_start_call and cash_incoming keep both the Break and the blocked-pair conditions');
 
   // 1. Live parity, unchanged. Must stay exactly 104 checks.
   const foundation = await runParityTests(client, newClient);

@@ -4,10 +4,13 @@ Ei suite ekta throwaway local PostgreSQL e pura platform er "journey" gulo chala
 
 ## Ki load hoy
 
+`supabase/staging/apply.sh` er ek-i order:
+
 1. `tests/current-live-parity/production-schema-reference.sql` (live schema er read-only reference), identities, indexes, rates.
-2. `supabase/sandbox/migrations/*.sql` (admin foundation: RBAC, maintenance, audit log; booking backend).
-3. `supabase/sandbox/v3/` 001, 003, 004, tarpor 002 grants (staging e jei order lagbe).
-4. Live `security.sql` (row policy + grants), tarpor sandbox grants abar.
+2. `supabase/sandbox/migrations/` er je file er naam `20261215` er age (admin foundation, rewards perms, operations, security hardening).
+3. `supabase/sandbox/v3/` sob file, grants file sobar sheshe.
+4. Baki sandbox migration (safety, account guard, finance, booking). Safety file V3 004 er replace kora `cash_start_call`/`cash_incoming` ke abar patch kore, tai V3 er pore ashte hobe. Run.mjs check kore duto function e Break ar blocked-pair, duto condition-i ache.
+5. Live `security.sql` (row policy + grants), tarpor sandbox object gulor nijer privilege abar restore.
 
 ## Ki chalay
 
