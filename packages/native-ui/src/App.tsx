@@ -20,7 +20,11 @@ import { BookingSessionScreen } from './booking/BookingSessionScreen';
 import { CallProvider } from './call/CallProvider';
 import { CallOverlay } from './call/CallScreens';
 import { AppUpdateGate } from './app-update';
-import { V3Provider } from './v3';
+import { V3Provider, useV3 } from './v3';
+import { LiveBookingAdapter } from './booking/live-adapter';
+import { MockBookingAdapter, setBookingAdapter } from './booking/adapter';
+import { StagingPayoutAdapter } from './payout/live-adapter';
+import { MockPayoutAdapter, setPayoutAdapter } from './payout/adapter';
 import { KycScreen, ListenerProfileEditor, PayoutScreen } from './payout/PayoutScreens';
 import { ConsentGate } from './v3-screens';
 import { SideDrawer, type DrawerItem, type DrawerSection } from './shell/Drawer';
@@ -75,7 +79,9 @@ function Root(props: OpurnotaAppProps) {
         <V3Provider>
           <ConsentGate>
             <CallProvider>
-              <SignedIn tabs={props.tabs} logo={props.logo} appVersion={props.appVersion} />
+              <StagingBackends>
+                <SignedIn tabs={props.tabs} logo={props.logo} appVersion={props.appVersion} />
+              </StagingBackends>
               <CallOverlay role={props.role} />
             </CallProvider>
           </ConsentGate>
@@ -83,6 +89,22 @@ function Root(props: OpurnotaAppProps) {
       </NavProvider>
     </BiometricGate>
   );
+}
+
+/**
+ * Sandbox/staging builds: when the server turns calls.scheduled_bookings on, booking uses the real
+ * booking backend and KYC goes to the server. Otherwise (and always in production) the demo adapters stay.
+ * Children remount when the backend changes so no screen keeps the old adapter's data.
+ */
+function StagingBackends({ children }: { children: ReactNode }) {
+  const { config, supabase } = useApp();
+  const v3 = useV3();
+  const live = config.environment !== 'production' && v3.flag('calls.scheduled_bookings');
+  useMemo(() => {
+    setBookingAdapter(live ? new LiveBookingAdapter(supabase) : new MockBookingAdapter());
+    setPayoutAdapter(live ? new StagingPayoutAdapter(supabase) : new MockPayoutAdapter());
+  }, [live, supabase]);
+  return <View key={live ? 'live' : 'demo'} style={{ flex: 1 }}>{children}</View>;
 }
 
 function SignedOut({ logo }: { logo?: number }) {
