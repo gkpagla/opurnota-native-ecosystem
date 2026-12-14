@@ -1,0 +1,138 @@
+package app.opurnota.call
+
+import android.Manifest
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.core.content.ContextCompat
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.lang.ref.WeakReference
+
+class OpurnotaCallModule : Module() {
+  companion object {
+    private var instance: WeakReference<OpurnotaCallModule>? = null
+    fun emitTokenChanged(token: String) {
+      instance?.get()?.sendEvent("onPushToken", mapOf("token" to token))
+    }
+  }
+
+  private val context: Context
+    get() = appContext.reactContext ?: throw IllegalStateException("No React context")
+
+  override fun definition() = ModuleDefinition {
+    Name("OpurnotaCall")
+    Events("onPushToken")
+
+    OnCreate {
+      instance = WeakReference(this@OpurnotaCallModule)
+      applyOverLock()
+    }
+    OnActivityEntersForeground { applyOverLock() }
+
+    /** FCM token for this phone, or null when Firebase is not set up in this build. */
+    AsyncFunction("getPushToken") { promise: Promise ->
+      try {
+        if (FirebaseApp.getApps(context).isEmpty() && FirebaseApp.initializeApp(context) == null) {
+          promise.resolve(null)
+          return@AsyncFunction
+        }
+        FirebaseMessaging.getInstance().token
+          .addOnSuccessListener { promise.resolve(it) }
+          .addOnFailureListener { promise.resolve(null) }
+      } catch (_: Exception) {
+        promise.resolve(null)
+      }
+    }
+
+    AsyncFunction("deletePushToken") { promise: Promise ->
+      try {
+        if (FirebaseApp.getApps(context).isEmpty()) { promise.resolve(null); return@AsyncFunction }
+        FirebaseMessaging.getInstance().deleteToken()
+          .addOnCompleteListener { promise.resolve(null) }
+      } catch (_: Exception) {
+        promise.resolve(null)
+      }
+    }
+
+    Function("setSignedIn") { signedIn: Boolean ->
+      CallStore.setSignedIn(context, signedIn)
+      if (!signedIn) IncomingCallService.stop(context)
+    }
+
+    Function("takePendingAction") { CallStore.takePendingAction(context) }
+
+    /** In-app ringing (app on screen): same phone ringtone and vibration. */
+    Function("startRinging") { Ringer.start(context) }
+    Function("stopRinging") {
+      Ringer.stop()
+      IncomingCallService.stop(context)
+    }
+
+    /**
+     * Keep the session screen visible over the lock screen while a session is active (JS turns it
+     * off as soon as the session ends). Capped at 2 hours in case JS never gets to turn it off.
+     * While the phone is locked, JS shows only the session screen or a cover, never the app tabs.
+     */
+    Function("setOverLockScreen") { on: Boolean ->
+      CallStore.setOverLockUntil(context, if (on) System.currentTimeMillis() + 2 * 60 * 60_000L else 0L)
+      applyOverLock()
+    }
+
+    Function("isDeviceLocked") {
+      (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+    }
+
+    Function("getReadiness") {
+      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+      mapOf(
+        "notifications" to ((Build.VERSION.SDK_INT < 33 ||
+          ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && nm.areNotificationsEnabled()),
+        "fullScreen" to (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()),
+        "batteryUnrestricted" to pm.isIgnoringBatteryOptimizations(context.packageName),
+        "firebase" to (FirebaseApp.getApps(context).isNotEmpty() || runCatching { FirebaseApp.initializeApp(context) != null }.getOrDefault(false)),
+        "manufacturer" to Build.MANUFACTURER,
+        "sdk" to Build.VERSION.SDK_INT
+      )
+    }
+
+    Function("openSettings") { which: String ->
+      val pkg = Uri.parse("package:" + context.packageName)
+      val intent = when (which) {
+        "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        "battery" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
+        "notifications" -> if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+      }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try { context.startActivity(intent) } catch (_: Exception) {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      }
+    }
+  }
+
+  private fun applyOverLock() {
+    val activity = appContext.currentActivity ?: return
+    val on = CallStore.overLockUntil(activity) > System.currentTimeMillis()
+    activity.runOnUiThread {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        activity.setShowWhenLocked(on)
+        activity.setTurnScreenOn(on)
+      } else {
+        @Suppress("DEPRECATION")
+        val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        if (on) activity.window.addFlags(flags) else activity.window.clearFlags(flags)
+      }
+    }
+  }
+}

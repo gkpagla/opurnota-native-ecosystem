@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>অপূর্নতা অ্যাপ ডাউনলোড</title>
+  <meta name="description" content="অপূর্নতার অফিসিয়াল Android অ্যাপ: গেস্ট অ্যাপ ও শ্রোতা অ্যাপ ডাউনলোড করুন।">
+  <meta name="theme-color" content="#062C30">
+  <!--
+    Static download page for opurnota.app/download. Not deployed: deploying needs GK's approval.
+    DOWNLOAD_BASE below must match the release workflow's DOWNLOAD_BASE_URL variable; the page reads
+    <base>/<guest|listener>/<production|beta>/latest.json written by .github/workflows/android-release.yml.
+    ?channel=beta shows the beta builds (for testers only).
+  -->
+  <style>
+    :root {
+      --bg: #EDF7F6; --card: #fff; --border: #CCEFEA; --deep: #062C30; --brand: #0F766E;
+      --mint: #10B981; --text: #0F172A; --soft: #475569; --tealSoft: #E6F6F3; --amber: #B45309;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #031A1D; --card: #082A2E; --border: #12464A; --text: #E6F6F3; --soft: #A7C4C1; --tealSoft: #0C3A3D; --brand: #5EEAD4; --amber: #FBBF24; }
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif; }
+    header { background: var(--deep); color: #fff; padding: 40px 20px 72px; text-align: center; }
+    header h1 { margin: 0 0 6px; font-size: clamp(26px, 6vw, 38px); }
+    header p { margin: 0 auto; max-width: 560px; color: #CCFBF1; }
+    .beta-flag { display: inline-block; margin-top: 14px; padding: 4px 12px; border-radius: 999px; background: #FBBF24; color: #3B2600; font-weight: 700; font-size: 14px; }
+    main { max-width: 960px; margin: -48px auto 0; padding: 0 16px 48px; }
+    .apps { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 22px; }
+    .app h2 { margin: 0; font-size: 22px; }
+    .app .who { margin: 2px 0 14px; color: var(--soft); }
+    .meta { font-size: 14px; color: var(--soft); min-height: 44px; }
+    .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; margin-top: 12px; border-radius: 14px;
+      background: var(--mint); color: var(--deep); font-weight: 800; font-size: 17px; text-decoration: none; }
+    .btn[aria-disabled="true"] { background: var(--tealSoft); color: var(--soft); pointer-events: none; }
+    details { margin-top: 12px; font-size: 13px; color: var(--soft); }
+    code { font-size: 12px; word-break: break-all; }
+    section.card { margin-top: 16px; }
+    section h3 { margin: 0 0 8px; font-size: 19px; }
+    ol, ul { margin: 0; padding-left: 22px; }
+    li { margin: 4px 0; }
+    .warn { color: var(--amber); font-weight: 600; }
+    footer { text-align: center; color: var(--soft); font-size: 14px; padding: 0 16px 32px; }
+    footer a, section a { color: var(--brand); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>অপূর্নতা অ্যাপ</h1>
+    <p>নিরাপদ ও সম্মানজনক কথোপকথনের সেশন, এখন Android অ্যাপে। আপনার অ্যাকাউন্ট ও ওয়ালেট ওয়েবসাইটের মতোই থাকবে।</p>
+    <span class="beta-flag" id="beta-flag" hidden>বেটা: শুধু পরীক্ষকদের জন্য</span>
+  </header>
+
+  <main>
+    <div class="apps">
+      <article class="card app" data-app="guest">
+        <h2>অপূর্নতা</h2>
+        <p class="who">গেস্টদের জন্য: শ্রোতা খুঁজুন, অডিও/ভিডিও সেশন, ওয়ালেট, বুকিং।</p>
+        <div class="meta" aria-live="polite">তথ্য আনা হচ্ছে…</div>
+        <a class="btn" aria-disabled="true" href="#">ডাউনলোড (APK)</a>
+        <details hidden><summary>ফাইল যাচাই (SHA-256)</summary><code></code></details>
+      </article>
+      <article class="card app" data-app="listener">
+        <h2>অপূর্নতা শ্রোতা</h2>
+        <p class="who">শ্রোতাদের জন্য: প্রস্তুত/অপ্রস্তুত, সেশন গ্রহণ, আয়, উত্তোলন।</p>
+        <div class="meta" aria-live="polite">তথ্য আনা হচ্ছে…</div>
+        <a class="btn" aria-disabled="true" href="#">ডাউনলোড (APK)</a>
+        <details hidden><summary>ফাইল যাচাই (SHA-256)</summary><code></code></details>
+      </article>
+    </div>
+
+    <section class="card">
+      <h3>কীভাবে ইনস্টল করবেন</h3>
+      <ol>
+        <li>উপরের বাটন থেকে APK ফাইল ডাউনলোড করুন।</li>
+        <li>ডাউনলোড শেষ হলে ফাইলটি খুলুন।</li>
+        <li>“অজানা উৎস থেকে ইনস্টল” অনুমতি চাইলে শুধু এই ব্রাউজারের জন্য অনুমতি দিন।</li>
+        <li>“ইনস্টল” চাপুন। তারপর ওয়েবসাইটের একই অ্যাকাউন্ট দিয়ে লগইন করুন।</li>
+      </ol>
+      <p class="warn">শুধু opurnota.app অথবা অপূর্নতার অফিসিয়াল Facebook পেজের লিংক থেকে ডাউনলোড করুন। অন্য কেউ ফাইল পাঠালে ইনস্টল করবেন না।</p>
+    </section>
+
+    <section class="card">
+      <h3>জেনে রাখুন</h3>
+      <ul>
+        <li>নতুন ভার্সন এলে অ্যাপ নিজেই জানাবে। আপডেট করলে অ্যাকাউন্ট ও ব্যালান্স ঠিক থাকে।</li>
+        <li>Android 8 বা নতুন ফোন লাগবে।</li>
+        <li>iPhone ব্যবহারকারীরা আপাতত <a href="https://opurnota.app">opurnota.app</a> ওয়েবসাইট ব্যবহার করুন (হোম স্ক্রিনে যোগ করা যায়)।</li>
+        <li>অপূর্নতা শুধু ১৮+ বয়সীদের জন্য। যৌন, অবৈধ, হয়রানি বা প্রতারণামূলক আচরণ সম্পূর্ণ নিষিদ্ধ।</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <a href="https://opurnota.app">opurnota.app</a> · <a href="https://opurnota.app/about">আমাদের সম্পর্কে</a> · <a href="https://opurnota.app/safety">নিরাপত্তা</a>
+  </footer>
+
+  <script>
+    // Must match the DOWNLOAD_BASE_URL repository variable used by the release workflow.
+    const DOWNLOAD_BASE = document.documentElement.dataset.downloadBase || 'https://downloads.opurnota.app';
+    const channel = new URLSearchParams(location.search).get('channel') === 'beta' ? 'beta' : 'production';
+    if (channel === 'beta') document.getElementById('beta-flag').hidden = false;
+
+    const bnDigits = (s) => String(s).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+    const sizeMb = (b) => bnDigits((b / 1048576).toFixed(1)) + ' MB';
+    const date = (iso) => {
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'long', year: 'numeric' });
+    };
+
+    for (const card of document.querySelectorAll('[data-app]')) {
+      const app = card.dataset.app;
+      const meta = card.querySelector('.meta');
+      const btn = card.querySelector('.btn');
+      fetch(`${DOWNLOAD_BASE}/${app}/${channel}/latest.json`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+        .then((m) => {
+          if (m.app !== app || m.channel !== channel || !/^https:\/\//.test(m.apkUrl)) throw new Error('bad manifest');
+          meta.textContent = `ভার্সন ${bnDigits(m.version)} · ${sizeMb(m.sizeBytes || 0)}${m.releasedAt ? ' · ' + date(m.releasedAt) : ''}`;
+          if (m.notes) { const n = document.createElement('div'); n.textContent = m.notes; meta.append(n); }
+          btn.href = m.apkUrl;
+          btn.removeAttribute('aria-disabled');
+          btn.setAttribute('download', '');
+          const det = card.querySelector('details');
+          det.querySelector('code').textContent = m.sha256;
+          det.hidden = false;
+        })
+        .catch(() => { meta.textContent = 'এই মুহূর্তে ডাউনলোড পাওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।'; });
+    }
+  </script>
+</body>
+</html>

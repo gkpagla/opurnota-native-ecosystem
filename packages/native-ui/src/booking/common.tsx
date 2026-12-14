@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { dhakaDay, type BookingStatus, type SessionMedia, type SlotMode, type SlotStatus } from '@opurnota/shared-core';
 import { count, formatDateTime, formatTime } from '../format';
 import { Banner } from '../ui';
+import { getBookingAdapter } from './adapter';
 
 /** Current time, refreshed on an interval, for countdowns. */
 export function useNow(everyMs = 1000) {
@@ -46,6 +47,7 @@ export function nextDays(n: number, now = Date.now()): [string, string][] {
 
 /** Shown on every booking screen while only demo data exists. */
 export function DemoBanner() {
+  if (getBookingAdapter().kind === 'live') return null;
   return (
     <View>
       <Banner tone="info" text="বুকিং ফিচারটি এখন পরীক্ষামূলক। এখানের স্লট, রেট ও ব্যালেন্স নমুনা তথ্য, আসল টাকা কাটা হয় না।" />

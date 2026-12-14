@@ -32,7 +32,7 @@ const views = [
   { id: 'users', label: 'ইউজার', icon: Users },
   { id: 'payouts', label: 'টাকার হিসাব', icon: ArrowDownToLine },
   { id: 'reports', label: 'রিপোর্ট', icon: Flag },
-  { id: 'calls', label: 'কলের হিসাব', icon: LayoutDashboard },
+  { id: 'calls', label: 'সেশনের হিসাব', icon: LayoutDashboard },
   { id: 'settings', label: 'সেটিংস', icon: Settings2 },
 ] as const;
 
@@ -91,7 +91,7 @@ function UserConversation({ userId, name, status, onUpdated }: {
 
   async function toggleBlock() {
     const blocked = !status?.blocked;
-    if (blocked && !window.confirm('এই ইউজারের নতুন কল, রিকোয়েস্ট ও মেসেজ বন্ধ করবেন?')) return;
+    if (blocked && !window.confirm('এই ইউজারের নতুন সেশন, রিকোয়েস্ট ও মেসেজ বন্ধ করবেন?')) return;
     setBlocking(true);
     setError('');
     const { error } = await supabase.rpc('admin_set_user_blocked', { p_user_id: userId, p_blocked: blocked });
@@ -371,10 +371,10 @@ function AdminDashboard({ refresh, onOpen }: { refresh: number; onOpen: (view: V
 
   const totals = current?.totals;
   const cards = [
-    { label: 'প্ল্যাটফর্মের নিট কল আয়', value: totals?.platform },
-    { label: 'গ্রুপ A-এর কল চার্জ', value: totals ? -(totals.charge ?? 0) : undefined },
-    { label: 'গ্রুপ B-এর কল আয়', value: totals?.earning },
-    { label: 'পরিশোধিত উত্তোলন', value: totals?.paid },
+    { label: 'প্ল্যাটফর্মের নিট সেশন আয়', value: totals?.platform },
+    { label: 'গ্রুপ A-এর সেশন ফি', value: totals ? -(totals.charge ?? 0) : undefined },
+    { label: 'গ্রুপ B-এর সেশন আয়', value: totals?.earning },
+    { label: 'পরিশোধিত আয় উত্তোলন', value: totals?.paid },
   ];
   const inputClass = 'rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal';
   const label = current?.shown ?? ('error' in checked ? null : checked);
@@ -460,10 +460,10 @@ function CallReports({ refresh }: { refresh: number }) {
     return () => { active = false; };
   }, [refresh]);
   return <section className="rounded-2xl border bg-white p-4">
-    <h2 className="font-bold">সাম্প্রতিক ৩০টি গ্রহণ করা কল</h2>
-    {failed && <p role="alert" className="mt-3 text-sm text-rose-800">কলের হিসাব লোড হয়নি।</p>}
+    <h2 className="font-bold">সাম্প্রতিক ৩০টি গ্রহণ করা সেশন (কল)</h2>
+    {failed && <p role="alert" className="mt-3 text-sm text-rose-800">সেশনের হিসাব লোড হয়নি।</p>}
     {!failed && rows === null && <p className="mt-3 text-sm">লোড হচ্ছে…</p>}
-    {rows?.length === 0 && <p className="mt-3 text-sm">কোনো কল পাওয়া যায়নি।</p>}
+    {rows?.length === 0 && <p className="mt-3 text-sm">কোনো সেশন পাওয়া যায়নি।</p>}
     <ul className="mt-3 divide-y">{rows?.map((row) => {
       const end = Math.min(Date.parse(row.closed_at), row.stop_at ? Date.parse(row.stop_at) : Infinity);
       const duration = row.media_at ? Math.max(0, Math.floor((end - Date.parse(row.media_at)) / 1000)) : 0;
@@ -477,9 +477,9 @@ function CallReports({ refresh }: { refresh: number }) {
 }
 
 const activityLabels: Record<string, string> = {
-  block: 'ইউজার ব্লক', unblock: 'ইউজার আনব্লক', rate: 'কলের দর পরিবর্তন',
+  block: 'ইউজার ব্লক', unblock: 'ইউজার আনব্লক', rate: 'সেশন ফি পরিবর্তন',
   deposit_approved: 'জমা অনুমোদন', deposit_rejected: 'জমা বাতিল',
-  withdrawal_paid: 'উত্তোলন পরিশোধ', withdrawal_rejected: 'উত্তোলন বাতিল',
+  withdrawal_paid: 'আয় উত্তোলন পরিশোধ', withdrawal_rejected: 'উত্তোলন বাতিল',
 };
 
 function AdminActivity({ refresh }: { refresh: number }) {

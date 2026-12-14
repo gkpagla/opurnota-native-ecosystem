@@ -117,8 +117,8 @@ export async function runAdminFoundationTests(client) {
   });
   await as(third, async (c) => {
     assert.deepEqual((await c.query('SELECT public.admin_permissions() p')).rows[0].p,
-      ['audit.read', 'bookings.read', 'kyc.read', 'payouts.manage', 'payouts.read', 'rates.manage', 'rates.read',
-       'rewards.manage', 'rewards.read', 'users.read', 'wallet.adjust']);
+      ['audit.read', 'bookings.read', 'finance.export', 'finance.read', 'kyc.read', 'payouts.manage', 'payouts.read',
+       'rates.manage', 'rates.read', 'rewards.manage', 'rewards.read', 'users.read', 'wallet.adjust']);
   });
   await as(second, async (c) => {
     const perms = (await c.query('SELECT public.admin_permissions() p')).rows[0].p;
@@ -320,7 +320,7 @@ export async function runGrowthIntegrationTests(client) {
 
   await as(owner, async (c) => {
     const rows = (await c.query('SELECT * FROM public.admin_audit_log(null, null, 200)')).rows;
-    const growth = rows.find((r) => r.source === 'growth' && r.action === 'feature_flag.configure');
+    const growth = rows.find((r) => r.action === 'feature_flag.configure' && (r.source === 'growth' || (r.source === 'rpc' && r.target_type === 'growth')));
     assert.ok(growth, 'growth audit entry missing');
     assert.equal(growth.target_id, 'terminology.session_mode_v3');
     assert.equal(growth.after_value.kill_switch, true);
@@ -328,7 +328,7 @@ export async function runGrowthIntegrationTests(client) {
     assert.ok(rows.some((r) => r.source === 'rpc'));
     for (let i = 1; i < rows.length; i += 1) assert.ok(rows[i - 1].created_at >= rows[i].created_at);
   });
-  ok('admin audit log merges growth.audit_log entries, newest first');
+  ok('admin audit log shows growth actions, newest first');
 
   // KYC approval keeps the V3 reward/referral KYC table in sync.
   const listener = accounts.kycListener;
@@ -344,4 +344,192 @@ export async function runGrowthIntegrationTests(client) {
   ok('KYC approve/revoke updates growth.kyc_verified_listeners for V3 reward release');
 
   return checks;
+}
+
+/** Finance reports and settlement (20261216000000_finance_reports.sql): read-only, finance.read / finance.export. */
+export async function runFinanceTests(client) {
+  const { pass, account, as } = helpers(client);
+  let checks = 0;
+  const ok = (label) => { checks += 1; pass(label); };
+  const { owner, finance, support } = accounts;
+  const viewer = await account('admin');
+  const guest = await account('a');
+  const listener = await account('b');
+  await as(owner, (c) => c.query("SELECT public.admin_set_staff_roles($1,array['viewer'],'Read-only auditor')", [viewer]));
+
+  const today = (await client.query("SELECT (now() AT TIME ZONE 'Asia/Dhaka')::date::text d")).rows[0].d;
+  const monthStart = `${today.slice(0, 8)}01`;
+
+  await as(finance, async (c) => {
+    const perms = (await c.query('SELECT public.admin_permissions() p')).rows[0].p;
+    assert.ok(perms.includes('finance.read') && perms.includes('finance.export'));
+  });
+  await as(support, async (c) => {
+    await assert.rejects(() => c.query('SELECT * FROM public.admin_finance_report($1,$1)', [today]), denied);
+    await assert.rejects(() => c.query('SELECT public.admin_finance_summary($1,$1)', [today]), denied);
+    await assert.rejects(() => c.query('SELECT * FROM public.admin_finance_settlement($1,$1)', [today]), denied);
+  });
+  for (const id of [guest, listener]) {
+    await as(id, async (c) => {
+      await assert.rejects(() => c.query('SELECT * FROM public.admin_finance_report($1,$1)', [today]), denied);
+    });
+  }
+  await as(viewer, async (c) => {
+    await c.query('SELECT * FROM public.admin_finance_report($1,$1)', [today]);
+    await assert.rejects(() => c.query("SELECT public.admin_finance_log_export('daily',$1,$1,1)", [today]), denied);
+  });
+  ok('finance reports: finance.read for owner/finance/viewer, support and members denied, export needs finance.export');
+
+  await as(finance, async (c) => {
+    await assert.rejects(() => c.query("SELECT * FROM public.admin_finance_report('2026-01-10','2026-01-01')"), invalid);
+    await assert.rejects(() => c.query("SELECT * FROM public.admin_finance_report($1,$1,'week')", [today]), invalid);
+    await assert.rejects(() => c.query("SELECT * FROM public.admin_finance_report('2020-01-01',$1,'day')", [today]), invalid);
+    await assert.rejects(() => c.query("SELECT * FROM public.admin_finance_report($1, ($1::date + 1))", [today]), invalid);
+  });
+  ok('report range: from <= to, not in the future, max 366 days per day report');
+
+  // Other suites (operations / security wrappers) may already have written money today.
+  // Every total below is checked as the change caused by this suite's synthetic rows.
+  const dayTotals = async (c) => {
+    const rows = (await c.query("SELECT * FROM public.admin_finance_report($1,$1,'day')", [today])).rows;
+    return rows.at(-1) ?? {};
+  };
+  let baseDay; let baseSummary;
+  await as(finance, async (c) => {
+    baseDay = await dayTotals(c);
+    baseSummary = (await c.query('SELECT public.admin_finance_summary($1,$1) s', [today])).rows[0].s;
+  });
+  const fromBase = (row, k) => Number(row[k] ?? 0) - Number(baseDay[k] ?? 0);
+
+  // Synthetic live-shaped money, written the way the live functions write it.
+  const id = () => crypto.randomUUID();
+  const call = id(); const paidReq = id(); const rejectedReq = id(); const credit = id(); const gift = id(); const deposit = id();
+  await client.query("INSERT INTO public.cash_rates VALUES ('audio',500,250) ON CONFLICT DO NOTHING");
+  await client.query(`INSERT INTO public.cash_dispatches(id,caller_id,media,customer_paisa,listener_paisa,listener_id,state,expires_at,
+      caller_ready,listener_ready,paid_seconds,closed_at) VALUES($1,$2,'audio',500,250,$3,'closed',now(),true,true,90,now())`, [call, guest, listener]);
+  const ledger = [
+    [guest, 'deposit', 500000, deposit], [guest, 'charge', -1000, call], [listener, 'earning', 375, call], [null, 'platform', 625, call],
+    [guest, 'adjustment', 300, credit], [listener, 'bonus', 200, gift],
+    [listener, 'withdrawal', -20000, paidReq], [listener, 'withdrawal', -10000, rejectedReq], [listener, 'refund', 10000, rejectedReq],
+  ];
+  for (const [user, kind, paisa, source] of ledger) {
+    await client.query("INSERT INTO public.cash_ledger(user_id,kind,paisa,source,note,created_at) VALUES($1,$2,$3,$4,'synthetic',now())",
+      [user, kind, paisa, source]);
+  }
+  await client.query(`INSERT INTO public.cash_requests(id,user_id,kind,paisa,status,method,account,ref,due_on,reviewed_by,reviewed_at,created_at)
+    VALUES ($1,$3,'withdrawal',20000,'paid','bkash','01700000000','TRXPAID1',current_date,$4,now(),now()),
+           ($2,$3,'withdrawal',10000,'rejected','bkash','01700000000',null,current_date,$4,now(),now())`, [paidReq, rejectedReq, listener, finance]);
+  await client.query('INSERT INTO public.cash_wallets(user_id,balance_paisa) VALUES($1,499300),($2,-19425 + 20000) ON CONFLICT (user_id) DO UPDATE SET balance_paisa=excluded.balance_paisa', [guest, listener]);
+
+  const ledgerBefore = (await client.query('SELECT count(*)::int n, sum(paisa)::bigint s FROM public.cash_ledger')).rows[0];
+  await as(finance, async (c) => {
+    const days = (await c.query("SELECT * FROM public.admin_finance_report($1,$2,'day')", [monthStart, today])).rows;
+    assert.equal(days.length, Number(today.slice(8)));
+    const d = days.at(-1);
+    assert.equal(d.period.toISOString?.().slice(0, 10) ?? d.period, today);
+    const n = (k) => fromBase(d, k);
+    assert.deepEqual(
+      { spend: n('guest_spend_paisa'), refund: n('guest_refund_paisa'), earn: n('listener_earning_paisa'), platform: n('platform_paisa'),
+        gift: n('listener_gift_paisa'), credit: n('admin_credit_paisa'), topup: n('topup_paisa'), requested: n('payout_requested_paisa'),
+        paid: n('payout_paid_paisa'), returned: n('payout_returned_paisa'), minutes: n('paid_minutes') },
+      { spend: 1000, refund: 0, earn: 375, platform: 625, gift: 200, credit: 300, topup: 500000, requested: 30000,
+        paid: 20000, returned: 10000, minutes: 2 });
+    const months = (await c.query("SELECT * FROM public.admin_finance_report($1,$1,'month')", [today])).rows;
+    assert.equal(months.length, 1);
+    assert.equal(Number(months[0].guest_spend_paisa), 1000);
+  });
+  ok('daily and monthly report: Guest spend, refund vs returned payout, earning, platform share, gift, credit, payouts by Dhaka day');
+
+  await as(finance, async (c) => {
+    const s = (await c.query('SELECT public.admin_finance_summary($1,$1) s', [today])).rows[0].s;
+    assert.equal(s.profit.share_bps, 2000);
+    assert.equal(s.profit.contribution_paisa, 1000 - 0 - 375 - 0);
+    assert.equal(s.profit.reward_limit_paisa, 125);
+    assert.equal(s.profit.within_limit, true);
+    assert.equal(s.profit.net_result_paisa - baseSummary.profit.net_result_paisa, 625 - 200 - 300);
+    assert.equal(s.open.payout_pending_paisa - baseSummary.open.payout_pending_paisa, 0);
+    assert.equal(s.open.guest_wallets_paisa - baseSummary.open.guest_wallets_paisa, 499300);
+    const rows = (await c.query('SELECT * FROM public.admin_finance_settlement($1,$1)', [today])).rows;
+    const mine = rows.find((r) => r.listener_id === listener);
+    assert.deepEqual(
+      [mine.earning_paisa, mine.gift_paisa, mine.payout_requested_paisa, mine.payout_paid_paisa, mine.balance_paisa].map(Number),
+      [375, 200, 30000, 20000, 575]);
+    assert.equal(mine.kyc_verified, false);
+    assert.ok(!rows.some((r) => r.listener_id === guest));
+  });
+  ok('summary 20% view (contribution, limit, net) and per-Listener settlement with KYC flag');
+
+  // Booking backend tables (supabase/sandbox/migrations/20261216010000_booking_backend.sql), written as the backend writes them.
+  const bookingId = id(); const penalty = id(); const due = id();
+  const slot = (await client.query(`INSERT INTO booking.slots(listener_id,starts_at,ends_at,max_minutes,mode)
+    VALUES($1, now() - interval '2 hours', now() - interval '1 hour', 30, 'audio') RETURNING id`, [listener])).rows[0].id;
+  await client.query(`INSERT INTO booking.bookings(id,slot_id,guest_id,listener_id,media,starts_at,ends_at,customer_paisa,listener_paisa,reserved_paisa,status)
+    VALUES($1,$2,$3,$4,'audio', now() - interval '2 hours', now() - interval '100 minutes', 100, 50, 2000, 'listener_no_show')`,
+  [bookingId, slot, guest, listener]);
+  await client.query(`INSERT INTO booking.settlements(booking_id,listener_id,guest_id,outcome,connected_seconds,listener_late_seconds,
+      refunded_early_end_seconds,chargeable_seconds,guest_charge_paisa,guest_refund_paisa,listener_earning_paisa,listener_penalty_paisa,
+      platform_paisa,listener_ended_early,penalty_debit_paisa,penalty_due_paisa,due_recovered_paisa,technical_refund_paisa,review,settled_at)
+    VALUES($1,$2,$3,'listener_no_show',0,0,0,0,2000,2000,0,200,200,false,100,100,0,0,'confirmed',now())`, [bookingId, listener, guest]);
+  await client.query(`INSERT INTO booking.dues(id,listener_id,booking_id,original_paisa,remaining_paisa,status)
+    VALUES($1,$2,$3,100,60,'open')`, [due, listener, bookingId]);
+  await client.query(`INSERT INTO booking.due_recoveries(due_id,listener_id,paisa,origin,origin_ref,ledger_source,returned)
+    VALUES($1,$2,40,'instant','synthetic',$3,false)`, [due, listener, id()]);
+  await client.query(`INSERT INTO booking.money_events(source,booking_id,purpose,user_id,ledger_kind,paisa)
+    VALUES($1,$2,'penalty',$3,'adjustment',-100),($1,$2,'penalty',null,'platform',100)`, [penalty, bookingId, listener]);
+  await client.query("INSERT INTO public.cash_ledger(user_id,kind,paisa,source,note,created_at) VALUES($1,'adjustment',-100,$2,'বুকিং penalty',now()),(null,'platform',100,$2,'বুকিং penalty',now())", [listener, penalty]);
+  await as(finance, async (c) => {
+    const d = (await c.query("SELECT * FROM public.admin_finance_report($1,$1,'day')", [today])).rows[0];
+    assert.deepEqual(['penalty_paisa', 'due_created_paisa', 'due_recovered_paisa', 'admin_credit_paisa', 'platform_paisa'].map((k) => fromBase(d, k)),
+      [200, 100, 40, 300, 725]);
+    const s = (await c.query('SELECT public.admin_finance_summary($1,$1) s', [today])).rows[0].s;
+    assert.equal(s.open.due_open_paisa - (baseSummary.open.due_open_paisa ?? 0), 60);
+    assert.equal(s.sources.booking, true);
+    const mine = (await c.query('SELECT * FROM public.admin_finance_settlement($1,$1)', [today])).rows.find((r) => r.listener_id === listener);
+    assert.deepEqual([mine.booking_adjustment_paisa, mine.due_open_paisa].map(Number), [-100, 60]);
+  });
+  ok('booking penalty, due created/recovered and open due are reported; booking adjustments are not counted as admin credit');
+
+  await as(finance, async (c) => {
+    await assert.rejects(() => c.query("SELECT public.admin_finance_log_export('everything',$1,$1,1)", [today]), invalid);
+    await c.query("SELECT public.admin_finance_log_export('daily',$1,$2,31)", [monthStart, today]);
+  });
+  const exportAudit = (await client.query("SELECT * FROM admin_core.audit_log WHERE action='finance.export'")).rows;
+  assert.equal(exportAudit.length, 1);
+  assert.equal(exportAudit[0].actor_id, finance);
+  assert.equal(exportAudit[0].after_value.rows, 31);
+  ok('CSV export is audit logged with actor, report and range');
+
+  const ledgerAfter = (await client.query('SELECT count(*)::int n, sum(paisa)::bigint s FROM public.cash_ledger')).rows[0];
+  assert.equal(ledgerAfter.n, ledgerBefore.n + 2);
+  const writers = (await client.query(`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE p.proname LIKE 'admin_finance%' AND pg_get_functiondef(p.oid) ~* '(insert|update|delete)[[:space:]]+(into|from)?[[:space:]]*public\\.'`)).rows[0].n;
+  assert.equal(writers, 0);
+  ok('finance functions never write live tables');
+
+  return checks;
+}
+
+/** With the V3 growth schema loaded: rewards split from the monthly gift and counted against the 20% limit. */
+export async function runFinanceGrowthTests(client) {
+  const { pass, account, as } = helpers(client);
+  const { finance } = accounts;
+  const listener = await account('b');
+  const today = (await client.query("SELECT (now() AT TIME ZONE 'Asia/Dhaka')::date::text d")).rows[0].d;
+  const before = await as(finance, async (c) => (await c.query('SELECT public.admin_finance_summary($1,$1) s', [today])).rows[0].s);
+  const reward = (await client.query(`INSERT INTO growth.reward_ledger(listener_id,source_kind,source_id,amount_paisa,status,hold_until,released_at)
+    VALUES($1,'task',gen_random_uuid(),150,'released',now(),now()) RETURNING id`, [listener])).rows[0].id;
+  await client.query(`INSERT INTO growth.reward_ledger(listener_id,source_kind,source_id,amount_paisa,status,hold_until)
+    VALUES($1,'referral',gen_random_uuid(),70,'held',now() + interval '7 days')`, [listener]);
+  await client.query("INSERT INTO public.cash_ledger(user_id,kind,paisa,source,note,created_at) VALUES($1,'bonus',150,$2,'reward',now())", [listener, reward]);
+  await as(finance, async (c) => {
+    const s = (await c.query('SELECT public.admin_finance_summary($1,$1) s', [today])).rows[0].s;
+    assert.equal(s.sources.rewards, true);
+    assert.equal(s.totals.reward_released - before.totals.reward_released, 150);
+    assert.equal(s.totals.gift, before.totals.gift);
+    assert.equal(s.profit.reward_cost_paisa - before.profit.reward_cost_paisa, 220);
+    assert.equal(s.open.reward_held_paisa - before.open.reward_held_paisa, 70);
+    assert.equal(s.profit.within_limit, s.profit.reward_cost_paisa <= s.profit.reward_limit_paisa);
+  });
+  pass('finance: V3 rewards are split from the monthly gift and counted against the 20% limit');
+  return 1;
 }

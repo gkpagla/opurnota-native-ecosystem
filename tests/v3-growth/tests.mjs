@@ -107,9 +107,12 @@ export async function runV3GrowthTests(client, newClient) {
     await c.query("SELECT public.v3_admin_set_feature_flag('categories.listener_profile_tags',true,'sandbox test enable')");
     await c.query("SELECT public.v3_admin_set_feature_flag('categories.guest_discovery_filter',true,'sandbox test enable')");
   });
-  const audit = await one(client, "SELECT * FROM growth.audit_log WHERE action='feature_flag.set' AND target LIKE 'categories.%' ORDER BY id");
-  assert.equal((await one(client, "SELECT count(*)::int n FROM growth.audit_log WHERE action='feature_flag.configure'"))[0].n, 6); passed();
+  // Single audit log (006): growth actions land in admin_core.audit_log with target_type 'growth'.
+  const audit = await one(client, "SELECT actor_id, reason FROM admin_core.audit_log WHERE target_type='growth' AND action='feature_flag.set' AND target_id LIKE 'categories.%' ORDER BY id");
+  assert.equal((await one(client, 'SELECT count(*)::int n FROM growth.audit_log'))[0].n, 0, 'fallback log unused when admin foundation is present'); passed();
+  assert.equal((await one(client, "SELECT count(*)::int n FROM admin_core.audit_log WHERE target_type='growth' AND action='feature_flag.configure'"))[0].n, 6); passed();
   assert.equal(audit.length, 2); assert.equal(audit[0].actor_id, admin); assert.equal(audit[0].reason, 'sandbox test enable'); passed();
+  await assert.rejects(() => client.query("UPDATE admin_core.audit_log SET reason=NULL WHERE target_type='growth'"), msg('Audit log is append-only')); passed();
   await assert.rejects(() => client.query('UPDATE growth.audit_log SET reason=NULL'), msg('growth.audit_log is append-only')); passed();
   await assert.rejects(() => client.query('DELETE FROM growth.audit_log'), msg('growth.audit_log is append-only')); passed();
 

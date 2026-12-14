@@ -274,8 +274,8 @@ export default function AdminUserDirectory({ refresh, onChat, fixedGroup, profil
               {activity.transactions.length === 0 ? <p className="mt-1 text-sm text-slate-600">কোনো লেনদেন নেই।</p> : <ul className="mt-1 divide-y divide-slate-100 text-sm">
                 {activity.transactions.map((transaction) => <li className="flex justify-between gap-2 py-2" key={transaction.id}><span>{date.format(new Date(transaction.created_at))} · {transaction.type}</span><strong>{taka(transaction.amount)}</strong></li>)}
               </ul>}
-              <h3 className="mt-5 text-sm font-bold">সাম্প্রতিক কল</h3>
-              {activity.calls.length === 0 ? <p className="mt-1 text-sm text-slate-600">কোনো কল নেই।</p> : <ul className="mt-1 divide-y divide-slate-100 text-sm">
+              <h3 className="mt-5 text-sm font-bold">সাম্প্রতিক সেশন</h3>
+              {activity.calls.length === 0 ? <p className="mt-1 text-sm text-slate-600">কোনো সেশন নেই।</p> : <ul className="mt-1 divide-y divide-slate-100 text-sm">
                 {activity.calls.map((call) => <li className="flex justify-between gap-2 py-2" key={call.id}><span>{date.format(new Date(call.started_at))} · {call.outgoing ? 'আউটগোয়িং' : 'ইনকামিং'}</span><span>{call.duration_minutes === null ? (call.ended_at ? 'শেষ হয়েছে' : 'চলমান') : number.format(call.duration_minutes) + ' মিনিট'}</span></li>)}
               </ul>}
             </>}
@@ -369,7 +369,7 @@ function AccountClosure({ userId, onChange }: { userId: string; onChange: () => 
   }, [userId]);
   async function changeStatus() {
     if (closed === null || busy) return;
-    if (!window.confirm(closed ? 'অ্যাকাউন্টটি পুনরায় খুলবেন?' : 'অ্যাকাউন্টটির লগইন ও কল বন্ধ করবেন?')) return;
+    if (!window.confirm(closed ? 'অ্যাকাউন্টটি পুনরায় খুলবেন?' : 'অ্যাকাউন্টটির লগইন ও সেশন বন্ধ করবেন?')) return;
     setBusy(true);
     setError('');
     const { error } = await supabase.rpc('admin_set_account_closed', { p_user: userId, p_closed: !closed });

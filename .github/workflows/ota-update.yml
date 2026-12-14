@@ -1,0 +1,76 @@
+# Expo OTA update: ships JavaScript-only changes to installed APKs without a new download.
+# Guide (Banglish): docs/release/README.md, section "OTA update".
+# The update reaches only installs of the exact version in the tag (runtimeVersion = app version).
+# Anything that changes native code, permissions or app.json needs a new APK instead.
+name: OTA update
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Installed release to update, e.g. guest-v1.0.0-beta.1'
+        required: true
+        type: string
+      message:
+        description: 'What changed (for the update log)'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ota-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.info.outputs.app }}
+      workspace: ${{ steps.info.outputs.workspace }}
+      channel: ${{ steps.info.outputs.channel }}
+      version: ${{ steps.info.outputs.version }}
+      version_code: ${{ steps.info.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: info
+        env:
+          TAG: ${{ inputs.tag }}
+        run: node scripts/release/release-info.mjs "$TAG" | tee -a "$GITHUB_OUTPUT"
+  update:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ needs.prepare.outputs.channel }}
+    env:
+      APP_CHANNEL: ${{ needs.prepare.outputs.channel }}
+      APP_VERSION: ${{ needs.prepare.outputs.version }}
+      APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+      EAS_PROJECT_ID: ${{ needs.prepare.outputs.app == 'guest' && vars.GUEST_EAS_PROJECT_ID || vars.LISTENER_EAS_PROJECT_ID }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
+      EXPO_PUBLIC_APP_ENV: ${{ vars.EXPO_PUBLIC_APP_ENV }}
+      EXPO_PUBLIC_RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
+      EXPO_PUBLIC_DOWNLOAD_BASE_URL: ${{ vars.DOWNLOAD_BASE_URL }}
+    steps:
+      - name: Check setup
+        run: |
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::Secret EXPO_TOKEN is missing."; exit 1; }
+          [ -n "$EAS_PROJECT_ID" ] || { echo "::error::Variable GUEST_EAS_PROJECT_ID / LISTENER_EAS_PROJECT_ID is missing."; exit 1; }
+          [ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && [ -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ] || { echo "::error::Supabase variables missing in the '$APP_CHANNEL' environment."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Publish update
+        working-directory: ${{ needs.prepare.outputs.workspace }}
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: npx --yes eas-cli@28 update --channel "$APP_CHANNEL" --platform android --message "$MESSAGE" --non-interactive

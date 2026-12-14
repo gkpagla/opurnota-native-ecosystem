@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { AppState, Modal, Pressable, Text, View } from 'react-native';
+import { callNative } from '@opurnota/call-native';
 import { RtcSurfaceView } from 'react-native-agora';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { taka } from '../format';
 import { colors } from '../theme';
 import { Banner, Button, P } from '../ui';
 import { useCall } from './CallProvider';
+import { TopicPicker, useSessionTopic } from '../v3-screens';
 
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
 
@@ -58,6 +60,19 @@ function useElapsed(running: boolean) {
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
+/** True while the phone's lock screen is up (Android). Always false without the native module. */
+function useDeviceLocked() {
+  const [locked, setLocked] = useState(() => callNative?.isDeviceLocked() ?? false);
+  useEffect(() => {
+    if (!callNative) return;
+    const check = () => setLocked(callNative?.isDeviceLocked() ?? false);
+    const timer = setInterval(() => { if (AppState.currentState === 'active') check(); }, 1000);
+    const sub = AppState.addEventListener('change', check);
+    return () => { clearInterval(timer); sub.remove(); };
+  }, []);
+  return locked;
+}
+
 /**
  * Full-screen session layer for both apps: guest waiting for a listener, listener incoming
  * request (rings + vibrates), and the live session with controls.
@@ -71,6 +86,21 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const live = Boolean(state.callId && state.active);
   const elapsed = useElapsed(live && state.remoteUid !== null);
   const visible = Boolean(incoming || waiting || live);
+  const topic = useSessionTopic(incoming?.dispatch_id ?? null);
+  const locked = useDeviceLocked();
+
+  // Over the lock screen only the session screen may show. Anything else (wallet, payout, tabs)
+  // stays behind an opaque cover until the phone is unlocked.
+  if (locked && !visible) {
+    return (
+      <Modal visible animationType="none" onRequestClose={() => undefined} statusBarTranslucent>
+        <View style={{ flex: 1, backgroundColor: colors.deep, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800', textAlign: 'center' }}>অপূর্নতা</Text>
+          <Text style={{ color: '#E2E8F0', marginTop: 8, textAlign: 'center' }}>চালিয়ে যেতে ফোন আনলক করুন।</Text>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent>
@@ -81,6 +111,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>ইনকামিং সেশন</Text>
               <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্নতা অতিথি</Text>
               <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
+              {topic ? <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>{`বিষয়: ${topic}`}</Text> : null}
               {state.prepError?.id === incoming.dispatch_id ? <Banner text={state.prepError.message} /> : null}
               {state.busy && state.status ? <Text style={{ color: '#E2E8F0' }}>{state.status}</Text> : null}
             </View>
@@ -94,6 +125,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
             <View style={{ alignItems: 'center', gap: 10, marginTop: 40 }}>
               <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800' }}>{state.media ? mediaName[state.media] : 'সেশন'}</Text>
               <Text style={{ color: '#E2E8F0', textAlign: 'center' }}>{state.status || 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…'}</Text>
+              {state.requestId ? <TopicPicker dispatchId={state.requestId} /> : null}
             </View>
             <Button variant="danger" label="রিকোয়েস্ট বাতিল করুন" onPress={() => void call.cancelRequest()} />
           </View>

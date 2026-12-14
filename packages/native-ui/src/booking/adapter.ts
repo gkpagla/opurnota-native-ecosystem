@@ -29,6 +29,20 @@ export interface BookingAdapter {
   adminOverview(): Promise<AdminBookingOverview>;
   adminCancel(actorId: string, bookingId: string, reason: string): Promise<void>;
   adminReviewNoShow(actorId: string, bookingId: string, decision: 'confirm' | 'reverse', reason: string): Promise<void>;
+  // Server-backed adapters only (LiveBookingAdapter). The screens use these when present:
+  /** Join + keep-alive about every 10 s; the server measures connected time and may settle. */
+  heartbeat?(bookingId: string): Promise<{ connectedSeconds: number; serverNow: number; settlement: BookingSettlement | null }>;
+  /** Settle if due (end reached or listener no-show). Null when nothing is due yet. */
+  tick?(bookingId: string): Promise<BookingSettlement | null>;
+  /** Booked windows inside a slot without guest identity, for free-window maths. */
+  takenWindows?(slotId: string): Booking[];
+  /** Listener's outstanding no-show penalty due. */
+  myDue?(): Promise<{ duePaisa: number; recoveredPaisa: number }>;
+}
+
+/** Bookings that hold time inside a slot: the server's anonymous windows when available, else the list. */
+export function slotHolds(adapter: BookingAdapter, slotId: string, bookings: Booking[]): Booking[] {
+  return adapter.takenWindows ? adapter.takenWindows(slotId) : bookings.filter((b) => b.slotId === slotId);
 }
 
 export interface SettlementRecord extends BookingSettlement {
@@ -80,6 +94,8 @@ export class MockBookingAdapter implements BookingAdapter {
   private balances = new Map<string, number>();
   private earnings = new Map<string, number>();
   private dues = new Map<string, number>();
+  /** Unpaid part of each penalty (booking id -> paisa), oldest first, so a reversal can return what was already recovered. */
+  private penaltyDueLeft = new Map<string, { listenerId: string; paisa: number }>();
   private earlyEnds = new Map<string, number>();
   private settlements: SettlementRecord[] = [];
   private audit: AuditEntry[] = [];
@@ -182,10 +198,19 @@ export class MockBookingAdapter implements BookingAdapter {
       ({ debitPaisa: debit, duePaisa: due } = applyPenalty(this.earnings.get(b.listenerId) ?? 0, s.listenerPenaltyPaisa));
       this.earnings.set(b.listenerId, (this.earnings.get(b.listenerId) ?? 0) - debit);
       this.dues.set(b.listenerId, (this.dues.get(b.listenerId) ?? 0) + due);
+      if (due > 0) this.penaltyDueLeft.set(bookingId, { listenerId: b.listenerId, paisa: due });
     } else if (s.listenerEarningPaisa > 0) {
       const r = recoverDue(s.listenerEarningPaisa, this.dues.get(b.listenerId) ?? 0);
       recovered = r.recoveredPaisa;
       this.dues.set(b.listenerId, r.remainingDuePaisa);
+      let left = recovered;
+      for (const [id, p] of this.penaltyDueLeft) {
+        if (left <= 0) break;
+        if (p.listenerId !== b.listenerId) continue;
+        const take = Math.min(left, p.paisa);
+        left -= take;
+        if (take === p.paisa) this.penaltyDueLeft.delete(id); else this.penaltyDueLeft.set(id, { ...p, paisa: p.paisa - take });
+      }
       this.earnings.set(b.listenerId, (this.earnings.get(b.listenerId) ?? 0) + r.netEarningPaisa);
     }
     if (s.listenerEndedEarly) this.earlyEnds.set(b.listenerId, (this.earlyEnds.get(b.listenerId) ?? 0) + 1);
@@ -218,8 +243,12 @@ export class MockBookingAdapter implements BookingAdapter {
     if (decision === 'reverse') {
       // BOOKING-OPEN-07 (approved): deducted penalty returned, unpaid due cancelled, any guest refund stays.
       // Reason and audit entry are mandatory (checked above, logged below).
-      this.earnings.set(rec.listenerId, (this.earnings.get(rec.listenerId) ?? 0) + rec.penaltyDebitPaisa);
-      this.dues.set(rec.listenerId, Math.max(0, (this.dues.get(rec.listenerId) ?? 0) - rec.penaltyDuePaisa));
+      // Any part of the due already recovered from later earnings is paid back too.
+      const unpaid = this.penaltyDueLeft.get(bookingId)?.paisa ?? 0;
+      const alreadyRecovered = rec.penaltyDuePaisa - unpaid;
+      this.penaltyDueLeft.delete(bookingId);
+      this.earnings.set(rec.listenerId, (this.earnings.get(rec.listenerId) ?? 0) + rec.penaltyDebitPaisa + alreadyRecovered);
+      this.dues.set(rec.listenerId, Math.max(0, (this.dues.get(rec.listenerId) ?? 0) - unpaid));
     }
     this.settlements = this.settlements.map((x) => (x === rec ? { ...x, review: decision === 'confirm' ? 'confirmed' : 'reversed' } : x));
     this.log(actorId, `booking.no_show_${decision}`, bookingId, reason);
@@ -228,8 +257,13 @@ export class MockBookingAdapter implements BookingAdapter {
 
 let shared: BookingAdapter | null = null;
 
-/** One adapter per app run. Live adapter comes after staging approval. */
+/** One adapter per app run. Mock by default; the live adapter (./live-adapter) is set only after staging approval. */
 export function getBookingAdapter(): BookingAdapter {
   shared ??= new MockBookingAdapter();
   return shared;
+}
+
+/** Switch to another adapter, e.g. new LiveBookingAdapter(supabase) once the booking backend is approved. */
+export function setBookingAdapter(adapter: BookingAdapter) {
+  shared = adapter;
 }

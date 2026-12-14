@@ -1,0 +1,11 @@
+{
+  "name": "opurnota-sandbox-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-transform-types --disable-warning=ExperimentalWarning run.mjs"
+  },
+  "dependencies": {
+    "embedded-postgres": "17.12.0-beta.19"
+  }
+}

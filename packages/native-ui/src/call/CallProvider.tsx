@@ -6,6 +6,8 @@ import { useSignedIn } from '../auth';
 import { taka } from '../format';
 import { randomId } from '../supabase';
 import { AgoraSession, ensureCallPermissions, type MediaKind } from './agora';
+import { callNative } from '@opurnota/call-native';
+import { usePushRegistration } from './push';
 
 /**
  * Native port of the live web components/call-panel.tsx call flow.
@@ -212,13 +214,17 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; clearInterval(timer); void supabase.removeChannel(channel); };
   }, [supabase, role, listening, state.callId, userId, setState]);
 
-  // Ring (vibrate) while an incoming offer is shown.
+  // Ring like a phone call while an incoming offer is shown in the app: phone ringtone + vibration
+  // (native module), or vibration only where the module is missing.
   const ringing = role === 'listener' && Boolean(state.incoming) && !state.callId;
   useEffect(() => {
     if (!ringing) return;
-    Vibration.vibrate(RING_PATTERN, true);
-    return () => Vibration.cancel();
+    if (callNative) callNative.startRinging(); else Vibration.vibrate(RING_PATTERN, true);
+    return () => { if (callNative) callNative.stopRinging(); else Vibration.cancel(); };
   }, [ringing]);
+
+  // Push token for closed-app ringing (listener only).
+  usePushRegistration(role === 'listener');
 
   // Guest: wait for a listener to accept the request.
   useEffect(() => {
@@ -277,6 +283,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if (!offer || stateRef.current.busy || preparing.current) return;
     preparing.current = true;
     Vibration.cancel();
+    callNative?.stopRinging();
     setState(accept ? { busy: true, receipt: '', prepError: null } : { busy: true });
     let reserved = false;
     const token = accept ? randomId() : null;
@@ -462,6 +469,34 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, [state.callId, state.active, state.media, supabase, userId, config.apiBaseUrl, finish, stopMedia, setState]);
 
   useEffect(() => () => stopMedia(), [stopMedia]);
+
+  // Answer/Decline tapped on the lock screen or notification while the app was closed.
+  const pendingAction = useRef<{ dispatchId: string; action: 'answer' | 'decline'; at: number } | null>(null);
+  useEffect(() => {
+    if (role !== 'listener' || !callNative) return;
+    const take = () => {
+      const action = callNative?.takePendingAction();
+      if (action) pendingAction.current = { ...action, at: Date.now() };
+    };
+    take();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') take(); });
+    return () => sub.remove();
+  }, [role]);
+  useEffect(() => {
+    const p = pendingAction.current;
+    if (!p || !state.incoming || state.busy) return;
+    if (Date.now() - p.at > 45_000) { pendingAction.current = null; return; }
+    if (state.incoming.dispatch_id !== p.dispatchId) return;
+    pendingAction.current = null;
+    void respond(p.action === 'answer');
+  }, [state.incoming, state.busy, respond]);
+
+  // Keep the session visible over the lock screen while it runs (like a phone call), then stop.
+  useEffect(() => {
+    if (!callNative) return;
+    const on = Boolean(state.callId && state.active);
+    callNative.setOverLockScreen(on);
+  }, [state.callId, state.active]);
 
   const onSettled = useCallback((fn: () => void) => { settledListeners.current.add(fn); return () => { settledListeners.current.delete(fn); }; }, []);
 

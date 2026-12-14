@@ -8,7 +8,7 @@ import { useSignedIn } from '../auth';
 import { count, taka } from '../format';
 import { useNav } from '../nav';
 import { Banner, Button, Card, Chip, H2, P, Row, Screen } from '../ui';
-import { getBookingAdapter } from './adapter';
+import { getBookingAdapter, slotHolds } from './adapter';
 import { DemoBanner, at, bookingStatusLabel, clock, countdown, mediaLabel, modeLabel, nextDays, useNow } from './common';
 
 const timeBands: [string, number, number][] = [['সকাল', 6, 12], ['দুপুর', 12, 17], ['সন্ধ্যা', 17, 21], ['রাত', 21, 24]];
@@ -42,7 +42,7 @@ export function GuestBookingScreen() {
 
   const days = useMemo(() => nextDays(7), []);
   const shown = useMemo(() => slots.filter((s) => !s.cancelled && s.endsAt > now)
-    .map((s) => ({ slot: s, free: freeWindows(s, bookings.filter((b) => b.slotId === s.id), now) }))
+    .map((s) => ({ slot: s, free: freeWindows(s, slotHolds(adapter, s.id, bookings), now) }))
     .filter(({ slot, free }) => slotMatches(slot, free, rates, filter))
     .sort((a, b) => a.free[0]!.startsAt - b.free[0]!.startsAt), [slots, bookings, rates, filter, now]);
 
@@ -142,7 +142,7 @@ function BookForm({ slot, name, rates, balance, bookings, onDone }: {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Booking | null>(null);
 
-  const free = useMemo(() => freeWindows(slot, bookings.filter((b) => b.slotId === slot.id), now + MINUTE), [slot, bookings, now]);
+  const free = useMemo(() => freeWindows(slot, slotHolds(adapter, slot.id, bookings), now + MINUTE), [adapter, slot, bookings, now]);
   const starts = useMemo(() => free.flatMap((w) => {
     const out: number[] = [];
     for (let t = w.startsAt; t + minutes * MINUTE <= w.endsAt && out.length < 12; t += BOOKING_RULES.startStepMinutes * MINUTE) out.push(t);

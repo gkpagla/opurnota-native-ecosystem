@@ -1,0 +1,51 @@
+name: Staging database
+# Builds/updates the STAGING Supabase database (pvizxlcggtmvzicrrjev) from supabase/sandbox.
+# Never the live project: supabase/staging/apply.sh refuses any URL that is not the staging project.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only list what would be applied
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/sandbox/**'
+      - 'supabase/staging/**'
+      - 'tests/current-live-parity/production-schema-reference.sql'
+      - '.github/workflows/staging-db.yml'
+permissions:
+  contents: read
+concurrency:
+  group: staging-db
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secret
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          if [ -z "$STAGING_DB_URL" ]; then
+            echo "::warning::STAGING_DB_URL secret is not set yet. See supabase/staging/README.md."
+            echo "skip=1" >> "$GITHUB_ENV"
+          fi
+      - name: Install psql 17
+        if: env.skip != '1'
+        run: |
+          sudo apt-get install -y -q curl ca-certificates >/dev/null
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q postgresql-client-17 >/dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Apply to staging
+        if: env.skip != '1'
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: ./supabase/staging/apply.sh

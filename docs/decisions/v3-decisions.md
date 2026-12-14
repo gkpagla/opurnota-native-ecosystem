@@ -55,6 +55,7 @@ Checked against: GK clarification 2026-12-14 (all amounts in taka/paisa only; Ad
 - Question: Publish Terms, Privacy and Refund pages on the live web before legal review?
 - Answer: No. Bangladesh legal review comes before production; drafts stay unpublished (`v3_admin_publish_policy` is a separate step).
 - Status: ANSWERED — by GK platform plan ("Bangladesh legal review before production") and V3 section 11.
+- Update (GK, 2026-12-14): Lawyer review is done. Publishing the reviewed Terms/Privacy/Refund text to the live site still needs GK's own test and OK. The reviewed text must come from GK; Claude does not write legal text.
 
 ## V3-D10 — Consent screen for existing users
 - Question: When do existing users see the consent screen (`policy.consent_gate`)?

@@ -84,7 +84,7 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
             <View key={m.id} style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
               <View style={{
                 maxWidth: '88%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8,
-                backgroundColor: mine ? colors.brandDark : colors.white, borderWidth: mine ? 0 : 1, borderColor: colors.border,
+                backgroundColor: mine ? colors.brand : colors.card, borderWidth: mine ? 0 : 1, borderColor: colors.border,
               }}>
                 {m.kind !== 'message' && <Text style={{ fontWeight: '700', fontSize: 12, color: mine ? colors.white : colors.text }}>{titles[m.kind]}</Text>}
                 <Text style={{ color: mine ? colors.white : colors.text, fontSize: 14 }}>{m.body}</Text>

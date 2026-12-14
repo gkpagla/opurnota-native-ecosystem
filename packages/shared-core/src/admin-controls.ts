@@ -82,6 +82,13 @@ const CONTROL_META: Record<
     labelBn: 'রেজিস্ট্রেশন ওটিপি ভেরিফিকেশন (ডিফল্ট বন্ধ)',
     requiresBackendApproval: true,
   },
+  'auth.international_phone_enabled': { group: 'experience', labelBn: 'আন্তর্জাতিক ফোন নম্বরে রেজিস্ট্রেশন ও লগইন' },
+  'auth.native_passkey_enabled': {
+    group: 'experience',
+    labelBn: 'অ্যাপে পাসকি লগইন (assetlinks সেটআপের পর চালু করুন)',
+    requiresBackendApproval: true,
+  },
+  'auth.biometric_quick_login': { group: 'experience', labelBn: 'আঙুলের ছাপ / ফেস দিয়ে দ্রুত লগইন' },
   'profile.listener_photo_bio': {
     group: 'experience',
     labelBn: 'শ্রোতা প্রোফাইল ছবি ও নিজের সম্পর্কে (Bio)',

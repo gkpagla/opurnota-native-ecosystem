@@ -6,13 +6,14 @@
     "packages/feature-flags",
     "packages/shared-core",
     "packages/native-core",
+    "packages/call-native",
     "packages/native-ui",
     "apps/admin-web",
     "apps/guest-app",
     "apps/listener-app"
   ],
   "scripts": {
-    "typecheck": "npm run typecheck --workspace=packages/feature-flags && npm run typecheck --workspace=packages/shared-core && npm run typecheck --workspace=packages/native-core && npm run typecheck --workspace=packages/native-ui && npm run typecheck --workspace=apps/admin-web && npm run typecheck --workspace=apps/guest-app && npm run typecheck --workspace=apps/listener-app",
+    "typecheck": "npm run typecheck --workspace=packages/feature-flags && npm run typecheck --workspace=packages/shared-core && npm run typecheck --workspace=packages/native-core && npm run typecheck --workspace=packages/call-native && npm run typecheck --workspace=packages/native-ui && npm run typecheck --workspace=apps/admin-web && npm run typecheck --workspace=apps/guest-app && npm run typecheck --workspace=apps/listener-app",
     "test": "npm test --workspace=packages/shared-core"
   },
   "devDependencies": {

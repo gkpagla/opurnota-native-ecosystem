@@ -8,34 +8,45 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@opurnota/call-native": "*",
     "@opurnota/native-core": "*",
     "@opurnota/shared-core": "*"
   },
   "peerDependencies": {
     "@react-native-async-storage/async-storage": "*",
     "@supabase/supabase-js": "*",
+    "expo-application": "*",
     "expo-crypto": "*",
+    "expo-image-picker": "*",
     "expo-keep-awake": "*",
     "expo-local-authentication": "*",
     "expo-location": "*",
+    "expo-secure-store": "*",
     "expo-status-bar": "*",
+    "expo-updates": "*",
     "react": "*",
     "react-native": "*",
     "react-native-agora": "*",
+    "react-native-passkey": "*",
     "react-native-safe-area-context": "*"
   },
   "devDependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "2.120.0",
     "@types/react": "~19.3.0",
+    "expo-application": "~58.1.2",
     "expo-crypto": "~58.0.9",
+    "expo-image-picker": "~58.0.10",
     "expo-keep-awake": "~58.0.4",
     "expo-local-authentication": "~58.0.3",
     "expo-location": "~58.0.24",
+    "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.6",
+    "expo-updates": "~58.0.23",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-agora": "4.6.4",
+    "react-native-passkey": "3.7.1",
     "react-native-safe-area-context": "~5.11.1"
   }
 }
