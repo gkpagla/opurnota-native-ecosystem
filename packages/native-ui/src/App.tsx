@@ -12,6 +12,7 @@ import { Banner, Button, Card, H2, Loading, P, Screen } from './ui';
 import { LoginScreen, RegisterScreen } from './screens/AuthScreens';
 import { LoginOptionsScreen } from './screens/LoginOptionsScreen';
 import { AboutScreen, SafetyScreen } from './screens/InfoScreens';
+import { PolicyScreen, policyLabels } from './screens/PolicyScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { AnnouncementsScreen } from './screens/Announcements';
 import { HistoryScreen } from './screens/HistoryScreen';
@@ -89,6 +90,7 @@ function SignedOut({ logo }: { logo?: number }) {
   if (route.name === 'register') return <RegisterScreen />;
   if (route.name === 'about') return <AboutScreen />;
   if (route.name === 'safety') return <SafetyScreen />;
+  if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
   return <LoginScreen logo={logo} />;
 }
 
@@ -126,6 +128,7 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
 function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabKey; tabs?: OpurnotaAppProps['tabs']; bookingOn: boolean }) {
   if (route.name === 'about') return <AboutScreen />;
   if (route.name === 'safety') return <SafetyScreen />;
+  if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
   if (route.name === 'history') return <HistoryScreen />;
   if (route.name === 'login-options') return <LoginOptionsScreen />;
@@ -171,6 +174,12 @@ function menuSections({ role, route, tab, available, bookingOn, nav }: {
   if (has('support')) account.push(tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'));
   account.push(page('safety', 'নিরাপত্তা নির্দেশনা', '⛨'));
   account.push(page('about', 'আমাদের সম্পর্কে', 'i'));
+  for (const doc of ['terms', 'privacy', 'refund'] as const) {
+    account.push({
+      key: `policy-${doc}`, label: policyLabels[doc], glyph: '§', active: route.name === 'policy' && route.doc === doc,
+      onPress: () => { nav.setTab('home'); nav.push({ name: 'policy', doc }); },
+    });
+  }
   sections.push({ title: 'একাউন্ট ও সাহায্য', items: account });
   return sections;
 }

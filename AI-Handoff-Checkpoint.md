@@ -261,3 +261,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Guest home: curved canopy with balance + 60 s free-time ring (`shell/FreeRing.tsx`), call dock overlapping it, listener portrait cards with a profile bottom sheet (info only; sessions still start from the dock buttons). Listener home: canopy with balance + status, session dock with the same audio/video toggles.
 - Tests: typecheck, `npm test` 18/18, `expo export` web + android for both apps, light/dark screenshots with the preview mock.
 - Security review fixes (PR 21 MEDIUM-2/3, LOW-2): while the phone is locked only the session screen or an opaque "unlock" cover shows (never tabs/wallet), over-lock cap 2 h and off as soon as the session ends; Supabase session stored in expo-secure-store (chunked, old AsyncStorage session moved once); `native_push_register` cannot take a token from another signed-in account; KYC live adapter must not cache full NID/images (comment in payout adapter). `tests/native-push` 6 checks.
+
+## Native: Terms / Privacy / Refund screens — 2026-12-14
+
+- Complete: `PolicyScreen` (route `policy`, doc terms/privacy/refund) reads admin-published text from `public.v3_public_policy` (no login needed); falls back to the bundled demo text (`packages/native-ui/src/policy-text.ts`, same as the website) with a "ডেমো লেখা" notice. Links in the drawer, About screen and login/register footer. Consent flow unchanged.
+- Tests: typecheck, `npm test`, guest `expo export`.
