@@ -187,6 +187,12 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: tests/v3-growth 256 passed (104 unchanged live + 92 + 60); admin website tsc passed.
 - Pending: GK-reviewed Terms/Privacy/Refund text; deployment of both websites after GK test.
 
+## Native: international numbers, fingerprint/passkey login, OTP, 18+, duplicate signals — 2026-12-14 (sandbox)
+- Complete: `shared-core/src/phone.ts` (BD numbers keep the exact live `01…@kothabolar.app` identity in every format; international = `00<cc><number>@kothabolar.app`, never collides). Login/Register screens: country picker, birth date (18+), OTP step when Admin switch ON, fingerprint/face quick login (Keystore, nothing new on server), passkey via Supabase passkey API (flag OFF until assetlinks + origin setup). Profile → লগইন অপশন. Sandbox migration `20261216000000_account_guard.sql` (new schema, one new BEFORE INSERT trigger on auth.users; live trigger/functions untouched) + Edge Function `registration-otp`. Docs: `docs/native/auth-passkey-international.md`.
+- Tests: typecheck all workspaces, `npm test` 21/21, `tests/account-guard` 21 checks. Not tested on a device.
+- Update: admin `/otp` page: Registration OTP ON/OFF + SMS provider key box (SSL Wireless, BulkSMSBD, Twilio); keys in Supabase Vault, write-only; ON only after a successful test SMS. tests/account-guard 26 checks.
+- Pending: GK OK for production, passkey assetlinks/origin setup, admin web page for duplicate flags, live web OTP/birth-date step before OTP is switched ON.
+
 ## Safety: rating, report, block, admin review — 2026-12-14
 - Complete: sandbox migration `supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql` (new `safety` schema, additive only), shared rules `packages/shared-core/src/safety.ts`, native UI pieces `packages/native-ui/src/safety/` (not yet placed in screens), admin page `/safety` (report queue, review queue, thresholds). Details: `docs/safety/README.md`.
 - Instant-call ring: `20261215000100_safety_block_instant_ring.sql` (GK approved for sandbox) adds one block condition to cash_start_call and cash_incoming; production needs GK's separate OK.
@@ -199,3 +205,73 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Pending: GK pastes lawyer text and publishes in admin panel; production apply of 008 and website deploy need GK OK.
 - Warning: V3 `004_break_dispatch.sql` and `20261215000100_safety_block_instant_ring.sql` both replace cash_start_call/cash_incoming. Apply 004 BEFORE the safety ring file; the safety file patches whatever is current, but 004 is a full replace and would drop the block condition if applied after it.
 
+
+## Latest checkpoint — 2026-12-14 (admin finance reports & settlement)
+
+- Complete: `apps/admin-web` /reports page ("Reports & settlement", menu under Payouts): daily/monthly report (Guest spend, Guest refund, Listener earning, platform share, no-show penalty, due created/recovered, monthly gift, V3 reward cost/release, admin credit, top-up, payout requested/paid/returned, direct expense), period totals, open amounts (pending payouts, wallets, dues, held rewards), the V3 20% marketing profit view, per-Listener settlement with KYC flag, CSV export (Excel-safe, audit logged). Read-only; paid/reject stays on /payouts.
+- Complete: sandbox migration `supabase/sandbox/migrations/20261216000000_finance_reports.sql`: `admin_finance_report`, `admin_finance_summary`, `admin_finance_settlement` (all SELECT only, `finance.read`), `admin_finance_log_export` (`finance.export`, writes `admin_core.audit_log`). Reads live `cash_ledger`/`cash_requests`/`cash_dispatches`/`cash_wallets`; uses `growth.*` and the booking thread's `booking.settlements/dues/due_recoveries/money_events` only when present. New permissions: owner + finance both, viewer `finance.read`.
+- Tests: root typecheck/tests pass, `next build` passes, `tests/admin-foundation` 24 checks (29 with V3 loaded). UI checked with a screenshot on mocked data.
+- Pending: booking session minutes are not yet in "direct expense" (booking contract has no seconds column); production apply needs GK OK.
+- Safeguards: no production change, no live function/table/RLS modified, no live money written.
+## V3 admin reads, admin website wording, D9 — 2026-12-14
+- Complete: `supabase/sandbox/v3/005_admin_reads.sql` (v3_admin_tasks, v3_admin_referrals, v3_admin_reward_list with release_blocked_reason). Admin website (references/current-web/admin) Call → Session wording, text only; Agora/WebRTC technical text unchanged. V3-D9: lawyer review done per GK; publishing still needs GK test + OK and GK-supplied text.
+- Also: `006_single_audit_log.sql` routes growth audit entries into admin_core.audit_log when the admin foundation is present; tests/v3-growth now loads the admin foundation first.
+- Security HIGH-1 (PR 21 review): `007_admin_rbac.sql` makes every V3 admin RPC check a staff permission via admin_core.require (rewards.read/manage, flags.manage, settings.manage, users.manage). Includes an identical copy of PR 13's `20261214010000_admin_rewards_permissions.sql` so the permissions exist on this branch. tests/v3-growth: 267 checks (12 new staff-role checks: viewer/support/operations cannot release or change flags, finance can release).
+- Tests: tests/v3-growth 256 passed (104 unchanged live + 92 + 60); admin website tsc passed.
+- Pending: GK-reviewed Terms/Privacy/Refund text; deployment of both websites after GK test.
+## Security review of main + open PRs 13-20 — 2026-12-14
+
+- Complete: report in `docs/security/2026-12-14-security-review.md` (2 HIGH, 4 MEDIUM, 4 LOW). Small fixes in this branch: admin-web security headers (no framing, nosniff, no-referrer, HSTS), `android.allowBackup: false` in both apps.
+- Pending: server-side admin RBAC on V3 money RPCs and live wallet/cash RPCs (needs GK prod OK for live grants), atomic wallet-credit audit, lock-screen scope, SecureStore session, APK signing only from main.
+- No database, production, money rule or secret changed.
+## APK release pipeline — 2026-12-14
+
+- Complete: `android-release.yml` builds signed Guest/Listener APKs from tags (`guest-v1.0.0-beta.1`, `listener-v1.0.0`) or a manual run on main; signing secrets live only in the `beta`/`production` GitHub environments (GK approval). Checks signature, versionCode, beta never on production server; publishes GitHub Release (+ optional public S3/R2 bucket) with `latest.json`. Beta = own package id `.beta`. `android-apk.yml` PR builds are now always debug-signed (no secrets). `ota-update.yml` + expo-updates (runtimeVersion = app version, channel header). In-app new-version card / forced-update screen (`native-ui/src/app-update.tsx`). Download page design `apps/download-page/` (not deployed). Guide: `docs/release/README.md`.
+- Tests: typecheck all workspaces, `npm test` (+4 release tests), `expo config`/`prebuild` check of versionCode/package, `expo export` guest bundle, actionlint. No real signed build yet (needs GK's keystore secrets).
+- Pending: GK creates keystore + environments; choose public APK storage (R2 suggested) and deploy download page (separate approval); EAS projects for OTA.
+## Step 10 prep: sandbox end-to-end journeys — 2026-12-14
+
+- Complete: `tests/sandbox-e2e` builds one local PostgreSQL (live schema reference + admin foundation + V3 001/003/004/002 + live security) and runs the unchanged 104 live checks, then 7 journeys with synthetic accounts: registration/18+ consent, wallet top-up/withdrawal, instant session (app preview vs server ledger), Booking Slots v1 via the mock adapter (DECISION-001..012, OPEN-02/03/07), money flags locked OFF, RBAC/audit log, V3 reward/referral (simulated approval, sandbox only). CI: `.github/workflows/sandbox-e2e.yml`. Manual phone list: `docs/testing/phone-test-checklist.md`.
+- Tests: 237 checks passed locally (Node 22). No app or business code changed.
+- Known issues (printed as KNOWN-ISSUE, suite stays green, `E2E_STRICT=1` fails them): no-show reversal does not return penalty already recovered from later earnings (mock adapter); client flag registry defaults ON for 3 flags the server has OFF; live `admin_adjust_cash` accepts a blank reason.
+- Pending: re-run booking scenarios against the live booking adapter once it exists; staging Supabase run.
+
+## Booking Slots v1 server backend (sandbox) — 2026-12-14
+
+- Complete: `supabase/sandbox/migrations/20261216010000_booking_backend.sql` (new schemas `booking`, `booking_private`; `public.booking_*` + `public.admin_booking_*` RPCs) per BOOKING-DECISION-001..012 + OPEN-02/03/07. Money via existing `cash_post` only; flag `calls.scheduled_bookings` locked OFF gates the apps. `LiveBookingAdapter` added (not default). Docs `docs/booking/backend.md`.
+- Tests: sandbox-e2e 252 passed (booking journey now real DB, 52 checks, matches shared-core); typecheck; npm test 16/16; expo export both apps.
+- Pending: GK approval for staging apply; screen wiring (heartbeat/tick); booking_sweep cron.
+## Native: V3 features in the apps — 2026-12-13
+
+- Complete: `packages/native-ui/src/v3.tsx` (V3Provider: server flags via `v3_feature_flags`, categories, Bangla error map) and `v3-screens.tsx`:
+  - Consent gate (D10): `v3_consent_required` → policy text → 18+ checkbox → `v3_accept_policy`, before the app.
+  - Listener Break (D3): `v3_set_break` / `v3_my_break`; heartbeat keeps running, the server filters requests.
+  - Listener categories editor (`v3_set_my_categories`), guest category filter + tags (`v3_listener_tags`), "বিরতিতে" badge (`v3_listeners_on_break`).
+  - Session topic (D2): guest picks while the request is out (`v3_set_session_topic`), listener sees it on the incoming screen (`v3_session_topic`).
+  - Rewards card (D1/D11, `v3_my_rewards`, `v3_my_referral_code`) and guest referral claim (D5, `v3_claim_referral`): only shown when the server turns the (now locked-off) cash/referral flags on.
+- Safety: on a backend without the V3 RPCs (production today) every V3 part stays hidden. No live table or function is called differently.
+- Tests: typecheck, `npm test` 16/16, `expo export` both apps. Not tested against the sandbox yet.
+
+## Native step 8: Wallet/payout (mock) — 2026-12-13
+
+- Complete: `packages/shared-core/src/payout.ts` (+2 tests): KYC gate, ৳100 minimum, due kept back, NID / bKash-Nagad number / bank account checks. `packages/native-ui/src/payout/`: mock `PayoutAdapter`, `KycScreen` (NID number, name, date of birth 18+, NID front/back + selfie), `PayoutScreen` (bKash/Nagad/bank accounts, request gated on KYC, due shown and kept back, history), `ListenerProfileEditor` (photo, bio without phone/link/email, hobbies; admin review). Sandbox builds only, reached from the listener Profile tab.
+- Live Wallet tab (deposit via admin chat, live withdrawal request) is unchanged. Guest top-up stays the live flow.
+- Needs staging: live adapter, KYC/payout/profile tables + storage bucket, admin review.
+- Tests: typecheck, `npm test` 18/18, listener `expo export`.
+
+## Native: Listener ringing like a phone call — 2026-12-13
+
+- Complete: `packages/call-native` (local Expo module, Kotlin): FCM service, foreground `phoneCall` service with CallStyle Answer/Decline + full-screen intent, lock-screen `IncomingCallActivity`, looping ringtone + vibration, pending answer/decline handed to JS. `native-ui`: push token register/unregister (`native_push_register`/`native_push_unregister`), in-app ringing via the module, pending action answered through the live RPCs, ring-readiness card (notification, full-screen, battery, OEM autostart).
+- Server (sandbox only): `supabase/sandbox/push/001_native_push.sql` (devices table, trigger on `cash_offers`, one extra branch in `presence_reachable`) + Edge Function `supabase/functions/native-push` (FCM v1 HIGH priority data). Production needs owner OK.
+- CI: listener APK gets `google-services.json` from secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` when set; without it the app still builds and rings in-app only.
+- Docs + phone test checklist: `docs/native/incoming-ringing.md`.
+- Tests: typecheck, `npm test` 18/18, `tests/native-push` 5 checks on embedded Postgres, `expo export` both apps. Not tested on a device.
+
+## Native: Guest/Listener UI redesign (side menu) — 2026-12-14
+
+- Visual/navigation only. No change to data loads, RPCs, billing, wallet, call or flag logic.
+- `packages/native-ui/src/shell/Drawer.tsx`: left side menu like the admin panel sidebar (Deep Ocean panel; Home, Booking, Wallet, History, Notice board, Listener profile/KYC/payout in sandbox, Profile, Live chat, Safety, About, sign out). Replaces the bottom tab bar. Same sandbox-only gates as before.
+- `nav.tsx`: drawer state (`hasDrawer`, `openDrawer`, `closeDrawer`, Android back closes the menu first), `useOptionalNav`. `ui.tsx`: menu button in every page header, `Canopy`, `Dock`, `Tile`, `IconTile`, `SectionTitle`, `StatusPill`; dark-mode fixes for heading colour and outline buttons. `theme.ts`: new tokens only.
+- Guest home: curved canopy with balance + 60 s free-time ring (`shell/FreeRing.tsx`), call dock overlapping it, listener portrait cards with a profile bottom sheet (info only; sessions still start from the dock buttons). Listener home: canopy with balance + status, session dock with the same audio/video toggles.
+- Tests: typecheck, `npm test` 18/18, `expo export` web + android for both apps, light/dark screenshots with the preview mock.
+- Security review fixes (PR 21 MEDIUM-2/3, LOW-2): while the phone is locked only the session screen or an opaque "unlock" cover shows (never tabs/wallet), over-lock cap 2 h and off as soon as the session ends; Supabase session stored in expo-secure-store (chunked, old AsyncStorage session moved once); `native_push_register` cannot take a token from another signed-in account; KYC live adapter must not cache full NID/images (comment in payout adapter). `tests/native-push` 6 checks.

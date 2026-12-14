@@ -1,20 +1,20 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import * as Crypto from 'expo-crypto';
 import { AppState } from 'react-native';
-import { phoneToEmail, pinToPassword } from '@opurnota/shared-core';
+import { identityFromEmail, identityPinToPassword, identityToEmail } from '@opurnota/shared-core';
 import type { ClientRuntimeConfig } from '@opurnota/shared-core';
+import { secureAuthStorage } from './secureStorage';
 
 let client: SupabaseClient | null = null;
 let clientKey = '';
 
-/** One Supabase client per app process, with the session kept in AsyncStorage. */
+/** One Supabase client per app process, with the session kept in encrypted SecureStore (Android Keystore). */
 export function getSupabase(config: ClientRuntimeConfig): SupabaseClient {
   const key = `${config.supabaseUrl}|${config.supabaseAnonKey}`;
   if (client && clientKey === key) return client;
   client = createClient(config.supabaseUrl, config.supabaseAnonKey, {
     auth: {
-      storage: AsyncStorage,
+      storage: secureAuthStorage,
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false,
@@ -33,17 +33,20 @@ export function getSupabase(config: ClientRuntimeConfig): SupabaseClient {
 export const sha256Hex = (input: string) =>
   Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, input, { encoding: Crypto.CryptoEncoding.HEX });
 
-/** Same phone + PIN identity as the live website. */
-export async function credentialsFor(phone: string, pin: string) {
-  return { email: phoneToEmail(phone), password: await pinToPassword(phone, pin, sha256Hex) };
+/**
+ * Phone identity + PIN -> Supabase credentials. For a Bangladesh `01…` identity this is exactly the
+ * live website mapping; an international identity (`00…`) uses the same scheme (shared-core phone.ts).
+ */
+export async function credentialsFor(identity: string, pin: string) {
+  return { email: identityToEmail(identity), password: await identityPinToPassword(identity, pin, sha256Hex) };
 }
 
 export const randomId = () => Crypto.randomUUID();
 
 /** Verify the current PIN with a throwaway client, then set the new PIN (live web parity). */
 export async function changeAccountPin(config: ClientRuntimeConfig, email: string, current: string, next: string) {
-  const phone = email.split('@')[0] ?? '';
-  if (!/^01\d{9}$/.test(phone) || phoneToEmail(phone) !== email || !/^\d{6}$/.test(current) || !/^\d{6}$/.test(next) || current === next) {
+  const phone = identityFromEmail(email) ?? '';
+  if (!phone || identityToEmail(phone) !== email || !/^\d{6}$/.test(current) || !/^\d{6}$/.test(next) || current === next) {
     return 'বর্তমান ও নতুন পিন আলাদা হতে হবে এবং দুটিই ৬ ডিজিটের হতে হবে।';
   }
   const verifier = createClient(config.supabaseUrl, config.supabaseAnonKey, {
@@ -57,4 +60,17 @@ export async function changeAccountPin(config: ClientRuntimeConfig, email: strin
   } finally {
     await verifier.auth.signOut({ scope: 'local' });
   }
+}
+
+/** Checks the PIN with a throwaway client (the signed-in session is untouched); returns the credentials if right. */
+export async function verifyPin(config: ClientRuntimeConfig, email: string, pin: string) {
+  const identity = identityFromEmail(email);
+  if (!identity || !/^\d{6}$/.test(pin)) return null;
+  const credentials = await credentialsFor(identity, pin);
+  const verifier = createClient(config.supabaseUrl, config.supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { error } = await verifier.auth.signInWithPassword(credentials);
+  await verifier.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  return error ? null : credentials;
 }

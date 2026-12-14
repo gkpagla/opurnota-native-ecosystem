@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import type { TargetRole } from '@opurnota/feature-flags';
@@ -224,9 +225,8 @@ function Flags() {
               <Card className="border-primary/40">
                 <h2 className="text-base font-bold">Registration OTP</h2>
                 <p className="mt-1 text-sm text-ink-soft">
-                  Default OFF. ON korar age SMS provider ar khoroch GK-ke thik korte hobe (audit doc, point 6). Ekhane ON korle shudhu flag bodlay, OTP pathano shuru hoy na.
+                  Default OFF. ON/OFF ar SMS provider key <Link href="/otp" className="font-semibold text-primary underline">SMS OTP page</Link>-e. Key save kore test SMS safol na hole OTP chalu hoy na.
                 </p>
-                <ul>{row(otp)}</ul>
               </Card>
             )}
             <Card>

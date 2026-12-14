@@ -28,6 +28,13 @@ const light = {
   onDeep: '#CCFBF1',
   header: 'rgba(255,255,255,0.94)',
   input: '#F8FEFD',
+  /** Heading ink (dark teal in light mode, pale mint in dark mode). */
+  ink: '#134E4A',
+  /** Deep Ocean canopy behind the home header, menu panel and hero cards. */
+  canopy: '#062C30',
+  canopy2: '#0F766E',
+  scrim: 'rgba(6,44,48,0.55)',
+  shadow: '#062C30',
 };
 
 type Palette = typeof light;
@@ -55,6 +62,11 @@ const dark: Palette = {
   onDeep: '#CCFBF1',
   header: 'rgba(4,31,34,0.96)',
   input: '#062528',
+  ink: '#CCFBF1',
+  canopy: '#041F22',
+  canopy2: '#0B4F4A',
+  scrim: 'rgba(0,0,0,0.6)',
+  shadow: '#000000',
 };
 
 export type Scheme = 'light' | 'dark';

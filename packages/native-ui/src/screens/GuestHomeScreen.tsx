@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, Text, TextInput, View } from 'react-native';
+import { AppState, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DAILY_FREE_SECONDS, canStartCall } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
 import { count, dhakaToday, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Card, H2, P, Screen } from '../ui';
+import { Banner, Button, Canopy, Card, Chip, Dock, H2, IconTile, P, Screen, SectionTitle, StatusPill, Tile } from '../ui';
+import { FreeRing } from '../shell/FreeRing';
 import { NoticeBoard } from './Announcements';
 import { useCall } from '../call/CallProvider';
 import { GuestCallButtons } from '../call/CallScreens';
+import { useV3 } from '../v3';
+import { useListenerExtras } from '../v3-screens';
 
 type Listener = { id: string; nickname: string; avatar_url: string | null; is_busy: boolean; accepts_audio: boolean; accepts_video: boolean };
 type Media = 'audio' | 'video';
 
 /** Guest home: same data and rules as the live /home/a page, plus search and a low-balance hint. */
 export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Record<Media, number>>, refresh: () => void) => React.ReactNode }) {
-  const { supabase, profile, signOut } = useSignedIn();
+  const { supabase, profile, config } = useSignedIn();
   const nav = useNav();
   const [balance, setBalance] = useState<number | null>(null);
   const [walletError, setWalletError] = useState('');
@@ -68,66 +72,110 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
   useEffect(() => onSettled(() => void refreshAll()), [onSettled, refreshAll]);
 
   const freeLeft = freeUsed === null ? null : Math.max(0, DAILY_FREE_SECONDS - freeUsed);
+  const { categories } = useV3();
+  const [category, setCategory] = useState<string | null>(null);
+  const extras = useListenerExtras(listeners.map((l) => l.id));
+  const catLabel = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.label_bn])), [categories]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? listeners.filter((l) => (l.nickname ?? '').toLowerCase().includes(q)) : listeners;
-  }, [listeners, query]);
+    return listeners.filter((l) => (!q || (l.nickname ?? '').toLowerCase().includes(q))
+      && (!category || (extras.tags[l.id] ?? []).includes(category)));
+  }, [listeners, query, category, extras.tags]);
   const lowBalance = balance !== null && rates.audio !== undefined && freeLeft !== null && !canStartCall(freeLeft, balance, rates.audio);
 
-  return (
-    <Screen title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
-      right={<Pressable accessibilityRole="button" onPress={() => void signOut()} hitSlop={8}><Text style={{ color: colors.muted }}>বের হন</Text></Pressable>}>
-      <NoticeBoard />
+  const bookingOn = config.environment !== 'production';
+  const [picked, setPicked] = useState<Listener | null>(null);
 
-      <Card dark>
-        <H2 light>কথা বলার সঙ্গী খুঁজুন</H2>
+  return (
+    <Screen deep title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
+      right={<Pressable accessibilityRole="button" accessibilityLabel="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} hitSlop={8}
+        style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}>
+        <Text style={{ color: colors.white, fontSize: 16 }}>✦</Text>
+      </Pressable>}>
+      <Canopy>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: colors.mintSoft, fontSize: 12, fontWeight: '700' }}>বর্তমান ব্যালেন্স</Text>
+            <Text style={{ color: colors.white, fontSize: 32, fontWeight: '800' }} adjustsFontSizeToFit numberOfLines={1}>{balance === null ? '…' : taka(balance)}</Text>
+            {walletError ? <P light small>{walletError}</P> : null}
+            <View style={{ alignSelf: 'flex-start', marginTop: 4, borderRadius: 999, backgroundColor: colors.mint, paddingHorizontal: 12, paddingVertical: 6 }}>
+              <Text style={{ color: colors.canopy, fontWeight: '800', fontSize: 12 }}>+ টাকা যোগ করুন</Text>
+            </View>
+          </Pressable>
+          <FreeRing secondsLeft={freeLeft} total={DAILY_FREE_SECONDS} />
+        </View>
+        {lowBalance ? (
+          <View style={{ borderRadius: 14, backgroundColor: 'rgba(245,158,11,0.18)', padding: 10 }}>
+            <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '600' }}>ব্যালেন্স এক মিনিট সেশনের জন্য যথেষ্ট নয়। সেশন শুরু করতে টাকা যোগ করুন।</Text>
+          </View>
+        ) : null}
+      </Canopy>
+
+      <Dock>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <H2 light>কথা বলার সঙ্গী খুঁজুন</H2>
+          <View style={{ borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 10, paddingVertical: 4 }}>
+            <Text style={{ color: colors.white, fontSize: 11, fontWeight: '700' }}>{listenerLoading ? '…' : `${count(listeners.length)} জন প্রস্তুত`}</Text>
+          </View>
+        </View>
         <P light small>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : listenerError ? 'শ্রোতার তথ্য পাওয়া যায়নি' : `প্রস্তুত শ্রোতা: ${count(listeners.length)} জন`}</P>
         {callSlot ? callSlot(rates, () => void refreshAll()) : <GuestCallButtons balancePaisa={balance} />}
         <P light small>{freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</P>
-      </Card>
+      </Dock>
 
-      <Card>
-        <H2>শ্রোতার তালিকা</H2>
-        <TextInput accessibilityLabel="শ্রোতা খুঁজুন" value={query} onChangeText={setQuery} placeholder="নাম দিয়ে খুঁজুন" placeholderTextColor={colors.muted}
-          style={{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, color: colors.text, backgroundColor: colors.input }} />
-        {listenerError ? <Banner text={listenerError} /> : null}
-        {(['audio', 'video'] as const).map((m) => {
-          const online = shown.filter((l) => (m === 'audio' ? l.accepts_audio : l.accepts_video));
-          const free = online.filter((l) => !l.is_busy).length;
-          return (
-            <View key={m} style={{ gap: 6, marginTop: 6 }}>
-              <P bold>{m === 'audio' ? 'প্রস্তুত অডিও শ্রোতা' : 'প্রস্তুত ভিডিও শ্রোতা'}</P>
-              <P soft small>{`${count(online.length)} জন প্রস্তুত · ${count(free)} জন ফ্রি`}</P>
-              {online.length === 0 && <P soft>এখন কোনো শ্রোতা উপলভ্য নেই।</P>}
-              {online.map((l) => (
-                <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 10 }}>
-                  <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: '#14B8A6', alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: colors.white, fontWeight: '800' }}>{l.nickname?.charAt(0) || 'L'}</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.text, fontWeight: '700' }}>{l.nickname || 'Listener'}</Text>
-                    <Text style={{ color: l.is_busy ? colors.amber : colors.green, fontSize: 12 }}>● {l.is_busy ? 'ব্যস্ত' : 'ফ্রি'}</Text>
-                  </View>
-                </View>
-              ))}
+      <NoticeBoard />
+
+      <SectionTitle>শ্রোতার তালিকা</SectionTitle>
+      <TextInput accessibilityLabel="শ্রোতা খুঁজুন" value={query} onChangeText={setQuery} placeholder="নাম দিয়ে খুঁজুন" placeholderTextColor={colors.muted}
+        style={{ minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, color: colors.text, backgroundColor: colors.card }} />
+      {extras.filterOn && categories.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Chip label="সব বিষয়" active={!category} onPress={() => setCategory(null)} />
+          {categories.map((c) => <Chip key={c.id} label={c.label_bn} active={category === c.id} onPress={() => setCategory(c.id)} />)}
+        </View>
+      ) : null}
+      {listenerError ? <Banner text={listenerError} /> : null}
+      {(['audio', 'video'] as const).map((m) => {
+        const online = shown.filter((l) => (m === 'audio' ? l.accepts_audio : l.accepts_video));
+        const free = online.filter((l) => !l.is_busy).length;
+        return (
+          <Card key={m}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <IconTile glyph={m === 'audio' ? '♪' : '▶'} size={34} />
+              <View style={{ flex: 1 }}>
+                <P bold>{m === 'audio' ? 'প্রস্তুত অডিও শ্রোতা' : 'প্রস্তুত ভিডিও শ্রোতা'}</P>
+                <P soft small>{`${count(online.length)} জন প্রস্তুত · ${count(free)} জন ফ্রি`}</P>
+              </View>
             </View>
-          );
-        })}
-      </Card>
-
-      <Pressable accessibilityRole="button" onPress={() => nav.setTab('wallet')}>
-        <Card dark>
-          <P light bold>বর্তমান ব্যালেন্স</P>
-          <Text style={{ color: colors.white, fontSize: 34, fontWeight: '800' }}>{balance === null ? '…' : taka(balance)}</Text>
-          {walletError ? <P light small>{walletError}</P> : null}
-          {lowBalance ? <P light small>ব্যালেন্স এক মিনিট সেশনের জন্য যথেষ্ট নয়। সেশন শুরু করতে টাকা যোগ করুন।</P> : null}
-        </Card>
-      </Pressable>
+            {online.length === 0 && <P soft>এখন কোনো শ্রোতা উপলভ্য নেই।</P>}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {online.map((l) => {
+                const onBreak = extras.onBreak.has(l.id);
+                const tags = (extras.tags[l.id] ?? []).map((id) => catLabel[id] ?? id);
+                return (
+                  <Pressable key={l.id} accessibilityRole="button" accessibilityLabel={`${l.nickname || 'Listener'} এর পরিচিতি`} onPress={() => setPicked(l)}
+                    style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, maxWidth: '50%', borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, padding: 10, gap: 6, opacity: pressed ? 0.85 : 1 })}>
+                    <Avatar listener={l} size={56} />
+                    <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>{l.nickname || 'Listener'}</Text>
+                    <StatusPill label={onBreak ? 'বিরতিতে' : l.is_busy ? 'সেশনে ব্যস্ত' : 'ফ্রি'} tone={l.is_busy || onBreak ? 'amber' : 'green'} />
+                    {tags.length > 0 ? <Text numberOfLines={2} style={{ color: colors.textSoft, fontSize: 11 }}>{tags.join(' · ')}</Text> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        );
+      })}
 
       <Card>
-        <H2>দৈনিক ফ্রি সময়</H2>
-        <P soft small>দিনে একবার, সর্বোচ্চ ৬০ সেকেন্ড</P>
-        <Text style={{ fontSize: 30, fontWeight: '800', color: colors.brand }}>{freeLeft === null ? '…' : `${count(freeLeft)}s`}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <IconTile glyph="◔" size={34} />
+          <View style={{ flex: 1 }}>
+            <H2>দৈনিক ফ্রি সময়</H2>
+            <P soft small>দিনে একবার, সর্বোচ্চ ৬০ সেকেন্ড</P>
+          </View>
+          <Text style={{ fontSize: 24, fontWeight: '800', color: colors.brand }}>{freeLeft === null ? '…' : `${count(freeLeft)}s`}</Text>
+        </View>
         <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.tealSoft, overflow: 'hidden' }}>
           <View style={{ height: 8, width: `${Math.min(100, ((freeUsed ?? 0) / DAILY_FREE_SECONDS) * 100)}%`, backgroundColor: colors.mint }} />
         </View>
@@ -135,17 +183,73 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
         <P soft small>প্রথম সংযুক্ত সেশন আগেই শেষ করলেও সেদিনের ফ্রি সুযোগ শেষ হবে। বাংলাদেশ সময় রাত ১২টায় নতুন সুযোগ পাবেন।</P>
       </Card>
 
+      <SectionTitle>দ্রুত যান</SectionTitle>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {[
-          ['টাকা যোগ করুন', () => nav.setTab('wallet')],
-          ['লাইভ চ্যাট', () => nav.setTab('support')],
-          ['সেশন ও ওয়ালেটের ইতিহাস', () => nav.push({ name: 'history' })],
-          ['নিরাপত্তা', () => nav.push({ name: 'safety' })],
-        ].map(([label, onPress]) => (
-          <Button key={label as string} variant="ghost" label={label as string} onPress={onPress as () => void} style={{ flexBasis: '47%', flexGrow: 1 }} />
-        ))}
+        <Tile glyph="৳" label="টাকা যোগ করুন" sub="বিকাশ, নগদ ও অন্যান্য" onPress={() => nav.setTab('wallet')} />
+        {bookingOn ? <Tile glyph="◷" label="সেশন বুকিং" sub="আগে থেকে সময় বুক করুন" onPress={() => nav.setTab('booking')} /> : null}
+        <Tile glyph="↻" label="সেশন ও ওয়ালেটের ইতিহাস" onPress={() => nav.push({ name: 'history' })} />
+        <Tile glyph="✉" label="লাইভ চ্যাট" sub="অ্যাডমিনের সাথে কথা বলুন" onPress={() => nav.setTab('support')} />
+        <Tile glyph="⛨" label="নিরাপত্তা" sub="রিপোর্ট, ব্লক ও নির্দেশনা" onPress={() => nav.push({ name: 'safety' })} />
       </View>
       <P soft small>Opurnota © 2026</P>
+
+      <ListenerSheet listener={picked} onClose={() => setPicked(null)} rates={rates}
+        onBreak={picked ? extras.onBreak.has(picked.id) : false}
+        tags={picked ? (extras.tags[picked.id] ?? []).map((id) => catLabel[id] ?? id) : []} />
     </Screen>
+  );
+}
+
+function Avatar({ listener, size }: { listener: Listener; size: number }) {
+  if (listener.avatar_url) {
+    return <Image source={{ uri: listener.avatar_url }} accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: size * 0.36, backgroundColor: colors.tealSoft }} />;
+  }
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.36, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: colors.white, fontWeight: '800', fontSize: size * 0.4 }}>{listener.nickname?.charAt(0) || 'L'}</Text>
+    </View>
+  );
+}
+
+/** Bottom sheet with a listener's public profile. Information only: sessions still start from the call dock. */
+function ListenerSheet({ listener, onClose, rates, onBreak, tags }: {
+  listener: Listener | null; onClose: () => void; rates: Partial<Record<Media, number>>; onBreak: boolean; tags: string[];
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={listener !== null} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable accessibilityRole="button" accessibilityLabel="বন্ধ করুন" onPress={onClose} style={{ flex: 1, backgroundColor: colors.scrim }} />
+      {listener ? (
+        <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 20 + insets.bottom, gap: 12 }}>
+          <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Avatar listener={listener} size={72} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{listener.nickname || 'Listener'}</Text>
+              <StatusPill label={onBreak ? 'বিরতিতে' : listener.is_busy ? 'সেশনে ব্যস্ত' : 'ফ্রি'} tone={listener.is_busy || onBreak ? 'amber' : 'green'} />
+            </View>
+          </View>
+          {tags.length > 0 ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {tags.map((t) => <View key={t} style={{ borderRadius: 999, backgroundColor: colors.tealSoft, paddingHorizontal: 10, paddingVertical: 4 }}><Text style={{ color: colors.brandDark, fontSize: 12, fontWeight: '700' }}>{t}</Text></View>)}
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {(['audio', 'video'] as const).map((m) => {
+              const ok = m === 'audio' ? listener.accepts_audio : listener.accepts_video;
+              const rate = rates[m];
+              return (
+                <View key={m} style={{ flex: 1, borderRadius: 16, padding: 12, backgroundColor: ok ? colors.tealSoft : colors.bg, opacity: ok ? 1 : 0.6, gap: 2 }}>
+                  <P small bold>{m === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন'}</P>
+                  <P small>{ok ? (rate !== undefined ? `${taka(rate)}/মিনিট` : '—') : 'এখন চালু নেই'}</P>
+                </View>
+              );
+            })}
+          </View>
+          <P soft small>সেশন শুরু করতে হোমের অডিও বা ভিডিও সেশন বোতাম ব্যবহার করুন। শুরু হওয়ার আগেই রেট দেখানো হয়।</P>
+          <Button variant="ghost" label="বন্ধ করুন" onPress={onClose} />
+        </View>
+      ) : null}
+    </Modal>
   );
 }

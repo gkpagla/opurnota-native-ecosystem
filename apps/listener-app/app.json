@@ -7,6 +7,7 @@
     "userInterfaceStyle": "automatic",
     "scheme": "opurnota-listener",
     "android": {
+      "allowBackup": false,
       "package": "app.opurnota.listener",
       "versionCode": 1,
       "edgeToEdgeEnabled": true,
@@ -76,7 +77,16 @@
         {
           "locationWhenInUsePermission": "কাজের এলাকা অ্যাডমিনকে জানাতে আনুমানিক লোকেশন (ঐচ্ছিক)।"
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "NID ও প্রোফাইল ছবি দিতে অপূর্নতা আপনার ছবি ব্যবহার করবে।",
+          "cameraPermission": "NID ও সেলফি তুলতে অপূর্নতা ক্যামেরা ব্যবহার করবে।",
+          "microphonePermission": false
+        }
+      ],
+      "expo-secure-store"
     ]
   }
 }

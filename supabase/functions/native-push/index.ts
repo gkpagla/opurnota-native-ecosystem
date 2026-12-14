@@ -1,0 +1,90 @@
+// Supabase Edge Function: sends the incoming-session FCM data message to a listener's phones.
+// Called only by the database trigger native_push.notify_offer (Bearer = NATIVE_PUSH_SECRET).
+// Secrets (Supabase function secrets, never in git): NATIVE_PUSH_SECRET, FCM_SERVICE_ACCOUNT_JSON,
+// plus the built-in SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+// Data-only, high priority, short TTL: the app's CallMessagingService rings like a phone call.
+
+type Payload = { type: 'incoming_session' | 'session_closed'; dispatch_id: string; media: string; expires_at_ms: number; tokens: string[] };
+type ServiceAccount = { client_email: string; private_key: string; project_id: string };
+
+let cached: { token: string; exp: number } | null = null;
+
+function b64url(bytes: Uint8Array | string) {
+  const s = typeof bytes === 'string' ? btoa(bytes) : btoa(String.fromCharCode(...bytes));
+  return s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function accessToken(sa: ServiceAccount) {
+  const now = Math.floor(Date.now() / 1000);
+  if (cached && cached.exp - 60 > now) return cached.token;
+  const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claims = b64url(JSON.stringify({
+    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+  }));
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${header}.${claims}`)));
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${header}.${claims}.${b64url(sig)}` }),
+  });
+  if (!res.ok) throw new Error('oauth ' + res.status);
+  const json = await res.json() as { access_token: string; expires_in: number };
+  cached = { token: json.access_token, exp: now + json.expires_in };
+  return cached.token;
+}
+
+function sameSecret(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+Deno.serve(async (req) => {
+  const secret = Deno.env.get('NATIVE_PUSH_SECRET') ?? '';
+  const auth = req.headers.get('Authorization') ?? '';
+  if (req.method !== 'POST' || !secret || !sameSecret(auth, `Bearer ${secret}`)) return new Response('forbidden', { status: 403 });
+
+  const body = await req.json() as Payload;
+  const tokens = Array.isArray(body.tokens) ? body.tokens.filter((t) => typeof t === 'string').slice(0, 5) : [];
+  if (!tokens.length || !body.dispatch_id) return new Response('ok');
+
+  const sa = JSON.parse(Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') ?? '{}') as ServiceAccount;
+  const bearer = await accessToken(sa);
+  const ttlSeconds = Math.max(1, Math.min(60, Math.ceil((Number(body.expires_at_ms) - Date.now()) / 1000)));
+  const gone: string[] = [];
+
+  await Promise.all(tokens.map(async (token) => {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
+      body: JSON.stringify({
+        message: {
+          token,
+          data: { type: body.type, dispatch_id: body.dispatch_id, media: String(body.media ?? 'audio'), expires_at_ms: String(body.expires_at_ms) },
+          android: { priority: 'HIGH', ttl: `${body.type === 'incoming_session' ? ttlSeconds : 60}s` },
+        },
+      }),
+    });
+    if (res.status === 404 || res.status === 400) {
+      const text = await res.text();
+      if (/UNREGISTERED|INVALID_ARGUMENT/.test(text)) gone.push(token);
+    }
+  }));
+
+  if (gone.length) {
+    await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/native_push_forget_tokens`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''}`,
+      },
+      body: JSON.stringify({ p_tokens: gone }),
+    }).catch(() => undefined);
+  }
+  return new Response('ok');
+});

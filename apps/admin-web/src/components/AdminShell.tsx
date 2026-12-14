@@ -7,6 +7,7 @@ import {
   Banknote,
   Bell,
   CalendarClock,
+  ChartColumn,
   ClipboardList,
   FileText,
   Flag,
@@ -21,6 +22,7 @@ import {
   Users,
   Wrench,
   X,
+  MessageSquareLock,
 } from 'lucide-react';
 import { useAdminSession } from '../lib/admin-session';
 import type { AdminPermission } from '../lib/permissions';
@@ -43,8 +45,10 @@ const NAV: NavItem[] = [
   { href: '/bookings', label: 'Bookings', Icon: CalendarClock, permission: 'bookings.read' },
   { href: '/kyc', label: 'KYC', Icon: IdCard, permission: 'kyc.read' },
   { href: '/payouts', label: 'Payouts & wallet', Icon: Banknote, permission: 'payouts.read' },
+  { href: '/reports', label: 'Reports & settlement', Icon: ChartColumn, permission: 'finance.read' },
   { href: '/rewards', label: 'Rewards & Referrals', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
+  { href: '/otp', label: 'SMS OTP', Icon: MessageSquareLock, permission: 'settings.manage' },
   { href: '/maintenance', label: 'Maintenance', Icon: Wrench, permission: 'settings.manage' },
   { href: '/policies', label: 'Terms & Policies', Icon: FileText, permission: 'settings.manage' },
   { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, permission: 'users.read' },

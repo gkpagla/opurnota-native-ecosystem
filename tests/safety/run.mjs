@@ -62,16 +62,20 @@ try {
   const v3Dir = path.join(sandbox, 'v3');
   const v3Sql = fs.existsSync(v3Dir) ? fs.readdirSync(v3Dir).filter((f) => f.endsWith('.sql')).sort() : [];
   const v3Files = [...v3Sql.filter((f) => !f.includes('grants')), ...v3Sql.filter((f) => f.includes('grants'))];
-  // admin foundation first, then V3, then safety (it writes the V3 category when growth exists).
-  const [foundation, ...rest] = migrations;
+  // Admin foundation first, then V3, then every other non-safety sandbox migration in name order
+  // (admin operations etc.), then the safety files (they write the V3 category when growth exists).
+  const isSafety = (f) => f.includes('_safety_');
+  const [foundation, ...others] = migrations.filter((f) => !isSafety(f));
+  const safetyFiles = migrations.filter(isSafety);
   await client.query(read(sandbox, 'migrations', foundation));
   for (const file of v3Files) await client.query(read(v3Dir, file));
-  // Snapshot after earlier sandbox work (V3 004 replaces two live call RPCs on purpose), so this
-  // proves the safety migration itself changes nothing that already exists.
+  for (const file of others) await client.query(read(sandbox, 'migrations', file));
+  // Snapshot after all other sandbox work (V3 004 and admin migrations replace functions on purpose),
+  // so this proves the safety files themselves change nothing that already exists.
   const before = await snapshotLive(client);
   const callDefs = await callDefinitions(client);
-  for (const file of rest) await client.query(read(sandbox, 'migrations', file));
-  console.log(`PASS migrations applied: ${[foundation, ...v3Files, ...rest].join(', ')}`);
+  for (const file of safetyFiles) await client.query(read(sandbox, 'migrations', file));
+  console.log(`PASS migrations applied: ${[foundation, ...v3Files, ...others, ...safetyFiles].join(', ')}`);
   const checks = await runSafetyTests(client, { before, snapshotLive, callDefs, callDefinitions, withGrowth: v3Files.length > 0 });
   console.log(`TOTAL ${checks} safety checks passed`);
 } catch (error) {

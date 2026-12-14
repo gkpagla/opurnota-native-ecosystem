@@ -11,4 +11,7 @@ export { ListenerHomeScreen } from './screens/ListenerHomeScreen';
 export { GuestBookingScreen } from './booking/GuestBookingScreen';
 export { ListenerSlotsScreen } from './booking/ListenerSlotsScreen';
 export { BookingSessionScreen } from './booking/BookingSessionScreen';
-export { getBookingAdapter, MockBookingAdapter, type BookingAdapter, type AdminBookingOverview, type AuditEntry, type SettlementRecord } from './booking/adapter';
+export { LiveBookingAdapter, bookingErrorText } from './booking/live-adapter';
+export { getBookingAdapter, setBookingAdapter, MockBookingAdapter, type BookingAdapter, type AdminBookingOverview, type AuditEntry, type SettlementRecord } from './booking/adapter';
+export { AppUpdateGate, useAppUpdates } from './app-update';
+export { V3Provider, useV3 } from './v3';
