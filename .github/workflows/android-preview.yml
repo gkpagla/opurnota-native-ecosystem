@@ -1,0 +1,98 @@
+# Test APKs for GK's phone, pointed at the STAGING Supabase project (synthetic users and money).
+# Push a tag `preview-N` (N = 1..99). Both apps are built as the beta channel (own ".beta" package,
+# name with "বেটা") and published as a GitHub pre-release named after the tag.
+#
+# Debug-signed: no signing secret is used, so this can never produce an APK that installs over a
+# real signed release. Signed beta/production APKs come only from android-release.yml.
+# The staging URL and publishable key are public client values (they ship inside every APK).
+name: Android preview (staging)
+on:
+  push:
+    tags: ['preview-*']
+permissions:
+  contents: read
+concurrency:
+  group: android-preview-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [guest, listener]
+    env:
+      APP_CHANNEL: beta
+      EXPO_PUBLIC_RELEASE_CHANNEL: beta
+      EXPO_PUBLIC_APP_ENV: sandbox
+      EXPO_PUBLIC_SUPABASE_URL: https://pvizxlcggtmvzicrrjev.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_4QNPlHFhN2_ZAL6EFlW4uA_eE-H-CfS
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version from tag
+        run: |
+          n="${GITHUB_REF_NAME#preview-}"
+          case "$n" in ''|*[!0-9]*) echo "::error::Tag must be preview-<number>"; exit 1;; esac
+          [ "$n" -ge 1 ] && [ "$n" -le 99 ] || { echo "::error::N must be 1..99"; exit 1; }
+          # 0.9.N sorts below every real release (1.0.0-beta.1 = 1000001).
+          echo "APP_VERSION=0.9.$n" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$((90000 + n * 100 + 99))" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Firebase config (Listener closed-app ringing, only if the repo secret exists)
+        if: matrix.app == 'listener'
+        working-directory: apps/listener-app
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.LISTENER_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "::warning::LISTENER_GOOGLE_SERVICES_JSON_BASE64 not set: this Listener APK rings only while the app is open."
+            exit 0
+          fi
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > google-services.json
+      - name: Generate Android project (Expo prebuild)
+        working-directory: apps/${{ matrix.app }}-app
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build APK
+        working-directory: apps/${{ matrix.app }}-app/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Name the file
+        run: |
+          mkdir -p out
+          cp apps/${{ matrix.app }}-app/android/app/build/outputs/apk/release/*.apk "out/opurnota-${{ matrix.app }}-beta-$APP_VERSION.apk"
+          (cd out && sha256sum *.apk > "opurnota-${{ matrix.app }}-beta-$APP_VERSION.apk.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ matrix.app }}
+          path: out/*
+          retention-days: 14
+
+  release:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
+            --title "Test APK $GITHUB_REF_NAME (staging)" \
+            --notes "Staging (nokol user, nokol taka) test APK. Debug-signed, shudhu test-er jonno."

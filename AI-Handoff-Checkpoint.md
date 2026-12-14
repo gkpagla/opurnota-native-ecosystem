@@ -287,3 +287,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 - Complete: `PolicyScreen` (route `policy`, doc terms/privacy/refund) reads admin-published text from `public.v3_public_policy` (no login needed); falls back to the bundled demo text (`packages/native-ui/src/policy-text.ts`, same as the website) with a "ডেমো লেখা" notice. Links in the drawer, About screen and login/register footer. Consent flow unchanged.
 - Tests: typecheck, `npm test`, guest `expo export`.
+
+## Staging test APK workflow — 2026-12-14
+
+- Complete: `android-preview.yml`: tag `preview-N` builds debug-signed Guest + Listener beta-channel APKs (version 0.9.N) against staging Supabase `pvizxlcggtmvzicrrjev` and publishes a GitHub pre-release. No signing secret used. Listener gets Firebase config only if repo secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` exists.
+- Tests: actionlint. Pending: signed beta via android-release.yml once GK sets environment secrets.
