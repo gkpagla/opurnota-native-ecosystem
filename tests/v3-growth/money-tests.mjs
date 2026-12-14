@@ -64,7 +64,7 @@ export async function runV3MoneyTests(client) {
   assert.deepEqual(await as(guest2, c => rows(c, 'SELECT doc FROM public.v3_consent_required()')), [], 'notice period: 7 days'); passed();
   await client.query("UPDATE growth.policy_documents SET published_at=now()-interval '8 days' WHERE doc IN ('community','terms') AND published_at IS NOT NULL");
   assert.deepEqual((await as(guest2, c => rows(c, 'SELECT doc FROM public.v3_consent_required()'))).map(r => r.doc), ['community', 'terms']); passed();
-  await as(guest2, async c => { await c.query("SELECT public.v3_accept_policy('community',1,true)"); await c.query("SELECT public.v3_accept_policy('terms',1,true)"); });
+  await as(guest2, async c => { await c.query("SELECT public.v3_accept_policy('community',1,true)"); const t = (await rows(c, "SELECT version FROM public.v3_current_policies() WHERE doc='terms'"))[0].version; await c.query("SELECT public.v3_accept_policy('terms',$1,true)", [t]); });
   assert.deepEqual(await as(guest2, c => rows(c, 'SELECT doc FROM public.v3_consent_required()')), []); passed();
 
   // --- Settings ------------------------------------------------------------------------------
@@ -221,6 +221,9 @@ export async function runV3MoneyTests(client) {
     assert.ok(Array.isArray(await as(viewer, c => rows(c, 'SELECT * FROM public.v3_admin_reward_list(NULL)'))), 'viewer can read rewards'); passed();
     await as(support, c => assert.rejects(() => c.query('SELECT * FROM public.v3_admin_reward_list(NULL)'), denied('rewards.read'))); passed();
     await as(support, c => assert.rejects(() => c.query('SELECT * FROM public.v3_admin_referrals(NULL)'), denied('rewards.read'))); passed();
+    await as(viewer, c => assert.rejects(() => c.query("SELECT public.v3_admin_save_policy('terms','x','y',NULL,'viewer edits terms')"), denied('settings.manage'))); passed();
+    await as(finance, c => assert.rejects(() => c.query('SELECT * FROM public.v3_admin_policies()'), denied('settings.manage'))); passed();
+    assert.ok((await as(operations, c => rows(c, 'SELECT * FROM public.v3_admin_policies()'))).length >= 4, 'operations can manage policy text'); passed();
     await as(finance, c => assert.rejects(() => c.query("SELECT public.v3_admin_set_feature_flag('opportunity.centre_enabled',true,'finance tries flag')"), denied('flags.manage'))); passed();
     await as(operations, c => assert.rejects(() => c.query("SELECT public.v3_admin_release_due_rewards('ops tries release')"), denied('rewards.manage'))); passed();
     assert.equal(await as(finance, c => rows(c, "SELECT public.v3_admin_release_due_rewards('finance release') n")).then(r => typeof r[0].n), 'number', 'finance may release'); passed();

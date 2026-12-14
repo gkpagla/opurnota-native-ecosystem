@@ -180,6 +180,13 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Not yet: Android lock-screen/background ringing (needs a foreground service / push), WebRTC fallback, booked-session media (needs booking server functions).
 - Tests: typecheck, `npm test` 16/16, `expo export` bundles both apps. APK build in CI. Not tested on a device or sandbox backend.
 
+## V3 admin reads, admin website wording, D9 — 2026-12-14
+- Complete: `supabase/sandbox/v3/005_admin_reads.sql` (v3_admin_tasks, v3_admin_referrals, v3_admin_reward_list with release_blocked_reason). Admin website (references/current-web/admin) Call → Session wording, text only; Agora/WebRTC technical text unchanged. V3-D9: lawyer review done per GK; publishing still needs GK test + OK and GK-supplied text.
+- Also: `006_single_audit_log.sql` routes growth audit entries into admin_core.audit_log when the admin foundation is present; tests/v3-growth now loads the admin foundation first.
+- Security HIGH-1 (PR 21 review): `007_admin_rbac.sql` makes every V3 admin RPC check a staff permission via admin_core.require (rewards.read/manage, flags.manage, settings.manage, users.manage). Includes an identical copy of PR 13's `20261214010000_admin_rewards_permissions.sql` so the permissions exist on this branch. tests/v3-growth: 267 checks (12 new staff-role checks: viewer/support/operations cannot release or change flags, finance can release).
+- Tests: tests/v3-growth 256 passed (104 unchanged live + 92 + 60); admin website tsc passed.
+- Pending: GK-reviewed Terms/Privacy/Refund text; deployment of both websites after GK test.
+
 ## Native: international numbers, fingerprint/passkey login, OTP, 18+, duplicate signals — 2026-12-14 (sandbox)
 - Complete: `shared-core/src/phone.ts` (BD numbers keep the exact live `01…@kothabolar.app` identity in every format; international = `00<cc><number>@kothabolar.app`, never collides). Login/Register screens: country picker, birth date (18+), OTP step when Admin switch ON, fingerprint/face quick login (Keystore, nothing new on server), passkey via Supabase passkey API (flag OFF until assetlinks + origin setup). Profile → লগইন অপশন. Sandbox migration `20261216000000_account_guard.sql` (new schema, one new BEFORE INSERT trigger on auth.users; live trigger/functions untouched) + Edge Function `registration-otp`. Docs: `docs/native/auth-passkey-international.md`.
 - Tests: typecheck all workspaces, `npm test` 21/21, `tests/account-guard` 21 checks. Not tested on a device.
@@ -191,6 +198,13 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Instant-call ring: `20261215000100_safety_block_instant_ring.sql` (GK approved for sandbox) adds one block condition to cash_start_call and cash_incoming; production needs GK's separate OK.
 - Tests: tests/safety 34 DB checks (incl. "no existing table/policy/function changed"), shared-core 22/22, typecheck all workspaces, admin-web `next build`.
 - Pending: booking engine hooks; production approval (both safety files).
+
+## Terms / Privacy / Refund admin editing — 2026-12-14
+- Complete: sandbox `supabase/sandbox/v3/008_policy_admin.sql` (demo drafts that can never be published, `v3_public_policy` readable by anon, `v3_admin_policies`, `v3_admin_policy_version`; all admin calls need settings.manage). Admin page `/policies` ("Terms & Policies"). Website pages `/terms`, `/privacy`, `/refund` with demo fallback. See docs/v3/legal-pages.md.
+- Tests: tests/v3-growth 284 passed (104 live + 106 + 74); admin-web tsc + next build; user website tsc.
+- Pending: GK pastes lawyer text and publishes in admin panel; production apply of 008 and website deploy need GK OK.
+- Warning: V3 `004_break_dispatch.sql` and `20261215000100_safety_block_instant_ring.sql` both replace cash_start_call/cash_incoming. Apply 004 BEFORE the safety ring file; the safety file patches whatever is current, but 004 is a full replace and would drop the block condition if applied after it.
+
 
 ## Latest checkpoint — 2026-12-14 (admin finance reports & settlement)
 
@@ -268,3 +282,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - `android-release.yml`: signed Listener builds (beta + production) now write `google-services.json` from secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` before prebuild, and stop with an error if it is missing (a signed Listener APK must ring with the app closed). Guest builds unchanged.
 - Pending: owner sets the GitHub secret; on staging only: `FCM_SERVICE_ACCOUNT_JSON` + `NATIVE_PUSH_SECRET` function secrets, deploy `native-push`, vault `opurnota_native_push_url` / `opurnota_native_push_secret` (SQL itself is applied by `supabase/staging/apply.sh`).
 - Tests: workflow YAML parses; no app code changed.
+
+## Native: Terms / Privacy / Refund screens — 2026-12-14
+
+- Complete: `PolicyScreen` (route `policy`, doc terms/privacy/refund) reads admin-published text from `public.v3_public_policy` (no login needed); falls back to the bundled demo text (`packages/native-ui/src/policy-text.ts`, same as the website) with a "ডেমো লেখা" notice. Links in the drawer, About screen and login/register footer. Consent flow unchanged.
+- Tests: typecheck, `npm test`, guest `expo export`.

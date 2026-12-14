@@ -16,3 +16,11 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', f);
   END LOOP;
 END $$;
+
+-- Policy pages (008) must load before login: anon may read published / demo policy text only.
+DO $$
+BEGIN
+  IF to_regprocedure('public.v3_public_policy(text)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.v3_public_policy(text) TO anon;
+  END IF;
+END $$;

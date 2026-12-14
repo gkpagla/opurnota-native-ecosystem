@@ -12,6 +12,7 @@ export type Route =
   | { name: 'announcements' }
   | { name: 'about' }
   | { name: 'safety' }
+  | { name: 'policy'; doc: 'terms' | 'privacy' | 'refund' }
   | { name: 'login' }
   | { name: 'login-options' }
   | { name: 'register' };

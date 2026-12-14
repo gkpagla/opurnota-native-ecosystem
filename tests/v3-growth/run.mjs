@@ -60,7 +60,7 @@ try {
   // check admin_core.require(permission) when present).
   const adminDir = path.join(root, '..', '..', 'supabase', 'sandbox', 'migrations');
   const adminFiles = fs.existsSync(adminDir)
-    ? fs.readdirSync(adminDir).filter(f => /^\d+_admin_(foundation|rewards_permissions)\.sql$/.test(f)).sort() : [];
+    ? fs.readdirSync(adminDir).filter(f => /^\d+_admin_[a-z_]+\.sql$/.test(f)).sort() : [];
   for (const file of adminFiles) await client.query(fs.readFileSync(path.join(adminDir, file), 'utf8'));
   // Apply every sandbox migration in order; grants file last so it covers all v3_* RPCs.
   const files = fs.readdirSync(migrations).filter(f => f.endsWith('.sql') && f !== '002_growth_grants.sql').sort();
