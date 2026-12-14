@@ -30,6 +30,8 @@ still receive requests.
 
 1. Firebase project → Android app `app.opurnota.listener` → download `google-services.json`.
 2. GitHub secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` = base64 of that file (CI writes it at build).
+   Firebase project `opurnota-5a2bd` already has all 4 ids (guest, listener, both `.beta`), so one
+   file serves test APKs and signed beta/production. Signed Listener builds fail without it.
 3. Firebase service account JSON → Supabase Edge Function secrets (see
    `supabase/sandbox/push/README.md`), plus the vault URL/secret.
 4. Sandbox first. **Production apply (trigger on `cash_offers` + `presence_reachable` change) needs
