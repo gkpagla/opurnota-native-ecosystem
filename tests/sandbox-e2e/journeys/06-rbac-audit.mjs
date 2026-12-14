@@ -88,9 +88,13 @@ export default async function rbacAudit(w) {
   });
   assert.equal(await wallet(guest), before + 700);
   t.check('Admin wallet adjustment adds money once even if submitted twice');
-  await t.knownIssue('a wallet adjustment without a reason is refused (plan: "Wallet adjustment with reason")', async () => {
-    await as(owner, (c) => assert.rejects(() => c.query("SELECT public.admin_adjust_cash($1,$2,100,'')", [w.uuid(), guest])));
-  });
+  for (const reason of [null, '', '  ', '\t\n']) {
+    await as(owner, (c) => assert.rejects(
+      () => c.query('SELECT public.admin_adjust_cash($1,$2,100,$3)', [w.uuid(), guest, reason]),
+      (e) => e.code === '22023' && e.message === 'Adjustment reason required'));
+  }
+  assert.equal(await wallet(guest), before + 700);
+  t.check('Blank adjustment reasons are refused without changing the wallet');
 
 
   // Append-only audit log and the merged reader.
