@@ -1,3 +1,4 @@
+import { LegalReading } from './LegalReading';
 import { useNav } from '../nav';
 import { Card, H2, LinkText, P, Screen } from '../ui';
 
@@ -26,7 +27,11 @@ export function SafetyScreen() {
   const nav = useNav();
   return (
     <Screen title="নিরাপত্তা নির্দেশনা" onBack={() => nav.back()}>
+      <LegalReading title="নিরাপত্তা নীতি" version={null} date={null}>
+        <P soft>আইনজীবী-পর্যালোচিত নিরাপত্তা নীতি প্রকাশিত হলে এখানে দেখা যাবে।</P>
+      </LegalReading>
       <Card>
+        <H2>ব্যবহারের নিরাপত্তা নির্দেশনা</H2>
         <P>নিজের পিন, পাসওয়ার্ড, OTP, ব্যাংক তথ্য বা পরিচয়পত্র অন্য ব্যবহারকারীকে দেবেন না।</P>
         <P>সেশন চালিয়ে যেতে কোনো চাপ গ্রহণ করবেন না। অস্বস্তি হলে সেশন শেষ করে সাপোর্টে রিপোর্ট করুন।</P>
         <P>অশ্লীলতা, যৌনসেবার প্রস্তাব, হুমকি, হয়রানি ও ব্যক্তিগত তথ্যের অপব্যবহার নিষিদ্ধ। অনুমতি ছাড়া অন্যের কথোপকথন রেকর্ড বা প্রকাশ করবেন না।</P>
