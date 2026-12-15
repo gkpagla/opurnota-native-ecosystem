@@ -1,3 +1,4 @@
+import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
@@ -32,9 +33,15 @@ export function ListenerSlotsScreen() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
+    try {
     const [s, b, r] = await Promise.all([adapter.listSlots(profile.id), adapter.listBookings({ listenerId: profile.id }), adapter.getRates()]);
     setSlots(s.sort((x, y) => x.startsAt - y.startsAt)); setBookings(b); setRates(r);
+      setLoadError(false);
+    } catch { setLoadError(true); }
+    finally { setLoading(false); }
   }, [adapter, profile.id]);
   useEffect(() => { void load(); }, [load]);
 
@@ -67,6 +74,10 @@ export function ListenerSlotsScreen() {
 
   const upcoming = bookings.filter((b) => b.status === 'confirmed' || b.status === 'active');
   const past = bookings.filter((b) => !(b.status === 'confirmed' || b.status === 'active')).reverse();
+
+  if (loading || loadError) return <Screen title="সেশন বুকিং" onBack={() => nav.back()}>
+    <ListState state={loading ? 'loading' : 'error'} title={loading ? 'বুকিং লোড হচ্ছে…' : 'বুকিং লোড করা যায়নি'} onRetry={() => { setLoading(true); void load(); }} />
+  </Screen>;
 
   return (
     <Screen title="বুকিং স্লট" subtitle="আপনার ফ্রি সময় প্রকাশ করুন">

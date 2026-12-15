@@ -1,3 +1,4 @@
+import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import {
@@ -31,12 +32,18 @@ export function GuestBookingScreen() {
   const [picked, setPicked] = useState<AvailabilitySlot | null>(null);
   const [shownReminders, setShownReminders] = useState<Record<string, number[]>>({});
 
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
+    try {
     const [s, all, my, r, l, bal] = await Promise.all([
       adapter.listSlots(), adapter.listBookings({}), adapter.listBookings({ guestId: profile.id }), adapter.getRates(), adapter.listListeners(), adapter.getBalance(profile.id),
     ]);
     setSlots(s); setBookings(all); setMine(my); setRates(r); setBalance(bal);
     setNames(Object.fromEntries(l.map((x) => [x.id, x.nickname])));
+      setLoadError(false);
+    } catch { setLoadError(true); }
+    finally { setLoading(false); }
   }, [adapter, profile.id]);
   useEffect(() => { void load(); }, [load]);
 
@@ -48,6 +55,10 @@ export function GuestBookingScreen() {
 
   const upcoming = mine.filter((b) => b.status === 'confirmed' || b.status === 'active');
   const reminder = upcoming.map((b) => ({ b, due: dueReminder(b, now, shownReminders[b.id] ?? []) })).find((x) => x.due !== null);
+
+  if (loading || loadError) return <Screen title="সেশন বুকিং" onBack={() => nav.back()}>
+    <ListState state={loading ? 'loading' : 'error'} title={loading ? 'বুকিং লোড হচ্ছে…' : 'বুকিং লোড করা যায়নি'} onRetry={() => { setLoading(true); void load(); }} />
+  </Screen>;
 
   if (picked) {
     return <BookForm slot={picked} name={names[picked.listenerId] ?? 'শ্রোতা'} rates={rates} balance={balance}

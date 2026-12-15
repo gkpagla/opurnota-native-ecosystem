@@ -1,3 +1,4 @@
+import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useSignedIn } from '../auth';
@@ -8,7 +9,7 @@ import {
   type LedgerEntry, type LedgerKind, type WalletFilter,
 } from '../history-data';
 import { useNav } from '../nav';
-import { Banner, Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
+import { Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
 
 const callStatus: Record<string, string> = {
   completed: 'সংযুক্ত হয়ে শেষ', not_connected: 'সংযুক্ত হয়নি', ringing: 'রিং হচ্ছে', live: 'সেশন চলছে',
@@ -75,10 +76,10 @@ function CallsTab() {
         {([['all', 'সব অবস্থা'], ['completed', 'সংযুক্ত'], ['not_connected', 'সংযুক্ত হয়নি'], ['pending', 'চলমান']] as const).map(([v, l]) => <Chip key={v} label={l} active={status === v} onPress={() => setStatus(v)} />)}
       </ChipRow>
       <RangeFields range={range} onChange={setRange} />
-      {error && <Banner text="সেশন ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" />}
-      {loading && items.length === 0 && <P soft>সেশন ইতিহাস লোড হচ্ছে…</P>}
+      {error && <ListState state="error" title="সেশন ইতিহাস লোড করা যায়নি" onRetry={() => void load(false)} />}
+      {loading && items.length === 0 && <ListState state="loading" title="সেশন ইতিহাস লোড হচ্ছে…" />}
       {!loading && !error && items.length === 0 && (
-        <P soft>{media !== 'all' || status !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো সেশন পাওয়া যায়নি। ফিল্টার বদলে দেখুন।' : 'এখনও কোনো সেশনের রেকর্ড নেই।'}</P>
+        <ListState state="empty" title={media !== 'all' || status !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো সেশন নেই' : 'এখনও কোনো সেশনের রেকর্ড নেই'} detail="সেশনের তথ্য এখানে দেখা যাবে।" />
       )}
       {items.map((c) => {
         const settled = c.chargePaisa !== null;
@@ -173,10 +174,10 @@ function WalletTab() {
             .map(([v, l]) => <Chip key={v} label={l} active={filter === v} onPress={() => setFilter(v)} />)}
         </ChipRow>
         <RangeFields range={range} onChange={setRange} />
-        {error && <Banner text="ওয়ালেটের ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" />}
-        {loading && items.length === 0 && <P soft>ওয়ালেটের ইতিহাস লোড হচ্ছে…</P>}
+        {error && <ListState state="error" title="ওয়ালেটের ইতিহাস লোড করা যায়নি" onRetry={() => void load(false)} />}
+        {loading && items.length === 0 && <ListState state="loading" title="ওয়ালেটের ইতিহাস লোড হচ্ছে…" />}
         {!loading && !error && items.length === 0 && (
-          <P soft>{filter !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো লেনদেন বা রিকোয়েস্ট পাওয়া যায়নি। ফিল্টার বদলে দেখুন।' : 'এখনও কোনো লেনদেন বা রিকোয়েস্টের রেকর্ড নেই।'}</P>
+          <ListState state="empty" title={filter !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো লেনদেন নেই' : 'এখনও কোনো লেনদেন নেই'} detail="লেনদেনের তথ্য এখানে দেখা যাবে।" />
         )}
         {items.map((it) => it.entry
           ? <Row key={it.key} left={kindLabel[it.entry.kind] ?? it.entry.kind}
