@@ -1,3 +1,4 @@
+import { BellIcon } from '../icons';
 import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -101,7 +102,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 14 }}>{balance === null ? '৳…' : taka(balance)}</Text>
           <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.canopy, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>+</Text></View>
         </Pressable>
-        <HeaderIcon glyph="🔔" label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />
+        <HeaderIcon glyph={<BellIcon color={colors.white} />} label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />
       </View>}>
       <View style={{ borderRadius: 26, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 8 }}>
         <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.14)' }} />

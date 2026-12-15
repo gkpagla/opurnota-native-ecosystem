@@ -398,11 +398,11 @@ export function BrandLogo({ size = 40 }: { size?: number }) {
 
 
 /** Square outlined header button (bell etc.) with an optional red count badge, as in the brand design. */
-export function HeaderIcon({ glyph, label, onPress, badge }: { glyph: string; label: string; onPress: () => void; badge?: number }) {
+export function HeaderIcon({ glyph, label, onPress, badge }: { glyph: string | ReactNode; label: string; onPress: () => void; badge?: number }) {
   const st = getStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={[st.iconBtn, st.iconBtnDeep]}>
-      <Text style={{ color: colors.white, fontSize: 18 }}>{glyph}</Text>
+      {typeof glyph === 'string' ? <Text style={{ color: colors.white, fontSize: 18 }}>{glyph}</Text> : glyph}
       {badge ? <View style={{ position: 'absolute', top: -6, right: -6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
         <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{badge}</Text></View> : null}
     </Pressable>

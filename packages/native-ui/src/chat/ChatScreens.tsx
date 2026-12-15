@@ -95,7 +95,7 @@ export function KnockButton({ userId, onDone, compact = false }: { userId: strin
       {compact
         ? <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" disabled={busy} onPress={() => void knock()}
             style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 14, borderWidth: 1.5, borderColor: 'rgba(45,212,191,0.5)', backgroundColor: colors.tealSoft, paddingVertical: 8, opacity: busy ? 0.6 : 1 }}>
-            <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 12.5 }}>▢ বার্তা</Text>
+            <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 12.5 }}>বার্তা</Text>
           </Pressable>
         : <Button variant="outline" label="✉ বার্তা পাঠান" busy={busy} onPress={() => void knock()} />}
       {error ? <Banner text={error} /> : null}
