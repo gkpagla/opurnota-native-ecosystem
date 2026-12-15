@@ -61,9 +61,11 @@ export function NoticeBoard() {
 export function AnnouncementsScreen() {
   const nav = useNav();
   const state = useAnnouncements(50);
+  const [refreshing, setRefreshing] = useState(false);
   return (
-    <Screen title="ঘোষণা" onBack={() => nav.back()} onRefresh={() => void state.load()}>
+    <Screen title="ঘোষণা" onBack={() => nav.back()} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void state.load().finally(() => setRefreshing(false)); }}>
       <Card><List {...state} /></Card>
     </Screen>
   );
 }
+

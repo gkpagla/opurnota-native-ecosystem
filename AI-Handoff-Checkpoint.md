@@ -350,3 +350,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - App: block sheet and block list show three switches (audio, video, chat). Docs `docs/chat/README.md`.
 - Tests: sandbox-e2e journey 11 (8 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging; production needs separate OK (replaces live call functions).
+
+## ChatGPT batch 3 — UI and guides
+
+- Complete: Listener earnings chart and session history, Guest wallet/history polish, Admin dashboard and tables, shared screen/press feedback and haptics, Banglish Guest/Listener guides.
+- Tests: TypeScript syntax check passed for changed files. Full typecheck and npm test deferred until before merge at owner's request.
+- Pending: One CI run and device visual review before merge.
+- Safeguards: No financial, security, database or production changes.

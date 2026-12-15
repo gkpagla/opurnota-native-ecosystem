@@ -73,6 +73,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }, [status, router]);
 
   useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [menuOpen]);
 
   if (status !== 'ready') {
     return (
@@ -85,9 +91,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const items = NAV.filter((item) => !item.permission || can(item.permission));
 
   const nav = (
-    <nav aria-label="Admin" className="grid gap-1">
+    <nav aria-label="Admin" className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto pr-1">
       {items.map(({ href, label, Icon }) => {
-        const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
+        const active = href === '/' ? pathname === '/' : (pathname === href || pathname.startsWith(href + '/'));
         return (
           <Link
             key={href}
@@ -124,7 +130,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </button>
         </div>
         {nav}
-        <div className="mt-auto rounded-xl bg-white/10 p-3 text-xs text-white/80">
+        <div className="mt-4 shrink-0 rounded-xl bg-white/10 p-3 text-xs text-white/80">
           <p className="font-semibold text-white">{profile?.nickname}</p>
           <p>Admin · MFA on</p>
         </div>
@@ -136,7 +142,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="inline-flex size-10 items-center justify-center rounded-xl border border-line lg:hidden"
-            aria-label="Menu kholun"
+            aria-label="মেনু খুলুন" aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
             <Menu size={18} />
@@ -170,3 +176,4 @@ export function RequirePermission({ permission, children }: { permission: AdminP
   }
   return <>{children}</>;
 }
+
