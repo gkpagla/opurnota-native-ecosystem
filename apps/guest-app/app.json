@@ -31,7 +31,7 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#071327"
+        "backgroundColor": "#081327"
       }
     },
     "extra": {
@@ -46,7 +46,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
-          "backgroundColor": "#071327"
+          "backgroundColor": "#081327"
         }
       ],
       [

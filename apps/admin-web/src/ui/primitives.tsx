@@ -36,7 +36,7 @@ export function Button({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx('rounded-2xl border border-line bg-surface p-5 shadow-card', className)}>{children}</section>;
+  return <section className={cx('rounded-2xl border border-line bg-surface p-5 text-ink shadow-card', className)}>{children}</section>;
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
@@ -51,7 +51,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   );
 }
 
-const FIELD = 'min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-soft/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-60';
+const FIELD = 'min-h-10 w-full rounded-xl border border-line bg-surface-2 px-3 text-sm text-ink placeholder:text-ink-soft/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-60';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(FIELD, className)} />;
@@ -151,3 +151,4 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
     </div>
   );
 }
+

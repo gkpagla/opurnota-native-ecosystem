@@ -49,9 +49,9 @@ export default function DashboardPage() {
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-ocean via-[#0A4A4F] to-brand-teal p-6 text-white shadow-card sm:p-8">
         <div aria-hidden className="absolute -right-16 -top-16 size-64 rounded-full bg-brand-mint/20 blur-2xl" />
         <p className="text-sm text-white/75">আসসালামু আলাইকুম,</p>
-        <h1 className="mt-1 text-3xl font-bold">{profile?.nickname ?? "অ্যাডমিন"}</h1>
+        <h1 className="mt-1 text-3xl font-bold">{profile?.nickname ?? 'অ্যাডমিন'}</h1>
         <p className="mt-2 max-w-xl text-sm text-white/80">
-          লাইভ নিয়ম, রেট আর ওয়ালেট existing Supabase function দিয়েই চলে. এই প্যানেল শুধু additive কাজ করে, সব সংবেদনশীল পরিবর্তন নিরীক্ষা লগে যায়.
+          লাইভ নিয়ম, রেট ও ওয়ালেট বিদ্যমান Supabase ফাংশনে চলে। সংরক্ষিত সেটিংস ও সাম্প্রতিক অডিট এখানে দেখুন।
         </p>
       </section>
 
@@ -61,27 +61,27 @@ export default function DashboardPage() {
         {(rates ?? []).map((rate) => (
           <Stat
             key={rate.media}
-            label={rate.media === 'audio' ? "অডিও রেট / মিনিট" : "ভিডিও রেট / মিনিট"}
+            label={rate.media === 'audio' ? 'অডিও রেট / মিনিট' : 'ভিডিও রেট / মিনিট'}
             value={taka(rate.customer_paisa)}
-            hint={`শ্রোতা পায় ${taka(rate.listener_paisa)}`}
+            hint={`শ্রোতার আয় ${taka(rate.listener_paisa)}`}
           />
         ))}
         <Stat
           label="রক্ষণাবেক্ষণ"
           value={runtime ? (runtime.maintenance.enabled ? 'ON' : 'OFF') : '—'}
-          hint={runtime?.maintenance.enabled ? `ভূমিকা: ${runtime.maintenance.roles.join(', ')}` : "App normal চলছে"}
+          hint={runtime?.maintenance.enabled ? `Roles: ${runtime.maintenance.roles.join(', ')}` : 'অ্যাপ স্বাভাবিক চলছে'}
         />
-        <Stat label="ফিচার সেটিংস (saved)" value={runtime ? flags.length : '—'} hint={killed ? `${killed}-তা বন্ধ করার নিয়ন্ত্রণ সক্রিয়` : "কোনো বন্ধ করার নিয়ন্ত্রণ নেই"} />
+        <Stat label="ফিচার সেটিংস" value={runtime ? flags.length : '—'} hint={killed ? `${killed}-ta kill-switch active` : 'Kono kill-switch nei'} />
       </div>
 
       {audit && (
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold">সর্বশেষ নিরীক্ষা</h2>
+            <h2 className="text-base font-bold">সাম্প্রতিক অডিট</h2>
             <Link href="/audit" className="text-sm font-semibold text-primary-ink">সব দেখুন</Link>
           </div>
           {audit.length === 0 ? (
-            <p className="text-sm text-ink-soft">এখনও কোনো রেকর্ড নেই.</p>
+            <p className="text-sm text-ink-soft">এখনও কোনো রেকর্ড নেই।</p>
           ) : (
             <ul className="divide-y divide-line">
               {audit.map((row) => (
@@ -98,3 +98,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+

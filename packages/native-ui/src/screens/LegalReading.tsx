@@ -11,4 +11,3 @@ export function LegalReading({ title, version, date, children }: {
     <Card>{children}</Card>
   </Card>;
 }
-

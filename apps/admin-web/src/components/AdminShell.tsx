@@ -41,25 +41,25 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { href: '/', label: "ড্যাশবোর্ড", Icon: LayoutDashboard },
-  { href: '/users', label: "ব্যবহারকারী ও শ্রোতা", Icon: Users, permission: 'users.read' },
-  { href: '/rates', label: "রেট", Icon: Tags, permission: 'rates.read' },
+  { href: '/', label: 'Dashboard', Icon: LayoutDashboard },
+  { href: '/users', label: 'Users & Listeners', Icon: Users, permission: 'users.read' },
+  { href: '/rates', label: 'Rates', Icon: Tags, permission: 'rates.read' },
   { href: '/broadcast', label: 'ব্রডকাস্ট', Icon: Megaphone, permission: 'notices.manage' },
-  { href: '/notices', label: "নোটিশ বোর্ড", Icon: Bell, permission: 'notices.manage' },
-  { href: '/bookings', label: "বুকিং", Icon: CalendarClock, permission: 'bookings.read' },
-  { href: '/kyc', label: "পরিচয় যাচাই", Icon: IdCard, permission: 'kyc.read' },
-  { href: '/payouts', label: "উত্তোলন ও ওয়ালেট", Icon: Banknote, permission: 'payouts.read' },
-  { href: '/app-payouts', label: "অ্যাপের উত্তোলন", Icon: Wallet, permission: 'payouts.read' },
-  { href: '/reports', label: "প্রতিবেদন ও নিষ্পত্তি", Icon: ChartColumn, permission: 'finance.read' },
-  { href: '/rewards', label: "পুরস্কার ও রেফারেল", Icon: Gift, permission: 'rewards.read' },
-  { href: '/flags', label: "ফিচার সেটিংস", Icon: Flag, permission: 'flags.manage' },
-  { href: '/otp', label: "এসএমএস ওটিপি", Icon: MessageSquareLock, permission: 'settings.manage' },
-  { href: '/maintenance', label: "রক্ষণাবেক্ষণ", Icon: Wrench, permission: 'settings.manage' },
-  { href: '/policies', label: "শর্তাবলি ও নীতিমালা", Icon: FileText, permission: 'settings.manage' },
-  { href: '/safety', label: "প্রতিবেদন ও নিরাপত্তা", Icon: ShieldAlert, permission: 'users.read' },
-  { href: '/app-chat', label: "অ্যাপ চ্যাট", Icon: MessagesSquare, permission: 'users.read' },
-  { href: '/audit', label: "নিরীক্ষা লগ", Icon: ClipboardList, permission: 'audit.read' },
-  { href: '/staff', label: "কর্মীদের ভূমিকা", Icon: ShieldCheck, permission: 'users.read' },
+  { href: '/notices', label: 'Notice board', Icon: Bell, permission: 'notices.manage' },
+  { href: '/bookings', label: 'Bookings', Icon: CalendarClock, permission: 'bookings.read' },
+  { href: '/kyc', label: 'KYC', Icon: IdCard, permission: 'kyc.read' },
+  { href: '/payouts', label: 'Payouts & wallet', Icon: Banknote, permission: 'payouts.read' },
+  { href: '/app-payouts', label: 'App payouts', Icon: Wallet, permission: 'payouts.read' },
+  { href: '/reports', label: 'Reports & settlement', Icon: ChartColumn, permission: 'finance.read' },
+  { href: '/rewards', label: 'Rewards & Referrals', Icon: Gift, permission: 'rewards.read' },
+  { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
+  { href: '/otp', label: 'SMS OTP', Icon: MessageSquareLock, permission: 'settings.manage' },
+  { href: '/maintenance', label: 'Maintenance', Icon: Wrench, permission: 'settings.manage' },
+  { href: '/policies', label: 'Terms & Policies', Icon: FileText, permission: 'settings.manage' },
+  { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, permission: 'users.read' },
+  { href: '/app-chat', label: 'App chat', Icon: MessagesSquare, permission: 'users.read' },
+  { href: '/audit', label: 'Audit log', Icon: ClipboardList, permission: 'audit.read' },
+  { href: '/staff', label: 'Staff roles', Icon: ShieldCheck, permission: 'users.read' },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -75,11 +75,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }, [status, router]);
 
   useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [menuOpen]);
 
   if (status !== 'ready') {
     return (
       <main className="grid min-h-screen place-items-center">
-        <p role="status" className="text-sm text-ink-soft">অ্যাকাউন্ট যাচাই হচ্ছে…</p>
+        <p role="status" className="text-sm text-ink-soft">Account check hocche…</p>
       </main>
     );
   }
@@ -87,9 +93,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const items = NAV.filter((item) => !item.permission || can(item.permission));
 
   const nav = (
-    <nav aria-label="অ্যাডমিন" className="grid gap-1">
+    <nav aria-label="Admin" className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto pr-1">
       {items.map(({ href, label, Icon }) => {
-        const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
+        const active = href === '/' ? pathname === '/' : (pathname === href || pathname.startsWith(href + '/'));
         return (
           <Link
             key={href}
@@ -119,16 +125,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="mb-6 flex items-center justify-between gap-2 px-2">
           <Link href="/" className="flex items-center gap-2">
             <img src="/opurnota-app-192.png" alt="" className="size-8 rounded-lg" />
-            <span className="text-base font-bold">অপূর্ণতা অ্যাডমিন</span>
+            <span className="text-base font-bold">Opurnota Admin</span>
           </Link>
-          <button type="button" className="lg:hidden" aria-label="মেনু বন্ধ করুন" onClick={() => setMenuOpen(false)}>
+          <button type="button" className="lg:hidden" aria-label="Menu bondho" onClick={() => setMenuOpen(false)}>
             <X size={20} />
           </button>
         </div>
         {nav}
-        <div className="mt-auto rounded-xl bg-white/10 p-3 text-xs text-white/80">
+        <div className="mt-4 shrink-0 rounded-xl bg-white/10 p-3 text-xs text-white/80">
           <p className="font-semibold text-white">{profile?.nickname}</p>
-          <p>অ্যাডমিন · বহুধাপ যাচাই চালু</p>
+          <p>Admin · MFA on</p>
         </div>
       </aside>
       {menuOpen && <div className="fixed inset-0 z-30 bg-brand-ocean/50 lg:hidden" onClick={() => setMenuOpen(false)} />}
@@ -138,19 +144,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="inline-flex size-10 items-center justify-center rounded-xl border border-line lg:hidden"
-            aria-label="মেনু খুলুন"
+            aria-label="মেনু খুলুন" aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
             <Menu size={18} />
           </button>
           <Badge tone={adminEnvironment === 'production' ? 'danger' : 'warn'}>
-            {adminEnvironment === 'production' ? "প্রোডাকশন" : "পরীক্ষামূলক পরিবেশ"}
+            {adminEnvironment === 'production' ? 'PRODUCTION' : 'SANDBOX'}
           </Badge>
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
-            <Button variant="ghost" onClick={() => void signOut()} aria-label="লগআউট">
+            <Button variant="ghost" onClick={() => void signOut()} aria-label="Sign out">
               <LogOut size={16} aria-hidden />
-              <span className="hidden sm:inline">লগআউট</span>
+              <span className="hidden sm:inline">Sign out</span>
             </Button>
           </div>
         </header>
@@ -166,7 +172,7 @@ export function RequirePermission({ permission, children }: { permission: AdminP
   if (!can(permission)) {
     return (
       <p role="alert" className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-ink">
-        এই পৃষ্ঠা-er অনুমতি ({permission}) আপনার নেই. মালিক-ke বলুন.
+        Ei page-er permission ({permission}) apnar nei. Owner-ke bolun.
       </p>
     );
   }

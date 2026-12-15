@@ -4,7 +4,7 @@ export { taka };
 
 const bnCount = new Intl.NumberFormat('bn-BD', { maximumFractionDigits: 2 });
 const bnDate = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeZone: 'Asia/Dhaka' });
-const bnDateTime = bnDate;
+const bnDateTime = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeZone: 'Asia/Dhaka' });
 const bnTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka' });
 
 export const count = (n: number) => bnCount.format(n);

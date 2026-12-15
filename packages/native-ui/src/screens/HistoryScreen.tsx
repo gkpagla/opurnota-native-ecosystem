@@ -8,6 +8,8 @@ import {
   type CallItem, type CallMediaFilter, type CallStatusFilter, type DateRange, type DepositRequest,
   type LedgerEntry, type LedgerKind, type WalletFilter,
 } from '../history-data';
+import { colors } from '../theme';
+import { Text } from 'react-native';
 import { useNav } from '../nav';
 import { Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
 
@@ -69,6 +71,7 @@ function CallsTab() {
   return (
     <Card>
       <H2>সেশন ইতিহাস</H2>
+      <P soft small>সেশনের ধরন, সময় ও ফি এখানে দেখুন।</P>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {([['all', 'সব ধরন'], ['audio', 'ভয়েস'], ['video', 'ভিডিও']] as const).map(([v, l]) => <Chip key={v} label={l} active={media === v} onPress={() => setMedia(v)} />)}
       </View>
@@ -199,6 +202,10 @@ export function HistoryScreen() {
   const [tab, setTab] = useState<'calls' | 'wallet'>('calls');
   return (
     <Screen title="বিস্তারিত ইতিহাস" subtitle="আপনার সেশন ও ওয়ালেটের সব তথ্য" onBack={() => nav.back()}>
+      <View style={{ backgroundColor: colors.tealSoft, borderRadius: 16, padding: 12 }}>
+        <Text style={{ color: colors.brandDark, fontWeight: '700' }}>গেস্ট হিসাব</Text>
+        <P soft small>তারিখ ও ধরন অনুযায়ী হিসাব বেছে নিন।</P>
+      </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Chip label="সেশন ইতিহাস" active={tab === 'calls'} onPress={() => setTab('calls')} />
         <Chip label="ওয়ালেটের ইতিহাস" active={tab === 'wallet'} onPress={() => setTab('wallet')} />
@@ -207,3 +214,4 @@ export function HistoryScreen() {
     </Screen>
   );
 }
+

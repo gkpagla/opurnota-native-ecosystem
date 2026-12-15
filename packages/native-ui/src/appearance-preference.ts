@@ -15,4 +15,3 @@ export async function saveAppearance(value: AppearanceChoice) {
   Appearance.setColorScheme(value);
   await AsyncStorage.setItem(KEY, value);
 }
-

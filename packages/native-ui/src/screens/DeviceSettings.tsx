@@ -45,4 +45,3 @@ export function DeviceSettings() {
     {feedback ? <P soft small>{feedback}</P> : null}
   </Card>;
 }
-

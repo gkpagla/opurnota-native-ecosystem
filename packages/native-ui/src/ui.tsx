@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
   Image,
   Keyboard,
   Platform,
@@ -11,6 +13,7 @@ import {
   Text,
   TextInput,
   View,
+  Vibration,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
@@ -18,6 +21,27 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOptionalNav } from './nav';
 import { colors, currentScheme, radius } from './theme';
+
+/** Short feedback uses the vibration permission already present in both Android apps. */
+function pressFeedback() {
+  if (Platform.OS === 'android') Vibration.vibrate(8);
+}
+
+function ScreenContent({ children }: { children: ReactNode }) {
+  const opacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    let active = true;
+    let animation: Animated.CompositeAnimation | undefined;
+    void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
+      if (!active || reduced) return;
+      opacity.setValue(0.88);
+      animation = Animated.timing(opacity, { toValue: 1, duration: 150, useNativeDriver: true });
+      animation.start();
+    }).catch(() => undefined);
+    return () => { active = false; animation?.stop(); };
+  }, [opacity]);
+  return <Animated.View style={{ flex: 1, opacity }}>{children}</Animated.View>;
+}
 
 export function Screen({ title, subtitle, children, onRefresh, refreshing = false, onBack, right, fill = false, deep = false }: {
   fill?: boolean;
@@ -49,19 +73,19 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
           {showMenu && nav && <MenuButton onPress={nav.openDrawer} light={deep} />}
           {deep && !onBack ? <BrandLogo size={38} /> : null}
           <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
-            {subtitle ? <Text style={[st.headerSub, deep && { color: colors.onDeep }]}>{subtitle}</Text> : null}
+            <Text accessibilityRole="header" numberOfLines={1} style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
+            {subtitle ? <Text numberOfLines={1} style={[st.headerSub, deep && { color: colors.onDeep }]}>{subtitle}</Text> : null}
           </View>
           {right}
         </View>
       )}
-      {fill ? <View style={{ flex: 1, padding: 12, paddingBottom: 12 }}>{children}</View> : <ScrollView
+      <ScreenContent>{fill ? <View style={{ flex: 1, padding: 12, paddingBottom: 12 }}>{children}</View> : <ScrollView
         contentContainerStyle={[st.scroll, { paddingBottom: 40 }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} progressBackgroundColor={colors.card} /> : undefined}
       >
         {children}
-      </ScrollView>}
+      </ScrollView>}</ScreenContent>
     </View>
   );
 }
@@ -127,8 +151,8 @@ export function Tile({ glyph, label, sub, onPress }: { glyph: string; label: str
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={({ pressed }) => [getStyles().tile, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
       <IconTile glyph={glyph} />
-      <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>{label}</Text>
-      {sub ? <Text style={{ color: colors.textSoft, fontSize: 12 }}>{sub}</Text> : null}
+      <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }} numberOfLines={2}>{label}</Text>
+      {sub ? <Text style={{ color: colors.textSoft, fontSize: 12 }} numberOfLines={2}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -189,11 +213,10 @@ export function Button({ label, onPress, disabled = false, busy = false, variant
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || busy, busy }}
-      onPress={onPress}
+      onPress={() => { pressFeedback(); onPress(); }}
       disabled={disabled || busy}
-      style={({ pressed }) => [getStyles().button, v.box, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.8 }, style]}
+      style={({ pressed }) => [getStyles().button, v.box, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }, style]}
     >
       {busy ? <ActivityIndicator color={v.text.color} /> : <Text style={[getStyles().buttonText, v.text]}>{label}</Text>}
     </Pressable>
@@ -201,7 +224,7 @@ export function Button({ label, onPress, disabled = false, busy = false, variant
 }
 
 const buttonVariants = () => ({
-  primary: { box: { backgroundColor: colors.brandDark }, text: { color: currentScheme() === "dark" ? colors.deep : colors.white } },
+  primary: { box: { backgroundColor: colors.brand }, text: { color: colors.white } },
   outline: { box: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.brand }, text: { color: colors.brandDark } },
   danger: { box: { backgroundColor: colors.red }, text: { color: colors.white } },
   success: { box: { backgroundColor: colors.green }, text: { color: colors.white } },
@@ -225,7 +248,7 @@ export function Field({ label, error, secureToggle = false, ...input }: TextInpu
           style={[getStyles().input, error ? { borderColor: colors.danger } : null, secureToggle && { paddingRight: 72 }]}
         />
         {secureToggle && (
-          <Pressable accessibilityRole="button" accessibilityLabel={hidden ? "পিন দেখান" : "পিন লুকান"} onPress={() => setHidden((h) => !h)} style={getStyles().eye} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => setHidden((h) => !h)} style={getStyles().eye} hitSlop={8}>
             <Text style={{ color: colors.brandDark, fontWeight: '600' }}>{hidden ? 'দেখান' : 'লুকান'}</Text>
           </Pressable>
         )}
@@ -240,7 +263,7 @@ export function Banner({ text, tone = 'error' }: { text: string; tone?: 'error' 
     ? { bg: colors.dangerBg, fg: colors.danger }
     : tone === 'success' ? { bg: '#DCFCE7', fg: colors.green } : { bg: colors.tealSoft, fg: colors.brandDark };
   return (
-    <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={[getStyles().banner, { backgroundColor: palette.bg }]}>
+    <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={[getStyles().banner, { backgroundColor: palette.bg, borderLeftWidth: 3, borderLeftColor: palette.fg }]}>
       <Text style={{ color: palette.fg, fontSize: 14 }}>{text}</Text>
     </View>
   );
@@ -277,9 +300,9 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
   const auto = useContext(ChipAutoWidth);
   const st = getStyles();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { pressFeedback(); onPress(); }}
       style={[st.chip, auto && st.chipAuto, active && { backgroundColor: colors.brandDark, borderColor: colors.brandDark }]}>
-      <Text style={{ color: active ? (currentScheme() === "dark" ? colors.deep : colors.white) : colors.brandDark, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{label}</Text>
+      <Text numberOfLines={auto ? 1 : 2} style={{ color: active ? colors.white : colors.brandDark, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -298,7 +321,7 @@ export function Row({ left, right, sub }: { left: string; right?: string; sub?: 
 
 export function LinkText({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} hitSlop={10} style={{ minHeight: 44, justifyContent: "center" }}>
+    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={8}>
       <Text style={{ color: colors.brandDark, fontWeight: '700', textDecorationLine: 'underline' }}>{label}</Text>
     </Pressable>
   );
@@ -320,7 +343,7 @@ const buildStyles = () => StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink },
   headerSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   iconBtn: {
-    width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+    width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.tealSoft,
   },
   iconBtnDeep: { backgroundColor: 'rgba(255,255,255,0.12)' },
@@ -345,18 +368,18 @@ const buildStyles = () => StyleSheet.create({
   },
   h2: { fontSize: 17, fontWeight: '800', color: colors.ink },
   p: { fontSize: 14, color: colors.text, lineHeight: 21 },
-  button: { minHeight: 50, minWidth: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  button: { minHeight: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   buttonText: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   input: {
     minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.input,
     paddingHorizontal: 14, fontSize: 16, color: colors.text,
   },
-  eye: { position: 'absolute', right: 8, top: 0, bottom: 0, minWidth: 56, alignItems: 'center', justifyContent: 'center' },
+  eye: { position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' },
   fieldError: { color: colors.danger, fontSize: 12 },
   banner: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
   chip: {
-    flex: 1, minHeight: 44, minWidth: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.tealSoft,
+    flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.tealSoft,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8,
   },
   chipAuto: { flex: 0, flexGrow: 0, flexShrink: 0, minWidth: 64, paddingHorizontal: 14 },
@@ -371,3 +394,4 @@ export function BrandLogo({ size = 40 }: { size?: number }) {
   return <Image source={require('../assets/opurnota-logo.png')} accessibilityLabel="অপূর্ণতা লোগো" accessibilityIgnoresInvertColors
     style={{ width: size, height: size, borderRadius: size * 0.35, borderWidth: 1, borderColor: 'rgba(45,212,191,0.45)' }} />;
 }
+
