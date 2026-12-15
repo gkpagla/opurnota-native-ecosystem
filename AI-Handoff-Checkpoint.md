@@ -334,5 +334,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: sandbox-e2e 279 pass, no known issues left (journey 09 security, 5 checks; 02/06/08 use wrappers), typecheck, `npm test`.
 - Pending (GK OK): same revoke on production after the live admin site uses the wrappers; restrictive read policies on live cash tables.
 
+## Listener: microphone permission was stripped — 2026-12-15
+- expo-image-picker `microphonePermission: false` removed RECORD_AUDIO from the Listener manifest, so Android never showed a mic permission. Removed that option. Native change: needs the next APK (not OTA).
 ## Listener: reconnect fast after internet returns — 2026-12-15
 - Presence ping retries every 5 s after a network error (was: next 25 s tick); realtime re-join reloads status. JS only (OTA). Mic permission fix is in PR 49 (native).

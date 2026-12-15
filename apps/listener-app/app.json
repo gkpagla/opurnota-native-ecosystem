@@ -82,8 +82,7 @@
         "expo-image-picker",
         {
           "photosPermission": "NID ও প্রোফাইল ছবি দিতে অপূর্নতা আপনার ছবি ব্যবহার করবে।",
-          "cameraPermission": "NID ও সেলফি তুলতে অপূর্নতা ক্যামেরা ব্যবহার করবে।",
-          "microphonePermission": false
+          "cameraPermission": "NID ও সেলফি তুলতে অপূর্নতা ক্যামেরা ব্যবহার করবে।"
         }
       ],
       "expo-secure-store"
