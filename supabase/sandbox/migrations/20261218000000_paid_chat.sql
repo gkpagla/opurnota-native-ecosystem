@@ -31,9 +31,16 @@ create schema chat_private;
 revoke all on schema chat from public, anon, authenticated;
 revoke all on schema chat_private from public, anon, authenticated;
 
-insert into growth.feature_flags(key, enabled, allowed_roles, description, locked_off)
-values ('chat.paid_messages', false, array['a','b'], 'Paid live chat between Guest and Listener (৳ per message, Listener daily free count)', false)
-on conflict (key) do nothing;
+-- growth.feature_flags comes from supabase/sandbox/v3 (always applied before this file on staging).
+do $$
+begin
+  if to_regclass('growth.feature_flags') is not null then
+    insert into growth.feature_flags(key, enabled, allowed_roles, description, locked_off)
+    values ('chat.paid_messages', false, array['a','b'], 'Paid live chat between Guest and Listener (৳ per message, Listener daily free count)', false)
+    on conflict (key) do nothing;
+  end if;
+end;
+$$;
 
 -- Tables ----------------------------------------------------------------------------------------
 
@@ -225,7 +232,7 @@ begin
   if support_private.is_blocked(me.id) then
     raise exception 'Account blocked' using errcode = '42501';
   end if;
-  if not growth.flag_on('chat.paid_messages', me.id) then
+  if to_regprocedure('growth.flag_on(text,uuid)') is null or not growth.flag_on('chat.paid_messages', me.id) then
     raise exception 'feature_off:chat.paid_messages' using errcode = '42501';
   end if;
   return me;
@@ -607,12 +614,17 @@ create function public.admin_chat_settings() returns jsonb
 language plpgsql stable security definer set search_path to '' as $$
 declare
   s chat.settings := chat_private.settings();
+  flag_on boolean := false;
 begin
   perform admin_core.require('rates.read');
+  if to_regclass('growth.feature_flags') is not null then
+    execute 'select coalesce((select enabled and not kill_switch from growth.feature_flags where key = $1), false)'
+      into flag_on using 'chat.paid_messages';
+  end if;
   return jsonb_build_object('guestPricePaisa', s.guest_price_paisa, 'listenerPricePaisa', s.listener_price_paisa,
     'listenerFreePerDay', s.listener_free_per_day, 'maxWords', s.max_words, 'suspensionDays', s.suspension_days,
     'warnFirst', s.warn_first, 'updatedAt', s.updated_at,
-    'flagOn', coalesce((select enabled and not kill_switch from growth.feature_flags where key = 'chat.paid_messages'), false));
+    'flagOn', flag_on);
 end;
 $$;
 
