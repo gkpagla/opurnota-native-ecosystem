@@ -1,3 +1,4 @@
+import { OnboardingGate } from './screens/OnboardingGate';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Appearance, View } from 'react-native';
@@ -71,7 +72,7 @@ function Root(props: OpurnotaAppProps) {
   const { session, profile, loading, role, signOut } = useApp();
   if (loading) return <Loading />;
   if (!session) {
-    return <NavProvider initial={{ name: 'login' }}><SignedOut logo={props.logo} /></NavProvider>;
+    return <NavProvider initial={{ name: 'login' }}><OnboardingGate role={role} logo={props.logo}><SignedOut logo={props.logo} /></OnboardingGate></NavProvider>;
   }
   if (!profile) return <ProfileMissing onSignOut={() => void signOut()} />;
   if (profile.role !== role) return <WrongApp onSignOut={() => void signOut()} />;
