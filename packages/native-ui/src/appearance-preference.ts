@@ -7,8 +7,8 @@ export type AppearanceChoice = 'light' | 'dark';
 export async function restoreAppearance() {
   try {
     const value = await AsyncStorage.getItem(KEY);
-    if (value === 'light' || value === 'dark') Appearance.setColorScheme(value);
-  } catch { /* System appearance remains available. */ }
+    Appearance.setColorScheme(value === 'light' ? 'light' : 'dark'); // dark navy is the brand default
+  } catch { Appearance.setColorScheme('dark'); }
 }
 
 export async function saveAppearance(value: AppearanceChoice) {

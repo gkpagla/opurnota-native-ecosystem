@@ -21,7 +21,7 @@ export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | nul
           const rate = rates[m];
           return (
             <Pressable key={m} accessibilityRole="button" accessibilityLabel={mediaName[m] + " শুরু করুন"} disabled={state.busy || !rate} onPress={() => void startCall(m)}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.deep, borderWidth: 1, borderColor: m === 'audio' ? 'rgba(45,212,191,0.4)' : 'rgba(244,147,122,0.4)', borderRadius: 16, padding: 10, opacity: state.busy || !rate ? 0.5 : 1 }}>
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.deep, borderColor: m === 'audio' ? colors.mint : colors.coral, borderWidth: 1.5, borderRadius: 18, padding: 12, opacity: state.busy || !rate ? 0.5 : 1 }}>
               <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: m === 'audio' ? 'rgba(45,212,191,0.16)' : 'rgba(244,147,122,0.2)', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 16 }}>{m === 'audio' ? '✆' : '▶'}</Text>
               </View>

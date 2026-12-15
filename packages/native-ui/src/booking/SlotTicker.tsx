@@ -18,6 +18,7 @@ export function SlotTicker() {
   const now = useNow(30000);
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [day, setDay] = useState<0 | 1>(0);
   const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => {
     const a = getBookingAdapter(); let alive = true;
@@ -28,12 +29,14 @@ export function SlotTicker() {
   }, []);
   const items = useMemo<Item[]>(() => {
     const a = getBookingAdapter();
-    return slots.filter((s) => !s.cancelled && s.endsAt > now)
+    const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
+    const from = dayStart.getTime() + day * 86_400_000, to = from + 86_400_000;
+    return slots.filter((s) => !s.cancelled && s.endsAt > now && s.startsAt < to && s.endsAt > from)
       .map((s) => ({ s, free: freeWindows(s, slotHolds(a, s.id, bookings), now) }))
       .filter((x) => x.free.length > 0)
       .sort((x, y) => x.free[0]!.startsAt - y.free[0]!.startsAt).slice(0, 12)
       .map(({ s, free }) => ({ key: s.id, listenerId: s.listenerId, slotId: s.id, name: names[s.listenerId] ?? 'শ্রোতা', startsAt: free[0]!.startsAt, media: s.mode === 'audio' ? 'অডিও' : 'অডিও+ভিডিও' }));
-  }, [slots, bookings, names, now]);
+  }, [slots, bookings, names, now, day]);
 
   const x = useRef(new Animated.Value(0)).current;
   const [width, setWidth] = useState(0);
@@ -56,9 +59,17 @@ export function SlotTicker() {
 
   return (
     <View style={{ borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 10, overflow: 'hidden' }}>
-      <Text style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>✦ চলমান · কে কখন ফ্রি</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 15 }}>✦ চলমান • কে কখন ফ্রি</Text>
+        <View style={{ flexDirection: 'row', borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.deep, padding: 2 }}>
+          {(['আজ', 'কাল'] as const).map((l, i) => (
+            <Pressable key={l} accessibilityRole="button" onPress={() => setDay(i as 0 | 1)} style={{ borderRadius: 10, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: day === i ? colors.mint : 'transparent' }}>
+              <Text style={{ color: day === i ? '#0B1926' : colors.textSoft, fontWeight: '800', fontSize: 12 }}>{l}</Text>
+            </Pressable>))}
+        </View>
+      </View>
       {items.length === 0
-        ? <Text style={{ color: colors.textSoft, fontSize: 12.5 }}>এখন কোনো খালি স্লট নেই। শ্রোতারা স্লট দিলে এখানে চলতে থাকবে।</Text>
+        ? <Text style={{ color: colors.textSoft, fontSize: 12.5 }}>এই দিনে কোনো খালি স্লট নেই।</Text>
         : (
           <View style={{ overflow: 'hidden' }} onTouchStart={() => loop.current?.stop()} onTouchEnd={start} onTouchCancel={start}>
             <Animated.View style={{ flexDirection: 'row', transform: [{ translateX: x }] }}>
