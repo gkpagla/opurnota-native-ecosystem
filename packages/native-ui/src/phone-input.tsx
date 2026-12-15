@@ -74,11 +74,11 @@ export function PhoneField({ value, onChange, international, label = 'ফোন 
             keyExtractor={(r) => r.iso}
             keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => (
-              <Pressable accessibilityRole="button" onPress={() => { onChange({ ...value, country: item.iso }); setOpen(false); setQuery(''); }}
+              <Pressable accessibilityRole="button" accessibilityLabel={item.name.split(' · ')[0] ?? item.name} onPress={() => { onChange({ ...value, country: item.iso }); setOpen(false); setQuery(''); }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border,
                   backgroundColor: item.iso === value.country ? colors.tealSoft : 'transparent', borderRadius: radius.sm }}>
                 <Text style={{ fontSize: 20 }}>{flag(item.iso)}</Text>
-                <Text style={{ flex: 1, color: colors.text }}>{item.name}</Text>
+                <Text style={{ flex: 1, color: colors.text }}>{item.name.split(' · ')[0] ?? item.name}</Text>
                 <Text style={{ color: colors.textSoft, fontWeight: '700' }}>{item.dial}</Text>
               </Pressable>
             )}

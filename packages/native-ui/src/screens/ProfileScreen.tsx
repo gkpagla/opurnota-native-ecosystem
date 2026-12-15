@@ -1,3 +1,4 @@
+import { DeviceSettings } from './DeviceSettings';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSignedIn } from '../auth';
@@ -64,15 +65,18 @@ export function ProfileScreen() {
       </Card>
 
       <Card>
+        <H2>ব্যক্তিগত তথ্য</H2>
         <Field label="ডাকনাম" value={nickname} onChangeText={setNickname} maxLength={30} />
         <P bold>ভাষা</P>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Chip label="বাংলা" active={language === 'bn'} onPress={() => setLanguage('bn')} />
-          <Chip label="English" active={language === 'en'} onPress={() => setLanguage('en')} />
+          <Chip label="ইংরেজি" active={language === 'en'} onPress={() => setLanguage('en')} />
         </View>
         {msg && <Banner tone={msg.ok ? 'success' : 'error'} text={msg.text} />}
         <Button label="সংরক্ষণ করুন" onPress={() => void save()} busy={saving} />
       </Card>
+
+      <DeviceSettings />
 
       <Card>
         <H2>নিরাপত্তা · লগইন পিন পরিবর্তন</H2>
@@ -122,3 +126,4 @@ export function ProfileScreen() {
     </Screen>
   );
 }
+

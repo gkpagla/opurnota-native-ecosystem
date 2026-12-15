@@ -49,8 +49,8 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
           {showMenu && nav && <MenuButton onPress={nav.openDrawer} light={deep} />}
           {deep && !onBack ? <BrandLogo size={38} /> : null}
           <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" numberOfLines={1} style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
-            {subtitle ? <Text numberOfLines={1} style={[st.headerSub, deep && { color: colors.onDeep }]}>{subtitle}</Text> : null}
+            <Text accessibilityRole="header" style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
+            {subtitle ? <Text style={[st.headerSub, deep && { color: colors.onDeep }]}>{subtitle}</Text> : null}
           </View>
           {right}
         </View>
@@ -127,8 +127,8 @@ export function Tile({ glyph, label, sub, onPress }: { glyph: string; label: str
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={({ pressed }) => [getStyles().tile, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
       <IconTile glyph={glyph} />
-      <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }} numberOfLines={2}>{label}</Text>
-      {sub ? <Text style={{ color: colors.textSoft, fontSize: 12 }} numberOfLines={2}>{sub}</Text> : null}
+      <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>{label}</Text>
+      {sub ? <Text style={{ color: colors.textSoft, fontSize: 12 }}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -189,6 +189,7 @@ export function Button({ label, onPress, disabled = false, busy = false, variant
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || busy, busy }}
       onPress={onPress}
       disabled={disabled || busy}
@@ -200,7 +201,7 @@ export function Button({ label, onPress, disabled = false, busy = false, variant
 }
 
 const buttonVariants = () => ({
-  primary: { box: { backgroundColor: colors.brand }, text: { color: colors.white } },
+  primary: { box: { backgroundColor: colors.brandDark }, text: { color: currentScheme() === "dark" ? colors.deep : colors.white } },
   outline: { box: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.brand }, text: { color: colors.brandDark } },
   danger: { box: { backgroundColor: colors.red }, text: { color: colors.white } },
   success: { box: { backgroundColor: colors.green }, text: { color: colors.white } },
@@ -224,7 +225,7 @@ export function Field({ label, error, secureToggle = false, ...input }: TextInpu
           style={[getStyles().input, error ? { borderColor: colors.danger } : null, secureToggle && { paddingRight: 72 }]}
         />
         {secureToggle && (
-          <Pressable accessibilityRole="button" onPress={() => setHidden((h) => !h)} style={getStyles().eye} hitSlop={8}>
+          <Pressable accessibilityRole="button" accessibilityLabel={hidden ? "পিন দেখান" : "পিন লুকান"} onPress={() => setHidden((h) => !h)} style={getStyles().eye} hitSlop={8}>
             <Text style={{ color: colors.brandDark, fontWeight: '600' }}>{hidden ? 'দেখান' : 'লুকান'}</Text>
           </Pressable>
         )}
@@ -276,9 +277,9 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
   const auto = useContext(ChipAutoWidth);
   const st = getStyles();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }} onPress={onPress}
       style={[st.chip, auto && st.chipAuto, active && { backgroundColor: colors.brandDark, borderColor: colors.brandDark }]}>
-      <Text numberOfLines={auto ? 1 : 2} style={{ color: active ? colors.white : colors.brandDark, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{label}</Text>
+      <Text style={{ color: active ? (currentScheme() === "dark" ? colors.deep : colors.white) : colors.brandDark, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -297,7 +298,7 @@ export function Row({ left, right, sub }: { left: string; right?: string; sub?: 
 
 export function LinkText({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={8}>
+    <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={onPress} hitSlop={10} style={{ minHeight: 44, justifyContent: "center" }}>
       <Text style={{ color: colors.brandDark, fontWeight: '700', textDecorationLine: 'underline' }}>{label}</Text>
     </Pressable>
   );
@@ -319,7 +320,7 @@ const buildStyles = () => StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink },
   headerSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   iconBtn: {
-    width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+    width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.tealSoft,
   },
   iconBtnDeep: { backgroundColor: 'rgba(255,255,255,0.12)' },
@@ -344,18 +345,18 @@ const buildStyles = () => StyleSheet.create({
   },
   h2: { fontSize: 17, fontWeight: '800', color: colors.ink },
   p: { fontSize: 14, color: colors.text, lineHeight: 21 },
-  button: { minHeight: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  button: { minHeight: 50, minWidth: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   buttonText: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   input: {
     minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.input,
     paddingHorizontal: 14, fontSize: 16, color: colors.text,
   },
-  eye: { position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' },
+  eye: { position: 'absolute', right: 8, top: 0, bottom: 0, minWidth: 56, alignItems: 'center', justifyContent: 'center' },
   fieldError: { color: colors.danger, fontSize: 12 },
   banner: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
   chip: {
-    flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.tealSoft,
+    flex: 1, minHeight: 44, minWidth: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.tealSoft,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8,
   },
   chipAuto: { flex: 0, flexGrow: 0, flexShrink: 0, minWidth: 64, paddingHorizontal: 14 },

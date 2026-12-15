@@ -18,10 +18,10 @@ import { Badge, Button, Card, cx, EmptyState, Field, Input, Notice, PageHeader, 
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
 const STATUS = {
-  pending: { label: 'Pending', tone: 'warn' },
-  approved: { label: 'Approved', tone: 'ok' },
-  paid: { label: 'Paid', tone: 'ok' },
-  rejected: { label: 'Batil', tone: 'neutral' },
+  pending: { label: "অপেক্ষমাণ", tone: 'warn' },
+  approved: { label: "অনুমোদিত", tone: 'ok' },
+  paid: { label: "পরিশোধিত", tone: 'ok' },
+  rejected: { label: "বাতিল", tone: 'neutral' },
 } as const;
 
 type Pending = { row: CashRequest; action: 'approved' | 'paid' | 'rejected'; method: string | null; reference: string | null };
@@ -71,15 +71,15 @@ function Payouts() {
     if (result.state !== 'ok') {
       setError(
         result.state === 'missing'
-          ? 'Security migration (20261214030000) ekhono apply hoy nai.'
+          ? 'নিরাপত্তার মাইগ্রেশন (20261214030000) এখনও প্রয়োগ করা হয়নি।'
           : result.message.includes('already processed')
-            ? 'Ei request age-i process hoyeche. Refresh korun.'
-            : 'Lenden nishchit hoyni. Poriman, tarikh ar TrxID jachai korun.',
+            ? 'এই অনুরোধ আগেই প্রক্রিয়া করা হয়েছে। আবার লোড করুন।'
+            : 'লেনদেন নিশ্চিত হয়নি। পরিমাণ, তারিখ ও লেনদেনের পরিচিতি যাচাই করুন।',
       );
       return;
     }
     setPending(null);
-    setMessage({ tone: 'ok', text: 'Save hoyeche, audit log-e lekha hoyeche.' });
+    setMessage({ tone: 'ok', text: "সংরক্ষণ হয়েছে, নিরীক্ষা লগে লেখা হয়েছে." });
     await load();
   }
 
@@ -89,13 +89,13 @@ function Payouts() {
   return (
     <>
       <PageHeader
-        title="Payouts & deposits"
-        description="Live taka queue (admin_cash_requests). Live rule bodlay na: TrxID, payout din (10, 20, 30 tarikh) ar poriman server-e check hoy. Protiti decision-e karon lage, audit log-e jay."
+        title="উত্তোলন &amp; deposits"
+        description="লাইভ উত্তোলন ও জমার তালিকা (admin_cash_requests)। লেনদেনের পরিচিতি, উত্তোলনের দিন (১০, ২০, ৩০ তারিখ) ও পরিমাণ সার্ভারে যাচাই হয়। প্রতিটি সিদ্ধান্তের কারণ নিরীক্ষা লগে লেখা হয়।"
       />
       <div className="grid gap-4">
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
-        {failed && <Notice tone="danger">Queue load kora jayni.</Notice>}
-        {!canManage && <Notice>Apnar shudhu dekhar permission ache. Paid/approve/reject Owner ba Finance role-er kaj.</Notice>}
+        {failed && <Notice tone="danger">তালিকা লোড করা যায়নি.</Notice>}
+        {!canManage && <Notice>আপনার শুধু দেখার অনুমতি আছে. Paid/approve/reject মালিক বা অর্থ বিভাগ ভূমিকার কাজ.</Notice>}
 
         <div className="flex flex-wrap gap-2">
           <div className="inline-flex rounded-xl border border-line bg-surface p-1">
@@ -107,7 +107,7 @@ function Payouts() {
                 onClick={() => { setKind(k); setOffset(0); }}
                 className={cx('rounded-lg px-4 py-2 text-sm font-semibold', kind === k ? 'bg-primary text-on-primary' : 'text-ink-soft hover:text-ink')}
               >
-                {k === 'withdrawal' ? 'Uttolon (payout)' : 'Taka joma'}
+                {k === 'withdrawal' ? "Uttolon (উত্তোলন)" : "টাকা joma"}
               </button>
             ))}
           </div>
@@ -120,7 +120,7 @@ function Payouts() {
                 onClick={() => setPendingOnly(value)}
                 className={cx('rounded-lg px-4 py-2 text-sm font-semibold', pendingOnly === value ? 'bg-surface-3 text-ink' : 'text-ink-soft hover:text-ink')}
               >
-                {value ? 'Pending' : 'Shob'}
+                {value ? "অপেক্ষমাণ" : "সব"}
               </button>
             ))}
           </div>
@@ -128,15 +128,15 @@ function Payouts() {
 
         {kind === 'withdrawal' && (
           <Notice tone="primary">
-            GK rule: KYC chara payout hobe na. Live system ekhono KYC check kore na. KYC baki thakle lal badge dekhabe ar Paid korar age alada confirm lagbe. Server-e kora block kora hobe GK-r approval-er por (live payout rule bodlano).
-            {kyc === null && ' (KYC migration ekhono apply hoy nai, tai KYC status jana jacche na.)'}
+            GK rule: পরিচয় যাচাই ছাড়া উত্তোলন হবে না. লাইভ সিস্টেম এখনও পরিচয় যাচাই check করে না. পরিচয় যাচাই বাকি থাকলে লাল badge দেখাবে আর পরিশোধিত করার আগে আলাদা নিশ্চিত করুন লাগবে. সার্ভারে করা ব্লক করা হবে জিকের অনুমোদনের পর (লাইভ উত্তোলন rule বদলানো).
+            {kyc === null && ' (পরিচয় যাচাইয়ের মাইগ্রেশন এখনও প্রয়োগ করা হয়নি, তাই অবস্থা জানা যাচ্ছে না।)'}
           </Notice>
         )}
 
         {!visible ? (
-          <p role="status" className="text-sm text-ink-soft">Load hocche…</p>
+          <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
         ) : !visible.length ? (
-          <EmptyState>{pendingOnly ? 'Ei pata-y pending request nei.' : 'Kono request nei.'}</EmptyState>
+          <EmptyState>{pendingOnly ? "এই pata-y অপেক্ষমাণ অনুরোধ নেই." : "কোনো অনুরোধ নেই."}</EmptyState>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
             {visible.map((row) => (
@@ -154,8 +154,8 @@ function Payouts() {
 
         {(offset > 0 || total > offset + 25) && (
           <div className="flex justify-between">
-            <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>Ager</Button>
-            <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>Porer</Button>
+            <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>আগের</Button>
+            <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>পরের</Button>
           </div>
         )}
       </div>
@@ -163,21 +163,21 @@ function Payouts() {
       <ReasonDialog
         open={pending !== null}
         title={
-          pending?.action === 'paid' ? 'Payout paid hisebe record korben?' :
-          pending?.action === 'approved' ? 'Taka joma approve korben?' :
-          kind === 'withdrawal' ? 'Uttolon batil korben?' : 'Joma request batil korben?'
+          pending?.action === 'paid' ? "উত্তোলন পরিশোধিত হিসেবে রেকর্ড করবেন?" :
+          pending?.action === 'approved' ? "টাকা joma অনুমোদন করবেন?" :
+          kind === 'withdrawal' ? "Uttolon বাতিল করবেন?" : "Joma অনুরোধ বাতিল করবেন?"
         }
         summary={
           pending ? (
             <>
               {pending.row.nickname} · {taka(pending.row.paisa)}
               {pending.reference && <> · TrxID {pending.reference.toUpperCase()}</>}
-              {pending.action === 'rejected' && kind === 'withdrawal' && <><br />Taka abar user-er wallet-e ferot jabe (live rule).</>}
-              {pending.action === 'approved' && <><br />User-er wallet-e {taka(pending.row.paisa)} jog hobe.</>}
+              {pending.action === 'rejected' && kind === 'withdrawal' && <><br />টাকা আবার ব্যবহারকারীর ওয়ালেটে ফেরত যাবে (লাইভ নিয়ম).</>}
+              {pending.action === 'approved' && <><br />ব্যবহারকারীর ওয়ালেটে {taka(pending.row.paisa)} যোগ হবে.</>}
             </>
           ) : null
         }
-        confirmLabel={pending?.action === 'rejected' ? 'Batil' : 'Nishchit'}
+        confirmLabel={pending?.action === 'rejected' ? "বাতিল" : 'Nishchit'}
         danger={pending?.action === 'rejected'}
         busy={busy}
         error={error}
@@ -219,22 +219,22 @@ function CashCard({
         <div className="flex flex-col items-end gap-1">
           <Badge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Badge>
           {withdrawal && kycVerified !== null && (
-            <Badge tone={kycVerified ? 'ok' : 'danger'}>{kycVerified ? 'KYC ok' : 'KYC baki'}</Badge>
+            <Badge tone={kycVerified ? 'ok' : 'danger'}>{kycVerified ? "পরিচয় যাচাই ok" : "পরিচয় যাচাই বাকি"}</Badge>
           )}
         </div>
       </div>
       <dl className="grid gap-1 text-sm text-ink-soft">
-        <div>Request: {dhakaTime(row.created_at)}</div>
+        <div>অনুরোধ: {dhakaTime(row.created_at)}</div>
         {row.account && <div className="break-all">{row.method ? METHODS[row.method] : '—'} · {row.account}</div>}
-        {row.due_on && <div>Payout din: {row.due_on}{!due && ' (ekhono asheni)'}</div>}
+        {row.due_on && <div>উত্তোলন পরিশোধের দিন: {row.due_on}{!due && ' (ekhono asheni)'}</div>}
         {row.ref && <div>TrxID {row.ref}</div>}
       </dl>
       {canManage && row.status === 'pending' && !open && (
         <div className="flex flex-wrap gap-2">
           <Button disabled={!due} onClick={() => setOpen(true)}>
-            {withdrawal ? 'Paid record korun' : 'Joma approve'}
+            {withdrawal ? "পরিশোধিত রেকর্ড করুন" : "Joma অনুমোদন"}
           </Button>
-          <Button variant="secondary" onClick={() => onSubmit('rejected', null, null)}>Batil</Button>
+          <Button variant="secondary" onClick={() => onSubmit('rejected', null, null)}>বাতিল</Button>
         </div>
       )}
       {canManage && row.status === 'pending' && open && (
@@ -247,28 +247,28 @@ function CashCard({
           }}
         >
           {!withdrawal && (
-            <Field label="Payment madhyom">
+            <Field label="পেমেন্ট মাধ্যম">
               <Select value={method} onChange={(e) => setMethod(e.target.value)}>
                 {Object.entries(METHODS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </Field>
           )}
-          <Field label="Payment TrxID" hint="4-40 ta English okkhor/shongkha">
+          <Field label="পেমেন্ট TrxID" hint="4-40 তা ইংরেজি okkhor/shongkha">
             <Input required pattern={TRX_PATTERN} value={reference} onChange={(e) => setReference(e.target.value)} />
           </Field>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" required checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-1" />
-            {withdrawal ? 'Nirdharito account-e thik poriman taka pathiyechi.' : 'Payment app-e thik poriman joma hoyeche.'}
+            {withdrawal ? "Nirdharito অ্যাকাউন্টে ঠিক পরিমাণ টাকা pathiyechi." : "পেমেন্ট অ্যাপে ঠিক পরিমাণ joma হয়েছে."}
           </label>
           {kycBlocked && (
             <label className="flex items-start gap-2 text-sm font-semibold text-danger-ink">
               <input type="checkbox" required className="mt-1" />
-              Ei listener-er KYC baki. Tobuo pathacchi (karon-e likhun keno).
+              এই শ্রোতার পরিচয় যাচাই বাকি. Tobuo পাঠাচ্ছি (কারণে লিখুন keno).
             </label>
           )}
           <div className="flex gap-2">
-            <Button type="submit">Porer dhap (karon)</Button>
-            <Button variant="ghost" onClick={() => setOpen(false)}>Firun</Button>
+            <Button type="submit">পরবর্তী ধাপ (কারণ)</Button>
+            <Button variant="ghost" onClick={() => setOpen(false)}>ফিরুন</Button>
           </div>
         </form>
       )}

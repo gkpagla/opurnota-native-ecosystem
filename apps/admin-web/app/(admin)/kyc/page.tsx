@@ -9,10 +9,10 @@ import { Badge, Button, Card, cx, EmptyState, Notice, PageHeader } from '@/src/u
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
 const FILTERS: Array<{ id: KycStatus; label: string }> = [
-  { id: 'pending', label: 'Pending' },
-  { id: 'approved', label: 'Approved' },
-  { id: 'rejected', label: 'Rejected' },
-  { id: 'revoked', label: 'Revoked' },
+  { id: 'pending', label: "অপেক্ষমাণ" },
+  { id: 'approved', label: "অনুমোদিত" },
+  { id: 'rejected', label: "বাতিল" },
+  { id: 'revoked', label: "প্রত্যাহৃত" },
 ];
 
 const TONE = { pending: 'warn', approved: 'ok', rejected: 'danger', revoked: 'neutral' } as const;
@@ -62,15 +62,15 @@ function Kyc() {
         : await reviewKyc(pending.row.id, pending.kind, reason);
     setBusy(false);
     if (result.state !== 'ok') {
-      setError(result.state === 'missing' ? 'KYC migration apply hoy nai.' : kycErrorText(result.message));
+      setError(result.state === 'missing' ? 'পরিচয় যাচাইয়ের মাইগ্রেশন প্রয়োগ করা হয়নি।' : kycErrorText(result.message));
       return;
     }
     setMessage(
       pending.kind === 'approve'
-        ? `${pending.row.nickname ?? 'Listener'} KYC verified. Ekhon payout ar referral reward release hote parbe.`
+        ? `${pending.row.nickname ?? "শ্রোতা"} পরিচয় যাচাই সম্পন্ন. এখন উত্তোলন আর রেফারেল পুরস্কার ছেড়ে দিন হতে পারবে.`
         : pending.kind === 'reject'
-          ? 'KYC reject hoyeche. Listener abar submit korte parbe.'
-          : 'KYC verification tule neya hoyeche.',
+          ? 'পরিচয় যাচাইয়ের অনুরোধ বাতিল হয়েছে। শ্রোতা আবার জমা দিতে পারবেন।'
+          : 'পরিচয় যাচাই প্রত্যাহার করা হয়েছে।',
     );
     setPending(null);
     await load();
@@ -81,17 +81,17 @@ function Kyc() {
   return (
     <>
       <PageHeader
-        title="KYC"
-        description="Listener-er KYC approve na hole payout hobe na (GK rule). 18+ na hole approve kora jay na. Shob decision karon shoho audit log-e jay."
+        title="পরিচয় যাচাই"
+        description="শ্রোতার পরিচয় যাচাইয়ের অনুরোধ পর্যালোচনা করুন। ১৮ বছরের কম হলে অনুমোদন দেওয়া যায় না। প্রতিটি সিদ্ধান্তের কারণ নিরীক্ষা লগে লেখা হয়।"
       />
       <div className="grid gap-4">
-        {missing && <Notice tone="warn">KYC migration (20261214020000_admin_operations.sql) ekhono ei database-e nei. Staging-e apply korle kaj korbe.</Notice>}
-        {failed && <Notice tone="danger">KYC list load kora jayni.</Notice>}
+        {missing && <Notice tone="warn">পরিচয় যাচাই মাইগ্রেশন (20261214020000_admin_operations.sql) এখনও এই ডেটাবেসে নেই. স্টেজিং-এ প্রয়োগ করলে কাজ করবে.</Notice>}
+        {failed && <Notice tone="danger">পরিচয় যাচাই তালিকা লোড করা যায়নি.</Notice>}
         {message && <Notice tone="ok">{message}</Notice>}
         <Notice>
-          Document-er chobi rakhar private storage staging-e asbe (step 8). Ekhon reviewer original document mile dekhe shesh 4 character ar jonmo tarikh mile niben.
+          নথির chobi রাখার private storage স্টেজিং-এ আসবে (step 8). এখন পর্যালোচক মূল নথি মিলিয়ে দেখে শেষ ৪ অক্ষর আর জন্ম তারিখ মিলিয়ে নেবেন.
         </Notice>
-        {!canManage && <Notice>Apnar shudhu dekhar permission ache. Approve/reject Owner ba Operations role-er kaj.</Notice>}
+        {!canManage && <Notice>আপনার শুধু দেখার অনুমতি আছে. Approve/reject মালিক বা পরিচালনা বিভাগ ভূমিকার কাজ.</Notice>}
 
         <div className="inline-flex w-fit flex-wrap rounded-xl border border-line bg-surface p-1">
           {FILTERS.map((f) => (
@@ -108,9 +108,9 @@ function Kyc() {
         </div>
 
         {rows === null ? (
-          <p role="status" className="text-sm text-ink-soft">Load hocche…</p>
+          <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
         ) : rows.length === 0 ? (
-          <EmptyState>Ei talikay kono KYC request nei.</EmptyState>
+          <EmptyState>এই talikay কোনো পরিচয় যাচাই অনুরোধ নেই.</EmptyState>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
             {rows.map((row) => (
@@ -135,21 +135,21 @@ function Kyc() {
                     </div>
                   ))}
                 </dl>
-                {row.age < 18 && <Notice tone="danger">18 bochorer kom. Approve kora jabe na.</Notice>}
+                {row.age < 18 && <Notice tone="danger">18 বছরের কম. অনুমোদন করা যাবে না.</Notice>}
                 {row.reviewed_at && (
                   <p className="text-xs text-ink-soft">
-                    {row.reviewed_by_name ?? 'Admin'} · {dhakaTime(row.reviewed_at)}
-                    {row.review_reason && <span className="block text-ink">Karon: {row.review_reason}</span>}
+                    {row.reviewed_by_name ?? "অ্যাডমিন"} · {dhakaTime(row.reviewed_at)}
+                    {row.review_reason && <span className="block text-ink">কারণ: {row.review_reason}</span>}
                   </p>
                 )}
                 {canManage && row.status === 'pending' && (
                   <div className="flex gap-2">
-                    <Button disabled={row.age < 18} onClick={() => setPending({ kind: 'approve', row })}>Approve</Button>
-                    <Button variant="danger" onClick={() => setPending({ kind: 'reject', row })}>Reject</Button>
+                    <Button disabled={row.age < 18} onClick={() => setPending({ kind: 'approve', row })}>অনুমোদন</Button>
+                    <Button variant="danger" onClick={() => setPending({ kind: 'reject', row })}>বাতিল</Button>
                   </div>
                 )}
                 {canManage && row.status === 'approved' && (
-                  <Button variant="secondary" className="w-fit" onClick={() => setPending({ kind: 'revoke', row })}>Verification tule nin</Button>
+                  <Button variant="secondary" className="w-fit" onClick={() => setPending({ kind: 'revoke', row })}>যাচাই তুলে nin</Button>
                 )}
               </Card>
             ))}
@@ -158,25 +158,25 @@ function Kyc() {
 
         {(offset > 0 || total > offset + 25) && (
           <div className="flex justify-between">
-            <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>Ager</Button>
-            <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>Porer</Button>
+            <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>আগের</Button>
+            <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>পরের</Button>
           </div>
         )}
       </div>
 
       <ReasonDialog
         open={pending !== null}
-        title={pending?.kind === 'approve' ? 'KYC approve korben?' : pending?.kind === 'reject' ? 'KYC reject korben?' : 'KYC verification tule niben?'}
+        title={pending?.kind === 'approve' ? "পরিচয় যাচাই অনুমোদন করবেন?" : pending?.kind === 'reject' ? "পরিচয় যাচাই বাতিল করবেন?" : "পরিচয় পরিচয় যাচাই তুলে নেবেন?"}
         summary={
           pending ? (
             <>
               {pending.row.nickname} · {pending.row.legal_name} · {DOC_TYPES[pending.row.doc_type]} ****{pending.row.doc_last4}
-              {pending.kind === 'approve' && <><br />Original document mile dekhechen to? Approve korle payout ar referral reward chalu hote parbe.</>}
-              {pending.kind === 'revoke' && <><br />Payout ar referral reward release abar bondho hobe.</>}
+              {pending.kind === 'approve' && <><br />মূল নথি মিলিয়ে দেখেছেন to? অনুমোদন করলে উত্তোলন আর রেফারেল পুরস্কার চালু হতে পারবে.</>}
+              {pending.kind === 'revoke' && <><br />উত্তোলন আর রেফারেল পুরস্কার ছেড়ে দিন আবার বন্ধ হবে.</>}
             </>
           ) : null
         }
-        confirmLabel={pending?.kind === 'approve' ? 'Approve' : pending?.kind === 'reject' ? 'Reject' : 'Tule nin'}
+        confirmLabel={pending?.kind === 'approve' ? "অনুমোদন" : pending?.kind === 'reject' ? "বাতিল" : "তুলে nin"}
         danger={pending?.kind !== 'approve'}
         busy={busy}
         error={error}

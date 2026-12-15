@@ -10,6 +10,7 @@ export type Route =
   | { name: 'payout' }
   | { name: 'listener-profile' }
   | { name: 'announcements' }
+  | { name: 'help' }
   | { name: 'about' }
   | { name: 'safety' }
   | { name: 'policy'; doc: 'terms' | 'privacy' | 'refund' }
@@ -79,3 +80,4 @@ export function useNav(): NavValue {
   if (!value) throw new Error('useNav must be used inside NavProvider');
   return value;
 }
+

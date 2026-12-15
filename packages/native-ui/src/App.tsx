@@ -1,3 +1,5 @@
+import { OnboardingGate } from './screens/OnboardingGate';
+import { HelpScreen } from './screens/HelpScreen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Appearance, View } from 'react-native';
@@ -61,7 +63,7 @@ export function OpurnotaApp(props: OpurnotaAppProps) {
             <Root {...props} />
           </AppProvider>
         ) : (
-          <Screen title="অপূর্নতা"><Banner text={config.reason} /></Screen>
+          <Screen title="অপূর্ণতা"><Banner text={config.reason} /></Screen>
         )}
       </AppUpdateGate>
     </SafeAreaProvider>
@@ -73,7 +75,7 @@ function Root(props: OpurnotaAppProps) {
   useBroadcastRegistration();
   if (loading) return <Loading />;
   if (!session) {
-    return <NavProvider initial={{ name: 'login' }}><SignedOut logo={props.logo} /></NavProvider>;
+    return <NavProvider initial={{ name: 'login' }}><OnboardingGate role={role} logo={props.logo}><SignedOut logo={props.logo} /></OnboardingGate></NavProvider>;
   }
   if (!profile) return <ProfileMissing onSignOut={() => void signOut()} />;
   if (profile.role !== role) return <WrongApp onSignOut={() => void signOut()} />;
@@ -158,6 +160,7 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'safety') return <SafetyScreen />;
   if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
+  if (route.name === 'help') return <HelpScreen />;
   if (route.name === 'history') return <HistoryScreen />;
   if (route.name === 'login-options') return <LoginOptionsScreen />;
   if (route.name === 'booking-session' && bookingOn) return <BookingSessionScreen bookingId={route.bookingId} />;
@@ -194,7 +197,7 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, nav }: {
   if (has('booking')) main.push(tabItem('booking', role === 'a' ? 'সেশন বুকিং' : 'বুকিং স্লট'));
   if (has('wallet')) main.push(tabItem('wallet', role === 'a' ? 'ওয়ালেট ও টাকা যোগ' : 'ওয়ালেট ও আয়'));
   if (chatOn) {
-    main.push({ key: 'messages', label: 'মেসেজ', glyph: '✉', badge: 'পরীক্ষামূলক', active: route.name === 'messages' || route.name === 'chat-thread',
+    main.push({ key: 'messages', label: "বার্তা", glyph: '✉', badge: 'পরীক্ষামূলক', active: route.name === 'messages' || route.name === 'chat-thread',
       onPress: () => { nav.setTab('home'); nav.push({ name: 'messages' }); } });
   }
   main.push(page('history', 'সেশন ও ওয়ালেটের ইতিহাস', '↻'));
@@ -209,6 +212,8 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, nav }: {
     ] });
   }
   const account: DrawerItem[] = [tabItem('profile', 'প্রোফাইল ও সেটিংস')];
+  account.push({ key: 'help', label: 'সহায়তা ও সাধারণ প্রশ্ন', glyph: '?', active: route.name === 'help',
+    onPress: () => { nav.setTab('home'); nav.push({ name: 'help' }); } });
   if (has('support')) account.push(tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'));
   if (bookingOn) account.push(page('safety-center', 'রেটিং ও ব্লক তালিকা', '★', 'পরীক্ষামূলক'));
   account.push(page('safety', 'নিরাপত্তা নির্দেশনা', '⛨'));
@@ -219,14 +224,14 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, nav }: {
       onPress: () => { nav.setTab('home'); nav.push({ name: 'policy', doc }); },
     });
   }
-  sections.push({ title: 'একাউন্ট ও সাহায্য', items: account });
+  sections.push({ title: "অ্যাকাউন্ট ও সাহায্য", items: account });
   return sections;
 }
 
 function HomePlaceholder() {
   const { profile, role } = useApp();
   return (
-    <Screen title="অপূর্নতা" subtitle={`স্বাগতম, ${profile?.nickname ?? 'বন্ধু'}`}>
+    <Screen title="অপূর্ণতা" subtitle={`স্বাগতম, ${profile?.nickname ?? 'বন্ধু'}`}>
       <Card dark>
         <H2 light>{role === 'a' ? 'অতিথি অ্যাপ' : 'শ্রোতা অ্যাপ'}</H2>
         <P light>এই সংস্করণে লগইন, প্রোফাইল ও নিরাপত্তা চালু আছে। সেশন, ওয়ালেট ও অন্যান্য ফিচার পরের আপডেটে আসবে।</P>
@@ -238,10 +243,10 @@ function HomePlaceholder() {
 function WrongApp({ onSignOut }: { onSignOut: () => void }) {
   const { role } = useApp();
   return (
-    <Screen title="অপূর্নতা">
+    <Screen title="অপূর্ণতা">
       <Card>
         <H2>{role === 'a' ? 'এই অ্যাপটি অতিথিদের জন্য' : 'এই অ্যাপটি শ্রোতাদের জন্য'}</H2>
-        <P>{role === 'a' ? 'আপনার একাউন্টটি শ্রোতা একাউন্ট। অপূর্নতা শ্রোতা অ্যাপ ব্যবহার করুন।' : 'আপনার একাউন্টটি শ্রোতা একাউন্ট নয়। অপূর্নতা অতিথি অ্যাপ বা ওয়েবসাইট ব্যবহার করুন।'}</P>
+        <P>{role === 'a' ? "আপনার অ্যাকাউন্টটি শ্রোতা অ্যাকাউন্ট। অপূর্ণতা শ্রোতা অ্যাপ ব্যবহার করুন।" : "আপনার অ্যাকাউন্টটি শ্রোতা অ্যাকাউন্ট নয়। অপূর্ণতা অতিথি অ্যাপ বা ওয়েবসাইট ব্যবহার করুন।"}</P>
         <Button label="বের হয়ে যান" variant="outline" onPress={onSignOut} />
       </Card>
     </Screen>
@@ -250,11 +255,12 @@ function WrongApp({ onSignOut }: { onSignOut: () => void }) {
 
 function ProfileMissing({ onSignOut }: { onSignOut: () => void }) {
   return (
-    <Screen title="অপূর্নতা">
+    <Screen title="অপূর্ণতা">
       <Card>
-        <P>একাউন্টের তথ্য লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</P>
+        <P>অ্যাকাউন্টের তথ্য লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</P>
         <Button label="বের হয়ে যান" variant="outline" onPress={onSignOut} />
       </Card>
     </Screen>
   );
 }
+

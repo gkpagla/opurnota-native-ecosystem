@@ -42,7 +42,7 @@ export function ClockField({ label, value, onChange, placeholder = 'সময়
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => setOpen(true)}
         style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 14, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ fontSize: 18 }}>🕒</Text>
-        <Text style={{ fontSize: 17, fontWeight: '700', color: value ? colors.text : colors.textSoft }} numberOfLines={1}>{value ? hmLabel(value) : placeholder}</Text>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: value ? colors.text : colors.textSoft }}>{value ? hmLabel(value) : placeholder}</Text>
       </Pressable>
       {open && <ClockModal initial={value} title={label} onClose={() => setOpen(false)} onPick={(hm) => { onChange(hm); setOpen(false); }} />}
     </View>
@@ -79,14 +79,14 @@ function ClockModal({ initial, title, onClose, onPick }: { initial: string; titl
           <View style={{ backgroundColor: colors.deep, padding: 18, gap: 8 }}>
             <Text style={{ color: colors.onDeep, fontWeight: '700' }}>{title}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Pressable accessibilityRole="button" onPress={() => setStep('hour')}><Text style={head(step === 'hour')}>{count(h12)}</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="ঘণ্টা নির্বাচন করুন" onPress={() => setStep('hour')}><Text style={head(step === 'hour')}>{count(h12)}</Text></Pressable>
               <Text style={head(false)}>:</Text>
-              <Pressable accessibilityRole="button" onPress={() => setStep('minute')}><Text style={head(step === 'minute')}>{two(m)}</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="মিনিট নির্বাচন করুন" onPress={() => setStep('minute')}><Text style={head(step === 'minute')}>{two(m)}</Text></Pressable>
               <View style={{ marginLeft: 'auto', gap: 6 }}>
-                <Pressable accessibilityRole="button" accessibilityState={{ selected: !pm }} onPress={() => setPm(false)} style={ampm(!pm)}>
+                <Pressable accessibilityRole="button" accessibilityLabel="পূর্বাহ্ন" accessibilityState={{ selected: !pm }} onPress={() => setPm(false)} style={ampm(!pm)}>
                   <Text style={{ fontWeight: '800', color: !pm ? colors.deep : colors.white }}>AM</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityState={{ selected: pm }} onPress={() => setPm(true)} style={ampm(pm)}>
+                <Pressable accessibilityRole="button" accessibilityLabel="অপরাহ্ন" accessibilityState={{ selected: pm }} onPress={() => setPm(true)} style={ampm(pm)}>
                   <Text style={{ fontWeight: '800', color: pm ? colors.deep : colors.white }}>PM</Text>
                 </Pressable>
               </View>
@@ -107,7 +107,7 @@ function ClockModal({ initial, title, onClose, onPick }: { initial: string; titl
                 const y = DIAL / 2 - R * Math.cos(rad) - 20;
                 const on = it.value === selected;
                 return (
-                  <Pressable key={it.value} accessibilityRole="button" accessibilityState={{ selected: on }}
+                  <Pressable key={it.value} hitSlop={2} accessibilityRole="button" accessibilityLabel={it.label} accessibilityState={{ selected: on }}
                     onPress={() => { if (step === 'hour') { setH(it.value); setStep('minute'); } else setM(it.value); }}
                     style={{ position: 'absolute', left: x, top: y, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.brand : 'transparent' }}>
                     <Text style={{ fontWeight: '700', fontSize: 15, color: on ? colors.white : colors.text }}>{it.label}</Text>

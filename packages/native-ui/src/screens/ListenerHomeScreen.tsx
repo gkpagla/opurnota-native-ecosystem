@@ -183,7 +183,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const statusTone = isBusy ? '#FDE68A' : isOnline ? colors.mintSoft : '#E2E8F0';
 
   return (
-    <Screen deep title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
+    <Screen deep title="অপূর্ণতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
       right={<Pressable accessibilityRole="button" accessibilityLabel="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} hitSlop={8}
         style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}>
         <Text style={{ color: colors.white, fontSize: 16 }}>✦</Text>
@@ -191,7 +191,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
       <Canopy>
         <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} style={{ gap: 4 }}>
           <Text style={{ color: colors.mintSoft, fontSize: 12, fontWeight: '700' }}>আমার টাকা ব্যালেন্স</Text>
-          <Text style={{ color: colors.white, fontSize: 32, fontWeight: '800' }} adjustsFontSizeToFit numberOfLines={1}>{balance === null ? '—' : taka(balance)}</Text>
+          <Text style={{ color: colors.white, fontSize: 32, fontWeight: '800' }} adjustsFontSizeToFit>{balance === null ? '—' : taka(balance)}</Text>
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 6 }}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: statusTone }} />
@@ -210,7 +210,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
             {(['audio', 'video'] as const).map((m) => {
               const on = isOnline && modes[m];
               return (
-                <Pressable key={m} accessibilityRole="switch" accessibilityState={{ checked: on, disabled: statusLoading || isBusy }}
+                <Pressable key={m} accessibilityRole="switch" accessibilityLabel={m === "audio" ? "অডিও সেশন প্রস্তুতি" : "ভিডিও সেশন প্রস্তুতি"} accessibilityState={{ checked: on, disabled: statusLoading || isBusy }}
                   disabled={statusLoading || isBusy} onPress={() => void toggle(m)}
                   style={{ flex: 1, minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? colors.mintSoft : 'rgba(255,255,255,0.12)', opacity: statusLoading || isBusy ? 0.5 : 1 }}>
                   <Text style={{ color: on ? colors.deep : colors.white, fontWeight: '800' }}>{m === 'audio' ? '♪ অডিও' : '▶ ভিডিও'}</Text>
@@ -265,3 +265,4 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     </Screen>
   );
 }
+

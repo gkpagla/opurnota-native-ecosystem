@@ -42,13 +42,14 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
 };
 
 export const ROLE_LABELS: Record<StaffRole, { name: string; hint: string }> = {
-  owner: { name: 'Owner', hint: 'Shob kichu, staff role deya soho' },
-  operations: { name: 'Operations', hint: 'User, notice, flag, maintenance, booking review, KYC' },
-  finance: { name: 'Finance', hint: 'Rate, reward, payout, wallet credit, report + CSV, audit' },
-  support: { name: 'Support', hint: 'User, rate ar booking dekha (read-only)' },
-  viewer: { name: 'Viewer', hint: 'Shudhu dekha, audit ar report soho' },
+  owner: { name: 'মালিক', hint: 'কর্মীদের ভূমিকা দেওয়াসহ সব কাজ' },
+  operations: { name: 'পরিচালনা বিভাগ', hint: 'ব্যবহারকারী, নোটিশ, ফিচার সেটিংস, রক্ষণাবেক্ষণ, বুকিং ও পরিচয় যাচাই' },
+  finance: { name: 'অর্থ বিভাগ', hint: 'রেট, পুরস্কার, উত্তোলন, ওয়ালেটে জমা, প্রতিবেদন ও নিরীক্ষা' },
+  support: { name: 'সহায়তা', hint: 'ব্যবহারকারী, রেট ও বুকিং শুধু দেখতে পারবেন' },
+  viewer: { name: 'দর্শক', hint: 'নিরীক্ষা ও প্রতিবেদনসহ শুধু দেখার অনুমতি' },
 };
 
 export function isAdminPermission(value: unknown): value is AdminPermission {
   return typeof value === 'string' && (ADMIN_PERMISSIONS as readonly string[]).includes(value);
 }
+

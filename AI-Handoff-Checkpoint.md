@@ -370,3 +370,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Admin Broadcast push (backend, flag OFF)
 - Added: sandbox migration admin_broadcast, Edge Function native-broadcast, app token registration + Android 13 permission, Guest app gets call-native/Firebase. See docs/broadcast/README.md.
 - Tested: CI only. Pending: admin UI (ChatGPT), function secrets + deploy, new APK.
+
+
+## ChatGPT batch 4 — বাংলা, অ্যাক্সেসিবিলিটি ও সহায়তা
+
+- Batch 2-এর onboarding, notice/help, legal reading ও profile/settings UI একত্র করা হয়েছে।
+- Guest, Listener ও Admin-এর প্রদর্শিত লেখার বানান ও বাংলা পরিভাষা সংশোধন, shared control labels, বড় লেখার wrapping এবং role অনুযায়ী FAQ যোগ।
+- পরীক্ষা: পরিবর্তিত TypeScript/TSX-এর local syntax check। পূর্ণ typecheck, test ও device review বাকি।
+- টাকা, নিরাপত্তা, ডেটাবেস ও production অপরিবর্তিত। CI merge-এর আগে চালাতে হবে।

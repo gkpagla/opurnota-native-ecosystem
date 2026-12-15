@@ -1,4 +1,7 @@
+import { restoreAppearance } from './appearance-preference';
 import { Appearance } from 'react-native';
+
+void restoreAppearance();
 
 /**
  * Opurnota official brand palette (GK's brand UI/UX file): deep midnight navy #0B1926, deep teal #103542 / #174859,
@@ -81,3 +84,4 @@ export const colors: Palette = new Proxy(light, {
 });
 
 export const radius = { sm: 12, md: 18, lg: 26 } as const;
+

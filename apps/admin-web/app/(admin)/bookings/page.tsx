@@ -20,11 +20,11 @@ import { Badge, Button, Card, cx, EmptyState, Notice, PageHeader, Stat } from '@
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
 const TABS = [
-  { id: 'upcoming', label: 'Shamne' },
-  { id: 'noshow', label: 'No-show review' },
-  { id: 'dues', label: 'Penalty & due' },
-  { id: 'history', label: 'Shob booking' },
-  { id: 'audit', label: 'Booking log' },
+  { id: 'upcoming', label: "সামনে" },
+  { id: 'noshow', label: "অনুপস্থিতি পর্যালোচনা" },
+  { id: 'dues', label: "জরিমানা & বকেয়া" },
+  { id: 'history', label: "সব বুকিং" },
+  { id: 'audit', label: "বুকিং লগ" },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
@@ -93,15 +93,15 @@ function Bookings() {
         : await source.reviewNoShow(pending.record.bookingId, pending.kind, reason);
     setBusy(false);
     if (result.state !== 'ok') {
-      setError(result.state === 'missing' ? 'Booking server ekhono nei.' : bookingErrorText(result.message));
+      setError(result.state === 'missing' ? 'বুকিং সার্ভার এখনও নেই।' : bookingErrorText(result.message));
       return;
     }
     setMessage(
       pending.kind === 'cancel'
-        ? 'Booking batil hoyeche. Guest pura taka ferot pabe. Audit log-e lekha hoyeche.'
+        ? 'বুকিং বাতিল হয়েছে। অতিথি পুরো টাকা ফেরত পাবেন। নিরীক্ষা লগে লেখা হয়েছে।'
         : pending.kind === 'reverse'
-          ? 'No-show reverse hoyeche: penalty ferot, baki due batil, guest refund thakche.'
-          : 'No-show confirm hoyeche.',
+          ? 'অনুপস্থিতির সিদ্ধান্ত ফিরিয়ে নেওয়া হয়েছে। জরিমানা ফেরত, বাকি বকেয়া বাতিল এবং অতিথির টাকা ফেরত বহাল আছে।'
+          : 'অনুপস্থিতি নিশ্চিত হয়েছে।',
     );
     setPending(null);
     await load();
@@ -112,33 +112,33 @@ function Bookings() {
   return (
     <>
       <PageHeader
-        title="Bookings"
-        description="Booked session, admin cancel (full refund), listener no-show review, penalty ar due. Shob action-e karon lage ar audit log-e jay."
-        actions={demo ? <Badge tone="warn">DEMO data</Badge> : undefined}
+        title="বুকিং"
+        description="সংরক্ষিত সেশন, অ্যাডমিনের বাতিল, সম্পূর্ণ টাকা ফেরত, শ্রোতার অনুপস্থিতি পর্যালোচনা, জরিমানা ও বকেয়া। প্রতিটি পদক্ষেপের কারণ নিরীক্ষা লগে লেখা হয়।"
+        actions={demo ? <Badge tone="warn">নমুনা data</Badge> : undefined}
       />
       <div className="grid gap-4">
         {state === 'missing' && (
-          <Notice tone="warn" title="Booking server ekhono deploy hoy nai">
-            Booking Slots-er server function (admin_booking_overview, admin_booking_cancel, admin_booking_review_no_show) staging-e ashle ei page live data dekhabe.
+          <Notice tone="warn" title="বুকিং সার্ভার এখনও চালু হয়নি">
+            বুকিং সময়সীমা-er সার্ভার function (admin_booking_overview, admin_booking_cancel, admin_booking_review_no_show) স্টেজিং-এ আসলে এই পৃষ্ঠা লাইভ data দেখাবে.
             {adminEnvironment !== 'production' && (
               <div className="mt-2">
-                <Button variant="secondary" onClick={() => setSource(createDemoBookingSource())}>Demo data diye dekhun</Button>
+                <Button variant="secondary" onClick={() => setSource(createDemoBookingSource())}>নমুনা data দিয়ে দেখুন</Button>
               </div>
             )}
           </Notice>
         )}
-        {demo && <Notice tone="warn">Demo mode: shudhu ei browser tab-e. Kichu save hoy na, kono taka nore na.</Notice>}
-        {state === 'error' && <Notice tone="danger">Booking data load kora jayni. Refresh korun.</Notice>}
+        {demo && <Notice tone="warn">নমুনা mode: শুধু এই browser tab-এ. কিছু সংরক্ষণ হয় না, কোনো টাকা nore না.</Notice>}
+        {state === 'error' && <Notice tone="danger">বুকিং data লোড করা যায়নি. আবার লোড করুন.</Notice>}
         {message && <Notice tone="ok">{message}</Notice>}
-        {!canManage && state === 'ok' && <Notice>Apnar shudhu dekhar permission ache. Cancel ar no-show review Owner ba Operations role-er kaj.</Notice>}
+        {!canManage && state === 'ok' && <Notice>আপনার শুধু দেখার অনুমতি আছে. বাতিল আর অনুপস্থিতি পর্যালোচনা মালিক বা পরিচালনা বিভাগ ভূমিকার কাজ.</Notice>}
 
         {state === 'ok' && data && (
           <>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Stat label="Shamner booking" value={lists.upcoming.length} />
-              <Stat label="No-show review baki" value={lists.pendingReview.length} />
-              <Stat label="Listener due (mot)" value={taka(lists.dues.reduce((sum, [, p]) => sum + p, 0))} hint="Future earning theke kete newa hobe" />
-              <Stat label="Early end (listener)" value={lists.earlyEnds.reduce((sum, [, n]) => sum + n, 0)} hint="Review-er jonno, auto penalty nei" />
+              <Stat label="আসন্ন বুকিং" value={lists.upcoming.length} />
+              <Stat label="অনুপস্থিতি পর্যালোচনা বাকি" value={lists.pendingReview.length} />
+              <Stat label="শ্রোতা বকেয়া (মোট)" value={taka(lists.dues.reduce((sum, [, p]) => sum + p, 0))} hint="পরবর্তী আয় থেকে কেটে নেওয়া হবে" />
+              <Stat label="আগে সমাপ্তি (শ্রোতা)" value={lists.earlyEnds.reduce((sum, [, n]) => sum + n, 0)} hint="পর্যালোচনার জন্য, স্বয়ংক্রিয়ভাবে জরিমানা নেই" />
             </div>
 
             <div role="tablist" className="inline-flex w-fit flex-wrap rounded-xl border border-line bg-surface p-1">
@@ -165,10 +165,10 @@ function Bookings() {
             {tab === 'noshow' && (
               <Card className="grid gap-3">
                 <p className="text-sm text-ink-soft">
-                  Listener 5 minit-er moddhe na ashle no-show: guest pura refund, listener-er 10% penalty (platform revenue). Reverse korle penalty ferot jay, baki due batil hoy, guest refund thake (BOOKING-OPEN-07).
+                  শ্রোতা 5 মিনিটের মধ্যে না আসলে অনুপস্থিতি: অতিথি সম্পূর্ণ টাকা ফেরত, শ্রোতার 10% জরিমানা (platform revenue). ফিরিয়ে দিন করলে জরিমানা ফেরত যায়, বাকি বকেয়া বাতিল হয়, অতিথির টাকা ফেরত থাকে (বুকিং-খোলা-07).
                 </p>
                 {lists.noShows.length === 0 ? (
-                  <EmptyState>Kono no-show nei.</EmptyState>
+                  <EmptyState>কোনো অনুপস্থিতির রেকর্ড নেই.</EmptyState>
                 ) : (
                   lists.noShows.map((s) => (
                     <div key={s.bookingId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
@@ -177,20 +177,20 @@ function Bookings() {
                           {s.bookingId} · {name(s.listenerId)} → {name(s.guestId)}
                         </p>
                         <p className="text-ink-soft">
-                          {s.outcome === 'both_no_show' ? 'Dujonei ashe nai' : 'Listener no-show'} · {dhakaTime(new Date(s.settledAt).toISOString())}
+                          {s.outcome === 'both_no_show' ? "Dujonei আসে নেই" : "শ্রোতা অনুপস্থিতি"} · {dhakaTime(new Date(s.settledAt).toISOString())}
                         </p>
                         <p className="mt-1 tabular-nums">
-                          Guest refund {taka(s.guestRefundPaisa)} · Penalty {taka(s.listenerPenaltyPaisa)} (kata {taka(s.penaltyDebitPaisa)}, due {taka(s.penaltyDuePaisa)})
+                          অতিথির টাকা ফেরত {taka(s.guestRefundPaisa)} · জরিমানা {taka(s.listenerPenaltyPaisa)} (কাটা {taka(s.penaltyDebitPaisa)}, বকেয়া {taka(s.penaltyDuePaisa)})
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge tone={s.review === 'pending' ? 'warn' : s.review === 'reversed' ? 'primary' : 'neutral'}>
-                          {s.review === 'pending' ? 'Review baki' : s.review === 'reversed' ? 'Reversed' : s.review === 'confirmed' ? 'Confirmed' : '—'}
+                          {s.review === 'pending' ? "পর্যালোচনা বাকি" : s.review === 'reversed' ? "ফিরিয়ে দেওয়া" : s.review === 'confirmed' ? 'Confirmed' : '—'}
                         </Badge>
                         {canManage && s.review === 'pending' && (
                           <>
-                            <Button variant="secondary" onClick={() => setPending({ kind: 'confirm', record: s })}>Confirm</Button>
-                            <Button variant="danger" onClick={() => setPending({ kind: 'reverse', record: s })}>Reverse</Button>
+                            <Button variant="secondary" onClick={() => setPending({ kind: 'confirm', record: s })}>নিশ্চিত করুন</Button>
+                            <Button variant="danger" onClick={() => setPending({ kind: 'reverse', record: s })}>ফিরিয়ে দিন</Button>
                           </>
                         )}
                       </div>
@@ -203,9 +203,9 @@ function Bookings() {
             {tab === 'dues' && (
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card>
-                  <h2 className="mb-3 text-sm font-bold">Listener due (penalty baki)</h2>
+                  <h2 className="mb-3 text-sm font-bold">শ্রোতা বকেয়া (জরিমানা বাকি)</h2>
                   {lists.dues.length === 0 ? (
-                    <EmptyState>Kono due nei.</EmptyState>
+                    <EmptyState>কোনো বকেয়া নেই.</EmptyState>
                   ) : (
                     <ul className="grid gap-2 text-sm">
                       {lists.dues.map(([id, paisa]) => (
@@ -216,23 +216,23 @@ function Bookings() {
                       ))}
                     </ul>
                   )}
-                  <p className="mt-3 text-xs text-ink-soft">Due listener-er porer shob earning theke auto kata hoy (DECISION-002).</p>
+                  <p className="mt-3 text-xs text-ink-soft">বকেয়া শ্রোতার পরের সব আয় থেকে স্বয়ংক্রিয়ভাবে কাটা হয় (DECISION-002).</p>
                 </Card>
                 <Card>
-                  <h2 className="mb-3 text-sm font-bold">Early end (listener age shesh koreche)</h2>
+                  <h2 className="mb-3 text-sm font-bold">আগে সমাপ্তি (শ্রোতা আগে শেষ করেছে)</h2>
                   {lists.earlyEnds.length === 0 ? (
-                    <EmptyState>Kono early end nei.</EmptyState>
+                    <EmptyState>কোনো আগে সমাপ্তি নেই.</EmptyState>
                   ) : (
                     <ul className="grid gap-2 text-sm">
                       {lists.earlyEnds.map(([id, n]) => (
                         <li key={id} className="flex justify-between rounded-xl bg-surface-2 px-3 py-2">
                           <span>{name(id)}</span>
-                          <span className="font-semibold tabular-nums">{n} bar</span>
+                          <span className="font-semibold tabular-nums">{n} বার</span>
                         </li>
                       ))}
                     </ul>
                   )}
-                  <p className="mt-3 text-xs text-ink-soft">Barbar hole account review korun (Users page theke suspend).</p>
+                  <p className="mt-3 text-xs text-ink-soft">Barbar হলে অ্যাকাউন্ট পর্যালোচনা করুন (ব্যবহারকারী পৃষ্ঠা থেকে স্থগিত).</p>
                 </Card>
               </div>
             )}
@@ -240,7 +240,7 @@ function Bookings() {
             {tab === 'audit' && (
               <Card>
                 {data.audit.length === 0 ? (
-                  <EmptyState>Kono entry nei.</EmptyState>
+                  <EmptyState>কোনো রেকর্ড নেই.</EmptyState>
                 ) : (
                   <ul className="grid gap-2 text-sm">
                     {data.audit.map((a, i) => (
@@ -256,30 +256,30 @@ function Bookings() {
             )}
           </>
         )}
-        {state === 'loading' && <p role="status" className="text-sm text-ink-soft">Load hocche…</p>}
+        {state === 'loading' && <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>}
       </div>
 
       <ReasonDialog
         open={pending !== null}
         title={
-          pending?.kind === 'cancel' ? 'Booking batil korben?' :
-          pending?.kind === 'reverse' ? 'No-show reverse korben?' : 'No-show confirm korben?'
+          pending?.kind === 'cancel' ? "বুকিং বাতিল করবেন?" :
+          pending?.kind === 'reverse' ? "অনুপস্থিতি ফিরিয়ে দিন করবেন?" : "অনুপস্থিতি নিশ্চিত করুন করবেন?"
         }
         summary={
           pending?.kind === 'cancel' ? (
             <>
               {pending.booking.id} · {name(pending.booking.guestId)} · {dhakaTime(new Date(pending.booking.startsAt).toISOString())}
-              <br />Guest pura {taka(pending.booking.reservedPaisa)} ferot pabe. Shudhu verified karone admin cancel korun.
+              <br />অতিথি পুরো {taka(pending.booking.reservedPaisa)} ফেরত পাবে. শুধু যাচাইকৃত কারণে অ্যাডমিন বাতিল করুন.
             </>
           ) : pending?.kind === 'reverse' ? (
             <>
-              {pending.record.bookingId}: kata penalty {taka(pending.record.penaltyDebitPaisa)} listener-ke ferot, baki due {taka(pending.record.penaltyDuePaisa)} batil. Guest refund {taka(pending.record.guestRefundPaisa)} thakbe.
+              {pending.record.bookingId}: কাটা জরিমানা {taka(pending.record.penaltyDebitPaisa)} শ্রোতাকে ফেরত, বাকি বকেয়া {taka(pending.record.penaltyDuePaisa)} বাতিল. অতিথির টাকা ফেরত {taka(pending.record.guestRefundPaisa)} থাকবে.
             </>
           ) : pending ? (
-            <>{pending.record.bookingId}: penalty {taka(pending.record.listenerPenaltyPaisa)} thakbe.</>
+            <>{pending.record.bookingId}: জরিমানা {taka(pending.record.listenerPenaltyPaisa)} থাকবে.</>
           ) : null
         }
-        confirmLabel={pending?.kind === 'cancel' ? 'Batil + full refund' : pending?.kind === 'reverse' ? 'Reverse' : 'Confirm'}
+        confirmLabel={pending?.kind === 'cancel' ? "বাতিল + সম্পূর্ণ টাকা ফেরত" : pending?.kind === 'reverse' ? "ফিরিয়ে দিন" : "নিশ্চিত করুন"}
         danger={pending?.kind !== 'confirm'}
         busy={busy}
         error={error}
@@ -301,18 +301,18 @@ function BookingTable({
   canManage: boolean;
   onCancel: (booking: Booking) => void;
 }) {
-  if (!rows.length) return <EmptyState>Kono booking nei.</EmptyState>;
+  if (!rows.length) return <EmptyState>কোনো বুকিং নেই.</EmptyState>;
   return (
     <Card className="overflow-x-auto p-0">
       <table className="w-full min-w-[48rem] text-left text-sm">
         <thead className="border-b border-line text-xs uppercase tracking-wide text-ink-soft">
           <tr>
-            <th className="px-4 py-3">Booking</th>
-            <th className="px-4 py-3">Shomoy (Dhaka)</th>
-            <th className="px-4 py-3">Listener → Guest</th>
+            <th className="px-4 py-3">বুকিং</th>
+            <th className="px-4 py-3">সময় (Dhaka)</th>
+            <th className="px-4 py-3">শ্রোতা → অতিথি</th>
             <th className="px-4 py-3">Mode</th>
             <th className="px-4 py-3 text-right">Reserved</th>
-            <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3">অবস্থা</th>
             <th className="px-4 py-3" />
           </tr>
         </thead>
@@ -322,15 +322,15 @@ function BookingTable({
               <td className="px-4 py-3 font-semibold">{b.id}</td>
               <td className="px-4 py-3">
                 {dhakaTime(new Date(b.startsAt).toISOString())}
-                <span className="block text-xs text-ink-soft">{Math.round((b.endsAt - b.startsAt) / 60000)} minit{b.extensions ? ` · +${b.extensions} extension` : ''}</span>
+                <span className="block text-xs text-ink-soft">{Math.round((b.endsAt - b.startsAt) / 60000)} মিনিট{b.extensions ? ` · +${b.extensions} extension` : ''}</span>
               </td>
               <td className="px-4 py-3">{name(b.listenerId)} → {name(b.guestId)}</td>
-              <td className="px-4 py-3">{b.media === 'video' ? 'Audio+Video' : 'Audio'}</td>
+              <td className="px-4 py-3">{b.media === 'video' ? "অডিও+ভিডিও" : "অডিও"}</td>
               <td className="px-4 py-3 text-right tabular-nums">{taka(b.reservedPaisa)}</td>
               <td className="px-4 py-3"><Badge tone={BOOKING_STATUS[b.status].tone}>{BOOKING_STATUS[b.status].label}</Badge></td>
               <td className="px-4 py-3 text-right">
                 {canManage && b.status === 'confirmed' && (
-                  <Button variant="secondary" onClick={() => onCancel(b)}>Batil (refund)</Button>
+                  <Button variant="secondary" onClick={() => onCancel(b)}>বাতিল (টাকা ফেরত)</Button>
                 )}
               </td>
             </tr>

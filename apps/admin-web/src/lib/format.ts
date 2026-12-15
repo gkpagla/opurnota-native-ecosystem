@@ -2,9 +2,9 @@ import { parseTaka, taka } from '@opurnota/shared-core';
 
 export { parseTaka, taka };
 
-const dhakaDateTime = new Intl.DateTimeFormat('en-GB', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
+const dhakaDateTime = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric', month: 'short', day: 'numeric',
+  hour: 'numeric', minute: '2-digit', hour12: true,
   timeZone: 'Asia/Dhaka',
 });
 
@@ -20,4 +20,5 @@ export function paisaToInput(paisa: number): string {
   return (paisa / 100).toFixed(paisa % 100 === 0 ? 0 : 2);
 }
 
-export const ROLE_NAMES = { a: 'Guest', b: 'Listener', admin: 'Admin' } as const;
+export const ROLE_NAMES = { a: 'অতিথি', b: 'শ্রোতা', admin: 'অ্যাডমিন' } as const;
+

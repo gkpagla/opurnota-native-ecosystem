@@ -131,8 +131,8 @@ export function ListenerSlotsScreen() {
                 <Row left={`${at(s.startsAt)} – ${clock(s.endsAt)}`} sub={`${modeLabel[s.mode]} · সর্বোচ্চ ${count(s.maxDurationMinutes)} মিনিট · বুকিং ${count(inSlot.filter((b) => b.status !== 'cancelled').length)}টি`} right={slotStatusLabel[status]} />
                 {editable && (
                   <View style={{ flexDirection: 'row', gap: 16 }}>
-                    <Pressable accessibilityRole="button" onPress={() => startEdit(s)} hitSlop={8}><Text style={{ color: colors.brandDark, fontWeight: '700' }}>বদলান</Text></Pressable>
-                    <Pressable accessibilityRole="button" onPress={() => void remove(s.id)} hitSlop={8}><Text style={{ color: colors.danger, fontWeight: '700' }}>মুছুন</Text></Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel="বুকিং সময় বদলান" onPress={() => startEdit(s)} hitSlop={8}><Text style={{ color: colors.brandDark, fontWeight: '700' }}>বদলান</Text></Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel="বুকিং সময় মুছুন" onPress={() => void remove(s.id)} hitSlop={8}><Text style={{ color: colors.danger, fontWeight: '700' }}>মুছুন</Text></Pressable>
                   </View>
                 )}
               </Card>
@@ -161,3 +161,4 @@ export function ListenerSlotsScreen() {
     </Screen>
   );
 }
+

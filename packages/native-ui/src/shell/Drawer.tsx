@@ -71,11 +71,11 @@ export function SideDrawer({ sections, logo, name, roleLabel, footer, onSignOut,
               ? <Image source={logo} style={{ width: 36, height: 36, borderRadius: 10 }} />
               : <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.mint }} />}
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.white, fontSize: 18, fontWeight: '800' }}>অপূর্নতা</Text>
+              <Text style={{ color: colors.white, fontSize: 18, fontWeight: '800' }}>অপূর্ণতা</Text>
               <Text style={{ color: colors.mintSoft, fontSize: 12, fontWeight: '600' }}>{roleLabel}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="মেনু বন্ধ করুন" onPress={closeDrawer} hitSlop={10}
-              style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' }}>
+              style={{ width: 44, height: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' }}>
               <Text style={{ color: colors.white, fontSize: 18, lineHeight: 20 }}>✕</Text>
             </Pressable>
           </View>
@@ -85,7 +85,7 @@ export function SideDrawer({ sections, logo, name, roleLabel, footer, onSignOut,
               <Text style={{ color: colors.canopy, fontWeight: '800', fontSize: 17 }}>{name.charAt(0) || 'অ'}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ color: colors.white, fontWeight: '700', fontSize: 15 }}>{name}</Text>
+              <Text style={{ color: colors.white, fontWeight: '700', fontSize: 15 }}>{name}</Text>
               <Text style={{ color: colors.onDeep, fontSize: 12, opacity: 0.8 }}>{envLabel ?? 'নিরাপদ ও গোপনীয়'}</Text>
             </View>
           </View>
@@ -96,7 +96,7 @@ export function SideDrawer({ sections, logo, name, roleLabel, footer, onSignOut,
                 <Text style={{ color: colors.mintSoft, opacity: 0.7, fontSize: 11, fontWeight: '700', letterSpacing: 0.6, paddingHorizontal: 10, marginBottom: 2 }}>{section.title}</Text>
               ) : null}
               {section.items.map((item) => (
-                <Pressable key={item.key} accessibilityRole="menuitem" accessibilityState={{ selected: Boolean(item.active) }} onPress={item.onPress}
+                <Pressable key={item.key} accessibilityRole="menuitem" accessibilityLabel={item.label} accessibilityState={{ selected: Boolean(item.active) }} onPress={item.onPress}
                   style={({ pressed }) => ({
                     flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, borderRadius: 14, paddingHorizontal: 10,
                     backgroundColor: item.active ? 'rgba(255,255,255,0.15)' : pressed ? 'rgba(255,255,255,0.08)' : 'transparent',
@@ -111,7 +111,7 @@ export function SideDrawer({ sections, logo, name, roleLabel, footer, onSignOut,
             </View>
           ))}
 
-          <Pressable accessibilityRole="button" onPress={onSignOut}
+          <Pressable accessibilityRole="button" accessibilityLabel="লগআউট" onPress={onSignOut}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, borderRadius: 14, paddingHorizontal: 10, marginTop: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: pressed ? 'rgba(255,255,255,0.08)' : 'transparent' })}>
             <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(225,29,72,0.25)' }}>
               <Text style={{ color: '#FECDD3', fontSize: 14, fontWeight: '800' }}>←</Text>

@@ -4,12 +4,12 @@ export { taka };
 
 const bnCount = new Intl.NumberFormat('bn-BD', { maximumFractionDigits: 2 });
 const bnDate = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeZone: 'Asia/Dhaka' });
-const bnDateTime = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
-const bnTime = new Intl.DateTimeFormat('bn-BD', { timeStyle: 'short', timeZone: 'Asia/Dhaka' });
+const bnDateTime = bnDate;
+const bnTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka' });
 
 export const count = (n: number) => bnCount.format(n);
 export const formatDate = (iso: string) => bnDate.format(new Date(iso));
-export const formatDateTime = (iso: string) => bnDateTime.format(new Date(iso));
+export const formatDateTime = (iso: string) => `${bnDateTime.format(new Date(iso))} · ${bnTime.format(new Date(iso))}`;
 export const formatTime = (iso: string) => bnTime.format(new Date(iso));
 
 export function formatDuration(seconds: number) {
@@ -44,3 +44,4 @@ export const ledgerKinds: Record<string, string> = {
   deposit: 'টাকা জমা', charge: 'সেশন ফি', earning: 'সেশন আয়', adjustment: 'অ্যাডমিন জমা',
   withdrawal: 'উত্তোলন', refund: 'টাকা ফেরত', bonus: 'মাসিক উপহার',
 };
+

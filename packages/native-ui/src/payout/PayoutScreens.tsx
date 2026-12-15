@@ -30,7 +30,7 @@ async function pickImage(camera: boolean) {
 
 function PhotoSlot({ label, uri, onPick, camera = false }: { label: string; uri: string | null; onPick: (uri: string) => void; camera?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={() => void pickImage(camera).then((u) => { if (u) onPick(u); })}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => void pickImage(camera).then((u) => { if (u) onPick(u); })}
       style={{ flex: 1, minHeight: 110, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {uri ? <Image source={{ uri }} style={{ width: '100%', height: 110 }} resizeMode="cover" /> : <Text style={{ color: colors.brandDark, fontWeight: '700', textAlign: 'center', padding: 8 }}>{label}</Text>}
     </Pressable>
@@ -143,7 +143,7 @@ export function PayoutScreen() {
       <Card>
         <H2>পেমেন্ট অ্যাকাউন্ট</H2>
         {accounts.map((a) => (
-          <Pressable key={a.id} accessibilityRole="radio" accessibilityState={{ selected: accountId === a.id }} onPress={() => setAccountId(a.id)}>
+          <Pressable key={a.id} accessibilityRole="radio" accessibilityLabel={methodLabel[a.method] + " " + a.accountNumber} accessibilityState={{ selected: accountId === a.id }} onPress={() => setAccountId(a.id)}>
             <Row left={`${accountId === a.id ? '● ' : '○ '}${methodLabel[a.method]} · ${a.accountNumber}`} sub={a.method === 'bank' ? `${a.accountName} · ${a.bankName} (${a.branch})` : a.accountName} />
           </Pressable>
         ))}

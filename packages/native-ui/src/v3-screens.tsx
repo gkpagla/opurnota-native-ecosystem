@@ -55,7 +55,7 @@ export function ConsentGate({ children }: { children: ReactNode }) {
             <P small>{p.body_bn}</P>
           </Card>
         ))}
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} onPress={() => setAgreed(!agreed)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+        <Pressable accessibilityRole="checkbox" accessibilityLabel="সম্মতি দিচ্ছি" accessibilityState={{ checked: agreed }} onPress={() => setAgreed(!agreed)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
           <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.brandDark, backgroundColor: agreed ? colors.brandDark : 'transparent' }} />
           <Text style={{ color: colors.text, flex: 1 }}>আমার বয়স ১৮ বছর বা তার বেশি, এবং আমি নীতিমালা পড়ে সম্মত হয়েছি।</Text>
         </Pressable>

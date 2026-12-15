@@ -49,7 +49,7 @@ export function RingReadinessCard() {
         {missing.map((m) => <Button key={m.label} variant="outline" label={m.label} onPress={m.run} />)}
         {oem && <Button variant="outline" label="অটো-স্টার্ট / ব্যাকগ্রাউন্ড চালু রাখুন" onPress={() => native.openSettings('app')} />}
       </View>
-      {oem && <P soft small>{`${r.manufacturer} ফোনে অ্যাপ সেটিংসে "Autostart" চালু করুন এবং ব্যাটারি সেভার থেকে অপূর্নতা বাদ দিন।`}</P>}
+      {oem && <P soft small>{`${r.manufacturer} ফোনে অ্যাপ সেটিংসে "Autostart" চালু করুন এবং ব্যাটারি সেভার থেকে অপূর্ণতা বাদ দিন।`}</P>}
     </Card>
   );
 }

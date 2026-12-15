@@ -97,11 +97,11 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
   const [picked, setPicked] = useState<Listener | null>(null);
 
   return (
-    <Screen deep title="অপূর্নতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
+    <Screen deep title="অপূর্ণতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
       right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} hitSlop={6}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(242,201,107,0.55)', paddingLeft: 12, paddingRight: 4, paddingVertical: 4 }}>
-          <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 14 }} numberOfLines={1}>{balance === null ? '৳…' : taka(balance)}</Text>
+          <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 14 }}>{balance === null ? '৳…' : taka(balance)}</Text>
           <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.canopy, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>+</Text></View>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} hitSlop={8}
@@ -115,7 +115,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
             <Text style={{ color: colors.mintSoft, fontSize: 12, fontWeight: '700' }}>আজকের ফ্রি সময়</Text>
             <Text style={{ color: colors.white, fontSize: 26, fontWeight: '800' }}>{freeLeft === null ? '…' : `${count(freeLeft)} সেকেন্ড`}</Text>
             {walletError ? <P light small>{walletError}</P> : null}
-            <Pressable accessibilityRole="button" onPress={() => nav.setTab('wallet')} style={{ alignSelf: 'flex-start', borderRadius: 999, backgroundColor: colors.gold, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="টাকা যোগ করুন" onPress={() => nav.setTab('wallet')} style={{ minHeight: 44, justifyContent: "center", alignSelf: 'flex-start', borderRadius: 999, backgroundColor: colors.gold, paddingHorizontal: 12, paddingVertical: 6 }}>
               <Text style={{ color: colors.canopy, fontWeight: '800', fontSize: 12 }}>+ টাকা যোগ করুন</Text>
             </Pressable>
           </View>
@@ -168,9 +168,9 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
               <View key={l.id} style={{ width: 150, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 12, gap: 8, alignItems: 'center' }}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${l.nickname || 'Listener'} এর পরিচিতি`} onPress={() => setPicked(l)} style={{ alignItems: 'center', gap: 6 }}>
                   <Avatar listener={l} size={56} />
-                  <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>{l.nickname || 'Listener'}</Text>
+                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>{l.nickname || 'Listener'}</Text>
                   <StatusPill label={onBreak ? 'বিরতিতে' : l.is_busy ? 'সেশনে ব্যস্ত' : 'ফ্রি'} tone={l.is_busy || onBreak ? 'amber' : 'green'} />
-                  <Text numberOfLines={1} style={{ color: colors.textSoft, fontSize: 11 }}>{[l.accepts_audio ? 'অডিও' : '', l.accepts_video ? 'ভিডিও' : '', ...tags].filter(Boolean).join(' · ')}</Text>
+                  <Text style={{ color: colors.textSoft, fontSize: 11 }}>{[l.accepts_audio ? 'অডিও' : '', l.accepts_video ? 'ভিডিও' : '', ...tags].filter(Boolean).join(' · ')}</Text>
                 </Pressable>
                 <KnockButton userId={l.id} compact />
               </View>
@@ -279,3 +279,4 @@ function ListenerSheet({ listener, onClose, rates, onBreak, tags, safetyOn, onRe
     </Modal>
   );
 }
+
