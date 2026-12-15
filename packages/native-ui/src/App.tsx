@@ -19,6 +19,7 @@ import { AnnouncementsScreen } from './screens/Announcements';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { BookingSessionScreen } from './booking/BookingSessionScreen';
 import { CallProvider } from './call/CallProvider';
+import { useBroadcastRegistration } from './call/push';
 import { CallOverlay } from './call/CallScreens';
 import { AppUpdateGate } from './app-update';
 import { V3Provider, useV3 } from './v3';
@@ -69,6 +70,7 @@ export function OpurnotaApp(props: OpurnotaAppProps) {
 
 function Root(props: OpurnotaAppProps) {
   const { session, profile, loading, role, signOut } = useApp();
+  useBroadcastRegistration();
   if (loading) return <Loading />;
   if (!session) {
     return <NavProvider initial={{ name: 'login' }}><SignedOut logo={props.logo} /></NavProvider>;

@@ -367,3 +367,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - পরিবর্তন: লাইভে যাওয়ার পরীক্ষা, জিকের করণীয় ও রোলব্যাকের নির্দেশনা যোগ করা হয়েছে।
 - যাচাই: ডকুমেন্ট পর্যালোচনা করা হয়েছে।
 - বাকি: CI ও প্রযোজ্য হাতে পরীক্ষা। লাইভ, ডেটাবেস, নিরাপত্তা ও টাকার নিয়ম অপরিবর্তিত।
+## Admin Broadcast push (backend, flag OFF)
+- Added: sandbox migration admin_broadcast, Edge Function native-broadcast, app token registration + Android 13 permission, Guest app gets call-native/Firebase. See docs/broadcast/README.md.
+- Tested: CI only. Pending: admin UI (ChatGPT), function secrets + deploy, new APK.

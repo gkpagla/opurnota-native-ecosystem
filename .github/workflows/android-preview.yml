@@ -61,14 +61,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
-      - name: Firebase config (Listener closed-app ringing, only if the repo secret exists)
-        if: matrix.app == 'listener'
-        working-directory: apps/listener-app
+      - name: Firebase config (Listener ringing + Guest/Listener Broadcast push, only if the repo secret exists; one file holds all 4 package ids)
+        working-directory: apps/${{ matrix.app }}-app
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.LISTENER_GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "::warning::LISTENER_GOOGLE_SERVICES_JSON_BASE64 not set: this Listener APK rings only while the app is open."
+            echo "::warning::LISTENER_GOOGLE_SERVICES_JSON_BASE64 not set: this APK has no closed-app push (Listener ringing, Broadcast)."
             exit 0
           fi
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > google-services.json
