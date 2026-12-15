@@ -29,6 +29,7 @@ import { MockPayoutAdapter, setPayoutAdapter } from './payout/adapter';
 import { KycScreen, ListenerProfileEditor, PayoutScreen } from './payout/PayoutScreens';
 import { ConsentGate } from './v3-screens';
 import { SideDrawer, type DrawerItem, type DrawerSection } from './shell/Drawer';
+import { ChatThreadScreen, MessagesScreen, useChatOn } from './chat/ChatScreens';
 
 export interface OpurnotaAppProps {
   role: AppRole;
@@ -130,6 +131,7 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
   // Booking runs on demo data until staging is approved, so it never shows in a production build.
   const bookingOn = config.environment !== 'production';
   const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
+  const chatOn = useChatOn();
   const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));
 
   return (
@@ -142,13 +144,14 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
         envLabel={bookingOn ? 'পরীক্ষামূলক সংস্করণ (স্যান্ডবক্স)' : undefined}
         footer={`Opurnota © 2026 · v${appVersion}`}
         onSignOut={() => void signOut()}
-        sections={menuSections({ role, route, tab, available, bookingOn, nav })}
+        sections={menuSections({ role, route, tab, available, bookingOn, chatOn, nav })}
       />
     </View>
   );
 }
 
 function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabKey; tabs?: OpurnotaAppProps['tabs']; bookingOn: boolean }) {
+  const chatOn = useChatOn();
   if (route.name === 'about') return <AboutScreen />;
   if (route.name === 'safety') return <SafetyScreen />;
   if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
@@ -163,13 +166,16 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   // Safety backend (rating/report/block) exists only on sandbox/staging so far.
   if (route.name === 'safety-center' && bookingOn) return <SafetyCenterScreen />;
   if (route.name === 'report-user' && bookingOn) return <ReportUserScreen userId={route.userId} nickname={route.nickname} />;
+  // Paid chat: sandbox/staging only and only when the server flag chat.paid_messages is on.
+  if (route.name === 'messages' && chatOn) return <MessagesScreen initialTab={route.tab} />;
+  if (route.name === 'chat-thread' && chatOn) return <ChatThreadScreen conversationId={route.conversationId} otherId={route.otherId} nickname={route.nickname} />;
   return tab === 'profile' ? <ProfileScreen /> : <>{tabs?.[tab]?.() ?? <HomePlaceholder />}</>;
 }
 
 const tabGlyph: Record<TabKey, string> = { home: '⌂', booking: '◷', wallet: '৳', support: '✉', profile: '◉' };
 
-function menuSections({ role, route, tab, available, bookingOn, nav }: {
-  role: AppRole; route: SignedInRoute; tab: TabKey; available: TabKey[]; bookingOn: boolean; nav: ReturnType<typeof useNav>;
+function menuSections({ role, route, tab, available, bookingOn, chatOn, nav }: {
+  role: AppRole; route: SignedInRoute; tab: TabKey; available: TabKey[]; bookingOn: boolean; chatOn: boolean; nav: ReturnType<typeof useNav>;
 }): DrawerSection[] {
   const onTab = route.name === 'tab';
   const tabItem = (key: TabKey, label = tabLabels[key]): DrawerItem => ({
@@ -185,6 +191,10 @@ function menuSections({ role, route, tab, available, bookingOn, nav }: {
   const main: DrawerItem[] = [tabItem('home')];
   if (has('booking')) main.push(tabItem('booking', role === 'a' ? 'সেশন বুকিং' : 'বুকিং স্লট'));
   if (has('wallet')) main.push(tabItem('wallet', role === 'a' ? 'ওয়ালেট ও টাকা যোগ' : 'ওয়ালেট ও আয়'));
+  if (chatOn) {
+    main.push({ key: 'messages', label: 'মেসেজ', glyph: '✉', badge: 'পরীক্ষামূলক', active: route.name === 'messages' || route.name === 'chat-thread',
+      onPress: () => { nav.setTab('home'); nav.push({ name: 'messages' }); } });
+  }
   main.push(page('history', 'সেশন ও ওয়ালেটের ইতিহাস', '↻'));
   main.push(page('announcements', 'নোটিশ বোর্ড', '✦'));
 

@@ -18,7 +18,8 @@ export type V3FlagKey =
   | 'opportunity.cash_rewards_enabled'
   | 'opportunity.referral_rewards_enabled'
   | 'policy.consent_gate'
-  | 'calls.scheduled_bookings';
+  | 'calls.scheduled_bookings'
+  | 'chat.paid_messages';
 
 export interface ServiceCategoryRow { id: string; label_bn: string; label_en: string; description_bn: string; sort_order: number; scheduled_only: boolean }
 

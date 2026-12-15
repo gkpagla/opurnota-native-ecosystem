@@ -338,3 +338,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - expo-image-picker `microphonePermission: false` removed RECORD_AUDIO from the Listener manifest, so Android never showed a mic permission. Removed that option. Native change: needs the next APK (not OTA).
 ## Listener: reconnect fast after internet returns — 2026-12-15
 - Presence ping retries every 5 s after a network error (was: next 25 s tick); realtime re-join reloads status. JS only (OTA). Mic permission fix is in PR 49 (native).
+
+## Paid live chat (sandbox / staging) — 2026-12-15
+- New `supabase/sandbox/migrations/20261218000000_paid_chat.sql` (schema `chat`): knock/accept, ৳1 per Guest message, Listener 10 free/day then ৳1 (admin settings), idempotent charge via live `cash_post` (existing `charge`/`platform` kinds), 120 words, no digits/number words/email/link/apps (warning then 7-day suspension), chat-only block, report, Admin RPCs. Flag `chat.paid_messages` OFF.
+- Rules in `packages/shared-core/src/chat.ts` (+ unit tests). App: menu "মেসেজ" (Chat/Request tabs), chat screen with price/free count, home card + Knock button on Listener sheet. Admin web `/app-chat`. Details: `docs/chat/README.md`.
+- Tests: sandbox-e2e 296 pass (journey 10 chat, 16 checks), typecheck, `npm test`.
+- Pending: GK OK to apply on staging + turn flag on there; separate audio/video call blocks; push for new messages.

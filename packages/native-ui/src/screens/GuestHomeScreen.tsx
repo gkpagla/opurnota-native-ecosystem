@@ -16,6 +16,7 @@ import { useListenerExtras } from '../v3-screens';
 import { isMissingRpc } from '../v3';
 import { safetyApi } from '../safety/api';
 import { PendingRatings } from '../safety/SafetyPanels';
+import { ChatHomeCard, KnockButton } from '../chat/ChatScreens';
 
 type Listener = { id: string; nickname: string; avatar_url: string | null; is_busy: boolean; accepts_audio: boolean; accepts_video: boolean };
 type Media = 'audio' | 'video';
@@ -131,6 +132,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
       </Dock>
 
       <NoticeBoard />
+      <ChatHomeCard />
       {bookingOn ? <PendingRatings /> : null}
 
       <SectionTitle>শ্রোতার তালিকা</SectionTitle>
@@ -268,6 +270,7 @@ function ListenerSheet({ listener, onClose, rates, onBreak, tags, safetyOn, onRe
           {rating && rating.total > 0 && rating.average !== null
             ? <P small bold>{`★ ${rating.average.toFixed(1)} · ${count(rating.total)}টি রেটিং`}</P> : null}
           <P soft small>সেশন শুরু করতে হোমের অডিও বা ভিডিও সেশন বোতাম ব্যবহার করুন। শুরু হওয়ার আগেই রেট দেখানো হয়।</P>
+          <KnockButton userId={listener.id} onDone={onClose} />
           {safetyOn ? <Button variant="outline" label="রিপোর্ট বা ব্লক করুন" onPress={() => onReport(listener)} /> : null}
           <Button variant="ghost" label="বন্ধ করুন" onPress={onClose} />
         </View>
