@@ -1,6 +1,5 @@
-import { ListState } from '../ListState';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSignedIn } from '../auth';
 import { formatDateTime } from '../format';
 import { useNav } from '../nav';
@@ -30,10 +29,10 @@ function useAnnouncements(limit: number) {
   return { rows, loading, failed, load };
 }
 
-function List({ rows, loading, failed, load }: { rows: Row[]; loading: boolean; failed: boolean; load: () => Promise<void> }) {
-  if (loading) return <ListState state="loading" title="ঘোষণা লোড হচ্ছে…" />;
-  if (failed) return <ListState state="error" title="ঘোষণা লোড করা যায়নি" onRetry={() => void load()} />;
-  if (rows.length === 0) return <ListState state="empty" title="এখন কোনো ঘোষণা নেই" detail="নতুন ঘোষণা এলে এখানে দেখা যাবে।" />;
+function List({ rows, loading, failed }: { rows: Row[]; loading: boolean; failed: boolean }) {
+  if (loading) return <P soft>ঘোষণা লোড হচ্ছে…</P>;
+  if (failed) return <P soft>ঘোষণা লোড করা যায়নি।</P>;
+  if (rows.length === 0) return <P soft>এখন কোনো ঘোষণা নেই।</P>;
   return (
     <View style={{ gap: 10 }}>
       {rows.map((row) => (
@@ -62,9 +61,21 @@ export function NoticeBoard() {
 export function AnnouncementsScreen() {
   const nav = useNav();
   const state = useAnnouncements(50);
+  const [selected, setSelected] = useState<Row | null>(null);
+  if (selected) return <Screen title="নোটিশের বিস্তারিত" onBack={() => setSelected(null)}>
+    <Card><H2>নোটিশ</H2><P soft small>{formatDateTime(selected.created_at)}</P><P>{selected.body}</P></Card>
+  </Screen>;
   return (
     <Screen title="ঘোষণা" onBack={() => nav.back()} onRefresh={() => void state.load()}>
-      <Card><List {...state} /></Card>
+      <Card>
+        {state.loading || state.failed || state.rows.length === 0 ? <List {...state} /> : state.rows.map(row => (
+          <Pressable key={row.id} accessibilityRole="button" onPress={() => setSelected(row)}
+            style={{ paddingVertical: 12, gap: 6 }}>
+            <P bold>{row.body.length > 80 ? row.body.slice(0, 80) + '…' : row.body}</P>
+            <P soft small>{formatDateTime(row.created_at)} · বিস্তারিত দেখুন</P>
+          </Pressable>
+        ))}
+      </Card>
     </Screen>
   );
 }

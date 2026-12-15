@@ -370,3 +370,28 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Admin Broadcast push (backend, flag OFF)
 - Added: sandbox migration admin_broadcast, Edge Function native-broadcast, app token registration + Android 13 permission, Guest app gets call-native/Firebase. See docs/broadcast/README.md.
 - Tested: CI only. Pending: admin UI (ChatGPT), function secrets + deploy, new APK.
+
+## 2026-12-16 — onboarding
+
+- পরিবর্তন: প্রথমবারের তিনটি পরিচিতি পর্দা, এড়িয়ে যাওয়া ও লগইনে যাওয়া যোগ করা হয়েছে।
+
+## 2026-12-16 — notice-help
+
+- পরিবর্তন: নোটিশের তালিকা ও বিস্তারিত, সাধারণ প্রশ্ন এবং নমুনা সহায়তা ফর্ম যোগ করা হয়েছে।
+
+## 2026-12-16 — legal-screens
+
+- পরিবর্তন: নীতিমালার পাঠযোগ্য বিন্যাস, সংস্করণ, তারিখ ও অপেক্ষার স্থান যোগ করা হয়েছে।
+
+## 2026-12-16 — profile-settings
+
+- পরিবর্তন: প্রোফাইলের বিন্যাস, ফোনের রং ও নোটিফিকেশন অনুমতির সেটিংস যোগ করা হয়েছে।
+- যাচাই: সোর্স পর্যালোচনা। পূর্ণ টাইপচেক ও পরীক্ষা GitHub CI-তে যাচাই করতে হবে।
+- বাকি: ডিভাইস পরীক্ষা। লাইভ ডেটাবেস, টাকার নিয়ম ও নিরাপত্তা অপরিবর্তিত।
+
+## ChatGPT batch 3 — UI and guides
+
+- Complete: Listener earnings chart and session history, Guest wallet/history polish, Admin dashboard and tables, shared screen/press feedback and haptics, Banglish Guest/Listener guides.
+- Tests: TypeScript syntax check passed for changed files. Full typecheck and npm test deferred until before merge at owner's request.
+- Pending: One CI run and device visual review before merge.
+- Safeguards: No financial, security, database or production changes.
