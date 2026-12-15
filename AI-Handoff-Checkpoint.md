@@ -408,3 +408,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Admin rates, bookings, reports and flags headers, listener profile sections and booking cards polished. Existing category editor reused.
 - Local TypeScript syntax: 7 files, zero errors. Full CI and device review pending.
 - No database, financial or security rules changed.
+
+## Production readiness review draft — 2026-12-16
+
+- GK approved branch + draft PR only; staging access not required. Added production conflict review, exact 24-file source order from staging/apply.sh, configuration/approval checklist and a read-only catalog audit SQL template.
+- Live catalog confirms existing public booking tables/RPCs. Proposed native RPC namespace avoids booking_extend name overlap; live call replacements, admin grant revokes and presence_reachable replacement remain blocked. Native payout needs a server-side OFF gate.
+- Deploy inventory includes BOTH native-push and native-broadcast. GK enters FCM credentials in Supabase dashboard; no keys read or changed.
+- Verified: npm ci, full npm run typecheck, npm test (37/37), document links/order and git diff --check. Catalog SQL template reviewed but not executed.
+- Pending: GK conflict/name review; separate production SQL/integration implementation, backup and approved rollback dry-run before any live apply/build/deploy. This PR contains no executable migration or workflow/app changes.
