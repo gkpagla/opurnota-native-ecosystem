@@ -333,3 +333,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - `20261217000200_admin_rbac_live_rpcs.sql`: checked wrapper RPCs (permission + reason + live RPC + audit) and EXECUTE revoked from `authenticated` on the live admin write RPCs + full-number cash queues (sandbox/staging only). Admin web rates / user page / payouts use the wrappers. `run.mjs` re-applies the lock after the unchanged live checks.
 - Tests: sandbox-e2e 279 pass, no known issues left (journey 09 security, 5 checks; 02/06/08 use wrappers), typecheck, `npm test`.
 - Pending (GK OK): same revoke on production after the live admin site uses the wrappers; restrictive read policies on live cash tables.
+
+## Listener: microphone permission was stripped — 2026-12-15
+- expo-image-picker `microphonePermission: false` removed RECORD_AUDIO from the Listener manifest, so Android never showed a mic permission. Removed that option. Native change: needs the next APK (not OTA).
