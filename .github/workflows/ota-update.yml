@@ -1,7 +1,16 @@
-# Expo OTA update: ships JavaScript-only changes to installed APKs without a new download.
-# Guide (Banglish): docs/release/README.md, section "OTA update".
-# The update reaches only installs of the exact version in the tag (runtimeVersion = app version).
-# Anything that changes native code, permissions or app.json needs a new APK instead.
+# OTA update: ships JavaScript-only changes to installed APKs without a new download, from our own
+# server (Cloudflare Worker + R2, services/ota-server). No Expo EAS account or fee.
+# Guide (Banglish): docs/release/README.md, section 6.
+#
+# The update reaches only installs of the exact version in the tag (runtimeVersion = app version),
+# and only APKs built with the OTA_UPDATES_URL variable set. Anything that changes native code,
+# permissions, app.json or native packages needs a new APK instead.
+#
+# Actions:
+#   publish             build the selected branch (main) and send it to that installed version
+#   rollback-previous   send the update before the current one again (bad update fix, ~1 minute)
+#   rollback-to-apk     every phone goes back to the code inside the installed APK
+#   republish-id        send an older update again by its id (from the run log / history)
 name: OTA update
 on:
   workflow_dispatch:
@@ -10,9 +19,25 @@ on:
         description: 'Installed release to update, e.g. guest-v1.0.0-beta.1'
         required: true
         type: string
-      message:
-        description: 'What changed (for the update log)'
+      action:
+        description: 'What to do'
         required: true
+        default: publish
+        type: choice
+        options: [publish, rollback-previous, rollback-to-apk, republish-id]
+      message:
+        description: 'What changed / why (for the history)'
+        required: true
+        type: string
+      update_id:
+        description: 'Only for republish-id: the update id to send again'
+        required: false
+        default: ''
+        type: string
+      preview_version:
+        description: 'Only for preview test APKs (Android preview workflow), e.g. 0.9.2. Use any beta tag of the same app, e.g. guest-v0.9.0-beta.1'
+        required: false
+        default: ''
         type: string
 permissions:
   contents: read
@@ -30,6 +55,10 @@ jobs:
       version: ${{ steps.info.outputs.version }}
       version_code: ${{ steps.info.outputs.version_code }}
     steps:
+      - name: Only main may publish
+        if: inputs.action == 'publish' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run OTA publish from the main branch."; exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -37,18 +66,38 @@ jobs:
       - id: info
         env:
           TAG: ${{ inputs.tag }}
-        run: node scripts/release/release-info.mjs "$TAG" | tee -a "$GITHUB_OUTPUT"
+          PREVIEW: ${{ inputs.preview_version }}
+        run: |
+          set -euo pipefail
+          node scripts/release/release-info.mjs "$TAG" > info.txt
+          if [ -n "$PREVIEW" ]; then
+            # Preview APKs are beta builds whose runtime is just their version (e.g. 0.9.2).
+            grep -qx 'channel=beta' info.txt || { echo "::error::preview_version needs a beta tag."; exit 1; }
+            echo "$PREVIEW" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::preview_version looks like 0.9.2"; exit 1; }
+            sed -i "s/^version=.*/version=$PREVIEW/" info.txt
+          fi
+          tee -a "$GITHUB_OUTPUT" < info.txt
+
   update:
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # "beta" / "production" environments: GK must approve every run.
     environment: ${{ needs.prepare.outputs.channel }}
     env:
+      APP: ${{ needs.prepare.outputs.app }}
       APP_CHANNEL: ${{ needs.prepare.outputs.channel }}
       APP_VERSION: ${{ needs.prepare.outputs.version }}
       APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
-      EAS_PROJECT_ID: ${{ needs.prepare.outputs.app == 'guest' && vars.GUEST_EAS_PROJECT_ID || vars.LISTENER_EAS_PROJECT_ID }}
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ACTION: ${{ inputs.action }}
+      MESSAGE: ${{ inputs.message }}
+      UPDATE_ID: ${{ inputs.update_id }}
+      OTA_UPDATES_URL: ${{ vars.OTA_UPDATES_URL }}
+      OTA_BUCKET: ${{ vars.OTA_BUCKET || 'opurnota-ota' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      OTA_CODE_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_CODE_SIGNING_PRIVATE_KEY }}
+      # Same public client values as the APK build (inlined into the JS bundle).
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
       EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
@@ -58,19 +107,97 @@ jobs:
     steps:
       - name: Check setup
         run: |
-          [ -n "$EXPO_TOKEN" ] || { echo "::error::Secret EXPO_TOKEN is missing."; exit 1; }
-          [ -n "$EAS_PROJECT_ID" ] || { echo "::error::Variable GUEST_EAS_PROJECT_ID / LISTENER_EAS_PROJECT_ID is missing."; exit 1; }
-          [ -n "$EXPO_PUBLIC_SUPABASE_URL" ] && [ -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ] || { echo "::error::Supabase variables missing in the '$APP_CHANNEL' environment."; exit 1; }
+          fail=0
+          for v in OTA_UPDATES_URL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN OTA_CODE_SIGNING_PRIVATE_KEY EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_APP_ENV; do
+            if [ -z "${!v}" ]; then echo "::error::$v is not set in the '$APP_CHANNEL' environment (docs/release/README.md section 6)."; fail=1; fi
+          done
+          if [ "$APP_CHANNEL" = "beta" ] && [ "$EXPO_PUBLIC_APP_ENV" = "production" ]; then
+            echo "::error::Beta updates must use the sandbox server."; fail=1
+          fi
+          if [ "$APP_CHANNEL" = "production" ] && [ "$EXPO_PUBLIC_APP_ENV" != "production" ]; then
+            echo "::error::Production updates need EXPO_PUBLIC_APP_ENV=production."; fail=1
+          fi
+          if [ "$ACTION" = "republish-id" ] && ! echo "$UPDATE_ID" | grep -Eq '^[0-9a-f-]{36}$'; then
+            echo "::error::republish-id needs a valid update_id."; fail=1
+          fi
+          exit $fail
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm test
-      - name: Publish update
+      - run: npm i -g wrangler@4 --no-audit --no-fund
+      - name: Paths
+        run: |
+          prefix="channels/$APP/$APP_CHANNEL/$APP_VERSION"
+          echo "CHANNEL_PREFIX=$prefix" >> "$GITHUB_ENV"
+          echo "UPDATES_PREFIX=updates/$APP/$APP_CHANNEL/$APP_VERSION" >> "$GITHUB_ENV"
+          mkdir -p ota-out
+          wrangler r2 object get "$OTA_BUCKET/$prefix/history.json" --file ota-out/history.json --remote \
+            || { echo "No history yet."; echo '[]' > ota-out/history.json; }
+
+      # ---- publish: build the JS bundle from this commit ----
+      - if: inputs.action == 'publish'
+        run: npm ci --no-audit --no-fund
+      - if: inputs.action == 'publish'
+        run: npm run typecheck
+      - if: inputs.action == 'publish'
+        run: npm test
+      - name: Export JS bundle
+        if: inputs.action == 'publish'
         working-directory: ${{ needs.prepare.outputs.workspace }}
-        env:
-          MESSAGE: ${{ inputs.message }}
-        run: npx --yes eas-cli@28 update --channel "$APP_CHANNEL" --platform android --message "$MESSAGE" --non-interactive
+        run: |
+          set -euo pipefail
+          npx expo config --json --type public > "$GITHUB_WORKSPACE/ota-out/expo-config.json"
+          rt=$(node -e "console.log(require('$GITHUB_WORKSPACE/ota-out/expo-config.json').runtimeVersion)")
+          [ "$rt" = "$APP_VERSION" ] || { echo "::error::runtimeVersion $rt does not match $APP_VERSION"; exit 1; }
+          npx expo export --platform android --output-dir dist --clear
+          echo "DIST=$PWD/dist" >> "$GITHUB_ENV"
+      - name: Build signed update
+        if: inputs.action == 'publish'
+        run: |
+          node scripts/ota/build-update.mjs publish --dist "$DIST" --expo-config ota-out/expo-config.json \
+            --base-url "$OTA_UPDATES_URL" --runtime "$APP_VERSION" --out ota-out/build
+
+      # ---- rollbacks ----
+      - name: Find the update to send again
+        if: inputs.action == 'rollback-previous' || inputs.action == 'republish-id'
+        run: |
+          set -euo pipefail
+          if [ "$ACTION" = "rollback-previous" ]; then src=$(node scripts/ota/history.mjs previous ota-out/history.json); else src="$UPDATE_ID"; fi
+          echo "SOURCE_ID=$src" >> "$GITHUB_ENV"
+          wrangler r2 object get "$OTA_BUCKET/$UPDATES_PREFIX/$src/manifest.json" --file ota-out/source-manifest.json --remote
+          node scripts/ota/build-update.mjs republish --from ota-out/source-manifest.json \
+            --base-url "$OTA_UPDATES_URL" --runtime "$APP_VERSION" --out ota-out/build
+      - name: Build roll-back-to-APK directive
+        if: inputs.action == 'rollback-to-apk'
+        run: node scripts/ota/build-update.mjs embedded --base-url "$OTA_UPDATES_URL" --runtime "$APP_VERSION" --out ota-out/build
+
+      # ---- upload: assets, then manifest + history, then the pointer that phones read (last) ----
+      - name: Upload to R2
+        run: |
+          set -euo pipefail
+          id=$(node -e "console.log(require('./ota-out/build/update.json').id)")
+          scripts/ota/r2-upload.sh "$OTA_BUCKET" ota-out/build/uploads.tsv
+          if [ -f ota-out/build/manifest.json ]; then
+            printf '%s\t%s\t%s\n' ota-out/build/manifest.json "$UPDATES_PREFIX/$id/manifest.json" application/json > ota-out/meta.tsv
+            scripts/ota/r2-upload.sh "$OTA_BUCKET" ota-out/meta.tsv
+          fi
+          node scripts/ota/history.mjs append ota-out/history.json ota-out/build/update.json "$MESSAGE" "$GITHUB_SHA" "${SOURCE_ID:-}"
+          printf '%s\t%s\t%s\n' ota-out/history.json "$CHANNEL_PREFIX/history.json" application/json > ota-out/last.tsv
+          printf '%s\t%s\t%s\n' ota-out/build/pointer.json "$CHANNEL_PREFIX/current.json" application/json >> ota-out/last.tsv
+          scripts/ota/r2-upload.sh "$OTA_BUCKET" ota-out/last.tsv
+          {
+            echo "### OTA $ACTION: $APP $APP_CHANNEL $APP_VERSION"
+            echo "- update id: \`$id\`"
+            [ -n "${SOURCE_ID:-}" ] && echo "- same code as: \`$SOURCE_ID\`"
+            echo "- message: $MESSAGE"
+            echo "- phones get it on their next app open (within ~1 minute of this run)."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the server answers
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$OTA_UPDATES_URL/manifest/$APP" \
+            -H 'expo-platform: android' -H "expo-channel-name: $APP_CHANNEL" -H "expo-runtime-version: $APP_VERSION" \
+            -H 'expo-protocol-version: 1' -H 'accept: multipart/mixed')
+          echo "Server answered $code"
+          [ "$code" = 200 ] || { echo "::warning::OTA server answered $code (expected 200). Check the Worker."; }

@@ -298,3 +298,12 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Complete: in sandbox builds, when the server flag `calls.scheduled_bookings` is ON the apps switch to `LiveBookingAdapter` and `StagingPayoutAdapter` (KYC via `kyc_submit`/`kyc_my_status`, only last 4 NID digits, no photos); OFF or production = demo adapters. Screens remount on switch. Payout accounts/requests stay on the phone (no server functions yet).
 - Staging RPC check: all app RPCs exist with matching args except `v3_public_policy` (app falls back). Test plan: `docs/native/10-staging-test.md`.
 - Tests: typecheck, `npm test`, `expo export` both apps.
+
+## OTA on own Cloudflare server (no Expo EAS) — 2026-12-15
+
+- `services/ota-server`: Cloudflare Worker `opurnota-ota` + R2 bucket `opurnota-ota`, expo-updates protocol v1 (`/manifest/<guest|listener>`, `/assets/<sha256>`, `/health`). Holds no secret; serves manifests exactly as signed at publish time.
+- Code signing: certificate `scripts/ota/code-signing-certificate.pem` is baked into APKs (rsa-v1_5-sha256, keyid main); private key only as GitHub env secret `OTA_CODE_SIGNING_PRIVATE_KEY`. Unsigned updates are rejected by the app.
+- `scripts/release/expo-release-config.js`: OTA on when `OTA_UPDATES_URL` is set (replaces EAS project id); runtimeVersion = app version string. `android-release.yml` passes `OTA_UPDATES_URL`.
+- `.github/workflows/ota-update.yml` rewritten: publish / rollback-previous / rollback-to-apk / republish-id, history in R2. `.github/workflows/ota-server.yml`: tests on PR, deploy on main (production approval).
+- Tests: `node --test services/ota-server/test/*.test.mjs` 5/5 (publish→Worker→signature verify, rollbacks, request validation), `wrangler deploy --dry-run` bundles. Not tested on a phone yet.
+- Pending (owner): enable R2 + bucket, API token, GitHub secrets/vars (docs/release/README.md section 6), then a new APK built with `OTA_UPDATES_URL` set.
