@@ -1,3 +1,4 @@
+import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import { useSignedIn } from '../auth';
 import { count, dhakaToday, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Canopy, Card, Chip, ChipRow, Dock, H2, IconTile, P, Screen, SectionTitle, StatusPill, Tile } from '../ui';
+import { Button, Canopy, Card, Chip, ChipRow, Dock, H2, IconTile, P, Screen, SectionTitle, StatusPill, Tile } from '../ui';
 import { FreeRing } from '../shell/FreeRing';
 import { NoticeBoard } from './Announcements';
 import { useCall } from '../call/CallProvider';
@@ -153,7 +154,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           {categories.map((c) => <Chip key={c.id} label={c.label_bn} active={category === c.id} onPress={() => setCategory(c.id)} />)}
         </ChipRow>
       ) : null}
-      {listenerError ? <Banner text={listenerError} /> : null}
+      {listenerLoading ? <ListState state="loading" title="শ্রোতার তালিকা লোড হচ্ছে…" /> : listenerError ? <ListState state="error" title={listenerError} onRetry={() => void loadListeners()} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <P bold>{`এখন অনলাইন শ্রোতা (${count(shown.length)})`}</P>
         <P soft small>নির্দিষ্ট শ্রোতার জন্য বুকিং স্লট</P>

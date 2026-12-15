@@ -11,6 +11,7 @@ on:
         options: [both, guest-app, listener-app]
         default: both
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'apps/guest-app/**'
       - 'apps/listener-app/**'
@@ -26,6 +27,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   apk:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -60,14 +62,14 @@ jobs:
           java-version: '17'
       - run: npm ci --no-audit --no-fund
         if: steps.pick.outputs.skip != 'true'
-      - name: Firebase config for incoming-session push (only when the secret exists)
-        if: steps.pick.outputs.skip != 'true' && matrix.app == 'listener-app'
-        working-directory: apps/listener-app
+      - name: Firebase config for push (Listener ringing + Broadcast; only when the secret exists)
+        if: steps.pick.outputs.skip != 'true'
+        working-directory: apps/${{ matrix.app }}
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.LISTENER_GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "No Firebase config: the APK builds, but closed-app ringing (push) stays off."
+            echo "No Firebase config: the APK builds, but closed-app push (ringing, Broadcast) stays off."
             exit 0
           fi
           echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > google-services.json

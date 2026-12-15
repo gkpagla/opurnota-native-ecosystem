@@ -1,3 +1,4 @@
+import { ListState } from '../ListState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -141,7 +142,7 @@ export function WalletScreen() {
         <Text style={{ color: colors.white, fontSize: 40, fontWeight: '800' }}>{balance === null ? '—' : taka(balance)}</Text>
         <P light small>{listener ? 'কথা বলে অর্জিত আপনার মোট উত্তোলনযোগ্য ব্যালেন্স' : 'সেশনের জন্য আপনার বর্তমান ব্যালেন্স'}</P>
       </Card>
-      {loadError && <Banner text="ওয়ালেটের তথ্য লোড করা যায়নি। নিচে টেনে আবার চেষ্টা করুন।" />}
+      {loadError && <ListState state="error" title="ওয়ালেটের তথ্য লোড করা যায়নি" onRetry={() => void refresh()} />}
 
       <Card>
         <H2>{listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</H2>
@@ -170,9 +171,9 @@ export function WalletScreen() {
       {listener && (
         <Card>
           <H2>সেশন আয়ের ইতিহাস</H2>
-          {historyError && <Banner text="আয়ের সব তথ্য লোড করা যায়নি।" />}
-          {!historyError && earnings === null && <P soft>আয়ের ইতিহাস লোড হচ্ছে…</P>}
-          {earnings?.length === 0 && <P soft>এখনও কোনো সেশন আয় নেই।</P>}
+          {historyError && <ListState state="error" title="আয়ের তথ্য লোড করা যায়নি" onRetry={() => void loadEarnings()} />}
+          {!historyError && earnings === null && <ListState state="loading" title="আয়ের ইতিহাস লোড হচ্ছে…" />}
+          {earnings?.length === 0 && <ListState state="empty" title="এখনও কোনো সেশন আয় নেই" />}
           {earnings?.map((e) => {
             const call = settled[e.source];
             const seconds = connectedSeconds(call);
@@ -188,8 +189,8 @@ export function WalletScreen() {
           {filters.map(([value, label]) => <Chip key={value} label={label} active={filter === value} onPress={() => setFilter(value)} />)}
         </ChipRow>
         <P soft small>শুধু সর্বশেষ ৩০টি পর্যন্ত রিকোয়েস্ট দেখানো হয়।</P>
-        {requestsError && <Banner text="রিকোয়েস্ট লোড করা যায়নি।" />}
-        {requests === null ? (!requestsError && <P soft>রিকোয়েস্ট লোড হচ্ছে…</P>)
+        {requestsError && <ListState state="error" title="অনুরোধ লোড করা যায়নি" onRetry={() => void refresh()} />}
+        {requests === null ? (!requestsError && <ListState state="loading" title="অনুরোধ লোড হচ্ছে…" />)
           : requests.length === 0 ? <P soft>কোনো রিকোয়েস্ট নেই।</P>
           : shown.length === 0 ? <P soft>এই ফিল্টারে কোনো রিকোয়েস্ট নেই।</P>
           : shown.map((r) => (

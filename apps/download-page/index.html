@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>অপূর্নতা অ্যাপ ডাউনলোড</title>
   <meta name="description" content="অপূর্নতার অফিসিয়াল Android অ্যাপ: গেস্ট অ্যাপ ও শ্রোতা অ্যাপ ডাউনলোড করুন।">
-  <meta name="theme-color" content="#062C30">
+  <meta name="theme-color" content="#0E8679">
   <!--
     Static download page for opurnota.app/download. Not deployed: deploying needs GK's approval.
     DOWNLOAD_BASE below must match the release workflow's DOWNLOAD_BASE_URL variable; the page reads
@@ -45,10 +45,26 @@
     .warn { color: var(--amber); font-weight: 600; }
     footer { text-align: center; color: var(--soft); font-size: 14px; padding: 0 16px 32px; }
     footer a, section a { color: var(--brand); }
+  
+    :root { --bg: #EEF6F4; --brand: #0E8679; --deep: #07564F; --mint: #0E8679; --amber: #F97316; --border: #C9E2DD; }
+    header { background: linear-gradient(145deg, #07564F, #0E8679); padding: 32px 20px 68px; }
+    .logo { width: 76px; height: 76px; border-radius: 22px; object-fit: contain; background: white; padding: 4px; margin-bottom: 12px; }
+    .card { box-shadow: 0 8px 24px #07564f12; }
+    .app { border-top: 4px solid #0E8679; }
+    .app[data-app="listener"] { border-top-color: #F97316; }
+    .btn { background: #0E8679; color: white; }
+    .btn:focus-visible, a:focus-visible { outline: 3px solid #F97316; outline-offset: 3px; }
+    .app-label { display: inline-block; font-size: 13px; font-weight: 700; color: var(--soft); margin-bottom: 8px; }
+    @media (max-width: 420px) { main { padding-inline: 12px; } .card { padding: 17px; } }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #031A1D; --card: #082A2E; --border: #12464A; --text: #E6F6F3; --soft: #A7C4C1; --tealSoft: #0C3A3D; --brand: #5EEAD4; --amber: #FDBA74; }
+      footer a, section a { color: var(--brand); }
+    }
   </style>
 </head>
 <body>
   <header>
+    <img class="logo" src="./opurnota-logo.png" alt="অপূর্নতার লোগো" width="76" height="76">
     <h1>অপূর্নতা অ্যাপ</h1>
     <p>নিরাপদ ও সম্মানজনক কথোপকথনের সেশন, এখন Android অ্যাপে। আপনার অ্যাকাউন্ট ও ওয়ালেট ওয়েবসাইটের মতোই থাকবে।</p>
     <span class="beta-flag" id="beta-flag" hidden>বেটা: শুধু পরীক্ষকদের জন্য</span>
@@ -57,17 +73,19 @@
   <main>
     <div class="apps">
       <article class="card app" data-app="guest">
-        <h2>অপূর্নতা</h2>
+        <span class="app-label">গেস্ট অ্যাপ</span>
+        <h2>অপূর্নতা গেস্ট</h2>
         <p class="who">গেস্টদের জন্য: শ্রোতা খুঁজুন, অডিও/ভিডিও সেশন, ওয়ালেট, বুকিং।</p>
         <div class="meta" aria-live="polite">তথ্য আনা হচ্ছে…</div>
-        <a class="btn" aria-disabled="true" href="#">ডাউনলোড (APK)</a>
+        <a class="btn" aria-disabled="true" href="#">অ্যাপ ডাউনলোড করুন</a>
         <details hidden><summary>ফাইল যাচাই (SHA-256)</summary><code></code></details>
       </article>
       <article class="card app" data-app="listener">
+        <span class="app-label">শ্রোতা অ্যাপ</span>
         <h2>অপূর্নতা শ্রোতা</h2>
         <p class="who">শ্রোতাদের জন্য: প্রস্তুত/অপ্রস্তুত, সেশন গ্রহণ, আয়, উত্তোলন।</p>
         <div class="meta" aria-live="polite">তথ্য আনা হচ্ছে…</div>
-        <a class="btn" aria-disabled="true" href="#">ডাউনলোড (APK)</a>
+        <a class="btn" aria-disabled="true" href="#">অ্যাপ ডাউনলোড করুন</a>
         <details hidden><summary>ফাইল যাচাই (SHA-256)</summary><code></code></details>
       </article>
     </div>

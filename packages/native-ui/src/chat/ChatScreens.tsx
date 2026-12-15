@@ -1,3 +1,4 @@
+import { ListState } from '../ListState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -159,12 +160,12 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
         <Chip label="চ্যাট" active={tab === 'chats'} onPress={() => setTab('chats')} />
         <Chip label={`অনুরোধ${incoming.length ? ` (${count(incoming.length)})` : ''}`} active={tab === 'requests'} onPress={() => setTab('requests')} />
       </ChipRow>
-      {error ? <Banner text={error} /> : null}
-      {loading ? <P soft>লোড হচ্ছে…</P> : null}
+      {error ? <ListState state="error" title={error} onRetry={() => { setLoading(true); void load(); }} /> : null}
+      {loading ? <ListState state="loading" title="মেসেজ লোড হচ্ছে…" /> : null}
 
       {tab === 'chats' ? (
         <>
-          {!loading && chats.length === 0 ? <P soft>এখনো কোনো চ্যাট নেই। "অনুরোধ" ট্যাব থেকে কাউকে বার্তা পাঠান।</P> : null}
+          {!loading && chats.length === 0 ? <ListState state="empty" title="এখনও কোনো চ্যাট নেই" detail="'অনুরোধ' ট্যাব থেকে কাউকে বার্তা পাঠান।" /> : null}
           {chats.map((r) => (
             <Pressable key={r.conversation_id} accessibilityRole="button" onPress={() => open(r)}
               style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', borderRadius: 16, padding: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, opacity: pressed ? 0.85 : 1 })}>

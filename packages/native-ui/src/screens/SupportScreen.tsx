@@ -1,9 +1,10 @@
+import { ListState } from '../ListState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSignedIn } from '../auth';
 import { formatTime } from '../format';
 import { colors } from '../theme';
-import { Banner, P, Screen } from '../ui';
+import { Banner, Button, P, Screen } from '../ui';
 
 export type SupportTopic = 'message' | 'report' | 'withdrawal';
 type Message = { id: string; sender_id: string | null; kind: SupportTopic | 'payment'; body: string; created_at: string };
@@ -30,6 +31,7 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
     ]);
     setLoading(false);
     if (list.error || thread.error) { setError('চ্যাট লোড হয়নি। আবার খুলে দেখুন।'); return; }
+    setError('');
     setMessages((current) => {
       const incoming = (list.data ?? []) as Message[];
       const known = new Set(incoming.map((m) => m.id));
@@ -76,8 +78,8 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
       {notice ? <Banner tone="info" text={notice} /> : null}
       <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ gap: 8, padding: 4 }}
         onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
-        {loading && <P soft>চ্যাট লোড হচ্ছে…</P>}
-        {!loading && messages.length === 0 && <P soft>এখান থেকে মেসেজ পাঠান।</P>}
+        {loading && <ListState state="loading" title="চ্যাট লোড হচ্ছে…" />}
+        {!loading && !error && messages.length === 0 && <ListState state="empty" title="এখনও কোনো মেসেজ নেই" detail="এখান থেকে মেসেজ পাঠান।" />}
         {messages.map((m) => {
           const mine = m.sender_id === userId;
           return (
@@ -94,7 +96,7 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
           );
         })}
       </ScrollView>
-      {error ? <Banner text={error} /> : null}
+      {error ? <><Banner text={error} /><Button label="চ্যাট আবার লোড করুন" variant="outline" onPress={() => void load()} /></> : null}
       {blocked ? <P soft>এই অ্যাকাউন্ট থেকে মেসেজ পাঠানো বন্ধ আছে।</P> : (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TextInput accessibilityLabel="মেসেজ" value={draft} onChangeText={setDraft} maxLength={1000} multiline

@@ -350,3 +350,23 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - App: block sheet and block list show three switches (audio, video, chat). Docs `docs/chat/README.md`.
 - Tests: sandbox-e2e journey 11 (8 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging; production needs separate OK (replaces live call functions).
+## 2026-12-16 — download-page
+
+- পরিবর্তন: ডাউনলোড পেজে ব্র্যান্ডের রং, বিদ্যমান অ্যাপ লোগো ও মোবাইল উপযোগী গেস্ট এবং শ্রোতার বাটন যোগ করা হয়েছে।
+- যাচাই: HTML ও স্ক্রিপ্টের স্থানীয় যাচাই পাস। পূর্ণ npm যাচাই CI-তে বাকি।
+## 2026-12-16 — admin-broadcast-ui
+
+- পরিবর্তন: অ্যাডমিন ড্রয়ারে ব্রডকাস্ট ও নমুনা বার্তা, ছবি, সময়সূচি এবং প্রিভিউ যোগ করা হয়েছে।
+- যাচাই: কোড পর্যালোচনা করা হয়েছে। টাইপচেক ও ব্রাউজার যাচাই বাকি। সার্ভার বা নোটিফিকেশন সংযোগ নেই।
+## 2026-12-16 — states
+
+- পরিবর্তন: গেস্ট ও শ্রোতার তালিকা, ঘোষণা, ইতিহাস, চ্যাট এবং নির্বাচিত ওয়ালেট ও স্ট্যাটাস পর্দায় লোডিং, খালি ও পুনরায় চেষ্টার উপাদান যোগ করা হয়েছে।
+- যাচাই: কোড পর্যালোচনা করা হয়েছে। পূর্ণ টাইপচেক ও ডিভাইস যাচাই বাকি। সব পর্দায় তালিকাভিত্তিক স্টেট প্রযোজ্য নয়।
+## 2026-12-16 — live-checklist
+
+- পরিবর্তন: লাইভে যাওয়ার পরীক্ষা, জিকের করণীয় ও রোলব্যাকের নির্দেশনা যোগ করা হয়েছে।
+- যাচাই: ডকুমেন্ট পর্যালোচনা করা হয়েছে।
+- বাকি: CI ও প্রযোজ্য হাতে পরীক্ষা। লাইভ, ডেটাবেস, নিরাপত্তা ও টাকার নিয়ম অপরিবর্তিত।
+## Admin Broadcast push (backend, flag OFF)
+- Added: sandbox migration admin_broadcast, Edge Function native-broadcast, app token registration + Android 13 permission, Guest app gets call-native/Firebase. See docs/broadcast/README.md.
+- Tested: CI only. Pending: admin UI (ChatGPT), function secrets + deploy, new APK.
