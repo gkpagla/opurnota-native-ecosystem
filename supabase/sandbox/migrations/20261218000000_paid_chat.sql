@@ -16,11 +16,13 @@
 --   chat.charges records every charge so finance can separate chat from session charges.
 --
 -- Rules mirrored from packages/shared-core/src/chat.ts (tests/sandbox-e2e journey 10 checks both agree):
---   max 120 words / 1000 characters, never empty; phone numbers (English or Bangla digits, spaced/dashed,
---   number words), e-mail, links, outside apps (WhatsApp, Telegram, ...) are refused. First offence = warning,
+--   max 120 words / 1000 characters, never empty; no number at all (any English or Bangla digit, or 5+
+--   spelled-out number words in a row, GK 2026-12-15: no digit count), no e-mail, links, outside apps
+--   (WhatsApp, Telegram, ...). Only in Guest-Listener chat: the live Admin support chat is unchanged. First offence = warning,
 --   after that = chat suspension for suspension_days (default 7). Admin can lift it. Report button.
--- Two separate per-person blocks: chat.message_blocks (chat only; calls and booking stay open) and the
--- existing full block safety.user_blocks (stops everything, chat included).
+-- Chat block (GK 2026-12-15): chat.message_blocks stops chat only. The blocked person cannot message the blocker
+-- and does not see the blocker online in the chat list. Calls and booking are not touched, and the existing
+-- call block (safety.user_blocks) does not stop chat: one block never blocks everything.
 --
 -- Gate: every Guest/Listener RPC needs the flag chat.paid_messages (default OFF). Admin RPCs work regardless.
 
@@ -111,7 +113,7 @@ create table chat.violations (
   id bigint generated always as identity primary key,
   user_id uuid not null references public.profiles(id) on delete cascade,
   conversation_id uuid references chat.conversations(id) on delete set null,
-  kind text not null check (kind in ('phone', 'email', 'link', 'app')),
+  kind text not null check (kind in ('number', 'email', 'link', 'app')),
   body text not null,
   outcome text not null check (outcome in ('warning', 'suspended')),
   created_at timestamptz not null default now()
@@ -190,10 +192,11 @@ declare
   starts text := 'হোয়াটসঅ্যাপ|হোয়াটসআপ|হোয়াটস অ্যাপ|হোয়াটসাপ|টেলিগ্রাম|ভাইবার|মেসেঞ্জার|ফেসবুক|ইনস্টাগ্রাম|জিমেইল|স্কাইপ';
 begin
   t := translate(t, E'০১২৩৪৫৬৭৮৯', '0123456789');
+  if t ~ '[0-9]' then return 'number'; end if;
   foreach w slice 1 in array words loop
     t := replace(t, w[1], w[2]);
   end loop;
-  if regexp_replace(t, E'([0-9])[ \\t\\n\\r._,/()+*#-]+(?=[0-9])', E'\\1', 'g') ~ '[0-9]{9,}' then return 'phone'; end if;
+  if regexp_replace(t, E'([0-9])[ \\t\\n\\r._,/()+*#-]+(?=[0-9])', E'\\1', 'g') ~ '[0-9]{5,}' then return 'number'; end if;
   if t ~ E'[a-z0-9._%+-]+ ?(@|\\(at\\)|\\[at\\]) ?[a-z0-9-]+' then return 'email'; end if;
   if t ~ E'(https?://|www\\.|t\\.me/|wa\\.me/|bit\\.ly|[a-z0-9-]+(\\.| dot )(com|net|org|info|xyz|me|io|bd|link|ly|co|in|app|site|online|top|shop)(?![a-z]))' then
     return 'link';
@@ -235,12 +238,11 @@ language sql stable security definer set search_path to '' as $$
   where user_id = p_user and lifted_at is null and ends_at > chat_private.now();
 $$;
 
--- Either direction of either block (message-only or full) stops chat.
+-- Chat block in either direction stops chat. The call block (safety.user_blocks) is separate on purpose.
 create function chat_private.pair_blocked(p_a uuid, p_b uuid) returns boolean
 language sql stable security definer set search_path to '' as $$
   select exists (select 1 from chat.message_blocks
-                 where (blocker_id = p_a and blocked_id = p_b) or (blocker_id = p_b and blocked_id = p_a))
-      or (to_regprocedure('safety.is_blocked_pair(uuid,uuid)') is not null and safety.is_blocked_pair(p_a, p_b));
+                 where (blocker_id = p_a and blocked_id = p_b) or (blocker_id = p_b and blocked_id = p_a));
 $$;
 
 create function chat_private.party(p_conversation uuid, p_me uuid) returns chat.conversations
@@ -513,7 +515,8 @@ begin
     from chat.conversations c
     join public.profiles p on p.id = case when me.id = c.guest_id then c.listener_id else c.guest_id end
     where me.id in (c.guest_id, c.listener_id)
-      and not (to_regprocedure('safety.is_blocked_pair(uuid,uuid)') is not null and safety.is_blocked_pair(c.guest_id, c.listener_id))
+      -- The blocked person no longer sees a chat with the person who blocked them.
+      and not exists (select 1 from chat.message_blocks b where b.blocker_id = p.id and b.blocked_id = me.id)
     order by coalesce(c.last_message_at, c.requested_at) desc
     limit 200;
 end;

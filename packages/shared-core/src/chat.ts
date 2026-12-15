@@ -7,7 +7,8 @@
  *   Listener gets 10 free messages per day (admin can change the count), then pays ৳1 per message.
  *   The day resets at midnight Asia/Dhaka. All chat money goes to the platform. Amounts are paisa.
  *   A message is at most 120 words and never empty.
- *   Phone numbers, e-mail, links and outside apps (WhatsApp, Telegram, ...) are refused.
+ *   No number at all (any English or Bangla digit, or 5+ spelled-out number words in a row), no e-mail, links or
+ *   outside apps (WhatsApp, Telegram, ...) in Guest-Listener chat (GK 2026-12-15: no digit count). Admin support chat has no such rule.
  *   First offence = warning, after that = chat suspension (7 days by default, admin can lift it).
  */
 
@@ -31,13 +32,14 @@ export const DEFAULT_CHAT_SETTINGS: Readonly<ChatSettings> = Object.freeze({
   warnFirst: true,
 });
 
-export type ContactKind = 'phone' | 'email' | 'link' | 'app';
+export type ContactKind = 'number' | 'email' | 'link' | 'app';
 
 const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
 
 /**
  * Number words that people use to hide a phone number. Replaced in this exact order (same as the SQL).
- * Very common short words ("ek", "at") are left out on purpose: a match needs 9+ digits in a row anyway.
+ * Spelled-out words count only when 5 or more come in a row, so normal talk ("ek dui kotha") is fine.
+ * Very common short words ("ek", "at") are left out on purpose.
  */
 export const CHAT_NUMBER_WORDS: ReadonlyArray<readonly [string, string]> = Object.freeze([
   ['zero', '0'], ['one', '1'], ['two', '2'], ['three', '3'], ['four', '4'], ['five', '5'], ['six', '6'],
@@ -73,17 +75,19 @@ export function normalizeChatText(text: string): string {
   return t;
 }
 
-const PHONE = /[0-9]{9,}/;
+const ANY_DIGIT = /[0-9]/;
+const SPELLED = /[0-9]{5,}/;
 const JOIN_DIGITS = new RegExp(`([0-9])[${SEPARATORS}]+(?=[0-9])`, 'g');
 const EMAIL = /[a-z0-9._%+-]+ ?(@|\(at\)|\[at\]) ?[a-z0-9-]+/;
 const LINK = /(https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly|[a-z0-9-]+(\.| dot )(com|net|org|info|xyz|me|io|bd|link|ly|co|in|app|site|online|top|shop)(?![a-z]))/;
 const fixYa = (w: string) => w.replace(/\u09af\u09bc/g, '\u09df');
 const APP = new RegExp(`(^|[^${WORD_CHARS}])((${CHAT_APP_WORDS.map(fixYa).join('|')})([^${WORD_CHARS}]|$)|(${CHAT_APP_PREFIXES.map(fixYa).join('|')}))`);
 
-/** Which kind of contact detail the text holds, or null. Order: phone, email, link, app. */
+/** Which kind of contact detail the text holds, or null. Order: number, email, link, app. */
 export function findContactInfo(text: string): ContactKind | null {
+  if (ANY_DIGIT.test(text.replace(/[০-৯]/g, '0'))) return 'number';
   const t = normalizeChatText(text);
-  if (PHONE.test(t.replace(JOIN_DIGITS, '$1'))) return 'phone';
+  if (SPELLED.test(t.replace(JOIN_DIGITS, '$1'))) return 'number';
   if (EMAIL.test(t)) return 'email';
   if (LINK.test(t)) return 'link';
   if (APP.test(t)) return 'app';

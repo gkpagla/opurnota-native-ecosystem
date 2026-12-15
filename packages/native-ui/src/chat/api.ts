@@ -56,7 +56,7 @@ export type SendResult =
 export const CHAT_REPORT_CATEGORIES: ReadonlyArray<readonly [string, string]> = [
   ['harassment', 'হয়রানি বা গালাগালি'],
   ['sexual_content', 'যৌন বা অশ্লীল কথা'],
-  ['contact_sharing', 'ফোন নম্বর/বাইরের অ্যাপ চাইছে'],
+  ['contact_sharing', 'নম্বর বা বাইরের অ্যাপ চাইছে'],
   ['fraud', 'প্রতারণা বা টাকা চাওয়া'],
   ['blackmail', 'ব্ল্যাকমেইল বা হুমকি'],
   ['other', 'অন্য কিছু'],

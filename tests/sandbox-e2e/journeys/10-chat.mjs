@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import { findContactInfo, checkChatMessage, chatMessageCharge, DEFAULT_CHAT_SETTINGS } from '../../../packages/shared-core/src/chat.ts';
 
 const CONTACT_SAMPLES = [
-  ['amar number 01712345678', 'phone'],
-  ['০১৭১২ ৩৪৫ ৬৭৮ e call dio', 'phone'],
-  ['0171-234-5678', 'phone'],
-  ['zero one seven one two three four five six', 'phone'],
-  ['শূন্য এক সাত এক দুই তিন চার পাঁচ ছয়', 'phone'],
-  ['+44 7700 900123', 'phone'],
-  ['mail koro rahim@gmail.com', 'email'],
+  ['amar number 01712345678', 'number'],
+  ['০১৭১২ ৩৪৫ ৬৭৮ e call dio', 'number'],
+  ['500 taka', 'number'],
+  ['১৫ তারিখে', 'number'],
+  ['zero one seven one two three four five six', 'number'],
+  ['শূন্য এক সাত এক দুই তিন চার পাঁচ ছয়', 'number'],
+  ['mail koro rahim@gmail', 'email'],
   ['rahim (at) yahoo', 'email'],
   ['dekho https://example.org', 'link'],
   ['www.something.net', 'link'],
@@ -23,7 +23,7 @@ const CONTACT_SAMPLES = [
   ['ইমো তে আছি?', 'app'],
   ['ami valo achi, tumi kemon?', null],
   ['আমি খুব ইমোশনাল হয়ে গেছিলাম', null],
-  ['১৫/১২/২০২৬ e dekha hobe, 500 taka', null],
+  ['আমি এক দুই কথা বলি', null],
   ['I am fine. in the morning I walk', null],
   ['ek dui tin, char e jabo', null],
 ];
@@ -40,7 +40,7 @@ export default async function chat(w) {
   for (const text of ['', '   ', 'ek', 'a '.repeat(120), 'a '.repeat(121)]) {
     assert.equal((await one('SELECT chat_private.word_count($1) n', [text])).n, checkChatMessage(text).words, `words: ${text.length}`);
   }
-  t.check(`app and server find the same contact details in ${CONTACT_SAMPLES.length} samples (Bangla/English digits, spaced, number words, e-mail, links, apps) and count words the same`);
+  t.check(`app and server refuse the same things in ${CONTACT_SAMPLES.length} samples (any English/Bangla digit, spelled-out numbers, e-mail, links, apps) and count words the same`);
 
   const settings = await one('SELECT * FROM chat.settings');
   assert.deepEqual([settings.guest_price_paisa, settings.listener_price_paisa, settings.listener_free_per_day, settings.max_words, settings.suspension_days, settings.warn_first],
@@ -106,8 +106,9 @@ export default async function chat(w) {
     t.check('empty and 121-word messages are refused with no charge; exactly 120 words is fine');
 
     // Listener: 10 free a day, then ৳1; resets at Dhaka midnight -------------------------------------
+    const words = ['ek', 'dui', 'tin', 'char', 'pach', 'choy', 'saat', 'aat', 'noy', 'dosh'];
     for (let i = 0; i < 10; i += 1) {
-      const r = await send(listener, uuid(), `uttor ${i}`);
+      const r = await send(listener, uuid(), `uttor ${words[i]}`);
       assert.equal(r.chargedPaisa, 0); assert.equal(r.free, true); assert.equal(r.freeLeft, 9 - i);
       assert.deepEqual(chatMessageCharge('b', i), { free: true, paisa: 0, freeLeftAfter: 9 - i });
     }
@@ -142,8 +143,8 @@ export default async function chat(w) {
     t.check('only the two people can read the chat (realtime row security); nobody can write messages or read charges directly');
 
     // Contact sharing: warning, then suspension; Admin lifts ---------------------------------------------
-    const w1 = await send(guest, uuid(), 'amar whatsapp 01712345678');
-    assert.equal(w1.ok, false); assert.equal(w1.error, 'contact_warning'); assert.equal(w1.kind, 'phone');
+    const w1 = await send(guest, uuid(), 'amar number 01712345678');
+    assert.equal(w1.ok, false); assert.equal(w1.error, 'contact_warning'); assert.equal(w1.kind, 'number');
     const s1 = await send(guest, uuid(), 'mail dao: abc@gmail.com');
     assert.equal(s1.ok, false); assert.equal(s1.error, 'contact_suspended');
     assert.equal(await wallet(guest), 1_000);
@@ -153,7 +154,7 @@ export default async function chat(w) {
     assert.ok(status.suspendedUntil); assert.equal(status.warnings, 2);
     const until = new Date(status.suspendedUntil).getTime();
     assert.equal(Math.round((until - Date.parse('2026-12-21T00:00:30+06:00')) / 86_400_000), 7);
-    t.check('first contact share = warning, second = 7-day chat suspension; both refused and free of charge; suspended person cannot send or knock');
+    t.check('first number/contact share = warning, second = 7-day chat suspension; both refused and free of charge; suspended person cannot send or knock');
 
     await as(support, (c) => assert.rejects(() => c.query("SELECT public.admin_chat_lift_suspension($1,'support tries')", [guest]), code('42501')));
     await as(owner, (c) => assert.rejects(() => c.query("SELECT public.admin_chat_lift_suspension($1,' ')", [guest]), msg('Reason required')));
@@ -171,9 +172,14 @@ export default async function chat(w) {
     await as(guest, (c) => assert.rejects(() => c.query('SELECT public.chat_knock($1)', [listener]), msg('chat_blocked')));
     assert.equal((await as(guest, (c) => c.query('SELECT public.safety_can_interact($1) ok', [listener]))).rows[0].ok, true);
     assert.equal((await as(listener, (c) => c.query('SELECT * FROM public.chat_my_conversations()'))).rows[0].message_blocked_by_me, true);
+    assert.equal((await as(guest, (c) => c.query('SELECT count(*)::int n FROM public.chat_my_conversations()'))).rows[0].n, 0);
+    const other = await account('a', { balance: 500 });
+    assert.equal((await as(other, (c) => c.query('SELECT count(*)::int n FROM public.chat_contacts() WHERE user_id=$1', [listener]))).rows[0].n, 1);
+    await as(listener, (c) => c.query('SELECT public.chat_set_message_block($1,true)', [other]));
+    assert.equal((await as(other, (c) => c.query('SELECT count(*)::int n FROM public.chat_contacts() WHERE user_id=$1', [listener]))).rows[0].n, 0);
     await as(listener, (c) => c.query('SELECT public.chat_set_message_block($1,false)', [guest]));
     assert.equal((await send(guest, uuid(), 'abar')).ok, true);
-    t.check('message-only block stops chat both ways but calls/booking stay open (safety_can_interact true); unblock restores chat');
+    t.check('chat block: blocked Guest cannot message or knock, does not see the chat or the Listener online; calls/booking stay open (safety_can_interact true); unblock restores chat');
 
     // Report ------------------------------------------------------------------------------------------
     const target = (await one('SELECT id FROM chat.messages WHERE sender_id=$1 ORDER BY created_at LIMIT 1', [listener])).id;
@@ -181,7 +187,7 @@ export default async function chat(w) {
     await as(guest, (c) => assert.rejects(() => c.query("SELECT public.chat_report($1,$2,'harassment',null)", [conv, target]), code('23505')));
     await as(guest, (c) => assert.rejects(() => c.query("SELECT public.chat_report($1,$2,'harassment',null)", [conv, m1]), msg('chat_message_not_found')));
     const queue = (await as(support, (c) => c.query("SELECT * FROM public.admin_chat_reports('open')"))).rows;
-    assert.ok(queue.some((r) => r.id === rid && r.message_body === 'uttor 0'));
+    assert.ok(queue.some((r) => r.id === rid && r.message_body === 'uttor ek'));
     await as(support, (c) => assert.rejects(() => c.query("SELECT public.admin_chat_review_report($1,'dismissed','support tries')", [rid]), code('42501')));
     await as(owner, (c) => c.query("SELECT public.admin_chat_review_report($1,'actioned','e2e warned the listener')", [rid]));
     assert.equal((await one('SELECT status FROM chat.reports WHERE id=$1', [rid])).status, 'actioned');
@@ -204,10 +210,9 @@ export default async function chat(w) {
     await as(listener, (c) => c.query('SELECT public.chat_knock($1)', [guest]));
     await as(guest, (c) => c.query('SELECT public.chat_respond($1,true)', [conv]));
     await as(guest, (c) => c.query('SELECT public.safety_block_user($1)', [listener]));
-    await as(guest, (c) => assert.rejects(() => c.query("SELECT public.chat_send($1,$2,'x')", [conv, uuid()]), msg('chat_blocked')));
-    assert.equal((await as(listener, (c) => c.query('SELECT * FROM public.chat_my_conversations()'))).rows.length, 0);
+    assert.equal((await send(guest, uuid(), 'call block kintu chat chalu')).ok, true);
     await as(guest, (c) => c.query('SELECT public.safety_unblock_user($1)', [listener]));
-    t.check('closed chat refuses messages; Listener can knock a past Guest again; full block stops chat and hides it');
+    t.check('closed chat refuses messages; Listener can knock a past Guest again; the call block does not block chat (one block never blocks all)');
 
     const charged = Number((await one("SELECT coalesce(sum(paisa),0) s FROM chat.charges")).s);
     const platform = Number((await one("SELECT coalesce(sum(l.paisa),0) s FROM public.cash_ledger l JOIN chat.charges c ON c.message_id=l.source WHERE l.kind='platform'")).s);

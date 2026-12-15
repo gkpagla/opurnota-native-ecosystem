@@ -41,7 +41,7 @@ export function priceLine(s: ChatStatus): string {
 }
 
 function suspendedText(until: string) {
-  return `ফোন নম্বর/লিংক শেয়ার করার কারণে ${formatDateTime(until)} পর্যন্ত চ্যাট বন্ধ। ভুল মনে হলে সাপোর্টে লিখুন।`;
+  return `নম্বর/লিংক শেয়ার করার কারণে ${formatDateTime(until)} পর্যন্ত চ্যাট বন্ধ। ভুল মনে হলে সাপোর্টে লিখুন।`;
 }
 
 // Home pieces (the home redesign places these two) -------------------------------------------------
@@ -148,7 +148,7 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
         <P small>{role === 'a'
           ? `প্রতি মেসেজে ${status ? taka(status.guestPricePaisa) : '৳১'} কাটা হয়, মেসেজ সেভ হলে তবেই। সর্বোচ্চ ১২০ শব্দ।`
           : `প্রতিদিন ${count(status?.listenerFreePerDay ?? 10)}টি মেসেজ ফ্রি, তারপর প্রতি মেসেজ ${status ? taka(status.listenerPricePaisa) : '৳১'}। রাত ১২টায় (ঢাকা) আবার ফ্রি শুরু।`}</P>
-        <P small soft>ফোন নম্বর, ইমেইল, লিংক বা WhatsApp/Telegram চাওয়া বা দেওয়া নিষেধ। প্রথমবার সতর্কতা, তারপর ৭ দিন চ্যাট বন্ধ।</P>
+        <P small soft>চ্যাটে কোনো সংখ্যা/নম্বর, ইমেইল, লিংক বা WhatsApp/Telegram এর নাম লেখা যাবে না। প্রথমবার সতর্কতা, তারপর ৭ দিন চ্যাট বন্ধ।</P>
       </Card>
       <ChipRow>
         <Chip label="চ্যাট" active={tab === 'chats'} onPress={() => setTab('chats')} />
@@ -167,7 +167,7 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
               <View style={{ flex: 1, gap: 2 }}>
                 <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800' }}>{r.other_nickname}</Text>
                 <Text numberOfLines={1} style={{ color: colors.textSoft, fontSize: 12 }}>
-                  {r.message_blocked_by_me ? 'মেসেজ ব্লক করা' : r.status === 'closed' ? 'চ্যাট শেষ' : r.last_preview ?? 'চ্যাট শুরু করুন'}
+                  {r.message_blocked_by_me ? 'চ্যাট ব্লক করা' : r.status === 'closed' ? 'চ্যাট শেষ' : r.last_preview ?? 'চ্যাট শুরু করুন'}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -289,7 +289,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
     const body = retry ? retry.body : draft.trim();
     const c = checkChatMessage(body, { maxWords, maxChars: 1000 });
     if (!c.ok) {
-      setNotice({ tone: 'error', text: c.reason === 'contact' ? 'ফোন নম্বর, ইমেইল, লিংক বা বাইরের অ্যাপের নাম পাঠানো যাবে না। পাঠালে সতর্কতা, তারপর ৭ দিন চ্যাট বন্ধ হবে।'
+      setNotice({ tone: 'error', text: c.reason === 'contact' ? 'চ্যাটে কোনো সংখ্যা/নম্বর, ইমেইল, লিংক বা বাইরের অ্যাপের নাম পাঠানো যাবে না। পাঠালে সতর্কতা, তারপর ৭ দিন চ্যাট বন্ধ হবে।'
         : c.reason === 'too_long' ? `মেসেজ সর্বোচ্চ ${count(maxWords)} শব্দের হতে পারে।` : 'খালি মেসেজ পাঠানো যায় না।' });
       return;
     }
@@ -307,7 +307,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
         setDraft(item.body);
         setNotice({ tone: 'error', text: `ব্যালেন্স কম। এই মেসেজের জন্য ${taka(r.needPaisa ?? 100)} লাগবে। টাকা যোগ করুন।` });
       } else if (r.error === 'contact_warning') {
-        setNotice({ tone: 'error', text: 'সতর্কতা: ফোন নম্বর, ইমেইল, লিংক বা বাইরের অ্যাপ শেয়ার করা নিষেধ। আবার করলে ৭ দিন চ্যাট বন্ধ হবে। মেসেজটি পাঠানো হয়নি, টাকাও কাটা হয়নি।' });
+        setNotice({ tone: 'error', text: 'সতর্কতা: চ্যাটে সংখ্যা/নম্বর, ইমেইল, লিংক বা বাইরের অ্যাপ শেয়ার করা নিষেধ। আবার করলে ৭ দিন চ্যাট বন্ধ হবে। মেসেজটি পাঠানো হয়নি, টাকাও কাটা হয়নি।' });
       } else {
         setNotice({ tone: 'error', text: suspendedText(r.suspendedUntil ?? new Date().toISOString()) });
       }
@@ -322,7 +322,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
 
   async function toggleBlock() {
     setMenu(false);
-    try { await chatApi.setMessageBlock(supabase, otherId, !blockedByMe); await loadConv(); setNotice({ tone: 'info', text: blockedByMe ? 'মেসেজ ব্লক তুলে নেওয়া হয়েছে।' : 'মেসেজ ব্লক করা হয়েছে। কল ও বুকিং আগের মতো চালু থাকবে।' }); }
+    try { await chatApi.setMessageBlock(supabase, otherId, !blockedByMe); await loadConv(); setNotice({ tone: 'info', text: blockedByMe ? 'চ্যাট ব্লক তুলে নেওয়া হয়েছে।' : 'চ্যাট ব্লক করা হয়েছে। অডিও/ভিডিও কল আগের মতো থাকবে।' }); }
     catch (e) { setNotice({ tone: 'error', text: chatErrorText(e) }); }
   }
   async function closeChat() {
@@ -357,7 +357,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
         {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
         {notice?.text.startsWith('ব্যালেন্স কম') ? <Button variant="outline" label="টাকা যোগ করুন" onPress={() => nav.setTab('wallet')} /> : null}
         {suspended && status?.suspendedUntil ? <Banner text={suspendedText(status.suspendedUntil)} />
-          : blockedByMe ? <P soft small>আপনি মেসেজ ব্লক করেছেন। অপশন (⋯) থেকে তুলে নিতে পারেন।</P>
+          : blockedByMe ? <P soft small>আপনি চ্যাট ব্লক করেছেন। অপশন (⋯) থেকে তুলে নিতে পারেন।</P>
           : conv && !active ? <P soft small>{conv.status === 'requested' ? 'অনুরোধ গ্রহণের অপেক্ষায়…' : 'চ্যাটটি শেষ হয়েছে। মেসেজ পেজ থেকে আবার নক করুন।'}</P>
           : (
             <View style={{ gap: 4 }}>
@@ -382,8 +382,8 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
           <SheetBody>
             <H2>{nickname}</H2>
             <Button variant="outline" label="রিপোর্ট করুন" onPress={() => { setMenu(false); setReportFor(null); }} />
-            <Button variant="outline" label={blockedByMe ? 'মেসেজ ব্লক তুলে নিন' : 'শুধু মেসেজ ব্লক করুন'} onPress={() => void toggleBlock()} />
-            <P soft small>মেসেজ ব্লক করলে শুধু চ্যাট বন্ধ হবে, কল ও বুকিং চালু থাকবে। পুরো ব্লক করতে "রেটিং ও ব্লক তালিকা" বা রিপোর্ট পেজ ব্যবহার করুন।</P>
+            <Button variant="outline" label={blockedByMe ? 'চ্যাট ব্লক তুলে নিন' : 'চ্যাট ব্লক করুন'} onPress={() => void toggleBlock()} />
+            <P soft small>চ্যাট ব্লক করলে সে আপনাকে মেসেজ পাঠাতে পারবে না, চ্যাটে আপনাকে অনলাইনেও দেখবে না। অডিও/ভিডিও কল আলাদা, সেগুলো বন্ধ হবে না।</P>
             {active ? <Button variant="ghost" label="চ্যাট শেষ করুন" onPress={() => void closeChat()} /> : null}
           </SheetBody>
         </Pressable>
@@ -436,7 +436,7 @@ function ReportSheet({ visible, message, conversationId, otherId, nickname, onCl
       await chatApi.report(supabase, conversationId, message?.id ?? null, category, details.trim());
       if (alsoBlock) await chatApi.setMessageBlock(supabase, otherId, true);
       setDetails('');
-      onClose(alsoBlock ? 'রিপোর্ট পাঠানো হয়েছে এবং মেসেজ ব্লক করা হয়েছে।' : 'রিপোর্ট পাঠানো হয়েছে। অ্যাডমিন দেখবেন।');
+      onClose(alsoBlock ? 'রিপোর্ট পাঠানো হয়েছে এবং চ্যাট ব্লক করা হয়েছে।' : 'রিপোর্ট পাঠানো হয়েছে। অ্যাডমিন দেখবেন।');
     } catch (e) { setError(chatErrorText(e)); } finally { setBusy(false); }
   }
   return (
@@ -451,7 +451,7 @@ function ReportSheet({ visible, message, conversationId, otherId, nickname, onCl
           <TextInput value={details} onChangeText={setDetails} maxLength={1000} multiline placeholder={category === 'other' ? 'কী হয়েছে লিখুন (দরকার)' : 'বিস্তারিত (ঐচ্ছিক)'}
             placeholderTextColor={colors.muted}
             style={{ minHeight: 70, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 10, backgroundColor: colors.input, color: colors.text }} />
-          <ChipRow><Chip label={alsoBlock ? '✓ মেসেজ ব্লকও করুন' : 'মেসেজ ব্লকও করুন'} active={alsoBlock} onPress={() => setAlsoBlock(!alsoBlock)} /></ChipRow>
+          <ChipRow><Chip label={alsoBlock ? '✓ চ্যাট ব্লকও করুন' : 'চ্যাট ব্লকও করুন'} active={alsoBlock} onPress={() => setAlsoBlock(!alsoBlock)} /></ChipRow>
           {error ? <Banner text={error} /> : null}
           <Button label="রিপোর্ট পাঠান" busy={busy} onPress={() => void submit()} />
           <Button variant="ghost" label="বাতিল" onPress={() => onClose()} />
