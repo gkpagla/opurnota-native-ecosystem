@@ -1,6 +1,8 @@
 # Production readiness — review draft, 2026-12-16
 
-Status: BLOCKED for migration/build/deploy. This PR prepares review material only.
+Updated authorization and backup/configuration blockers: see [production-execution-status.md](production-execution-status.md).
+
+The following sections preserve the initial audit. Current execution remains BLOCKED pending a verified full backup.
 GK approved a branch + draft PR, not production execution. Each later phase needs GK's OK.
 Repository: `gkpagla/opurnota-native-ecosystem` only.
 

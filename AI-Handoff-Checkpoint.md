@@ -416,3 +416,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Deploy inventory includes BOTH native-push and native-broadcast. GK enters FCM credentials in Supabase dashboard; no keys read or changed.
 - Verified: npm ci, full npm run typecheck, npm test (37/37), document links/order and git diff --check. Catalog SQL template reviewed but not executed.
 - Pending: GK conflict/name review; separate production SQL/integration implementation, backup and approved rollback dry-run before any live apply/build/deploy. This PR contains no executable migration or workflow/app changes.
+
+## Production pre-apply recovery capture — 2026-12-16
+
+- GK approved booking namespace proposals and three live call/reachability replacements. Saved exact pg_get_functiondef bodies with definition digests as review-only rollback SQL. No restore or migration executed.
+- Dashboard confirms live Free plan has no scheduled backup. Agent has SQL access but no pg_dump/psql client or existing database connection/password credential in executor. GK cannot take the backup; obtaining a secure full backup is the blocking next step. Do not reset the live password.
+- Production environment read-only check: live URL/public client key/APP_ENV variables, Android signing/Firebase config and required reviewer are missing at environment scope; OTA URL inheritance not checked. Existing OTA secrets were not read.
+- Added execution status and GK call/balance smoke checklist. Preserved both push functions on deploy list. No app/SQL apply bundle implemented or deployed; renamed booking SQL/callers and payout OFF gate still require preparation.
+- Validation: three captured function bodies match their recorded MD5 digests; git diff --check. Prior full typecheck + 37 tests passed; no application code changed since that verification.
