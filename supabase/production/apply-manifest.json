@@ -1,0 +1,146 @@
+[
+  {
+    "number": 1,
+    "source": "supabase/sandbox/migrations/20261214000000_admin_foundation.sql",
+    "name": "native_prod_20261216_01",
+    "sha256": "d8c802dd2f74913716bf43308071024dd3cfa77c5061e294b4a90907d8f2e597"
+  },
+  {
+    "number": 2,
+    "source": "supabase/sandbox/migrations/20261214010000_admin_rewards_permissions.sql",
+    "name": "native_prod_20261216_02",
+    "sha256": "ae1eb83befaf251264b6a828029f92fcae768e0d5eb5639cf5f3e1b9c6352fa5"
+  },
+  {
+    "number": 3,
+    "source": "supabase/sandbox/migrations/20261214020000_admin_operations.sql",
+    "name": "native_prod_20261216_03",
+    "sha256": "0a6344840fc83bc8b8e105a16f2d6fa1df8f0a9e98d86199265cfc3dca7e45c9"
+  },
+  {
+    "number": 4,
+    "source": "supabase/sandbox/migrations/20261214030000_admin_security_hardening.sql",
+    "name": "native_prod_20261216_04",
+    "sha256": "5577284f4be768d94cbdedd4f9a2b1926e82a124006319f06913b6e9ce02eef4"
+  },
+  {
+    "number": 5,
+    "source": "supabase/sandbox/v3/001_growth_foundation.sql",
+    "name": "native_prod_20261216_05",
+    "sha256": "648d0a29200830ec7bcc40f3e046dbd60330f30f3338ca4ab0d3e27c780d604b"
+  },
+  {
+    "number": 6,
+    "source": "supabase/sandbox/v3/003_rewards_referrals_consent.sql",
+    "name": "native_prod_20261216_06",
+    "sha256": "10997e307d2e7c5a8ff7172051e0d66600d0a62a5e94780dfa89f2c3567ecda2"
+  },
+  {
+    "number": 7,
+    "source": "supabase/sandbox/v3/004_break_dispatch.sql",
+    "name": "native_prod_20261216_07",
+    "sha256": "71692cf744da0efc59ac1a3e40dbba28ef2a2c6bdb2035303c797fac6741f69e"
+  },
+  {
+    "number": 8,
+    "source": "supabase/sandbox/v3/005_admin_reads.sql",
+    "name": "native_prod_20261216_08",
+    "sha256": "3f79b1bc3d32d478c3bfd2277f8a645c0356677ed4139a31954efedb4c4336e0"
+  },
+  {
+    "number": 9,
+    "source": "supabase/sandbox/v3/006_single_audit_log.sql",
+    "name": "native_prod_20261216_09",
+    "sha256": "ac73dfdeb41fcc76e08b51f8f78310a10064dc860be70bd694ccc2bada2f726f"
+  },
+  {
+    "number": 10,
+    "source": "supabase/sandbox/v3/007_admin_rbac.sql",
+    "name": "native_prod_20261216_10",
+    "sha256": "2646932aa172ac4fc576df8d7f36e267b3ede44dc19d0ad9918752d2a4e11f69"
+  },
+  {
+    "number": 11,
+    "source": "supabase/sandbox/v3/008_policy_admin.sql",
+    "name": "native_prod_20261216_11",
+    "sha256": "e6165b8704143071fbddea535487a8682c9fe6347c5b38eb010039133e9cc617"
+  },
+  {
+    "number": 12,
+    "source": "supabase/sandbox/v3/002_growth_grants.sql",
+    "name": "native_prod_20261216_12",
+    "sha256": "3ba94614c3c0cfceb7b05a91e932407ba8cb8f900ec945db4d5b037b325d6547"
+  },
+  {
+    "number": 13,
+    "source": "supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql",
+    "name": "native_prod_20261216_13",
+    "sha256": "6da763514dcaa619841b8268e5245a0431213c6e665ae4d1b92a62f56f81f628"
+  },
+  {
+    "number": 14,
+    "source": "supabase/sandbox/migrations/20261215000100_safety_block_instant_ring.sql",
+    "name": "native_prod_20261216_14",
+    "sha256": "dd7c25cabedab7c3e76dc15eb72b687f1e427f36bea8d32c3b3c25e386b0dc75"
+  },
+  {
+    "number": 15,
+    "source": "supabase/sandbox/migrations/20261216000000_account_guard.sql",
+    "name": "native_prod_20261216_15",
+    "sha256": "45d7bcc5d1948a64bb1a1ceb0cb434a2b08ae39000822e25eab94673721d40b9"
+  },
+  {
+    "number": 16,
+    "source": "supabase/sandbox/migrations/20261216000000_finance_reports.sql",
+    "name": "native_prod_20261216_16",
+    "sha256": "4c81a765b6ed04ced965518243262d9bab9495f6ec43c278c852d60daaa34855"
+  },
+  {
+    "number": 17,
+    "source": "supabase/sandbox/migrations/20261216010000_booking_backend.sql",
+    "name": "native_prod_20261216_17",
+    "sha256": "22f34d1b851c46af62dc13b97e0e3ef85a9995cb88fea58c67de444d4ff38199"
+  },
+  {
+    "number": 18,
+    "source": "supabase/sandbox/migrations/20261217000000_listener_payout.sql",
+    "name": "native_prod_20261216_18",
+    "sha256": "fa0f941097594976a9919fb33865f8cc6eaa452f1bc38a58c183aa00bbaf739b"
+  },
+  {
+    "number": 19,
+    "source": "supabase/sandbox/migrations/20261217000100_otp_global_limits.sql",
+    "name": "native_prod_20261216_19",
+    "sha256": "858036ec2197438a317c5c379b431a6db32a767bb2de12a236b815eeec8fa2f5"
+  },
+  {
+    "number": 20,
+    "source": "supabase/sandbox/migrations/20261217000200_admin_rbac_live_rpcs.sql",
+    "name": "native_prod_20261216_20",
+    "sha256": "43f0871944a4d89f1ddb8d7239989c00f24f07bc322720180a60fa06725212ea"
+  },
+  {
+    "number": 21,
+    "source": "supabase/sandbox/migrations/20261218000000_paid_chat.sql",
+    "name": "native_prod_20261216_21",
+    "sha256": "0ab86ef9038e8af0e50a3c48f981760ea8a0fe10d2bd084bf02ea933390585f0"
+  },
+  {
+    "number": 22,
+    "source": "supabase/sandbox/migrations/20261218000100_call_block_media.sql",
+    "name": "native_prod_20261216_22",
+    "sha256": "d1c37cf59b2794eab75638d6adeebff63d0cbec48135e8e34d786b7f6f0dcd73"
+  },
+  {
+    "number": 23,
+    "source": "supabase/sandbox/migrations/20261219000000_admin_broadcast.sql",
+    "name": "native_prod_20261216_23",
+    "sha256": "47a69e8fa3460940ed7f5c160d02bcb48f4ff2fc80e0a43f3bd1a91c460df174"
+  },
+  {
+    "number": 24,
+    "source": "supabase/sandbox/push/001_native_push.sql",
+    "name": "native_prod_20261216_24",
+    "sha256": "59d5ed16190d89210ea05274acdfe306c767f504bc60efaf1657242f5cec16ff"
+  }
+]

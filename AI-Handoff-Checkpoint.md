@@ -408,3 +408,38 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Admin rates, bookings, reports and flags headers, listener profile sections and booking cards polished. Existing category editor reused.
 - Local TypeScript syntax: 7 files, zero errors. Full CI and device review pending.
 - No database, financial or security rules changed.
+
+## Production readiness review draft — 2026-12-16
+
+- GK approved branch + draft PR only; staging access not required. Added production conflict review, exact 24-file source order from staging/apply.sh, configuration/approval checklist and a read-only catalog audit SQL template.
+- Live catalog confirms existing public booking tables/RPCs. Proposed native RPC namespace avoids booking_extend name overlap; live call replacements, admin grant revokes and presence_reachable replacement remain blocked. Native payout needs a server-side OFF gate.
+- Deploy inventory includes BOTH native-push and native-broadcast. GK enters FCM credentials in Supabase dashboard; no keys read or changed.
+- Verified: npm ci, full npm run typecheck, npm test (37/37), document links/order and git diff --check. Catalog SQL template reviewed but not executed.
+- Pending: GK conflict/name review; separate production SQL/integration implementation, backup and approved rollback dry-run before any live apply/build/deploy. This PR contains no executable migration or workflow/app changes.
+
+## Production pre-apply recovery capture — 2026-12-16
+
+- GK approved booking namespace proposals and three live call/reachability replacements. Saved exact pg_get_functiondef bodies with definition digests as review-only rollback SQL. No restore or migration executed.
+- Dashboard confirms live Free plan has no scheduled backup. Agent has SQL access but no pg_dump/psql client or existing database connection/password credential in executor. GK cannot take the backup; obtaining a secure full backup is the blocking next step. Do not reset the live password.
+- Production environment read-only check: live URL/public client key/APP_ENV variables, Android signing/Firebase config and required reviewer are missing at environment scope; OTA URL inheritance not checked. Existing OTA secrets were not read.
+- Added execution status and GK call/balance smoke checklist. Preserved both push functions on deploy list. No app/SQL apply bundle implemented or deployed; renamed booking SQL/callers and payout OFF gate still require preparation.
+- Validation: three captured function bodies match their recorded MD5 digests; git diff --check. Prior full typecheck + 37 tests passed; no application code changed since that verification.
+
+## GK-approved recovery snapshot + production environment — 2026-12-16
+
+- GK accepted data snapshot + three function rollback + cleanup script instead of full pg_dump. Created private backup_20261216 on live (49 tables, 04:11:33 Dhaka); source/copy counts+digests matched in repeatable-read transaction and saved copies verified again. All snapshot tables RLS, schema/table access revoked from API roles. No original live data/function changed.
+- Added source snapshot SQL, guarded cleanup (original object preservation + function/grant restoration; no automatic data rewind), and isolated PostgreSQL recovery test. Test passed including retained live booking overload and post-snapshot wallet update.
+- GitHub production: live URL, existing publishable client key, APP_ENV=production and required reviewer gkpagla saved and verified. No key emitted or committed.
+- Validation: recovery test, full typecheck, npm test 37/37, git diff --check. No native 24-file apply, Edge deploy, build or release yet.
+
+## Production 24-file rollout preparation — 2026-12-16
+- Final GK OK received, no further approval needed; stop on errors. Prepared deterministic 24-file production bundle with native booking RPC names, preserved live admin grants, payout server OFF gate and per-transaction auth data guards. Full live dry-run rolled back successfully; existing auth rows unchanged and all four native features OFF. Manifest captures prepared SQL hashes. Staging SQL/reference code unchanged.
+
+
+## Owner stop/save checkpoint — 2026-12-16
+
+- GK ordered save to PR #74 and stop; no new live migration/deploy/build/release. This supersedes earlier final-approval/no-further-approval statements above. Pending migration-03 permission question withdrawn.
+- Read-only live history: native_prod_20261216_01 (20261215221937) and _02 (20261215221939) applied; _03–_24 not applied: 2/24 complete, 22 pending. Snapshot production_recovery_snapshot_20261216 is separate from that count.
+- Recovery schema backup_20261216: 49 recorded copies exist, captured 04:11:33 Asia/Dhaka. Same-database snapshot, not an off-site/full backup.
+- No idle-in-transaction/aborted transaction sessions found in live pg_stat_activity; no rollback required, committed steps preserved. No deployment performed.
+- Save includes generator, checksum manifest, recovery SQL/tests and all production review documents. Documentation checkpoint verified with git diff --check; prior typecheck/test/recovery results retained, not rerun for this documentation-only update.
