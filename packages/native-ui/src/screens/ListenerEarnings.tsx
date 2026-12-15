@@ -27,10 +27,10 @@ export function ListenerEarnings({ earnings, sessions, error }: {
       <H2>আয়</H2>
       <P soft small>লোড করা সর্বশেষ ৩০টি আয়ের এন্ট্রি থেকে গত ৭ দিনের চিত্র</P>
       {earnings && earnings.length > 0 && <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 110 }}>
-        {dates.map((d, i) => <View key={i} accessible accessibilityLabel={formatDateTime(d.toISOString()) + ' ' + taka(values[i])}
+        {dates.map((d, i) => <View key={i} accessible accessibilityLabel={formatDateTime(d.toISOString()) + ' ' + taka(values[i] ?? 0)}
           style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-          <Text style={{ color: colors.textSoft, fontSize: 10 }} numberOfLines={1}>{taka(values[i])}</Text>
-          <View style={{ width: '72%', height: Math.max(3, 58 * values[i] / max), backgroundColor: colors.brand, borderRadius: 5 }} />
+          <Text style={{ color: colors.textSoft, fontSize: 10 }} numberOfLines={1}>{taka(values[i] ?? 0)}</Text>
+          <View style={{ width: '72%', height: Math.max(3, 58 * (values[i] ?? 0) / max), backgroundColor: colors.brand, borderRadius: 5 }} />
           <Text style={{ color: colors.textSoft, fontSize: 10 }}>{new Intl.DateTimeFormat('bn-BD', { timeZone: 'Asia/Dhaka', day: 'numeric' }).format(d)}</Text>
         </View>)}
       </View>}

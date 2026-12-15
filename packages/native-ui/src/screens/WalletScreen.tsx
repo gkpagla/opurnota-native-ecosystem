@@ -4,7 +4,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { normalizeBanglaDigits, parseTaka } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
-import { count, formatDate, formatDateTime, ledgerKinds, taka } from '../format';
+import { connectedSeconds, count, formatDate, formatDateTime, ledgerKinds, taka } from '../format';
 import { useNav } from '../nav';
 import { randomId } from '../supabase';
 import { colors } from '../theme';

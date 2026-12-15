@@ -81,8 +81,6 @@ function CallsTab() {
       <RangeFields range={range} onChange={setRange} />
       {error && <ListState state="error" title="সেশন ইতিহাস লোড করা যায়নি" onRetry={() => void load(false)} />}
       {loading && items.length === 0 && <ListState state="loading" title="সেশন ইতিহাস লোড হচ্ছে…" />}
-      {error && <><Banner text="সেশন ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" /><Button variant="outline" label="আবার চেষ্টা করুন" onPress={() => void load(false)} /></>}
-      {loading && items.length === 0 && <P soft>সেশন ইতিহাস লোড হচ্ছে…</P>}
       {!loading && !error && items.length === 0 && (
         <ListState state="empty" title={media !== 'all' || status !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো সেশন নেই' : 'এখনও কোনো সেশনের রেকর্ড নেই'} detail="সেশনের তথ্য এখানে দেখা যাবে।" />
       )}
@@ -181,8 +179,6 @@ function WalletTab() {
         <RangeFields range={range} onChange={setRange} />
         {error && <ListState state="error" title="ওয়ালেটের ইতিহাস লোড করা যায়নি" onRetry={() => void load(false)} />}
         {loading && items.length === 0 && <ListState state="loading" title="ওয়ালেটের ইতিহাস লোড হচ্ছে…" />}
-        {error && <><Banner text="ওয়ালেটের ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" /><Button variant="outline" label="আবার চেষ্টা করুন" onPress={() => void load(false)} /></>}
-        {loading && items.length === 0 && <P soft>ওয়ালেটের ইতিহাস লোড হচ্ছে…</P>}
         {!loading && !error && items.length === 0 && (
           <ListState state="empty" title={filter !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো লেনদেন নেই' : 'এখনও কোনো লেনদেন নেই'} detail="লেনদেনের তথ্য এখানে দেখা যাবে।" />
         )}

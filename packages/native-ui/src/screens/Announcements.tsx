@@ -1,4 +1,3 @@
-import { ListState } from '../ListState';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSignedIn } from '../auth';
@@ -30,10 +29,10 @@ function useAnnouncements(limit: number) {
   return { rows, loading, failed, load };
 }
 
-function List({ rows, loading, failed, load }: { rows: Row[]; loading: boolean; failed: boolean; load: () => Promise<void> }) {
-  if (loading) return <ListState state="loading" title="ঘোষণা লোড হচ্ছে…" />;
-  if (failed) return <ListState state="error" title="ঘোষণা লোড করা যায়নি" onRetry={() => void load()} />;
-  if (rows.length === 0) return <ListState state="empty" title="এখন কোনো ঘোষণা নেই" detail="নতুন ঘোষণা এলে এখানে দেখা যাবে।" />;
+function List({ rows, loading, failed }: { rows: Row[]; loading: boolean; failed: boolean }) {
+  if (loading) return <P soft>ঘোষণা লোড হচ্ছে…</P>;
+  if (failed) return <P soft>ঘোষণা লোড করা যায়নি।</P>;
+  if (rows.length === 0) return <P soft>এখন কোনো ঘোষণা নেই।</P>;
   return (
     <View style={{ gap: 10 }}>
       {rows.map((row) => (
@@ -77,11 +76,6 @@ export function AnnouncementsScreen() {
           </Pressable>
         ))}
       </Card>
-  const [refreshing, setRefreshing] = useState(false);
-  return (
-    <Screen title="ঘোষণা" onBack={() => nav.back()} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void state.load().finally(() => setRefreshing(false)); }}>
-      <Card><List {...state} /></Card>
     </Screen>
   );
 }
-
