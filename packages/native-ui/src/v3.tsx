@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useSignedIn } from './auth';
 
@@ -59,7 +60,7 @@ export function v3ErrorText(error: { message?: string } | null | undefined, fall
 
 async function loadFlags(supabase: SupabaseClient) {
   const { data, error } = await supabase.rpc('v3_feature_flags');
-  if (error) return { available: !isMissingRpc(error), flags: {} as Record<string, boolean> };
+  if (error) return isMissingRpc(error) ? { available: false, flags: {} as Record<string, boolean> } : null; // null = network hiccup
   const rows = Array.isArray(data) ? (data as { key: string; enabled: boolean }[]) : [];
   return { available: true, flags: Object.fromEntries(rows.map((r) => [r.key, Boolean(r.enabled)])) };
 }
@@ -72,6 +73,7 @@ export function V3Provider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     const result = await loadFlags(supabase);
+    if (!result) return; // keep the last known flags instead of flipping features off
     setAvailable(result.available);
     setFlags(result.flags);
     if (!result.available) return;
@@ -79,7 +81,12 @@ export function V3Provider({ children }: { children: ReactNode }) {
     if (Array.isArray(data)) setCategories((data as ServiceCategoryRow[]).filter((c) => !c.scheduled_only).sort((a, b) => a.sort_order - b.sort_order));
   }, [supabase]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    void reload();
+    // Flags can change on the server (or the first load can fail offline): check again when the app comes back.
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') void reload(); });
+    return () => sub.remove();
+  }, [reload]);
 
   const value = useMemo<V3Value>(() => ({ available, flag: (key) => available && flags[key] === true, categories, reload }), [available, flags, categories, reload]);
   return <V3Context.Provider value={value}>{children}</V3Context.Provider>;

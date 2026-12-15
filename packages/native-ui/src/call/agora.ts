@@ -1,4 +1,4 @@
-import { PermissionsAndroid, Platform, type Permission } from 'react-native';
+import { Linking, PermissionsAndroid, Platform, type Permission } from 'react-native';
 import createAgoraRtcEngine, {
   ChannelProfileType,
   ClientRoleType,
@@ -10,13 +10,30 @@ import createAgoraRtcEngine, {
 
 export type MediaKind = 'audio' | 'video';
 
-/** Ask for microphone (and camera for video) before a call, as the web asks via getUserMedia. */
+const wantedFor = (media: MediaKind): Permission[] => media === 'video'
+  ? [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, PermissionsAndroid.PERMISSIONS.CAMERA]
+  : [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
+
+/** True when mic (and camera for video) are already allowed. Never shows a dialog. */
+export async function hasCallPermissions(media: MediaKind): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  const checks = await Promise.all(wantedFor(media).map((p) => PermissionsAndroid.check(p)));
+  return checks.every(Boolean);
+}
+
+/**
+ * Ask for microphone (and camera for video), as the web asks via getUserMedia.
+ * Skips the dialog when already allowed. If the person earlier chose "don't ask again", Android shows
+ * no dialog at all, so the app settings page opens instead.
+ */
 export async function ensureCallPermissions(media: MediaKind): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
-  const wanted: Permission[] = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
-  if (media === 'video') wanted.push(PermissionsAndroid.PERMISSIONS.CAMERA);
+  if (await hasCallPermissions(media)) return true;
+  const wanted = wantedFor(media);
   const result = await PermissionsAndroid.requestMultiple(wanted);
-  return wanted.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED);
+  if (wanted.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED)) return true;
+  if (wanted.some((p) => result[p] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN)) void Linking.openSettings();
+  return false;
 }
 
 export interface AgoraSessionEvents {

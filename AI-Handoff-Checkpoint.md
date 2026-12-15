@@ -313,3 +313,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Guest home list uses `safety_online_listeners_by_media` (hides block pairs), falls back to live `online_listeners_by_media` if the RPC is missing.
 - Listener sheet: average rating + "রিপোর্ট বা ব্লক করুন" -> route `report-user`. New menu item "রেটিং ও ব্লক তালিকা" -> route `safety-center` (pending ratings + block list). Pending ratings card on Guest home.
 - JS only (OTA-compatible). No SQL change; staging already has the safety RPCs.
+
+## Native: phone-test fixes (clock picker, keyboard, mic permission) — 2026-12-15
+- Listener slot form: no typing; new ClockField (booking/ClockPicker.tsx) = clock face, hour then minute (5-min steps), AM/PM. Stores HH:MM 24h as before.
+- Screen: on Android adds bottom padding for the keyboard (edge-to-edge no longer resizes), so chat box/send stay visible. iOS keeps KeyboardAvoidingView.
+- Mic/camera: asked when Listener turns ready, shown in ring-readiness card; if "don't ask again", opens app settings. Already-granted = no dialog.
+- V3 flags reload when app returns to foreground; a network error keeps last flags (was: booking fell back to demo).
+- Guest "নমুনা শ্রোতা" slots on GK's phone = demo adapter in an old Guest build (server has only the real slot). Reinstall Guest preview-1.
+- JS only (OTA). Tested: typecheck, npm test, guest+listener android export, clock picker checked in web preview.

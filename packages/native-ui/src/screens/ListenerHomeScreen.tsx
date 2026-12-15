@@ -10,6 +10,7 @@ import { Banner, Button, Canopy, Card, Dock, H2, IconTile, P, Screen, SectionTit
 import { NoticeBoard } from './Announcements';
 import { BreakCard, RewardsCard } from '../v3-screens';
 import { RingReadinessCard } from '../call/RingReadinessCard';
+import { ensureCallPermissions } from '../call/agora';
 import { useCall } from '../call/CallProvider';
 
 type Modes = { audio: boolean; video: boolean };
@@ -108,6 +109,11 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     const nextOnline = next.audio || next.video;
     if (nextOnline && !canTakeCalls) {
       setStatusError('অ্যাপ থেকে সেশন গ্রহণের সুবিধা পরের আপডেটে আসছে। সেশন পেতে এখন ওয়েবসাইটে প্রস্তুত হন।');
+      return;
+    }
+    // Ask for mic (and camera for video) now, so an incoming session can be accepted straight away.
+    if (next[media] && !(await ensureCallPermissions(media))) {
+      setStatusError(media === 'video' ? 'ভিডিও সেশন পেতে ক্যামেরা ও মাইকের অনুমতি দিন।' : 'সেশন পেতে মাইকের অনুমতি দিন।');
       return;
     }
     setStatusLoading(true);
