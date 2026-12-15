@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
   Image,
   Keyboard,
   Platform,
@@ -11,6 +13,7 @@ import {
   Text,
   TextInput,
   View,
+  Vibration,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
@@ -18,6 +21,27 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOptionalNav } from './nav';
 import { colors, currentScheme, radius } from './theme';
+
+/** Short feedback uses the vibration permission already present in both Android apps. */
+function pressFeedback() {
+  if (Platform.OS === 'android') Vibration.vibrate(8);
+}
+
+function ScreenContent({ children }: { children: ReactNode }) {
+  const opacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    let active = true;
+    let animation: Animated.CompositeAnimation | undefined;
+    void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
+      if (!active || reduced) return;
+      opacity.setValue(0.88);
+      animation = Animated.timing(opacity, { toValue: 1, duration: 150, useNativeDriver: true });
+      animation.start();
+    }).catch(() => undefined);
+    return () => { active = false; animation?.stop(); };
+  }, [opacity]);
+  return <Animated.View style={{ flex: 1, opacity }}>{children}</Animated.View>;
+}
 
 export function Screen({ title, subtitle, children, onRefresh, refreshing = false, onBack, right, fill = false, deep = false }: {
   fill?: boolean;
@@ -55,13 +79,13 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
           {right}
         </View>
       )}
-      {fill ? <View style={{ flex: 1, padding: 12, paddingBottom: 12 }}>{children}</View> : <ScrollView
+      <ScreenContent>{fill ? <View style={{ flex: 1, padding: 12, paddingBottom: 12 }}>{children}</View> : <ScrollView
         contentContainerStyle={[st.scroll, { paddingBottom: 40 }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} progressBackgroundColor={colors.card} /> : undefined}
       >
         {children}
-      </ScrollView>}
+      </ScrollView>}</ScreenContent>
     </View>
   );
 }
@@ -190,9 +214,9 @@ export function Button({ label, onPress, disabled = false, busy = false, variant
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
-      onPress={onPress}
+      onPress={() => { pressFeedback(); onPress(); }}
       disabled={disabled || busy}
-      style={({ pressed }) => [getStyles().button, v.box, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.8 }, style]}
+      style={({ pressed }) => [getStyles().button, v.box, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }, style]}
     >
       {busy ? <ActivityIndicator color={v.text.color} /> : <Text style={[getStyles().buttonText, v.text]}>{label}</Text>}
     </Pressable>
@@ -239,7 +263,7 @@ export function Banner({ text, tone = 'error' }: { text: string; tone?: 'error' 
     ? { bg: colors.dangerBg, fg: colors.danger }
     : tone === 'success' ? { bg: '#DCFCE7', fg: colors.green } : { bg: colors.tealSoft, fg: colors.brandDark };
   return (
-    <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={[getStyles().banner, { backgroundColor: palette.bg }]}>
+    <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={[getStyles().banner, { backgroundColor: palette.bg, borderLeftWidth: 3, borderLeftColor: palette.fg }]}>
       <Text style={{ color: palette.fg, fontSize: 14 }}>{text}</Text>
     </View>
   );
@@ -276,7 +300,7 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
   const auto = useContext(ChipAutoWidth);
   const st = getStyles();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { pressFeedback(); onPress(); }}
       style={[st.chip, auto && st.chipAuto, active && { backgroundColor: colors.brandDark, borderColor: colors.brandDark }]}>
       <Text numberOfLines={auto ? 1 : 2} style={{ color: active ? colors.white : colors.brandDark, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{label}</Text>
     </Pressable>
@@ -370,3 +394,4 @@ export function BrandLogo({ size = 40 }: { size?: number }) {
   return <Image source={require('../assets/opurnota-logo.png')} accessibilityLabel="অপূর্ণতা লোগো" accessibilityIgnoresInvertColors
     style={{ width: size, height: size, borderRadius: size * 0.35, borderWidth: 1, borderColor: 'rgba(45,212,191,0.45)' }} />;
 }
+
