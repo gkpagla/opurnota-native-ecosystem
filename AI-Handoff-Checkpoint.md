@@ -424,3 +424,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Production environment read-only check: live URL/public client key/APP_ENV variables, Android signing/Firebase config and required reviewer are missing at environment scope; OTA URL inheritance not checked. Existing OTA secrets were not read.
 - Added execution status and GK call/balance smoke checklist. Preserved both push functions on deploy list. No app/SQL apply bundle implemented or deployed; renamed booking SQL/callers and payout OFF gate still require preparation.
 - Validation: three captured function bodies match their recorded MD5 digests; git diff --check. Prior full typecheck + 37 tests passed; no application code changed since that verification.
+
+## GK-approved recovery snapshot + production environment — 2026-12-16
+
+- GK accepted data snapshot + three function rollback + cleanup script instead of full pg_dump. Created private backup_20261216 on live (49 tables, 04:11:33 Dhaka); source/copy counts+digests matched in repeatable-read transaction and saved copies verified again. All snapshot tables RLS, schema/table access revoked from API roles. No original live data/function changed.
+- Added source snapshot SQL, guarded cleanup (original object preservation + function/grant restoration; no automatic data rewind), and isolated PostgreSQL recovery test. Test passed including retained live booking overload and post-snapshot wallet update.
+- GitHub production: live URL, existing publishable client key, APP_ENV=production and required reviewer gkpagla saved and verified. No key emitted or committed.
+- Validation: recovery test, full typecheck, npm test 37/37, git diff --check. No native 24-file apply, Edge deploy, build or release yet.

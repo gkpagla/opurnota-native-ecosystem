@@ -2,35 +2,34 @@
 
 This status supersedes the earlier approval status in production-readiness.md.
 
-## Authorization and hard stop
+## Authorization and completed recovery preparation
 
-GK approved the booking conflict list and distinct native RPC names, and explicitly authorized including the three live function replacements (cash_start_call, cash_incoming, presence_reachable) in the production rollout. Both native-push and native-broadcast remain in scope. Do not ask again for that same function-change authorization.
+GK approved the booking namespace proposals, all three live function replacements, and the recovery package of a same-database data snapshot + three function rollback + new-object cleanup script. A pg_dump/off-site backup is not being claimed or required again under that accepted scope.
 
-Application is still BLOCKED: no full schema + data backup has been created or verified. GK cannot make the backup; the agent must first establish a secure pg_dump connection or an equivalent verified backup. SQL connector access alone is not a PostgreSQL connection credential. Do not reset the live password or upgrade the plan to work around this.
+- Live snapshot created at **2026-12-16 04:11:33 Asia/Dhaka**, schema `backup_20261216`, migration `production_recovery_snapshot_20261216`.
+- **49 tables** copied from public/support_private plus auth.users/auth.identities, in one REPEATABLE READ transaction. Each copy matched its source row count and a sorted per-row digest. A second read-only verification matched every saved digest. Actual user data and credentials remain in the private database; none are in the PR.
+- Snapshot schema usage denied to PUBLIC/anon/authenticated/service_role; all copied and metadata tables have RLS with no client policies. No source rows changed.
+- Original three function definitions remain unchanged. Original function definitions, effective grants, relation/trigger/schema inventories are also stored privately for recovery checks.
+- [create-data-snapshot.sql](../../supabase/production/create-data-snapshot.sql) creates the snapshot once and refuses to overwrite an existing schema.
+- [20261216-live-call-functions.sql](../../supabase/production/rollback/20261216-live-call-functions.sql) contains the three pre-apply function bodies.
+- [remove-native-objects.sql](../../supabase/production/rollback/remove-native-objects.sql) restores those bodies and affected effective grants, removes only allowlisted new RPCs/schemas/triggers, preserves original overloads, and aborts if an original relation/function/trigger would disappear or another original function has drifted. It retains the snapshot itself.
+- Cleanup is MANUAL, not executed on live. It never blindly restores snapshot rows over subsequent legitimate wallet activity. Any data repair needs a targeted reconciliation.
+- Local PostgreSQL recovery test passed: private snapshot/RLS, function restore, original admin grant restore, protected booking overload, removal of new native objects, preservation of post-snapshot wallet changes, and abort on unrelated function drift.
 
-Read-only dashboard findings:
+## Production environment configured
 
-- Live project Backups page says the Free Plan does not include project backups. No available scheduled backup was shown.
-- Session pooler connection is displayed with a password placeholder; the actual database password is not retrievable there.
-- This executor has neither pg_dump/psql nor any of the checked live database connection/password environment variables available. Provision the client and a secure existing credential before attempting a dump. Never print the credential or put it in command arguments, PRs or logs.
-- GitHub production environment has only CLOUDFLARE_API_TOKEN and OTA_CODE_SIGNING_PRIVATE_KEY secrets, and CLOUDFLARE_ACCOUNT_ID as an environment variable. Required reviewers is unchecked; deployment branches/tags have no restriction. Read-only inspection; no settings changed.
+Verified saved in GitHub Environment `production`:
 
-## Recovery artifact prepared
+| Setting | Result |
+| --- | --- |
+| EXPO_PUBLIC_SUPABASE_URL | Live project URL |
+| EXPO_PUBLIC_SUPABASE_ANON_KEY | Existing live publishable key, value never printed or committed |
+| EXPO_PUBLIC_APP_ENV | production |
+| Required reviewers | enabled, gkpagla selected |
 
-[20261216-live-call-functions.sql](../../supabase/production/rollback/20261216-live-call-functions.sql) contains the actual pg_get_functiondef snapshots captured from live before any change, with definition digests. It restores those three function bodies only. It is NOT a full rollback of 24 SQL files, new triggers, grants, cron jobs, wallet changes or user data. Restoring it without reviewing new integrations could leave inconsistent behavior.
+Existing OTA secret values were not read. The public client key was read from the authenticated Supabase key page and entered directly into GitHub UI without outputting it. No password reset or plan upgrade.
 
-No snapshot or rollback SQL has been executed. If live definitions change before apply, refresh this capture. Before posting, the captured bodies were reviewed for embedded credentials; none were present.
-
-## Configuration GK must arrange (values stay out of chat)
-
-In GitHub Environment production:
-
-- Variables: EXPO_PUBLIC_SUPABASE_URL (live project), EXPO_PUBLIC_SUPABASE_ANON_KEY (live public client key), EXPO_PUBLIC_APP_ENV=production. Confirm OTA_UPDATES_URL is available through environment or repository variables; it was absent from the environment itself.
-- Required reviewer: gkpagla. Restrict deployment branches/tags according to docs/release/README.md before release.
-- Android signing secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
-- Firebase build config: LISTENER_GOOGLE_SERVICES_JSON_BASE64 (current workflow uses one file covering all four IDs).
-
-GK enters FCM_SERVICE_ACCOUNT_JSON and NATIVE_PUSH_SECRET directly in live Supabase Edge Function Secrets. No FCM key is requested in chat. Do not deploy either function before the approved database sequence and required runtime setup are ready.
+Still unconfigured/unverified for build: Android signing secrets, Firebase build config, OTA URL inheritance and release branch/tag restrictions. GK enters FCM_SERVICE_ACCOUNT_JSON and NATIVE_PUSH_SECRET directly in live Supabase Edge Function Secrets. Both native-push and native-broadcast remain on the deploy list.
 
 ## Next apply preparation
 
@@ -38,7 +37,7 @@ Use staging/apply.sh's 24-file dependency order without connecting to staging. I
 
 Review the live-admin grant lock separately: applying its revocations unchanged can stop the existing live admin site calling its RPCs. Keep this consequence visible to GK before applying. A backup alone does not make that compatibility issue disappear.
 
-After a full backup has been made and verified, perform the rollback dry-run required by GK's original checklist on the reviewed production SQL; avoid embedded COMMITs or external sends. On final apply, one transaction per reviewed file, stop at the first error and report the failing step; do not replay earlier commits blindly. Capture migration IDs/checksums to support resume.
+With the GK-approved recovery package verified, perform the rollback dry-run required by GK's original checklist on the reviewed production SQL; avoid embedded COMMITs or external sends. On final apply, one transaction per reviewed file, stop at the first error and report the failing step; do not replay earlier commits blindly. Capture migration IDs/checksums to support resume.
 
 ## GK live smoke checklist (after approved apply/deploy)
 
@@ -49,4 +48,4 @@ After a full backup has been made and verified, perform the rollback dry-run req
 5. Check existing live admin login and its usual read/write tools for permission regressions. No unapproved payout, top-up or wallet adjustment.
 6. Before APK build, recheck repo visibility. It was public when inspected; ask GK to make it public only if it has become private and Actions budget is unavailable. No production APK build until GK's separate OK.
 
-No database write, function deployment, auth change, build, tag, release or production environment change has occurred.
+Only the approved recovery snapshot and GitHub environment settings have changed. No native rollout SQL, function deployment, auth setting, build, tag or release has been applied.

@@ -2,7 +2,7 @@
 
 Updated authorization and backup/configuration blockers: see [production-execution-status.md](production-execution-status.md).
 
-The following sections preserve the initial audit. Current execution remains BLOCKED pending a verified full backup.
+The following sections preserve the initial audit. Current approved snapshot recovery package and configuration results are recorded in that status document.
 GK approved a branch + draft PR, not production execution. Each later phase needs GK's OK.
 Repository: `gkpagla/opurnota-native-ecosystem` only.
 
