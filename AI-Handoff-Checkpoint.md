@@ -350,3 +350,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - App: block sheet and block list show three switches (audio, video, chat). Docs `docs/chat/README.md`.
 - Tests: sandbox-e2e journey 11 (8 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging; production needs separate OK (replaces live call functions).
+## 2026-12-16 — download-page
+
+- পরিবর্তন: ডাউনলোড পেজে ব্র্যান্ডের রং, বিদ্যমান অ্যাপ লোগো ও মোবাইল উপযোগী গেস্ট এবং শ্রোতার বাটন যোগ করা হয়েছে।
+- যাচাই: HTML ও স্ক্রিপ্টের স্থানীয় যাচাই পাস। পূর্ণ npm যাচাই CI-তে বাকি।
+- বাকি: CI ও প্রযোজ্য হাতে পরীক্ষা। লাইভ, ডেটাবেস, নিরাপত্তা ও টাকার নিয়ম অপরিবর্তিত।
