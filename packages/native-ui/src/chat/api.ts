@@ -92,7 +92,7 @@ const errors: Record<string, string> = {
   chat_low_balance: 'চ্যাট শুরু করতে অন্তত ৳১ ব্যালেন্স লাগবে।',
   chat_suspended: 'আপনার চ্যাট সাময়িকভাবে বন্ধ আছে।',
   chat_blocked: 'এই ব্যক্তির সাথে চ্যাট বন্ধ আছে।',
-  chat_not_active: 'চ্যাটটি এখন চালু নেই। আবার নক করুন।',
+  chat_not_active: 'চ্যাটটি এখন চালু নেই। আবার বার্তা পাঠান।',
   chat_not_requested: 'অনুরোধটি আর নেই।',
   chat_empty: 'খালি মেসেজ পাঠানো যায় না।',
   chat_too_long: 'মেসেজ সর্বোচ্চ ১২০ শব্দের হতে পারে।',
