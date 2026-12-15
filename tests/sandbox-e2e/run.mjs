@@ -56,6 +56,7 @@ const journeys = [
   ['rbac', './journeys/06-rbac-audit.mjs'],
   ['rewards', './journeys/07-rewards-referrals.mjs'],
   ['payout', './journeys/08-payout.mjs'],
+  ['security', './journeys/09-security.mjs'],
 ];
 
 let client; let started = false; let world;

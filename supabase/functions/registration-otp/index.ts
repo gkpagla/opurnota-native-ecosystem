@@ -24,7 +24,7 @@ type SmsConfig = {
   keys: { api_token?: string; api_key?: string; account_sid?: string; auth_token?: string };
 };
 
-const ERRORS = new Set(['otp_disabled', 'invalid_phone', 'international_disabled', 'already_registered', 'otp_cooldown', 'otp_daily_limit']);
+const ERRORS = new Set(['otp_disabled', 'invalid_phone', 'international_disabled', 'already_registered', 'otp_cooldown', 'otp_daily_limit', 'otp_busy']);
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -33,6 +33,8 @@ const cors = {
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: cors });
 
 const url = () => Deno.env.get('SUPABASE_URL')!;
+/** Live website project. The sandbox code echo is refused there. */
+const LIVE_PROJECT_REF = 'vjtiidrjhlscirhwcufa';
 const serviceKey = () => Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
 async function rpc(name: string, args: unknown, auth = serviceKey(), apikey = serviceKey()) {
@@ -141,6 +143,7 @@ Deno.serve(async (req) => {
     sent = false;
   }
   if (!sent) return reply(502, { error: 'sms_failed' });
-  const echo = Deno.env.get('OTP_SANDBOX_ECHO') === 'true';
+  // Never echo on the live project, even if the secret was set there by mistake (security review 2026-12-15).
+  const echo = Deno.env.get('OTP_SANDBOX_ECHO') === 'true' && !url().includes(LIVE_PROJECT_REF);
   return reply(200, { challenge_id: issued.challenge_id, expires_at: issued.expires_at, ...(echo ? { sandbox_code: issued.code } : {}) });
 });
