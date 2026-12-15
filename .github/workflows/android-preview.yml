@@ -28,6 +28,8 @@ jobs:
       EXPO_PUBLIC_APP_ENV: sandbox
       EXPO_PUBLIC_SUPABASE_URL: https://pvizxlcggtmvzicrrjev.supabase.co
       EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_4QNPlHFhN2_ZAL6EFlW4uA_eE-H-CfS
+      # Self-hosted OTA server (PR 42). Empty = OTA off in this build.
+      OTA_UPDATES_URL: ${{ vars.OTA_UPDATES_URL }}
     steps:
       - uses: actions/checkout@v4
       - name: Version from tag
