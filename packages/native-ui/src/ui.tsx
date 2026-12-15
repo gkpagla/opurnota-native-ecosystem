@@ -1,6 +1,8 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -32,8 +34,10 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
   const nav = useOptionalNav();
   const showMenu = !onBack && Boolean(nav?.hasDrawer);
   const st = getStyles();
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const keyboard = useKeyboardInset(root);
   return (
-    <View style={[st.screen, { paddingTop: deep ? 0 : insets.top, paddingBottom: insets.bottom }]}>
+    <View ref={root} style={[st.screen, { paddingTop: deep ? 0 : insets.top, paddingBottom: Math.max(insets.bottom, keyboard) }]}>
       {title !== undefined && (
         <View style={[st.header, deep && st.headerDeep, deep && { paddingTop: insets.top + 12 }]}>
           {onBack && (
@@ -58,6 +62,25 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
       </ScrollView>}
     </View>
   );
+}
+
+/**
+ * Space the on-screen keyboard covers at the bottom of this view. Edge-to-edge Android (SDK 58) no longer
+ * shrinks the window for the keyboard, so inputs at the bottom (chat box, send button) would hide behind it.
+ * Measured against the view itself, so a phone that still resizes the window gets 0 and nothing doubles.
+ */
+export function useKeyboardInset(ref: { current: ComponentRef<typeof View> | null }) {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return; // iOS screens use KeyboardAvoidingView
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      const top = e.endCoordinates.screenY;
+      ref.current?.measureInWindow((_x, y, _w, h) => setInset(Math.max(0, Math.round(y + h - top))));
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setInset(0));
+    return () => { show.remove(); hide.remove(); };
+  }, [ref]);
+  return inset;
 }
 
 /** Hamburger button that opens the side menu. */

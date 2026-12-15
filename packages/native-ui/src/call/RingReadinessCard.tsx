@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, View } from 'react-native';
 import { callNative, type CallReadiness } from '@opurnota/call-native';
 import { Button, Card, H2, P } from '../ui';
+import { ensureCallPermissions, hasCallPermissions } from './agora';
 
 /**
  * Listener: checks what Android needs so sessions ring like a phone call with the app closed
@@ -9,7 +10,11 @@ import { Button, Card, H2, P } from '../ui';
  */
 export function RingReadinessCard() {
   const [r, setR] = useState<CallReadiness | null>(null);
-  const load = useCallback(() => { if (callNative) setR(callNative.getReadiness()); }, []);
+  const [media, setMedia] = useState(true);
+  const load = useCallback(() => {
+    if (callNative) setR(callNative.getReadiness());
+    void hasCallPermissions('video').then(setMedia).catch(() => undefined);
+  }, []);
   useEffect(() => {
     load();
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') load(); });
@@ -27,6 +32,7 @@ export function RingReadinessCard() {
   };
 
   const missing = [
+    !media && { label: 'মাইক ও ক্যামেরার অনুমতি দিন', run: () => void ensureCallPermissions('video').then(load) },
     !r.notifications && { label: 'নোটিফিকেশন চালু করুন', run: () => void askNotifications() },
     !r.fullScreen && { label: 'লক স্ক্রিনে ফুল-স্ক্রিন কল চালু করুন', run: () => native.openSettings('fullScreen') },
     !r.batteryUnrestricted && { label: 'ব্যাটারি সীমা তুলে দিন', run: () => native.openSettings('battery') },

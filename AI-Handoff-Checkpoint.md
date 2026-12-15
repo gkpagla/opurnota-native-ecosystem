@@ -314,6 +314,13 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Listener sheet: average rating + "রিপোর্ট বা ব্লক করুন" -> route `report-user`. New menu item "রেটিং ও ব্লক তালিকা" -> route `safety-center` (pending ratings + block list). Pending ratings card on Guest home.
 - JS only (OTA-compatible). No SQL change; staging already has the safety RPCs.
 
+## Native: phone-test fixes (clock picker, keyboard, mic permission) — 2026-12-15
+- Listener slot form: no typing; new ClockField (booking/ClockPicker.tsx) = clock face, hour then minute (5-min steps), AM/PM. Stores HH:MM 24h as before.
+- Screen: on Android adds bottom padding for the keyboard (edge-to-edge no longer resizes), so chat box/send stay visible. iOS keeps KeyboardAvoidingView.
+- Mic/camera: asked when Listener turns ready, shown in ring-readiness card; if "don't ask again", opens app settings. Already-granted = no dialog.
+- V3 flags reload when app returns to foreground; a network error keeps last flags (was: booking fell back to demo).
+- Guest "নমুনা শ্রোতা" slots on GK's phone = demo adapter in an old Guest build (server has only the real slot). Reinstall Guest preview-1.
+- JS only (OTA). Tested: typecheck, npm test, guest+listener android export, clock picker checked in web preview.
 ## Listener payout server (sandbox) — 2026-12-15
 - New `supabase/sandbox/migrations/20261217000000_listener_payout.sql`: payout accounts (bKash/Nagad/bank) + requests, KYC = admin switch (default OFF, GK 2026-12-15), suspended blocked, booking due kept back, limits + 24 h new-account hold (admin settings), admin approve/paid/reject with payouts.manage + reason + audit. Money only via live `cash_post` (`withdrawal` reserve, `refund` on reject/cancel). Live withdrawal unchanged. Finance report functions re-created to read `admin_core.withdrawal_requests` (live + app). Details: `docs/payout/backend.md`.
 - `StagingPayoutAdapter` now uses the server for accounts, balances and requests. Admin web: new `/app-payouts` page.

@@ -8,7 +8,8 @@ import { useSignedIn } from '../auth';
 import { count, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
+import { Banner, Button, Card, Chip, ChipRow, H2, P, Row, Screen } from '../ui';
+import { ClockField } from './ClockPicker';
 import { getBookingAdapter } from './adapter';
 import { DemoBanner, at, bookingStatusLabel, clock, countdown, mediaLabel, modeLabel, nextDays, slotStatusLabel, useNow } from './common';
 
@@ -48,7 +49,7 @@ export function ListenerSlotsScreen() {
     if (!form) return;
     const startsAt = dhakaTimeToMs(form.date, form.start);
     let endsAt = dhakaTimeToMs(form.date, form.end);
-    if (startsAt === null || endsAt === null) { setError('সময় ২৪ ঘণ্টা হিসেবে লিখুন, যেমন ২০:৩০ হলে 20:30।'); return; }
+    if (startsAt === null || endsAt === null) { setError('শুরু ও শেষের সময় ঘড়ি থেকে বেছে নিন।'); return; }
     if (endsAt <= startsAt) endsAt += 86_400_000; // ends after midnight
     setBusy(true); setError('');
     try {
@@ -91,8 +92,8 @@ export function ListenerSlotsScreen() {
             {days.map(([d, label]) => <Chip key={d} label={label} active={form.date === d} onPress={() => setForm({ ...form, date: d })} />)}
           </ChipRow>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Field label="শুরু (যেমন 20:00)" value={form.start} onChangeText={(v) => setForm({ ...form, start: v })} placeholder="20:00" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
-            <View style={{ flex: 1 }}><Field label="শেষ (যেমন 22:00)" value={form.end} onChangeText={(v) => setForm({ ...form, end: v })} placeholder="22:00" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
+            <View style={{ flex: 1 }}><ClockField label="শুরু" value={form.start} onChange={(v) => setForm({ ...form, start: v })} /></View>
+            <View style={{ flex: 1 }}><ClockField label="শেষ" value={form.end} onChange={(v) => setForm({ ...form, end: v })} /></View>
           </View>
           <P bold>একটি বুকিংয়ে সর্বোচ্চ সময়</P>
           <ChipRow gap={8}>
