@@ -307,3 +307,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - `.github/workflows/ota-update.yml` rewritten: publish / rollback-previous / rollback-to-apk / republish-id, history in R2. `.github/workflows/ota-server.yml`: tests on PR, deploy on main (production approval).
 - Tests: `node --test services/ota-server/test/*.test.mjs` 5/5 (publish→Worker→signature verify, rollbacks, request validation), `wrangler deploy --dry-run` bundles. Not tested on a phone yet.
 - Pending (owner): enable R2 + bucket, API token, GitHub secrets/vars (docs/release/README.md section 6), then a new APK built with `OTA_UPDATES_URL` set.
+
+## Live source snapshots — 2026-12-15
+
+- Added supplied Admin and User ZIP source trees under `references/owner-live-snapshots/` without replacing existing source.
+- Verified Git blob hashes against supplied ZIPs. Deployment parity remains unverified.
+- No production systems or financial rules changed. No build run for snapshots.
