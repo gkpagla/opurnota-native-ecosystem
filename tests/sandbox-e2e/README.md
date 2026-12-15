@@ -24,6 +24,8 @@ Ei suite ekta throwaway local PostgreSQL e pura platform er "journey" gulo chala
 | flags | 5 ta money flag locked OFF, kono RPC diye ON hoy na; kill switch, role, rollout; app resolver ar server ek-i uttor dey; maintenance mode |
 | rbac | owner/finance/support role, MFA, reason, append-only audit log, live rate change, suspension, wallet adjustment |
 | rewards | V3 reward balance (D1, D6, D11) ar referral (D5, D7): task → held → 7 din por ekbar wallet e; reverse; KYC chara referral payout hoy na |
+| payout | Listener payout server (`20261217000000_listener_payout.sql`): bKash/Nagad/bank account, KYC chara na, suspend hole na, booking bokeya rekhe, notun account 24 ghonta hold, ৳100-৳50,000, 3 ta open, cancel, Admin approve/paid/batil (karon + audit), TrxID ekbar, finance report |
+| security | OTP ghonta-r cap (SMS pumping), live admin write RPC staff-er jonno locked, checked wrapper permission + audit |
 | final | sob journey er por protiti wallet = tar ledger er jogfol |
 
 Booking journey real DB e chole: test clock (`booking_private.now()`) override kore, flag `calls.scheduled_bookings` sandbox e simulated ON kore, sesh e abar lock. Details: `docs/booking/backend.md`.

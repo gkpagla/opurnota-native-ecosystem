@@ -93,7 +93,7 @@ export interface CashRequest {
 export const METHODS = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' } as const;
 
 export const loadCashQueue = (kind: CashKind, offset: number) =>
-  call<CashRequest[]>('admin_cash_requests', { p_kind: kind, p_offset: offset });
+  call<CashRequest[]>('admin_cash_requests_checked', { p_kind: kind, p_offset: offset });
 
 /**
  * admin_review_cash_checked: payouts.manage + reason + the unchanged live admin_review_cash + audit, one transaction.
@@ -111,3 +111,79 @@ export function isDue(dueOn: string | null): boolean {
 }
 
 export const TRX_PATTERN = '[A-Za-z0-9]{4,40}';
+
+// App payouts (native Listener app, sandbox payout server 20261217000000_listener_payout.sql) ------------
+
+export type AppPayoutStatus = 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled';
+
+/** Shape of public.admin_payout_requests(p_status, p_offset). account_number is masked without payouts.manage. */
+export interface AppPayoutRow {
+  id: string;
+  listener_id: string;
+  nickname: string | null;
+  legal_name: string | null;
+  kyc_verified: boolean;
+  blocked: boolean;
+  method: 'bkash' | 'nagad' | 'bank';
+  account_name: string;
+  account_number: string;
+  bank_name: string | null;
+  branch: string | null;
+  routing_number: string | null;
+  shared_account: boolean;
+  paisa: number;
+  open_due_paisa: number;
+  status: AppPayoutStatus;
+  due_on: string;
+  payable_now: boolean;
+  ref: string | null;
+  reason: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+  total: number;
+}
+
+export const APP_PAYOUT_METHODS = { bkash: 'bKash', nagad: 'Nagad', bank: 'Bank' } as const;
+
+export const loadAppPayouts = (status: AppPayoutStatus, offset: number) =>
+  call<AppPayoutRow[]>('admin_payout_requests', { p_status: status, p_offset: offset });
+
+export const approveAppPayout = (id: string, reason: string) =>
+  call<null>('admin_payout_approve', { p_id: id, p_reason: reason });
+
+export const markAppPayoutPaid = (id: string, reference: string, reason: string) =>
+  call<null>('admin_payout_mark_paid', { p_id: id, p_ref: reference, p_reason: reason });
+
+export const rejectAppPayout = (id: string, reason: string) =>
+  call<null>('admin_payout_reject', { p_id: id, p_reason: reason });
+
+export interface AppPayoutSettings {
+  min_paisa: number;
+  max_paisa: number;
+  max_open: number;
+  new_account_hold_hours: number;
+  kyc_required: boolean;
+}
+
+export const loadAppPayoutSettings = () => call<AppPayoutSettings>('admin_payout_settings');
+
+export const saveAppPayoutSettings = (s: AppPayoutSettings, reason: string) =>
+  call<null>('admin_payout_set_settings', {
+    p_min_paisa: s.min_paisa, p_max_paisa: s.max_paisa, p_max_open: s.max_open,
+    p_new_account_hold_hours: s.new_account_hold_hours, p_kyc_required: s.kyc_required, p_reason: reason,
+  });
+
+export function appPayoutErrorText(message: string): string {
+  if (message.includes('Reason required')) return 'Karon lagbe.';
+  if (message.includes('already processed')) return 'Ei request age-i process hoyeche. Refresh korun.';
+  if (message.includes('not due')) return 'Payout din ekhono asheni.';
+  if (message.includes('reference already used')) return 'Ei TrxID age-i use hoyeche.';
+  if (message.includes('Invalid payment reference')) return 'TrxID 4-40 ta English okkhor/shongkha hote hobe.';
+  if (message.includes('KYC required')) return 'Listener-er KYC ekhon verified na. Paid kora jabe na, batil korun.';
+  if (message.includes('account_blocked')) return 'Listener account suspend/bondho. Paid kora jabe na.';
+  if (message.includes('own payout')) return 'Nijer payout nije review kora jay na.';
+  if (message.includes('Permission')) return 'Apnar ei kajer permission nei.';
+  return 'Save hoyni. Abar try korun.';
+}
