@@ -350,3 +350,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - App: block sheet and block list show three switches (audio, video, chat). Docs `docs/chat/README.md`.
 - Tests: sandbox-e2e journey 11 (8 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging; production needs separate OK (replaces live call functions).
+
+## ChatGPT batch 3 — chatgpt/guest-history-ui
+
+- Complete: Guest ইতিহাস, ওয়ালেট ও লেনদেনের UI।
+- Tests: পরিবর্তিত TypeScript syntax যাচাই; পূর্ণ typecheck ও npm test-এর জন্য PR CI দেখুন।
+- Pending: CI এবং প্রযোজ্য হলে device visual review।
+- Safeguards: টাকা, নিরাপত্তা, ডেটাবেস ও production পরিবর্তন করা হয়নি।
