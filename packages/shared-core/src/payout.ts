@@ -1,6 +1,6 @@
 /**
  * Step 8 pure payout rules (display and client checks; the server stays the authority).
- * Platform rules: no payout without KYC; taka/paisa only; due is kept back before payout.
+ * Platform rules: KYC before payout when the admin switch is ON (optional for now); taka/paisa only; due is kept back before payout.
  * No imports so Node tests can load this file directly.
  */
 export type KycStatus = 'not_submitted' | 'pending' | 'verified' | 'rejected';
@@ -26,9 +26,12 @@ export function validateBankAccount(a: { accountName: string; accountNumber: str
   return null;
 }
 
-/** What a payout request needs: KYC verified, account, amount within available minus due. */
-export function checkPayout(input: { kyc: KycStatus; availablePaisa: number; duePaisa: number; amountPaisa: number | null; hasAccount: boolean }) {
-  if (input.kyc !== 'verified') return 'KYC যাচাই শেষ না হলে টাকা তোলা যাবে না।';
+/**
+ * What a payout request needs: account, amount within available minus due, and KYC verified when the
+ * admin switch requires it (payout.settings.kyc_required; GK 2026-12-15: optional for now, so default false).
+ */
+export function checkPayout(input: { kyc: KycStatus; availablePaisa: number; duePaisa: number; amountPaisa: number | null; hasAccount: boolean; kycRequired?: boolean }) {
+  if ((input.kycRequired ?? false) && input.kyc !== 'verified') return 'KYC যাচাই শেষ না হলে টাকা তোলা যাবে না।';
   if (!input.hasAccount) return 'আগে একটি পেমেন্ট অ্যাকাউন্ট যোগ করুন।';
   if (input.amountPaisa === null || !Number.isInteger(input.amountPaisa)) return 'টাকার পরিমাণ সঠিকভাবে লিখুন।';
   if (input.amountPaisa < PAYOUT_MIN_PAISA) return 'কমপক্ষে ৳১০০ তুলতে হবে।';

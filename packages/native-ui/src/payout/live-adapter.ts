@@ -75,12 +75,12 @@ export class StagingPayoutAdapter extends MockPayoutAdapter {
     if (error) throw new Error(payoutErrorText(error.message));
   }
 
-  override async getBalances(): Promise<{ availablePaisa: number; duePaisa: number }> {
+  override async getBalances(): Promise<{ availablePaisa: number; duePaisa: number; kycRequired: boolean }> {
     const { data, error } = await this.db.rpc('payout_my_summary');
     if (error) throw new Error(payoutErrorText(error.message));
-    const s = data as { balancePaisa: number; duePaisa: number };
+    const s = data as { balancePaisa: number; duePaisa: number; kycRequired: boolean };
     // The screen keeps the due back itself (checkPayout), so give it the wallet balance and the due separately.
-    return { availablePaisa: Number(s.balancePaisa), duePaisa: Number(s.duePaisa) };
+    return { availablePaisa: Number(s.balancePaisa), duePaisa: Number(s.duePaisa), kycRequired: Boolean(s.kycRequired) };
   }
 
   override async listRequests(): Promise<PayoutRequest[]> {

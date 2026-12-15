@@ -64,7 +64,7 @@ export interface PayoutAdapter {
   listAccounts(userId: string): Promise<PayoutAccount[]>;
   saveAccount(userId: string, account: Omit<PayoutAccount, 'id'>): Promise<PayoutAccount>;
   removeAccount(userId: string, id: string): Promise<void>;
-  getBalances(userId: string): Promise<{ availablePaisa: number; duePaisa: number }>;
+  getBalances(userId: string): Promise<{ availablePaisa: number; duePaisa: number; kycRequired?: boolean }>;
   listRequests(userId: string): Promise<PayoutRequest[]>;
   requestPayout(userId: string, accountId: string, amountPaisa: number): Promise<PayoutRequest>;
   getProfile(userId: string): Promise<ListenerPublicProfile>;
@@ -127,7 +127,7 @@ export class MockPayoutAdapter implements PayoutAdapter {
     this.accounts.set(userId, (this.accounts.get(userId) ?? []).filter((a) => a.id !== id));
   }
 
-  async getBalances(userId: string) {
+  async getBalances(userId: string): Promise<{ availablePaisa: number; duePaisa: number; kycRequired?: boolean }> {
     const booking = getBookingAdapter();
     const duePaisa = booking.myDue ? (await booking.myDue()).duePaisa : (await booking.adminOverview()).dues[userId] ?? 0;
     const pending = (this.requests.get(userId) ?? []).filter((r) => r.status === 'pending').reduce((s, r) => s + r.amountPaisa, 0);
@@ -138,7 +138,7 @@ export class MockPayoutAdapter implements PayoutAdapter {
 
   async requestPayout(userId: string, accountId: string, amountPaisa: number) {
     const [kyc, accounts, balances] = await Promise.all([this.getKyc(userId), this.listAccounts(userId), this.getBalances(userId)]);
-    const err = checkPayout({ kyc: kyc.status, availablePaisa: balances.availablePaisa, duePaisa: balances.duePaisa, amountPaisa, hasAccount: accounts.some((a) => a.id === accountId) });
+    const err = checkPayout({ kyc: kyc.status, availablePaisa: balances.availablePaisa, duePaisa: balances.duePaisa, amountPaisa, hasAccount: accounts.some((a) => a.id === accountId), kycRequired: balances.kycRequired });
     if (err) throw new Error(err);
     const req: PayoutRequest = { id: `payout-${++this.seq}`, accountId, amountPaisa, status: 'pending', createdAt: this.now(), note: null };
     this.requests.set(userId, [...(this.requests.get(userId) ?? []), req]);

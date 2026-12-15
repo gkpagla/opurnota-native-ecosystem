@@ -315,7 +315,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - JS only (OTA-compatible). No SQL change; staging already has the safety RPCs.
 
 ## Listener payout server (sandbox) — 2026-12-15
-- New `supabase/sandbox/migrations/20261217000000_listener_payout.sql`: payout accounts (bKash/Nagad/bank) + requests, KYC required, suspended blocked, booking due kept back, limits + 24 h new-account hold (admin settings), admin approve/paid/reject with payouts.manage + reason + audit. Money only via live `cash_post` (`withdrawal` reserve, `refund` on reject/cancel). Live withdrawal unchanged. Finance report functions re-created to read `admin_core.withdrawal_requests` (live + app). Details: `docs/payout/backend.md`.
+- New `supabase/sandbox/migrations/20261217000000_listener_payout.sql`: payout accounts (bKash/Nagad/bank) + requests, KYC = admin switch (default OFF, GK 2026-12-15), suspended blocked, booking due kept back, limits + 24 h new-account hold (admin settings), admin approve/paid/reject with payouts.manage + reason + audit. Money only via live `cash_post` (`withdrawal` reserve, `refund` on reject/cancel). Live withdrawal unchanged. Finance report functions re-created to read `admin_core.withdrawal_requests` (live + app). Details: `docs/payout/backend.md`.
 - `StagingPayoutAdapter` now uses the server for accounts, balances and requests. Admin web: new `/app-payouts` page.
 - Tests: sandbox-e2e 273 pass (new journey 08-payout, 19 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging (staging-db workflow picks it up after merge), production later.

@@ -9,8 +9,11 @@ import {
   appPayoutErrorText,
   approveAppPayout,
   loadAppPayouts,
+  loadAppPayoutSettings,
   markAppPayoutPaid,
   rejectAppPayout,
+  saveAppPayoutSettings,
+  type AppPayoutSettings,
   TRX_PATTERN,
   type AppPayoutRow,
   type AppPayoutStatus,
@@ -26,7 +29,9 @@ const TABS: { status: AppPayoutStatus; label: string }[] = [
   { status: 'cancelled', label: 'Listener batil' },
 ];
 
-type Action = { row: AppPayoutRow; action: 'approve' | 'paid' | 'reject'; reference: string | null };
+type Action =
+  | { row: AppPayoutRow; action: 'approve' | 'paid' | 'reject'; reference: string | null }
+  | { row: null; action: 'kyc_switch'; reference: null };
 
 export default function AppPayoutsPage() {
   return (
@@ -46,9 +51,12 @@ function AppPayouts() {
   const [pending, setPending] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [settings, setSettings] = useState<AppPayoutSettings | null>(null);
 
   const load = useCallback(async () => {
     setRows(null);
+    const loaded = await loadAppPayoutSettings();
+    setSettings(loaded.state === 'ok' ? loaded.data : null);
     const result = await loadAppPayouts(status, offset);
     if (result.state === 'missing') setNote({ tone: 'warn', text: 'Payout server migration (20261217000000) ekhono apply hoy nai.' });
     else if (result.state === 'error') setNote({ tone: 'danger', text: 'Queue load kora jayni.' });
@@ -64,7 +72,9 @@ function AppPayouts() {
     setBusy(true);
     setError('');
     const { row, action, reference } = pending;
-    const result = action === 'approve' ? await approveAppPayout(row.id, reason)
+    const result = action === 'kyc_switch'
+      ? (settings ? await saveAppPayoutSettings({ ...settings, kyc_required: !settings.kyc_required }, reason) : { state: 'error' as const, message: '' })
+      : action === 'approve' ? await approveAppPayout(row.id, reason)
       : action === 'paid' ? await markAppPayoutPaid(row.id, reference ?? '', reason)
       : await rejectAppPayout(row.id, reason);
     setBusy(false);
@@ -83,10 +93,23 @@ function AppPayouts() {
     <>
       <PageHeader
         title="App payouts"
-        description="Native Listener app-er payout (bKash, Nagad, bank). Server check kore: KYC verified, account suspend na, booking bokeya baad, payout din (10, 20, 30). Protiti kaj-e karon lage, audit log-e jay."
+        description="Native Listener app-er payout (bKash, Nagad, bank). Server check kore: KYC (switch on thakle), account suspend na, booking bokeya baad, payout din (10, 20, 30). Protiti kaj-e karon lage, audit log-e jay."
       />
       <div className="grid gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
+        {settings && (
+          <Card className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-bold">KYC chara payout: {settings.kyc_required ? 'bondho (KYC lagbe)' : 'cholbe (KYC optional)'}</p>
+              <p className="text-sm text-ink-soft">On korle KYC verified na hole request, approve ar paid kichui hobe na.</p>
+            </div>
+            {canManage && (
+              <Button variant="secondary" onClick={() => setPending({ row: null, action: 'kyc_switch', reference: null })}>
+                {settings.kyc_required ? 'KYC optional korun' : 'KYC badhyotamulok korun'}
+              </Button>
+            )}
+          </Card>
+        )}
         {!canManage && <Notice>Apnar shudhu dekhar permission ache (account number lukano). Approve/paid/batil Owner ba Finance role-er kaj.</Notice>}
 
         <div className="inline-flex flex-wrap rounded-xl border border-line bg-surface p-1">
@@ -110,7 +133,7 @@ function AppPayouts() {
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
             {rows.map((row) => (
-              <PayoutCard key={row.id} row={row} canManage={canManage} onAction={(action, reference) => setPending({ row, action, reference })} />
+              <PayoutCard key={row.id} row={row} kycRequired={settings?.kyc_required ?? false} canManage={canManage} onAction={(action, reference) => setPending({ row, action, reference })} />
             ))}
           </div>
         )}
@@ -125,9 +148,12 @@ function AppPayouts() {
 
       <ReasonDialog
         open={pending !== null}
-        title={pending?.action === 'paid' ? 'Payout paid hisebe record korben?' : pending?.action === 'approve' ? 'Payout approve korben?' : 'Payout batil korben?'}
+        title={pending?.action === 'kyc_switch' ? (settings?.kyc_required ? 'KYC optional korben?' : 'KYC badhyotamulok korben?')
+          : pending?.action === 'paid' ? 'Payout paid hisebe record korben?' : pending?.action === 'approve' ? 'Payout approve korben?' : 'Payout batil korben?'}
         summary={
-          pending ? (
+          pending?.action === 'kyc_switch' ? (
+            <>{settings?.kyc_required ? 'KYC chara-o payout request kora jabe.' : 'Ekhon theke KYC verified na hole kono payout hobe na (pending request-o paid hobe na).'}</>
+          ) : pending ? (
             <>
               {pending.row.nickname} · {taka(pending.row.paisa)} · {APP_PAYOUT_METHODS[pending.row.method]} {pending.row.account_number}
               {pending.reference && <> · TrxID {pending.reference.toUpperCase()}</>}
@@ -146,15 +172,17 @@ function AppPayouts() {
   );
 }
 
-function PayoutCard({ row, canManage, onAction }: {
+function PayoutCard({ row, kycRequired, canManage, onAction }: {
   row: AppPayoutRow;
+  kycRequired: boolean;
   canManage: boolean;
-  onAction: (action: Action['action'], reference: string | null) => void;
+  onAction: (action: 'approve' | 'paid' | 'reject', reference: string | null) => void;
 }) {
   const [paying, setPaying] = useState(false);
   const [reference, setReference] = useState('');
   const open = row.status === 'pending' || row.status === 'approved';
-  const canPay = open && row.payable_now && row.kyc_verified && !row.blocked;
+  const kycOk = row.kyc_verified || !kycRequired;
+  const canPay = open && row.payable_now && kycOk && !row.blocked;
 
   return (
     <Card className="grid gap-3">
@@ -164,7 +192,7 @@ function PayoutCard({ row, canManage, onAction }: {
           <p className="text-2xl font-bold tabular-nums">{taka(row.paisa)}</p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Badge tone={row.kyc_verified ? 'ok' : 'danger'}>{row.kyc_verified ? 'KYC ok' : 'KYC nei'}</Badge>
+          <Badge tone={row.kyc_verified ? 'ok' : kycRequired ? 'danger' : 'warn'}>{row.kyc_verified ? 'KYC ok' : 'KYC nei'}</Badge>
           {row.blocked && <Badge tone="danger">Suspend</Badge>}
           {row.shared_account && <Badge tone="warn">Onno Listener-o ei number use kore</Badge>}
         </div>
@@ -182,7 +210,7 @@ function PayoutCard({ row, canManage, onAction }: {
       </dl>
       {canManage && open && !paying && (
         <div className="flex flex-wrap gap-2">
-          {row.status === 'pending' && <Button variant="secondary" disabled={!row.kyc_verified} onClick={() => onAction('approve', null)}>Approve</Button>}
+          {row.status === 'pending' && <Button variant="secondary" disabled={!kycOk} onClick={() => onAction('approve', null)}>Approve</Button>}
           <Button disabled={!canPay} onClick={() => setPaying(true)}>Paid record korun</Button>
           <Button variant="secondary" onClick={() => onAction('reject', null)}>Batil</Button>
         </div>

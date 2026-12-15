@@ -40,13 +40,24 @@ export default async function payout(w) {
 
   // Request rules ---------------------------------------------------------------------------------
   const req = (amount, acc = bkash, id = uuid(), who = listener) => as(who, (c) => c.query('SELECT public.payout_request($1,$2,$3) id', [id, acc, amount]));
+  // KYC is an admin switch, OFF by default (GK 2026-12-15: optional for now).
+  const noKyc = await account('b', { balance: 50_000 });
+  const noKycAccount = (await as(noKyc, (c) => c.query("SELECT public.payout_add_account('bkash','Jamal Hossain','01755555555') id"))).rows[0].id;
+  await ageAccounts(noKyc);
+  assert.equal((await as(noKyc, (c) => c.query('SELECT public.payout_my_summary() s'))).rows[0].s.kycRequired, false);
+  await req(20_000, noKycAccount, uuid(), noKyc);
+  assert.equal(await wallet(noKyc), 30_000);
+  assert.equal(checkPayout({ kyc: 'not_submitted', availablePaisa: 50_000, duePaisa: 0, amountPaisa: 20_000, hasAccount: true }), null);
+  t.check('KYC switch OFF (default): a Listener without KYC can ask for a payout, server and app agree');
+
+  await as(finance, (c) => c.query("SELECT public.admin_payout_set_settings(10000,5000000,3,24,true,'e2e KYC on')"));
   await assert.rejects(() => req(20_000), msg('KYC required'));
   await as(listener, (c) => c.query("SELECT public.kyc_submit('Rahim Uddin','1995-04-01','nid','4321')"));
   await assert.rejects(() => req(20_000), msg('KYC required'));
   const kycId = (await one('SELECT id FROM admin_core.kyc_requests WHERE listener_id=$1', [listener])).id;
   await as(owner, (c) => c.query("SELECT public.admin_review_kyc($1,'approve','e2e NID checked')", [kycId]));
-  assert.equal(checkPayout({ kyc: 'pending', availablePaisa: 100_000, duePaisa: 0, amountPaisa: 20_000, hasAccount: true }) !== null, true);
-  t.check('no payout request without approved KYC (pending KYC is not enough), same rule as the app');
+  assert.equal(checkPayout({ kyc: 'pending', availablePaisa: 100_000, duePaisa: 0, amountPaisa: 20_000, hasAccount: true, kycRequired: true }) !== null, true);
+  t.check('admin turns the KYC switch ON (reason + audit): then no payout request without approved KYC (pending is not enough), same rule as the app');
 
   await assert.rejects(() => req(20_000), msg('New payout account on hold'));
   t.check('a newly added account waits 24 hours before money can go to it (stolen-phone protection)');
@@ -78,7 +89,7 @@ export default async function payout(w) {
   await client.query('INSERT INTO booking.dues(listener_id,booking_id,original_paisa,remaining_paisa) VALUES ($1,$2,50000,50000)', [listener, booking]);
   await assert.rejects(() => req(30_000, bank), msg('Insufficient payout balance'));
   await req(20_000, bank);
-  assert.equal(checkPayout({ kyc: 'verified', availablePaisa: 70_000, duePaisa: 50_000, amountPaisa: 30_000, hasAccount: true }) !== null, true);
+  assert.equal(checkPayout({ kyc: 'verified', availablePaisa: 70_000, duePaisa: 50_000, amountPaisa: 30_000, hasAccount: true, kycRequired: true }) !== null, true);
   t.check('open booking penalty due is kept back: ৳700 balance with ৳500 due allows only ৳200 (server and app agree)');
   await client.query("UPDATE booking.dues SET remaining_paisa=0, status='cancelled', closed_at=now() WHERE booking_id=$1", [booking]);
 
@@ -132,7 +143,7 @@ export default async function payout(w) {
   await as(finance, (c) => assert.rejects(() => c.query("SELECT public.admin_payout_mark_paid($1,'TRX12345','e2e sent')", [first]), msg('account_blocked')));
   await assert.rejects(() => req(10_000), msg('account_blocked'));
   await as(owner, (c) => c.query("SELECT public.admin_set_suspended_checked($1,false,'e2e cleared')", [listener]));
-  t.check('revoked KYC or a suspended account cannot be paid or ask for money');
+  t.check('with the KYC switch ON, revoked KYC cannot be paid; a suspended account cannot be paid or ask for money');
 
   const walletBeforePaid = await wallet(listener);
   await as(finance, (c) => c.query("SELECT public.admin_payout_mark_paid($1,'trx12345','e2e sent by bKash')", [first]));
@@ -172,14 +183,14 @@ export default async function payout(w) {
   t.check('every admin money action is in the audit log with its reason; Listener gets a message for paid and rejected');
 
   // Settings + finance report ---------------------------------------------------------------------
-  await as(viewer, (c) => assert.rejects(() => c.query("SELECT public.admin_payout_set_settings(10000,5000000,3,0,'viewer')"), code('42501')));
+  await as(viewer, (c) => assert.rejects(() => c.query("SELECT public.admin_payout_set_settings(10000,5000000,3,0,false,'viewer')"), code('42501')));
   await as(finance, async (c) => {
-    await assert.rejects(() => c.query("SELECT public.admin_payout_set_settings(50,5000000,3,0,'too low')"), msg('Invalid payout settings'));
-    await c.query("SELECT public.admin_payout_set_settings(10000,5000000,3,0,'e2e no hold')");
+    await assert.rejects(() => c.query("SELECT public.admin_payout_set_settings(50,5000000,3,0,true,'too low')"), msg('Invalid payout settings'));
+    await c.query("SELECT public.admin_payout_set_settings(10000,5000000,3,0,true,'e2e no hold')");
   });
   const fresh = (await as(listener, (c) => c.query("SELECT public.payout_add_account('nagad','Rahim Uddin','01933333333') id"))).rows[0].id;
   await req(10_000, fresh);
-  await as(finance, (c) => c.query("SELECT public.admin_payout_set_settings(10000,5000000,3,24,'e2e restore hold')"));
+  await as(finance, (c) => c.query("SELECT public.admin_payout_set_settings(10000,5000000,3,24,false,'e2e restore defaults')"));
   t.check('finance changes payout limits with a reason (bad values refused); hold 0 lets a new account be used at once');
 
   const summary = (await as(finance, (c) => c.query("SELECT public.admin_finance_summary($1::date,$1::date) s", [today]))).rows[0].s;

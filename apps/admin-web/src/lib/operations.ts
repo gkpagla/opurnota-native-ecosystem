@@ -159,6 +159,22 @@ export const markAppPayoutPaid = (id: string, reference: string, reason: string)
 export const rejectAppPayout = (id: string, reason: string) =>
   call<null>('admin_payout_reject', { p_id: id, p_reason: reason });
 
+export interface AppPayoutSettings {
+  min_paisa: number;
+  max_paisa: number;
+  max_open: number;
+  new_account_hold_hours: number;
+  kyc_required: boolean;
+}
+
+export const loadAppPayoutSettings = () => call<AppPayoutSettings>('admin_payout_settings');
+
+export const saveAppPayoutSettings = (s: AppPayoutSettings, reason: string) =>
+  call<null>('admin_payout_set_settings', {
+    p_min_paisa: s.min_paisa, p_max_paisa: s.max_paisa, p_max_open: s.max_open,
+    p_new_account_hold_hours: s.new_account_hold_hours, p_kyc_required: s.kyc_required, p_reason: reason,
+  });
+
 export function appPayoutErrorText(message: string): string {
   if (message.includes('Reason required')) return 'Karon lagbe.';
   if (message.includes('already processed')) return 'Ei request age-i process hoyeche. Refresh korun.';

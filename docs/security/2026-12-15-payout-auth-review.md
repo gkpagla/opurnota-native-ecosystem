@@ -7,7 +7,8 @@ Scope: main @ b72cd0f + ei branch-er notun payout server. 2026-12-14 review-e "e
 ### Payout server (notun, `20261217000000_listener_payout.sql`)
 Design-e-i jhuki gulo atkano:
 - Taka sudhu live `cash_post` diye, live `UNIQUE(kind, source)` thakay ek request-e dui bar reserve ba dui bar ferot somvob na. Wallet row lock diye eksathe dui request-e balance-er beshi tola jay na.
-- KYC approved chara request/payment na; request-er por KYC revoke ba account suspend hole paid kora jay na.
+- KYC: GK-r decision (2026-12-15) ekhon optional; Admin switch ON korle KYC approved chara request/payment na, revoke hole paid na. Account suspend hole sobsomoy paid na.
+- Note: KYC OFF thakle churi kora account theke taka tola atkay 24 ghonta account hold + notice; KYC ON kora jhuki aro komay.
 - Booking bokeya rekhe deya hoy (server ar app ek-i hisab).
 - **Phone churi / account takeover**: chor notun bKash number jog kore taka tulte parbe na: notun account 24 ghonta hold, ar account jog holei Listener-ke message. (Admin hold 0-168 ghonta bodlate pare.)
 - Admin: `payouts.manage` + karon + audit ek transaction-e; nijer payout nije review kora jay na; viewer account number lukano dekhe; onno Listener ek-i number use korle queue-te sotorko badge.

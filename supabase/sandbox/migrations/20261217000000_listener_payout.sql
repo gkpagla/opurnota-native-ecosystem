@@ -3,7 +3,8 @@
 --
 -- Additive. The live withdrawal (public.cash_request + admin_review_cash on public.cash_requests) is NOT
 -- touched and keeps working as today. This is a second, stricter path for the native Listener app:
---   * KYC approved (admin_core.kyc_requests) before any payout request or payment (platform rule).
+--   * KYC: admin switch payout.settings.kyc_required, default OFF (GK 2026-12-15: optional for now). When ON,
+--     KYC approved (admin_core.kyc_requests) is needed before any payout request, approval or payment.
 --   * Suspended / closed accounts cannot request, and cannot be paid (support_private.is_blocked).
 --   * Open booking penalty due is kept back: request <= wallet balance - open due (shared-core checkPayout).
 --   * All money in paisa (bigint). No other unit anywhere.
@@ -30,6 +31,7 @@ create table payout.settings (
   max_paisa bigint not null default 5000000 check (max_paisa >= min_paisa),   -- ৳50,000 per request
   max_open integer not null default 3 check (max_open between 1 and 20),     -- pending + approved at once
   new_account_hold_hours integer not null default 24 check (new_account_hold_hours between 0 and 168),
+  kyc_required boolean not null default false,                               -- GK 2026-12-15: optional for now
   updated_by uuid,
   updated_at timestamptz not null default now()
 );
@@ -111,6 +113,12 @@ language sql stable security definer set search_path to '' as $$
 $$;
 
 -- Open booking penalty due (0 when the booking backend is not installed).
+-- KYC passes when the admin switch is OFF, or the Listener is KYC approved.
+create function payout_private.kyc_pass(p_listener uuid) returns boolean
+language sql stable security definer set search_path to '' as $$
+  select not (select kyc_required from payout.settings) or payout_private.kyc_ok(p_listener);
+$$;
+
 create function payout_private.open_due(p_listener uuid) returns bigint
 language plpgsql stable security definer set search_path to '' as $$
 declare v bigint := 0;
@@ -226,6 +234,7 @@ begin
     'pendingPaisa', coalesce((select sum(paisa) from payout.requests where listener_id = uid and status in ('pending', 'approved')), 0),
     'openCount', (select count(*) from payout.requests where listener_id = uid and status in ('pending', 'approved')),
     'kycVerified', payout_private.kyc_ok(uid),
+    'kycRequired', s.kyc_required,
     'minPaisa', s.min_paisa, 'maxPaisa', s.max_paisa, 'maxOpen', s.max_open,
     'nextPayoutDay', support_private.next_payout_day(payout_private.today()));
 end;
@@ -271,7 +280,7 @@ begin
     raise exception 'Request reference already used' using errcode = '22023';
   end if;
 
-  if not payout_private.kyc_ok(uid) then
+  if not payout_private.kyc_pass(uid) then
     raise exception 'KYC required' using errcode = '42501';
   end if;
   select * into s from payout.settings;
@@ -393,7 +402,7 @@ begin
   if r.status <> 'pending' then
     raise exception 'Request already processed' using errcode = '22023';
   end if;
-  if not payout_private.kyc_ok(r.listener_id) then
+  if not payout_private.kyc_pass(r.listener_id) then
     raise exception 'KYC required' using errcode = '42501';
   end if;
   update payout.requests set status = 'approved', reviewed_by = actor, reviewed_at = now(), reason = btrim(p_reason)
@@ -421,8 +430,8 @@ begin
   if r.due_on > payout_private.today() then
     raise exception 'Payout is not due' using errcode = '22023';
   end if;
-  -- Rules can change after the request: KYC revoked or account suspended means reject, not pay.
-  if not payout_private.kyc_ok(r.listener_id) then
+  -- Rules can change after the request: KYC revoked (while required) or account suspended means reject, not pay.
+  if not payout_private.kyc_pass(r.listener_id) then
     raise exception 'KYC required' using errcode = '42501';
   end if;
   if support_private.is_blocked(r.listener_id) then
@@ -472,7 +481,8 @@ end;
 $$;
 
 create function public.admin_payout_set_settings(p_min_paisa bigint, p_max_paisa bigint, p_max_open integer,
-                                                 p_new_account_hold_hours integer, p_reason text) returns void
+                                                 p_new_account_hold_hours integer, p_kyc_required boolean,
+                                                 p_reason text) returns void
 language plpgsql security definer set search_path to '' as $$
 declare
   actor uuid := admin_core.require('payouts.manage');
@@ -483,11 +493,12 @@ begin
   end if;
   select * into before_row from payout.settings for update;
   update payout.settings set min_paisa = p_min_paisa, max_paisa = p_max_paisa, max_open = p_max_open,
-                             new_account_hold_hours = p_new_account_hold_hours, updated_by = actor, updated_at = now();
+                             new_account_hold_hours = p_new_account_hold_hours, kyc_required = p_kyc_required,
+                             updated_by = actor, updated_at = now();
   perform admin_core.write_audit(actor, 'payout.settings', 'payout_settings', 'payout', p_reason,
     to_jsonb(before_row) - 'id' - 'updated_by' - 'updated_at',
     jsonb_build_object('min_paisa', p_min_paisa, 'max_paisa', p_max_paisa, 'max_open', p_max_open,
-                       'new_account_hold_hours', p_new_account_hold_hours), 'rpc');
+                       'new_account_hold_hours', p_new_account_hold_hours, 'kyc_required', p_kyc_required), 'rpc');
 exception when check_violation or not_null_violation then
   raise exception 'Invalid payout settings' using errcode = '22023';
 end;
@@ -504,7 +515,7 @@ begin
     'public.payout_request(uuid, uuid, bigint)', 'public.payout_cancel(uuid)',
     'public.admin_payout_requests(text, integer)', 'public.admin_payout_approve(uuid, text)',
     'public.admin_payout_mark_paid(uuid, text, text)', 'public.admin_payout_reject(uuid, text)',
-    'public.admin_payout_settings()', 'public.admin_payout_set_settings(bigint, bigint, integer, integer, text)']
+    'public.admin_payout_settings()', 'public.admin_payout_set_settings(bigint, bigint, integer, integer, boolean, text)']
   loop
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);

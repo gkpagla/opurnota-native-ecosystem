@@ -4,7 +4,7 @@ Migration: `supabase/sandbox/migrations/20261217000000_listener_payout.sql`. San
 Live withdrawal (`cash_request` / `admin_review_cash`) bodlay na; eta native app-er jonno alada, kora path.
 
 ## Rule (server-e check hoy)
-- KYC approved chara request ba payment hoy na. KYC pore revoke hole paid kora jay na (batil korte hoy).
+- KYC: Admin switch (`payout.settings.kyc_required`), shuru-te OFF (GK 2026-12-15: ekhon optional). Admin web `/app-payouts` theke karon diye ON korle KYC approved chara request/approve/paid hoy na, ar pore revoke hole paid kora jay na.
 - Suspend/bondho account request korte pare na, paid-o hoy na.
 - Booking bokeya (open due) rekhe deya hoy: request <= wallet - bokeya (shared-core `checkPayout` er moto).
 - Shorbonimno ৳100, ek request-e shorbochcho ৳50,000, eksathe 3 ta open request. Notun account 24 ghonta por use (phone churi hole protection). Finance egulo `admin_payout_set_settings` diye bodlate pare (karon + audit).
