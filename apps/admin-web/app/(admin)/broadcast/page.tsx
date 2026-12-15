@@ -47,10 +47,10 @@ function Broadcast() {
           <Field label="তারিখ"><Input type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
           <div className="grid grid-cols-3 gap-2">
             <Field label="ঘণ্টা"><Select value={hour} onChange={e => setHour(e.target.value)}>
-              {Array.from({ length: 12 }, (_, i) => String(i + 1).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)])).map(n => <option key={n}>{n}</option>)}
+              {Array.from({ length: 12 }, (_, i) => String(i + 1).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'.charAt(Number(d)))).map(n => <option key={n}>{n}</option>)}
             </Select></Field>
             <Field label="মিনিট"><Select value={minute} onChange={e => setMinute(e.target.value)}>
-              {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0').replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[Number(d)])).map(n => <option key={n}>{n}</option>)}
+              {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0').replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'.charAt(Number(d)))).map(n => <option key={n}>{n}</option>)}
             </Select></Field>
             <Field label="পর্ব"><Select value={period} onChange={e => setPeriod(e.target.value)}><option>AM</option><option>PM</option></Select></Field>
           </div>
