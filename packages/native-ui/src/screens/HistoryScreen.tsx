@@ -7,6 +7,8 @@ import {
   type CallItem, type CallMediaFilter, type CallStatusFilter, type DateRange, type DepositRequest,
   type LedgerEntry, type LedgerKind, type WalletFilter,
 } from '../history-data';
+import { colors } from '../theme';
+import { Text } from 'react-native';
 import { useNav } from '../nav';
 import { Banner, Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
 
@@ -68,6 +70,7 @@ function CallsTab() {
   return (
     <Card>
       <H2>সেশন ইতিহাস</H2>
+      <P soft small>সেশনের ধরন, সময় ও ফি এখানে দেখুন।</P>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {([['all', 'সব ধরন'], ['audio', 'ভয়েস'], ['video', 'ভিডিও']] as const).map(([v, l]) => <Chip key={v} label={l} active={media === v} onPress={() => setMedia(v)} />)}
       </View>
@@ -75,7 +78,7 @@ function CallsTab() {
         {([['all', 'সব অবস্থা'], ['completed', 'সংযুক্ত'], ['not_connected', 'সংযুক্ত হয়নি'], ['pending', 'চলমান']] as const).map(([v, l]) => <Chip key={v} label={l} active={status === v} onPress={() => setStatus(v)} />)}
       </ChipRow>
       <RangeFields range={range} onChange={setRange} />
-      {error && <Banner text="সেশন ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" />}
+      {error && <><Banner text="সেশন ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" /><Button variant="outline" label="আবার চেষ্টা করুন" onPress={() => void load(false)} /></>}
       {loading && items.length === 0 && <P soft>সেশন ইতিহাস লোড হচ্ছে…</P>}
       {!loading && !error && items.length === 0 && (
         <P soft>{media !== 'all' || status !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো সেশন পাওয়া যায়নি। ফিল্টার বদলে দেখুন।' : 'এখনও কোনো সেশনের রেকর্ড নেই।'}</P>
@@ -173,7 +176,7 @@ function WalletTab() {
             .map(([v, l]) => <Chip key={v} label={l} active={filter === v} onPress={() => setFilter(v)} />)}
         </ChipRow>
         <RangeFields range={range} onChange={setRange} />
-        {error && <Banner text="ওয়ালেটের ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" />}
+        {error && <><Banner text="ওয়ালেটের ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" /><Button variant="outline" label="আবার চেষ্টা করুন" onPress={() => void load(false)} /></>}
         {loading && items.length === 0 && <P soft>ওয়ালেটের ইতিহাস লোড হচ্ছে…</P>}
         {!loading && !error && items.length === 0 && (
           <P soft>{filter !== 'all' || range.from || range.to ? 'এই ফিল্টারে কোনো লেনদেন বা রিকোয়েস্ট পাওয়া যায়নি। ফিল্টার বদলে দেখুন।' : 'এখনও কোনো লেনদেন বা রিকোয়েস্টের রেকর্ড নেই।'}</P>
@@ -198,6 +201,10 @@ export function HistoryScreen() {
   const [tab, setTab] = useState<'calls' | 'wallet'>('calls');
   return (
     <Screen title="বিস্তারিত ইতিহাস" subtitle="আপনার সেশন ও ওয়ালেটের সব তথ্য" onBack={() => nav.back()}>
+      <View style={{ backgroundColor: colors.tealSoft, borderRadius: 16, padding: 12 }}>
+        <Text style={{ color: colors.brandDark, fontWeight: '700' }}>গেস্ট হিসাব</Text>
+        <P soft small>তারিখ ও ধরন অনুযায়ী হিসাব বেছে নিন।</P>
+      </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Chip label="সেশন ইতিহাস" active={tab === 'calls'} onPress={() => setTab('calls')} />
         <Chip label="ওয়ালেটের ইতিহাস" active={tab === 'wallet'} onPress={() => setTab('wallet')} />
@@ -206,3 +213,4 @@ export function HistoryScreen() {
     </Screen>
   );
 }
+
