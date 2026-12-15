@@ -7,7 +7,7 @@
   <meta name="description" content="অপূর্নতার অফিসিয়াল Android অ্যাপ: গেস্ট অ্যাপ ও শ্রোতা অ্যাপ ডাউনলোড করুন।">
   <meta name="theme-color" content="#062C30">
   <!--
-    Static download page for opurnota.app/download. Not deployed: deploying needs GK's approval.
+    Static download page for opurnota.app/download. Hosted by services/download-site (Cloudflare Worker); deploying needs GK's approval.
     DOWNLOAD_BASE below must match the release workflow's DOWNLOAD_BASE_URL variable; the page reads
     <base>/<guest|listener>/<production|beta>/latest.json written by .github/workflows/android-release.yml.
     ?channel=beta shows the beta builds (for testers only).
@@ -99,8 +99,8 @@
   </footer>
 
   <script>
-    // Must match the DOWNLOAD_BASE_URL repository variable used by the release workflow.
-    const DOWNLOAD_BASE = document.documentElement.dataset.downloadBase || 'https://downloads.opurnota.app';
+    // Served by services/download-site, so the files are on this same domain. Elsewhere set data-download-base.
+    const DOWNLOAD_BASE = document.documentElement.dataset.downloadBase || location.origin;
     const channel = new URLSearchParams(location.search).get('channel') === 'beta' ? 'beta' : 'production';
     if (channel === 'beta') document.getElementById('beta-flag').hidden = false;
 
