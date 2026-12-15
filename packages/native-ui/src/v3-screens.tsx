@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSignedIn } from './auth';
 import { count, taka } from './format';
 import { colors } from './theme';
-import { Banner, Button, Card, Chip, Field, H2, P, Row } from './ui';
+import { Banner, Button, Card, Chip, ChipRow, Field, H2, P, Row } from './ui';
 import { isMissingRpc, useV3, v3ErrorText } from './v3';
 
 // ------------------------------------------------------------------ consent (D10)
@@ -112,9 +112,9 @@ export function BreakCard() {
       ) : (
         <>
           <P soft small>কিছুক্ষণ সেশন নিতে না চাইলে বিরতি নিন। সময় শেষে নিজে থেকেই আবার রিকোয়েস্ট আসবে।</P>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <ChipRow gap={8}>
             {[15, 30, 60].map((m) => <Chip key={m} label={`${count(m)} মিনিট`} active={false} onPress={() => void set(true, m)} />)}
-          </View>
+          </ChipRow>
         </>
       )}
       {error ? <Banner text={error} /> : null}
@@ -161,13 +161,13 @@ export function CategoryEditor() {
     <Card>
       <H2>আমার আলাপের বিষয়</H2>
       <P soft small>অতিথিরা এগুলো দেখে আপনাকে খুঁজে পাবেন। একটি চাপ দিয়ে বাছুন, আবার চাপ দিলে প্রধান বিষয় হবে।</P>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <ChipRow gap={8}>
         {categories.map((c) => {
           const isOn = selected.includes(c.id);
           return <Chip key={c.id} label={(primary === c.id ? '★ ' : '') + c.label_bn} active={isOn}
             onPress={() => (isOn && primary !== c.id ? setPrimary(c.id) : toggle(c.id))} />;
         })}
-      </View>
+      </ChipRow>
       {error ? <Banner text={error} /> : null}
       {notice ? <Banner tone="success" text={notice} /> : null}
       <Button label="সেভ করুন" onPress={() => void save()} busy={busy} />
@@ -191,9 +191,9 @@ export function TopicPicker({ dispatchId }: { dispatchId: string }) {
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ color: '#E2E8F0', textAlign: 'center' }}>কী নিয়ে কথা বলতে চান? (ঐচ্ছিক)</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+      <ChipRow gap={8} center>
         {categories.map((c) => <Chip key={c.id} label={c.label_bn} active={picked === c.id} onPress={() => void pick(c.id)} />)}
-      </View>
+      </ChipRow>
     </View>
   );
 }

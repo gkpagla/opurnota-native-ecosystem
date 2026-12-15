@@ -7,7 +7,7 @@ import {
 import { useSignedIn } from '../auth';
 import { count, taka } from '../format';
 import { useNav } from '../nav';
-import { Banner, Button, Card, Chip, H2, P, Row, Screen } from '../ui';
+import { Banner, Button, Card, Chip, ChipRow, H2, P, Row, Screen } from '../ui';
 import { getBookingAdapter, slotHolds } from './adapter';
 import { DemoBanner, at, bookingStatusLabel, clock, countdown, mediaLabel, modeLabel, nextDays, useNow } from './common';
 
@@ -72,24 +72,24 @@ export function GuestBookingScreen() {
         <>
           <Card>
             <P bold>তারিখ</P>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <ChipRow scroll gap={8}>
               <Chip label="যেকোনো দিন" active={!filter.date} onPress={() => setFilter({ ...filter, date: undefined })} />
               {days.map(([d, label]) => <Chip key={d} label={label} active={filter.date === d} onPress={() => setFilter({ ...filter, date: d })} />)}
-            </View>
+            </ChipRow>
             <P bold>সময়</P>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <ChipRow scroll gap={8}>
               <Chip label="যেকোনো" active={filter.fromHour === undefined} onPress={() => setFilter({ ...filter, fromHour: undefined, toHour: undefined })} />
               {timeBands.map(([label, from, to]) => <Chip key={label} label={label} active={filter.fromHour === from} onPress={() => setFilter({ ...filter, fromHour: from, toHour: to })} />)}
-            </View>
+            </ChipRow>
             <P bold>ধরন ও রেট</P>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <ChipRow scroll gap={8}>
               <Chip label="সব" active={!filter.media} onPress={() => setFilter({ ...filter, media: undefined })} />
               {(['audio', 'video'] as SessionMedia[]).map((m) => <Chip key={m} label={mediaLabel[m]} active={filter.media === m} onPress={() => setFilter({ ...filter, media: m })} />)}
               {rates.map((r) => (
                 <Chip key={r.media} label={`${taka(r.customerPaisa)}/মিনিট পর্যন্ত`} active={filter.maxRatePaisa === r.customerPaisa}
                   onPress={() => setFilter({ ...filter, maxRatePaisa: filter.maxRatePaisa === r.customerPaisa ? undefined : r.customerPaisa })} />
               ))}
-            </View>
+            </ChipRow>
           </Card>
           {shown.length === 0 && <Card><P soft>এই ফিল্টারে কোনো খালি স্লট নেই।</P></Card>}
           {shown.map(({ slot, free }) => (
@@ -189,14 +189,14 @@ function BookForm({ slot, name, rates, balance, bookings, onDone }: {
       )}
       <Card>
         <P bold>কত মিনিট</P>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <ChipRow gap={8}>
           {lengths.map((m) => <Chip key={m} label={`${count(m)} মিনিট`} active={minutes === m} onPress={() => { setMinutes(m); setStart(null); }} />)}
-        </View>
+        </ChipRow>
         <P bold>শুরুর সময়</P>
         {starts.length === 0 ? <P soft small>এই দৈর্ঘ্যের জন্য খালি সময় নেই।</P> : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <ChipRow gap={8}>
             {starts.map((t) => <Chip key={t} label={at(t)} active={start === t} onPress={() => setStart(t)} />)}
-          </View>
+          </ChipRow>
         )}
       </Card>
       <Card>

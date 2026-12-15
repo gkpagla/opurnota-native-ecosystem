@@ -8,7 +8,7 @@ import { useSignedIn } from '../auth';
 import { count, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Card, Chip, Field, H2, P, Row, Screen } from '../ui';
+import { Banner, Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
 import { getBookingAdapter } from './adapter';
 import { DemoBanner, at, bookingStatusLabel, clock, countdown, mediaLabel, modeLabel, nextDays, slotStatusLabel, useNow } from './common';
 
@@ -87,17 +87,17 @@ export function ListenerSlotsScreen() {
         <Card>
           <H2>{form.id ? 'স্লট বদলান' : 'নতুন স্লট'}</H2>
           <P bold>তারিখ</P>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <ChipRow scroll gap={8}>
             {days.map(([d, label]) => <Chip key={d} label={label} active={form.date === d} onPress={() => setForm({ ...form, date: d })} />)}
-          </View>
+          </ChipRow>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}><Field label="শুরু (যেমন 20:00)" value={form.start} onChangeText={(v) => setForm({ ...form, start: v })} placeholder="20:00" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
             <View style={{ flex: 1 }}><Field label="শেষ (যেমন 22:00)" value={form.end} onChangeText={(v) => setForm({ ...form, end: v })} placeholder="22:00" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
           </View>
           <P bold>একটি বুকিংয়ে সর্বোচ্চ সময়</P>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <ChipRow gap={8}>
             {['10', '15', '20', '30', '45', '60', '90', '120'].map((m) => <Chip key={m} label={`${count(Number(m))} মিনিট`} active={form.max === m} onPress={() => setForm({ ...form, max: m })} />)}
-          </View>
+          </ChipRow>
           <P bold>সেশনের ধরন</P>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['audio', 'audio_video'] as SlotMode[]).map((m) => <Chip key={m} label={modeLabel[m]} active={form.mode === m} onPress={() => setForm({ ...form, mode: m })} />)}

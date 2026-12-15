@@ -8,7 +8,7 @@ import {
   type LedgerEntry, type LedgerKind, type WalletFilter,
 } from '../history-data';
 import { useNav } from '../nav';
-import { Banner, Button, Card, Chip, Field, H2, P, Row, Screen } from '../ui';
+import { Banner, Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
 
 const callStatus: Record<string, string> = {
   completed: 'সংযুক্ত হয়ে শেষ', not_connected: 'সংযুক্ত হয়নি', ringing: 'রিং হচ্ছে', live: 'সেশন চলছে',
@@ -71,9 +71,9 @@ function CallsTab() {
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {([['all', 'সব ধরন'], ['audio', 'ভয়েস'], ['video', 'ভিডিও']] as const).map(([v, l]) => <Chip key={v} label={l} active={media === v} onPress={() => setMedia(v)} />)}
       </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <ChipRow scroll gap={6}>
         {([['all', 'সব অবস্থা'], ['completed', 'সংযুক্ত'], ['not_connected', 'সংযুক্ত হয়নি'], ['pending', 'চলমান']] as const).map(([v, l]) => <Chip key={v} label={l} active={status === v} onPress={() => setStatus(v)} />)}
-      </View>
+      </ChipRow>
       <RangeFields range={range} onChange={setRange} />
       {error && <Banner text="সেশন ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" />}
       {loading && items.length === 0 && <P soft>সেশন ইতিহাস লোড হচ্ছে…</P>}
@@ -168,10 +168,10 @@ function WalletTab() {
       )}
       <Card>
         <H2>ওয়ালেটের ইতিহাস</H2>
-        <View style={{ flexDirection: 'row', gap: 4 }}>
+        <ChipRow scroll gap={6}>
           {([['all', 'সব'], ['deposit', 'জমা'], ['charge', 'সেশন ফি'], ['refund', 'ফেরত'], ['adjustment', 'সমন্বয়']] as const)
             .map(([v, l]) => <Chip key={v} label={l} active={filter === v} onPress={() => setFilter(v)} />)}
-        </View>
+        </ChipRow>
         <RangeFields range={range} onChange={setRange} />
         {error && <Banner text="ওয়ালেটের ইতিহাস লোড করা যায়নি। আবার চেষ্টা করুন।" />}
         {loading && items.length === 0 && <P soft>ওয়ালেটের ইতিহাস লোড হচ্ছে…</P>}
