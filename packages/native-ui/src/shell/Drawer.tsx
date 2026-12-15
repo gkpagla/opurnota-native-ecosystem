@@ -68,7 +68,7 @@ export function SideDrawer({ sections, logo, name, roleLabel, footer, onSignOut,
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingHorizontal: 14, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 10 }}>
             {logo !== undefined
-              ? <Image source={logo} style={{ width: 36, height: 36, borderRadius: 10 }} />
+              ? <Image source={logo} style={{ width: 52, height: 52, borderRadius: 14 }} />
               : <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.mint }} />}
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.white, fontSize: 18, fontWeight: '800' }}>অপূর্ণতা</Text>
