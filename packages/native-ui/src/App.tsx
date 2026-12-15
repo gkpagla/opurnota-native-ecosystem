@@ -1,4 +1,5 @@
 import { OnboardingGate } from './screens/OnboardingGate';
+import { HelpScreen } from './screens/HelpScreen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Appearance, View } from 'react-native';
@@ -159,6 +160,7 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'safety') return <SafetyScreen />;
   if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
+  if (route.name === 'help') return <HelpScreen />;
   if (route.name === 'history') return <HistoryScreen />;
   if (route.name === 'login-options') return <LoginOptionsScreen />;
   if (route.name === 'booking-session' && bookingOn) return <BookingSessionScreen bookingId={route.bookingId} />;
@@ -210,6 +212,8 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, nav }: {
     ] });
   }
   const account: DrawerItem[] = [tabItem('profile', 'প্রোফাইল ও সেটিংস')];
+  account.push({ key: 'help', label: 'সহায়তা ও সাধারণ প্রশ্ন', glyph: '?', active: route.name === 'help',
+    onPress: () => { nav.setTab('home'); nav.push({ name: 'help' }); } });
   if (has('support')) account.push(tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'));
   if (bookingOn) account.push(page('safety-center', 'রেটিং ও ব্লক তালিকা', '★', 'পরীক্ষামূলক'));
   account.push(page('safety', 'নিরাপত্তা নির্দেশনা', '⛨'));
