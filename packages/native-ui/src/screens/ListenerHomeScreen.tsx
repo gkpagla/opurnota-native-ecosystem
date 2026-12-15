@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { LIVE_CALL_TIMINGS } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
@@ -30,6 +30,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [isBusy, setIsBusy] = useState(false);
   const [modes, setModes] = useState<Modes>({ audio: true, video: true });
   const [presenceFresh, setPresenceFresh] = useState(false);
+  const joined = useRef(false);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -76,7 +77,11 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
       if (typeof r.is_busy === 'boolean') setIsBusy(r.is_busy);
       if (typeof r.is_online === 'boolean') setIsOnline(r.is_online);
       if (typeof r.accepts_audio === 'boolean' && typeof r.accepts_video === 'boolean') setModes({ audio: r.accepts_audio, video: r.accepts_video });
-    }).subscribe();
+    }).subscribe((status) => {
+      // Re-joined after the internet came back: reload so the screen shows the real status again.
+      if (status === 'SUBSCRIBED' && joined.current) void refreshAll();
+      if (status === 'SUBSCRIBED') joined.current = true;
+    });
     return () => { void supabase.removeChannel(channel); };
   }, [supabase, id, refreshAll]);
 
@@ -85,19 +90,23 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     if (!isOnline || !canTakeCalls) return;
     let active = true;
     let expiry: ReturnType<typeof setTimeout> | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const ping = async () => {
       if (AppState.currentState !== 'active') return;
       const { data, error } = await supabase.from('presence').update({ last_seen: new Date().toISOString() })
         .eq('user_id', id).eq('is_online', true).select('user_id').maybeSingle();
       if (!active) return;
       setPresenceFresh(!error && Boolean(data));
+      // No internet: try again every 5 s, so the Listener is ready again soon after the net comes back.
+      clearTimeout(retry);
+      if (error) { retry = setTimeout(() => void ping(), 5_000); return; }
       clearTimeout(expiry);
       if (data) expiry = setTimeout(() => setPresenceFresh(false), 65_000);
     };
     void ping();
     const timer = setInterval(() => void ping(), LIVE_CALL_TIMINGS.listenerPresencePingMs);
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void ping(); });
-    return () => { active = false; clearTimeout(expiry); clearInterval(timer); sub.remove(); };
+    return () => { active = false; clearTimeout(expiry); clearTimeout(retry); clearInterval(timer); sub.remove(); };
   }, [supabase, id, isOnline, canTakeCalls]);
 
   const { onSettled } = useCall();

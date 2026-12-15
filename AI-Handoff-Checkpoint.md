@@ -336,3 +336,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Listener: microphone permission was stripped — 2026-12-15
 - expo-image-picker `microphonePermission: false` removed RECORD_AUDIO from the Listener manifest, so Android never showed a mic permission. Removed that option. Native change: needs the next APK (not OTA).
+## Listener: reconnect fast after internet returns — 2026-12-15
+- Presence ping retries every 5 s after a network error (was: next 25 s tick); realtime re-join reloads status. JS only (OTA). Mic permission fix is in PR 49 (native).
