@@ -56,6 +56,10 @@
     .btn:focus-visible, a:focus-visible { outline: 3px solid #F97316; outline-offset: 3px; }
     .app-label { display: inline-block; font-size: 13px; font-weight: 700; color: var(--soft); margin-bottom: 8px; }
     @media (max-width: 420px) { main { padding-inline: 12px; } .card { padding: 17px; } }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #031A1D; --card: #082A2E; --border: #12464A; --text: #E6F6F3; --soft: #A7C4C1; --tealSoft: #0C3A3D; --brand: #5EEAD4; --amber: #FDBA74; }
+      footer a, section a { color: var(--brand); }
+    }
   </style>
 </head>
 <body>
