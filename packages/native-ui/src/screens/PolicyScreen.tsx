@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../auth';
 import { useNav } from '../nav';
-import { DEMO_POLICIES, type PolicyDoc, type PolicyText } from '../policy-text';
-import { Banner, Card, LinkText, P, Screen } from '../ui';
+import { type PolicyDoc, type PolicyText } from '../policy-text';
+import { LegalReading } from './LegalReading';
+import { Card, LinkText, P, Screen } from '../ui';
 
 export const policyLabels: Record<PolicyDoc, string> = {
   terms: 'শর্তাবলী',
   privacy: 'গোপনীয়তা নীতি',
   refund: 'টাকা ফেরত নীতি',
+};
+
+const PLACEHOLDERS: Record<PolicyDoc, PolicyText> = {
+  terms: { title: policyLabels.terms, paragraphs: [], isDemo: true, version: null },
+  privacy: { title: policyLabels.privacy, paragraphs: [], isDemo: true, version: null },
+  refund: { title: policyLabels.refund, paragraphs: [], isDemo: true, version: null },
 };
 
 /**
@@ -18,14 +25,17 @@ export const policyLabels: Record<PolicyDoc, string> = {
 export function PolicyScreen({ doc }: { doc: PolicyDoc }) {
   const nav = useNav();
   const { supabase } = useApp();
-  const [policy, setPolicy] = useState<PolicyText>(DEMO_POLICIES[doc]);
+  const [policy, setPolicy] = useState<PolicyText>(PLACEHOLDERS[doc]);
+  const [date, setDate] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    setPolicy(DEMO_POLICIES[doc]);
+    setPolicy(PLACEHOLDERS[doc]);
+    setDate(null);
     void supabase.rpc('v3_public_policy', { p_doc: doc }).then(({ data, error }) => {
       const row = Array.isArray(data) ? data[0] : data;
       if (!active || error || !row || typeof row.body_bn !== 'string') return;
+      setDate(typeof row.updated_at === 'string' && !Number.isNaN(Date.parse(row.updated_at)) ? row.updated_at : null);
       setPolicy({
         title: row.title_bn,
         paragraphs: row.body_bn.split(/\n{2,}/).map((p: string) => p.trim()).filter(Boolean),
@@ -38,11 +48,10 @@ export function PolicyScreen({ doc }: { doc: PolicyDoc }) {
 
   return (
     <Screen title={policy.title} onBack={() => nav.back()}>
-      {policy.isDemo ? <Banner tone="info" text="এটি ডেমো লেখা। চূড়ান্ত লেখা শীঘ্রই প্রকাশ করা হবে।" /> : null}
-      <Card>
-        {policy.paragraphs.map((p, i) => <P key={i}>{p}</P>)}
-        {!policy.isDemo && policy.version !== null ? <P soft small>{`সংস্করণ ${policy.version}`}</P> : null}
-      </Card>
+      <LegalReading title={policyLabels[doc]} version={policy.isDemo ? null : policy.version} date={date}>
+        {policy.isDemo ? <P soft>আইনজীবী-পর্যালোচিত লেখা প্রকাশিত হলে এখানে দেখা যাবে।</P>
+          : policy.paragraphs.map((p, i) => <P key={i}>{p}</P>)}
+      </LegalReading>
       <Card>
         {(Object.keys(policyLabels) as PolicyDoc[]).filter((d) => d !== doc).map((d) => (
           <LinkText key={d} label={policyLabels[d]} onPress={() => nav.push({ name: 'policy', doc: d })} />

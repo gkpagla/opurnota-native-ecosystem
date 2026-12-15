@@ -370,3 +370,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Admin Broadcast push (backend, flag OFF)
 - Added: sandbox migration admin_broadcast, Edge Function native-broadcast, app token registration + Android 13 permission, Guest app gets call-native/Firebase. See docs/broadcast/README.md.
 - Tested: CI only. Pending: admin UI (ChatGPT), function secrets + deploy, new APK.
+
+## 2026-12-16 — Batch 2 combined
+
+- PR 61–64: onboarding, notice/help, legal reading and profile/device settings combined on latest main.
+- Local TypeScript syntax check passed. Full typecheck and tests run in the combined PR CI. Device verification pending.
+- Preserved current broadcast changes. No financial, security or database rules changed.

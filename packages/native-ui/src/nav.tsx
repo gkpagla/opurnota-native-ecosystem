@@ -10,6 +10,7 @@ export type Route =
   | { name: 'payout' }
   | { name: 'listener-profile' }
   | { name: 'announcements' }
+  | { name: 'help' }
   | { name: 'about' }
   | { name: 'safety' }
   | { name: 'policy'; doc: 'terms' | 'privacy' | 'refund' }
