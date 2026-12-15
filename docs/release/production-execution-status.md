@@ -49,3 +49,9 @@ With the GK-approved recovery package verified, perform the rollback dry-run req
 6. Before APK build, recheck repo visibility. It was public when inspected; ask GK to make it public only if it has become private and Actions budget is unavailable. No production APK build until GK's separate OK.
 
 Only the approved recovery snapshot and GitHub environment settings have changed. No native rollout SQL, function deployment, auth setting, build, tag or release has been applied.
+
+## Final rollout authorization and preparation
+
+GK gave final approval for all 24 SQL files and both Edge deploys; stop on any error. Existing auth.users and auth.identities rows must remain byte-identical during each apply transaction. Production generator scripts/production/prepare.py preserves staging source files, renames all native booking RPCs, retains the existing live admin grants, and adds the missing server-side payout.native_enabled gate. Manifest pins exact prepared SQL hashes. All four native features are OFF.
+
+The full 24-file live transaction dry-run ended in ROLLBACK successfully, including checks on existing auth rows and disabled flags. Native booking UI remains production-disabled; frontend consumers must use native-prefixed booking RPCs when that feature is separately enabled later.

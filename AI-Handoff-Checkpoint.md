@@ -431,3 +431,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Added source snapshot SQL, guarded cleanup (original object preservation + function/grant restoration; no automatic data rewind), and isolated PostgreSQL recovery test. Test passed including retained live booking overload and post-snapshot wallet update.
 - GitHub production: live URL, existing publishable client key, APP_ENV=production and required reviewer gkpagla saved and verified. No key emitted or committed.
 - Validation: recovery test, full typecheck, npm test 37/37, git diff --check. No native 24-file apply, Edge deploy, build or release yet.
+
+## Production 24-file rollout preparation — 2026-12-16
+- Final GK OK received, no further approval needed; stop on errors. Prepared deterministic 24-file production bundle with native booking RPC names, preserved live admin grants, payout server OFF gate and per-transaction auth data guards. Full live dry-run rolled back successfully; existing auth rows unchanged and all four native features OFF. Manifest captures prepared SQL hashes. Staging SQL/reference code unchanged.
