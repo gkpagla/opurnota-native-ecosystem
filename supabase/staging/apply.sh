@@ -29,8 +29,13 @@ run_file() { # name file [transform]
   local sum; sum=$(sha256sum "$file" | cut -d' ' -f1)
   local prev; prev=$("${PSQL[@]}" -At -c "SELECT sha256 FROM staging_meta.applied WHERE name='$name'")
   if [ -n "$prev" ]; then
-    if [ "$prev" != "$sum" ]; then echo "STOP: $name changed after it was applied to staging. Add a new migration instead." >&2; exit 1; fi
-    echo "skip  $name"; return 0
+    if [ "$prev" = "$sum" ]; then echo "skip  $name"; return 0; fi
+    # Grants files only GRANT/REVOKE (idempotent) and are re-run every time anyway: apply the new version.
+    if [ "${3:-}" != rerun ]; then echo "STOP: $name changed after it was applied to staging. Add a new migration instead." >&2; exit 1; fi
+    echo "reapply $name (grants changed)"
+    [ "$DRY_RUN" = 1 ] && return 0
+    { echo 'BEGIN;'; cat "$file"; echo "UPDATE staging_meta.applied SET sha256='$sum' WHERE name='$name';"; echo 'COMMIT;'; } | "${PSQL[@]}"
+    return 0
   fi
   echo "apply $name"
   [ "$DRY_RUN" = 1 ] && return 0
@@ -58,7 +63,8 @@ EARLY_BEFORE=20261215
 migs=$(ls "$SANDBOX/migrations"/*.sql | sort)
 for f in $migs; do [[ "$(basename "$f")" < "$EARLY_BEFORE" ]] && run_file "sandbox/migrations/$(basename "$f")" "$f"; done
 v3=$(ls "$SANDBOX/v3"/*.sql | sort)
-for f in $(echo "$v3" | grep -v grants) $(echo "$v3" | grep grants); do run_file "sandbox/v3/$(basename "$f")" "$f"; done
+for f in $(echo "$v3" | grep -v grants); do run_file "sandbox/v3/$(basename "$f")" "$f"; done
+for f in $(echo "$v3" | grep grants); do run_file "sandbox/v3/$(basename "$f")" "$f" rerun; done
 for f in $migs; do [[ "$(basename "$f")" < "$EARLY_BEFORE" ]] || run_file "sandbox/migrations/$(basename "$f")" "$f"; done
 for f in $(ls "$SANDBOX/push"/*.sql 2>/dev/null | sort); do run_file "sandbox/push/$(basename "$f")" "$f"; done
 
