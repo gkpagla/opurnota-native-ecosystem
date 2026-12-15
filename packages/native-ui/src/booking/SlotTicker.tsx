@@ -43,20 +43,22 @@ export function SlotTicker() {
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
 
   const open = (i: Item) => { setBookingFocus({ listenerId: i.listenerId, slotId: i.slotId }); nav.setTab('booking'); };
+  const tone = (i: Item) => (i.key.charCodeAt(i.key.length - 1) % 2 === 0
+    ? { bg: 'rgba(244,147,122,0.12)', line: 'rgba(244,147,122,0.4)', fg: colors.coral, chip: colors.coral }
+    : { bg: 'rgba(45,212,191,0.12)', line: 'rgba(45,212,191,0.4)', fg: colors.brandDark, chip: colors.mint });
   const row = (suffix: string) => items.map((i) => (
     <Pressable key={i.key + suffix} accessibilityRole="button" accessibilityLabel={`${i.name} ${clock(i.startsAt)} বুক করুন`} onPress={() => open(i)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, backgroundColor: 'rgba(242,201,107,0.16)', borderWidth: 1, borderColor: 'rgba(242,201,107,0.5)', paddingHorizontal: 12, paddingVertical: 7, marginRight: 10 }}>
-      <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 13 }}>{clock(i.startsAt)}</Text>
-      <Text style={{ color: colors.white, fontWeight: '800', fontSize: 13 }}>{i.name}</Text>
-      <Text style={{ color: colors.onDeep, fontSize: 11.5 }}>{i.media}</Text>
-      <Text style={{ color: colors.canopy, backgroundColor: colors.gold, fontWeight: '800', fontSize: 11, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 8, overflow: 'hidden' }}>বুক</Text>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, backgroundColor: tone(i).bg, borderWidth: 1, borderColor: tone(i).line, paddingHorizontal: 12, paddingVertical: 6, marginRight: 10 }}>
+      <Text style={{ color: tone(i).fg, fontWeight: '800', fontSize: 13 }}>{i.name}</Text>
+      <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{i.media}</Text>
+      <Text style={{ color: '#0B1926', backgroundColor: tone(i).chip, fontWeight: '800', fontSize: 11, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' }}>{clock(i.startsAt)}</Text>
     </Pressable>));
 
   return (
-    <View style={{ borderRadius: 20, backgroundColor: colors.canopy, padding: 12, gap: 8, overflow: 'hidden' }}>
-      <Text style={{ color: colors.white, fontWeight: '800', fontSize: 14 }}>চলমান · কে কখন ফ্রি</Text>
+    <View style={{ borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 10, overflow: 'hidden' }}>
+      <Text style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>✦ চলমান · কে কখন ফ্রি</Text>
       {items.length === 0
-        ? <Text style={{ color: colors.onDeep, fontSize: 12.5 }}>এখন কোনো খালি স্লট নেই। শ্রোতারা স্লট দিলে এখানে চলতে থাকবে।</Text>
+        ? <Text style={{ color: colors.textSoft, fontSize: 12.5 }}>এখন কোনো খালি স্লট নেই। শ্রোতারা স্লট দিলে এখানে চলতে থাকবে।</Text>
         : (
           <View style={{ overflow: 'hidden' }} onTouchStart={() => loop.current?.stop()} onTouchEnd={start} onTouchCancel={start}>
             <Animated.View style={{ flexDirection: 'row', transform: [{ translateX: x }] }}>

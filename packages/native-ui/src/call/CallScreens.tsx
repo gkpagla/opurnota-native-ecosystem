@@ -21,10 +21,14 @@ export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | nul
           const rate = rates[m];
           return (
             <Pressable key={m} accessibilityRole="button" accessibilityLabel={mediaName[m] + " শুরু করুন"} disabled={state.busy || !rate} onPress={() => void startCall(m)}
-              style={{ flex: 1, backgroundColor: colors.mintSoft, borderRadius: 16, padding: 12, opacity: state.busy || !rate ? 0.5 : 1 }}>
-              <Text style={{ color: colors.deep, fontSize: 12, fontWeight: '700' }}>{mediaName[m]}</Text>
-              <Text style={{ color: colors.deep, fontSize: 16, fontWeight: '800' }}>{rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
-              <Text style={{ color: colors.deep, fontSize: 12 }}>শুরু করুন</Text>
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.deep, borderWidth: 1, borderColor: m === 'audio' ? 'rgba(45,212,191,0.4)' : 'rgba(244,147,122,0.4)', borderRadius: 16, padding: 10, opacity: state.busy || !rate ? 0.5 : 1 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: m === 'audio' ? 'rgba(45,212,191,0.16)' : 'rgba(244,147,122,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 16 }}>{m === 'audio' ? '✆' : '▶'}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>{m === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</Text>
+                <Text numberOfLines={1} style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 11.5, fontWeight: '700' }}>{rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
+              </View>
             </Pressable>
           );
         })}

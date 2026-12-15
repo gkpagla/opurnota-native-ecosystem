@@ -1,14 +1,13 @@
 import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AppState, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DAILY_FREE_SECONDS, canStartCall } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
 import { count, dhakaToday, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Button, Canopy, Card, Chip, ChipRow, Dock, H2, IconTile, P, Screen, SectionTitle, StatusPill, Tile } from '../ui';
-import { FreeRing } from '../shell/FreeRing';
+import { Button, Card, Chip, ChipRow, H2, P, Screen, StatusPill } from '../ui';
 import { NoticeBoard } from './Announcements';
 import { useCall } from '../call/CallProvider';
 import { GuestCallButtons } from '../call/CallScreens';
@@ -34,7 +33,6 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
   const [listenerLoading, setListenerLoading] = useState(true);
   const [listenerError, setListenerError] = useState('');
   const [rates, setRates] = useState<Partial<Record<Media, number>>>({});
-  const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
   const loadWallet = useCallback(async () => {
@@ -87,10 +85,8 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
   const extras = useListenerExtras(listeners.map((l) => l.id));
   const catLabel = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.label_bn])), [categories]);
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return listeners.filter((l) => (!q || (l.nickname ?? '').toLowerCase().includes(q))
-      && (!category || (extras.tags[l.id] ?? []).includes(category)));
-  }, [listeners, query, category, extras.tags]);
+    return listeners.filter((l) => (!category || (extras.tags[l.id] ?? []).includes(category)));
+  }, [listeners, category, extras.tags]);
   const lowBalance = balance !== null && rates.audio !== undefined && freeLeft !== null && !canStartCall(freeLeft, balance, rates.audio);
 
   const bookingOn = config.environment !== 'production';
@@ -109,45 +105,23 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           <Text style={{ color: colors.white, fontSize: 16 }}>✦</Text>
         </Pressable>
       </View>}>
-      <Canopy>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Text style={{ color: colors.mintSoft, fontSize: 12, fontWeight: '700' }}>আজকের ফ্রি সময়</Text>
-            <Text style={{ color: colors.white, fontSize: 26, fontWeight: '800' }}>{freeLeft === null ? '…' : `${count(freeLeft)} সেকেন্ড`}</Text>
-            {walletError ? <P light small>{walletError}</P> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="টাকা যোগ করুন" onPress={() => nav.setTab('wallet')} style={{ minHeight: 44, justifyContent: "center", alignSelf: 'flex-start', borderRadius: 999, backgroundColor: colors.gold, paddingHorizontal: 12, paddingVertical: 6 }}>
-              <Text style={{ color: colors.canopy, fontWeight: '800', fontSize: 12 }}>+ টাকা যোগ করুন</Text>
-            </Pressable>
-          </View>
-          <FreeRing secondsLeft={freeLeft} total={DAILY_FREE_SECONDS} />
+      <View style={{ borderRadius: 26, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 8 }}>
+        <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.14)' }} />
+        <View style={{ position: 'absolute', left: -36, bottom: -44, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(244,147,122,0.14)' }} />
+        <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, backgroundColor: 'rgba(11,25,38,0.65)', borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', paddingHorizontal: 12, paddingVertical: 4 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.mint }} />
+          <Text style={{ color: colors.mint, fontSize: 12, fontWeight: '600' }}>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : `${count(listeners.length)} জন শ্রোতা এখন অনলাইন`}</Text>
         </View>
-        {lowBalance ? (
-          <View style={{ borderRadius: 14, backgroundColor: 'rgba(245,158,11,0.18)', padding: 10 }}>
-            <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '600' }}>ব্যালেন্স এক মিনিট সেশনের জন্য যথেষ্ট নয়। সেশন শুরু করতে টাকা যোগ করুন।</Text>
-          </View>
-        ) : null}
-      </Canopy>
-
-      <Dock>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <H2 light>কথা বলার সঙ্গী খুঁজুন</H2>
-          <View style={{ borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ color: colors.white, fontSize: 11, fontWeight: '700' }}>{listenerLoading ? '…' : `${count(listeners.length)} জন প্রস্তুত`}</Text>
-          </View>
-        </View>
-        <P light small>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : listenerError ? 'শ্রোতার তথ্য পাওয়া যায়নি' : `প্রস্তুত শ্রোতা: ${count(listeners.length)} জন`}</P>
+        <Text style={{ color: colors.gold, fontSize: 22, fontWeight: '800' }}>এখনই মন খুলে কথা বলুন</Text>
+        <Text style={{ color: 'rgba(248,250,252,0.85)', fontSize: 13, lineHeight: 19 }}>সম্পূর্ণ নিরাপদ ও গোপনীয় পরিবেশে আপনার মনের কথা শেয়ার করুন। যিনি আগে রিং ধরবেন তাঁর সাথেই সংযুক্ত হবেন।</Text>
         {callSlot ? callSlot(rates, () => void refreshAll()) : <GuestCallButtons balancePaisa={balance} />}
-        <P light small>{freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</P>
-      </Dock>
+        <Text style={{ color: colors.onDeep, fontSize: 12 }}>{freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</Text>
+        {lowBalance ? <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '600' }}>ব্যালেন্স এক মিনিটের জন্য যথেষ্ট নয়। টাকা যোগ করুন।</Text> : null}
+        {walletError ? <Text style={{ color: '#FDE68A', fontSize: 12 }}>{walletError}</Text> : null}
+      </View>
 
       {bookingOn ? <SlotTicker /> : null}
-      <NoticeBoard />
-      <ChatHomeCard />
-      {bookingOn ? <PendingRatings /> : null}
 
-      <SectionTitle>শ্রোতার তালিকা</SectionTitle>
-      <TextInput accessibilityLabel="শ্রোতা খুঁজুন" value={query} onChangeText={setQuery} placeholder="নাম দিয়ে খুঁজুন" placeholderTextColor={colors.muted}
-        style={{ minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, color: colors.text, backgroundColor: colors.card }} />
       {extras.filterOn && categories.length > 0 ? (
         <ChipRow scroll gap={6}>
           <Chip label="সব বিষয়" active={!category} onPress={() => setCategory(null)} />
@@ -159,7 +133,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
         <P bold>{`এখন অনলাইন শ্রোতা (${count(shown.length)})`}</P>
         <P soft small>নির্দিষ্ট শ্রোতার জন্য বুকিং স্লট</P>
       </View>
-      {shown.length === 0 ? <Card><P soft>এখন কোনো শ্রোতা অনলাইনে নেই।</P></Card> : (
+      {shown.length === 0 ? (listenerLoading || listenerError ? null : <Card><P soft>এখন কোনো শ্রোতা অনলাইনে নেই।</P></Card>) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
           {shown.map((l) => {
             const onBreak = extras.onBreak.has(l.id);
@@ -178,31 +152,9 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           })}
         </ScrollView>)}
 
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <IconTile glyph="◔" size={34} />
-          <View style={{ flex: 1 }}>
-            <H2>দৈনিক ফ্রি সময়</H2>
-            <P soft small>দিনে একবার, সর্বোচ্চ ৬০ সেকেন্ড</P>
-          </View>
-          <Text style={{ fontSize: 24, fontWeight: '800', color: colors.brand }}>{freeLeft === null ? '…' : `${count(freeLeft)}s`}</Text>
-        </View>
-        <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.tealSoft, overflow: 'hidden' }}>
-          <View style={{ height: 8, width: `${Math.min(100, ((freeUsed ?? 0) / DAILY_FREE_SECONDS) * 100)}%`, backgroundColor: colors.mint }} />
-        </View>
-        <P soft small>{freeLeft === 0 ? 'আজকের সুযোগ শেষ' : 'প্রথম সংযুক্ত সেশনের জন্য'}</P>
-        <P soft small>প্রথম সংযুক্ত সেশন আগেই শেষ করলেও সেদিনের ফ্রি সুযোগ শেষ হবে। বাংলাদেশ সময় রাত ১২টায় নতুন সুযোগ পাবেন।</P>
-      </Card>
-
-      <SectionTitle>দ্রুত যান</SectionTitle>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Tile glyph="৳" label="টাকা যোগ করুন" sub="বিকাশ, নগদ ও অন্যান্য" onPress={() => nav.setTab('wallet')} />
-        {bookingOn ? <Tile glyph="◷" label="সেশন বুকিং" sub="আগে থেকে সময় বুক করুন" onPress={() => nav.setTab('booking')} /> : null}
-        <Tile glyph="↻" label="সেশন ও ওয়ালেটের ইতিহাস" onPress={() => nav.push({ name: 'history' })} />
-        <Tile glyph="✉" label="লাইভ চ্যাট" sub="অ্যাডমিনের সাথে কথা বলুন" onPress={() => nav.setTab('support')} />
-        <Tile glyph="⛨" label="নিরাপত্তা" sub="রিপোর্ট, ব্লক ও নির্দেশনা" onPress={() => nav.push({ name: 'safety' })} />
-      </View>
-      <P soft small>Opurnota © 2026</P>
+      <ChatHomeCard />
+      {bookingOn ? <PendingRatings /> : null}
+      <NoticeBoard />
 
       <ListenerSheet listener={picked} onClose={() => setPicked(null)} rates={rates} safetyOn={bookingOn}
         onReport={(l) => { setPicked(null); nav.push({ name: 'report-user', userId: l.id, nickname: l.nickname || 'শ্রোতা' }); }}
