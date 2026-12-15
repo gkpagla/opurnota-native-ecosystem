@@ -77,6 +77,11 @@ export function AnnouncementsScreen() {
           </Pressable>
         ))}
       </Card>
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <Screen title="ঘোষণা" onBack={() => nav.back()} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void state.load().finally(() => setRefreshing(false)); }}>
+      <Card><List {...state} /></Card>
     </Screen>
   );
 }
+

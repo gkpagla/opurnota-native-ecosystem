@@ -64,7 +64,7 @@ function UsersList() {
     <>
       <PageHeader title="Users & Listeners" description="Live directory (admin_cash_users). Balance taka-y, shudhu dekhar jonno." />
       <Card className="p-0">
-        <div className="flex flex-wrap gap-3 border-b border-line p-4">
+        <div className="flex flex-wrap items-end gap-3 border-b border-line bg-surface-2 p-4">
           <form onSubmit={submit} className="flex min-w-[16rem] flex-1 gap-2">
             <Input aria-label="Nam ba ID" placeholder="Nam ba ID diye khujun" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} />
             <Button type="submit" aria-label="Khujun"><Search size={16} /></Button>
@@ -83,25 +83,32 @@ function UsersList() {
         ) : rows.length === 0 ? (
           <div className="p-5"><EmptyState>Kono user paoa jayni.</EmptyState></div>
         ) : (
-          <ul className="divide-y divide-line">
-            {rows.map((user) => (
-              <li key={user.id}>
-                <Link href={`/users/${user.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-bold text-primary-ink">
-                    {user.nickname.slice(0, 1).toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
-                      {user.nickname}
-                      {user.is_verified && <BadgeCheck size={15} className="text-primary-ink" aria-label="Verified" />}
-                    </span>
-                    <span className="text-xs text-ink-soft">{ROLE_NAMES[user.role]} · {user.id.slice(0, 8)}</span>
-                  </span>
-                  <span className="text-sm font-semibold tabular-nums">{user.balance === null ? '—' : taka(user.balance)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[24rem] text-left text-sm">
+              <thead className="bg-surface-2 text-xs text-ink-soft">
+                <tr><th scope="col" className="px-4 py-3">ব্যবহারকারী</th><th scope="col" className="px-4 py-3">দল</th><th scope="col" className="px-4 py-3 text-right">ব্যালেন্স</th></tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((user) => (
+                  <tr key={user.id} className="hover:bg-surface-2">
+                    <td className="px-4 py-3">
+                      <Link href={`/users/${user.id}`} className="flex items-center gap-3 font-semibold text-ink focus-visible:underline">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden>
+                          {user.nickname.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span className="min-w-0">{user.nickname}
+                          {user.is_verified && <BadgeCheck size={15} className="ml-1 inline text-primary-ink" aria-label="Verified" />}
+                          <span className="block text-xs font-normal text-ink-soft">{user.id.slice(0, 8)}</span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-ink-soft">{ROLE_NAMES[user.role]}</td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">{user.balance === null ? '—' : taka(user.balance)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {(offset > 0 || total > offset + PAGE_SIZE) && (
           <div className="flex items-center justify-between border-t border-line p-3 text-sm">
@@ -114,3 +121,4 @@ function UsersList() {
     </>
   );
 }
+

@@ -388,3 +388,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - পরিবর্তন: প্রোফাইলের বিন্যাস, ফোনের রং ও নোটিফিকেশন অনুমতির সেটিংস যোগ করা হয়েছে।
 - যাচাই: সোর্স পর্যালোচনা। পূর্ণ টাইপচেক ও পরীক্ষা GitHub CI-তে যাচাই করতে হবে।
 - বাকি: ডিভাইস পরীক্ষা। লাইভ ডেটাবেস, টাকার নিয়ম ও নিরাপত্তা অপরিবর্তিত।
+
+## ChatGPT batch 3 — UI and guides
+
+- Complete: Listener earnings chart and session history, Guest wallet/history polish, Admin dashboard and tables, shared screen/press feedback and haptics, Banglish Guest/Listener guides.
+- Tests: TypeScript syntax check passed for changed files. Full typecheck and npm test deferred until before merge at owner's request.
+- Pending: One CI run and device visual review before merge.
+- Safeguards: No financial, security, database or production changes.

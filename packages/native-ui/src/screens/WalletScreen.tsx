@@ -4,11 +4,12 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { normalizeBanglaDigits, parseTaka } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
-import { connectedSeconds, count, formatDate, formatDateTime, ledgerKinds, taka } from '../format';
+import { count, formatDate, formatDateTime, ledgerKinds, taka } from '../format';
 import { useNav } from '../nav';
 import { randomId } from '../supabase';
 import { colors } from '../theme';
 import { Banner, Button, Card, Chip, ChipRow, Field, H2, LinkText, P, Row, Screen } from '../ui';
+import { ListenerEarnings } from './ListenerEarnings';
 import { SupportChat } from './SupportScreen';
 
 type Request = { id: string; paisa: number; status: string; created_at: string; ref: string | null; due_on: string | null };
@@ -138,6 +139,7 @@ export function WalletScreen() {
   return (
     <Screen title="ওয়ালেট" subtitle="সব হিসাব টাকায় (৳)" onRefresh={() => void refresh()} refreshing={refreshing}>
       <Card dark>
+        {!listener && <P light small bold>গেস্ট ওয়ালেট</P>}
         <P light bold>বর্তমান ব্যালেন্স</P>
         <Text style={{ color: colors.white, fontSize: 40, fontWeight: '800' }}>{balance === null ? '—' : taka(balance)}</Text>
         <P light small>{listener ? 'কথা বলে অর্জিত আপনার মোট উত্তোলনযোগ্য ব্যালেন্স' : 'সেশনের জন্য আপনার বর্তমান ব্যালেন্স'}</P>
@@ -182,6 +184,7 @@ export function WalletScreen() {
           })}
         </Card>
       )}
+      {listener && <ListenerEarnings earnings={earnings} sessions={settled} error={historyError} />}
 
       <Card>
         <H2>রিকোয়েস্টের অবস্থা</H2>
@@ -222,3 +225,4 @@ export function WalletScreen() {
     </Screen>
   );
 }
+
