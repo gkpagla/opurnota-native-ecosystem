@@ -58,7 +58,9 @@ try {
     await client.query('INSERT INTO public.cash_rates(media,customer_paisa,listener_paisa) VALUES($1,$2,$3)', [rate.media, rate.customer_paisa, rate.listener_paisa]);
   }
   await client.query('SET check_function_bodies=on');
-  const migrations = fs.readdirSync(path.join(sandbox, 'migrations')).filter((f) => f.endsWith('.sql')).sort();
+  // 20261218000100 (separate audio/video call blocks) builds on the safety files and changes their call patches on purpose;
+  // sandbox-e2e journey 11 tests it, so it is left out of this file's "exactly one added condition" proof.
+  const migrations = fs.readdirSync(path.join(sandbox, 'migrations')).filter((f) => f.endsWith('.sql') && !f.includes('_call_block_')).sort();
   const v3Dir = path.join(sandbox, 'v3');
   const v3Sql = fs.existsSync(v3Dir) ? fs.readdirSync(v3Dir).filter((f) => f.endsWith('.sql')).sort() : [];
   const v3Files = [...v3Sql.filter((f) => !f.includes('grants')), ...v3Sql.filter((f) => f.includes('grants'))];

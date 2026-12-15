@@ -8,7 +8,9 @@ import { useSignedIn } from '../auth';
 import { formatDate, formatDateTime } from '../format';
 import { colors } from '../theme';
 import { Banner, Button, Card, Chip, ChipRow, Field, H2, P } from '../ui';
-import { safetyApi, type BlockedRow, type RateableSessionRow } from './api';
+import { safetyApi, type RateableSessionRow } from './api';
+import { chatApi } from '../chat/api';
+import { useChatOn } from '../chat/ChatScreens';
 
 /**
  * Safety UI pieces for the Guest and Listener apps. Screens place them where they fit:
@@ -87,6 +89,11 @@ export function ReportBlockCard({ user, session, onBlocked }: {
   const [category, setCategory] = useState<ReportCategory | null>(null);
   const [details, setDetails] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(true);
+  const chatOn = useChatOn();
+  // Three separate blocks: audio call, video call, chat. A report with "also block" blocks both calls.
+  const [blkAudio, setBlkAudio] = useState(true);
+  const [blkVideo, setBlkVideo] = useState(true);
+  const [blkChat, setBlkChat] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -113,8 +120,11 @@ export function ReportBlockCard({ user, session, onBlocked }: {
   async function block() {
     setBusy(true); setError(null);
     try {
-      await safetyApi.blockUser(supabase, user.id);
-      setMessage(`${user.nickname}-কে ব্লক করা হয়েছে। আপনারা আর একে অপরকে দেখবেন না, কল বা বুকিং করতে পারবেন না।`);
+      if (!blkAudio && !blkVideo && !(chatOn && blkChat)) { setError('অন্তত একটি ব্লক বেছে নিন।'); setBusy(false); return; }
+      if (blkAudio || blkVideo) await safetyApi.setCallBlock(supabase, user.id, blkAudio, blkVideo);
+      if (chatOn && blkChat) await chatApi.setMessageBlock(supabase, user.id, true);
+      const parts = [blkAudio && 'অডিও কল', blkVideo && 'ভিডিও কল', chatOn && blkChat && 'চ্যাট'].filter(Boolean).join(', ');
+      setMessage(`${user.nickname}-এর জন্য ব্লক করা হয়েছে: ${parts}। বাকিগুলো আগের মতো চলবে।`);
       setMode('idle');
       onBlocked?.();
     } catch (e) {
@@ -160,7 +170,12 @@ export function ReportBlockCard({ user, session, onBlocked }: {
       {mode === 'block' && (
         <View style={{ gap: 10 }}>
           <H2>{user.nickname}-কে ব্লক করবেন?</H2>
-          <P soft>ব্লক করলে আপনারা একে অপরকে দেখবেন না, কল বা বুকিং করতে পারবেন না। প্রোফাইল থেকে পরে আনব্লক করা যাবে।</P>
+          <P soft>কোনটা ব্লক করবেন বেছে নিন। প্রতিটি আলাদা: একটি ব্লক করলে বাকিগুলো বন্ধ হবে না। পরে ব্লক তালিকা থেকে পরিবর্তন করা যাবে।</P>
+          <ChipRow gap={8}>
+            <Chip label={blkAudio ? '✓ অডিও কল' : 'অডিও কল'} active={blkAudio} onPress={() => setBlkAudio((v) => !v)} />
+            <Chip label={blkVideo ? '✓ ভিডিও কল' : 'ভিডিও কল'} active={blkVideo} onPress={() => setBlkVideo((v) => !v)} />
+            {chatOn ? <Chip label={blkChat ? '✓ চ্যাট' : 'চ্যাট'} active={blkChat} onPress={() => setBlkChat((v) => !v)} /> : null}
+          </ChipRow>
           {error && <Banner text={error} />}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button style={{ flex: 1 }} variant="ghost" label="বাতিল" onPress={() => { setMode('idle'); setError(null); }} />
@@ -172,32 +187,53 @@ export function ReportBlockCard({ user, session, onBlocked }: {
   );
 }
 
+type BlockState = { user_id: string; nickname: string; blocked_at: string; audio: boolean; video: boolean; chat: boolean };
+
+/** One list, three separate switches per person: audio call, video call, chat. */
 export function BlockedList() {
   const { supabase } = useSignedIn();
-  const [rows, setRows] = useState<BlockedRow[] | null>(null);
+  const chatOn = useChatOn();
+  const [rows, setRows] = useState<BlockState[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    try { setRows(await safetyApi.myBlocks(supabase)); } catch (e) { setError((e as Error).message); setRows([]); }
-  }, [supabase]);
+    try {
+      const calls = await safetyApi.myCallBlocks(supabase).catch(async () => (await safetyApi.myBlocks(supabase)).map((b) => ({ ...b, audio: true, video: true })));
+      const chats = chatOn ? await chatApi.myBlocks(supabase).catch(() => []) : [];
+      const map = new Map<string, BlockState>();
+      for (const c of calls) map.set(c.user_id, { user_id: c.user_id, nickname: c.nickname, blocked_at: c.blocked_at, audio: c.audio, video: c.video, chat: false });
+      for (const c of chats) {
+        const cur = map.get(c.user_id);
+        if (cur) cur.chat = true; else map.set(c.user_id, { user_id: c.user_id, nickname: c.nickname, blocked_at: c.blocked_at, audio: false, video: false, chat: true });
+      }
+      setRows([...map.values()].sort((a, b) => b.blocked_at.localeCompare(a.blocked_at)));
+    } catch (e) { setError((e as Error).message); setRows([]); }
+  }, [supabase, chatOn]);
   useEffect(() => { void load(); }, [load]);
 
-  async function unblock(id: string) {
-    setBusyId(id); setError(null);
-    try { await safetyApi.unblockUser(supabase, id); await load(); } catch (e) { setError((e as Error).message); } finally { setBusyId(null); }
+  async function change(r: BlockState, next: { audio: boolean; video: boolean; chat: boolean }) {
+    setBusyId(r.user_id); setError(null);
+    try {
+      if (next.audio !== r.audio || next.video !== r.video) await safetyApi.setCallBlock(supabase, r.user_id, next.audio, next.video);
+      if (chatOn && next.chat !== r.chat) await chatApi.setMessageBlock(supabase, r.user_id, next.chat);
+      await load();
+    } catch (e) { setError((e as Error).message); } finally { setBusyId(null); }
   }
 
   return (
     <Card>
       <H2>ব্লক করা তালিকা</H2>
+      <P soft small>প্রতিটি আলাদা সুইচ। চাপ দিয়ে ব্লক চালু বা বন্ধ করুন।</P>
       {error && <Banner text={error} />}
       {rows === null ? <P soft>লোড হচ্ছে…</P> : rows.length === 0 ? <P soft>কাউকে ব্লক করা নেই।</P> : rows.map((r) => (
-        <View key={r.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <P bold>{r.nickname}</P>
-            <P soft small>{formatDate(r.blocked_at)} থেকে</P>
-          </View>
-          <Button variant="outline" label="আনব্লক" busy={busyId === r.user_id} onPress={() => void unblock(r.user_id)} />
+        <View key={r.user_id} style={{ gap: 6, opacity: busyId === r.user_id ? 0.6 : 1 }}>
+          <P bold>{r.nickname}</P>
+          <P soft small>{formatDate(r.blocked_at)} থেকে</P>
+          <ChipRow gap={8}>
+            <Chip label={r.audio ? '✓ অডিও কল ব্লক' : 'অডিও কল'} active={r.audio} onPress={() => void change(r, { audio: !r.audio, video: r.video, chat: r.chat })} />
+            <Chip label={r.video ? '✓ ভিডিও কল ব্লক' : 'ভিডিও কল'} active={r.video} onPress={() => void change(r, { audio: r.audio, video: !r.video, chat: r.chat })} />
+            {chatOn ? <Chip label={r.chat ? '✓ চ্যাট ব্লক' : 'চ্যাট'} active={r.chat} onPress={() => void change(r, { audio: r.audio, video: r.video, chat: !r.chat })} /> : null}
+          </ChipRow>
         </View>
       ))}
     </Card>
