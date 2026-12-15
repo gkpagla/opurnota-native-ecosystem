@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import {
   BOOKING_RULES, bookingPricePaisa, dueReminder, freeWindows, modeAllows, sessionPhase, slotMatches,
@@ -9,6 +9,7 @@ import { count, taka } from '../format';
 import { useNav } from '../nav';
 import { Banner, Button, Card, Chip, ChipRow, H2, P, Row, Screen } from '../ui';
 import { getBookingAdapter, slotHolds } from './adapter';
+import { takeBookingFocus } from './focus';
 import { DemoBanner, at, bookingStatusLabel, clock, countdown, mediaLabel, modeLabel, nextDays, useNow } from './common';
 
 const timeBands: [string, number, number][] = [['সকাল', 6, 12], ['দুপুর', 12, 17], ['সন্ধ্যা', 17, 21], ['রাত', 21, 24]];
@@ -30,6 +31,9 @@ export function GuestBookingScreen() {
   const [filter, setFilter] = useState<SlotFilter>({});
   const [picked, setPicked] = useState<AvailabilitySlot | null>(null);
   const [shownReminders, setShownReminders] = useState<Record<string, number[]>>({});
+  // Opened from the home slot ticker: show this listener's slots, with the tapped slot already picked.
+  const focus = useRef(takeBookingFocus());
+  const [onlyListener, setOnlyListener] = useState<string | null>(focus.current?.listenerId ?? null);
 
   const load = useCallback(async () => {
     const [s, all, my, r, l, bal] = await Promise.all([
@@ -39,12 +43,17 @@ export function GuestBookingScreen() {
     setNames(Object.fromEntries(l.map((x) => [x.id, x.nickname])));
   }, [adapter, profile.id]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const f = focus.current; if (!f?.slotId) return;
+    const slot = slots.find((x) => x.id === f.slotId);
+    if (slot) { setPicked(slot); focus.current = null; }
+  }, [slots]);
 
   const days = useMemo(() => nextDays(7), []);
   const shown = useMemo(() => slots.filter((s) => !s.cancelled && s.endsAt > now)
     .map((s) => ({ slot: s, free: freeWindows(s, slotHolds(adapter, s.id, bookings), now) }))
-    .filter(({ slot, free }) => slotMatches(slot, free, rates, filter))
-    .sort((a, b) => a.free[0]!.startsAt - b.free[0]!.startsAt), [slots, bookings, rates, filter, now]);
+    .filter(({ slot, free }) => (!onlyListener || slot.listenerId === onlyListener) && slotMatches(slot, free, rates, filter))
+    .sort((a, b) => a.free[0]!.startsAt - b.free[0]!.startsAt), [slots, bookings, rates, filter, now, onlyListener]);
 
   const upcoming = mine.filter((b) => b.status === 'confirmed' || b.status === 'active');
   const reminder = upcoming.map((b) => ({ b, due: dueReminder(b, now, shownReminders[b.id] ?? []) })).find((x) => x.due !== null);
@@ -91,6 +100,7 @@ export function GuestBookingScreen() {
               ))}
             </ChipRow>
           </Card>
+          {onlyListener && <Chip label={`শুধু ${names[onlyListener] ?? 'এই শ্রোতা'} · সব শ্রোতা দেখুন`} active onPress={() => setOnlyListener(null)} />}
           {shown.length === 0 && <Card><P soft>এই ফিল্টারে কোনো খালি স্লট নেই।</P></Card>}
           {shown.map(({ slot, free }) => (
             <Card key={slot.id}>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Keyboard,
   Platform,
   Pressable,
@@ -46,6 +47,7 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
             </Pressable>
           )}
           {showMenu && nav && <MenuButton onPress={nav.openDrawer} light={deep} />}
+          {deep && !onBack ? <BrandLogo size={38} /> : null}
           <View style={{ flex: 1 }}>
             <Text accessibilityRole="header" numberOfLines={1} style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
             {subtitle ? <Text numberOfLines={1} style={[st.headerSub, deep && { color: colors.onDeep }]}>{subtitle}</Text> : null}
@@ -362,3 +364,9 @@ const buildStyles = () => StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
 });
+
+/** The real Opurnota logo (same image as the live web header: heart, two people, "অপূর্ণতা"). */
+export function BrandLogo({ size = 40 }: { size?: number }) {
+  return <Image source={require('../assets/opurnota-logo.png')} accessibilityLabel="অপূর্ণতা লোগো" accessibilityIgnoresInvertColors
+    style={{ width: size, height: size, borderRadius: size * 0.35, borderWidth: 1, borderColor: 'rgba(45,212,191,0.45)' }} />;
+}
