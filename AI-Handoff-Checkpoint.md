@@ -408,3 +408,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Admin rates, bookings, reports and flags headers, listener profile sections and booking cards polished. Existing category editor reused.
 - Local TypeScript syntax: 7 files, zero errors. Full CI and device review pending.
 - No database, financial or security rules changed.
+
+## Android signing Gradle append
+
+- Separate the signing block from Expo's generated app/build.gradle even when it has no final newline.
+- Verified script syntax and both append boundaries with synthetic signing inputs. Pending: signed Guest and Listener release builds.
