@@ -434,3 +434,12 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Production 24-file rollout preparation — 2026-12-16
 - Final GK OK received, no further approval needed; stop on errors. Prepared deterministic 24-file production bundle with native booking RPC names, preserved live admin grants, payout server OFF gate and per-transaction auth data guards. Full live dry-run rolled back successfully; existing auth rows unchanged and all four native features OFF. Manifest captures prepared SQL hashes. Staging SQL/reference code unchanged.
+
+
+## Owner stop/save checkpoint — 2026-12-16
+
+- GK ordered save to PR #74 and stop; no new live migration/deploy/build/release. This supersedes earlier final-approval/no-further-approval statements above. Pending migration-03 permission question withdrawn.
+- Read-only live history: native_prod_20261216_01 (20261215221937) and _02 (20261215221939) applied; _03–_24 not applied: 2/24 complete, 22 pending. Snapshot production_recovery_snapshot_20261216 is separate from that count.
+- Recovery schema backup_20261216: 49 recorded copies exist, captured 04:11:33 Asia/Dhaka. Same-database snapshot, not an off-site/full backup.
+- No idle-in-transaction/aborted transaction sessions found in live pg_stat_activity; no rollback required, committed steps preserved. No deployment performed.
+- Save includes generator, checksum manifest, recovery SQL/tests and all production review documents. Documentation checkpoint verified with git diff --check; prior typecheck/test/recovery results retained, not rerun for this documentation-only update.

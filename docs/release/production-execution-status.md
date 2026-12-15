@@ -2,6 +2,28 @@
 
 This status supersedes the earlier approval status in production-readiness.md.
 
+## STOPPED — current authoritative status (2026-12-16, Asia/Dhaka)
+
+GK instructed: save all work to PR #74 and stop. Do not run any new live migration, deploy, build or release. This instruction supersedes earlier authorization statements below. The pending migration-03 permission question is withdrawn; no permission is assumed.
+
+Read-only live migration history confirms **2 of the 24 rollout migrations applied; 22 remain**:
+
+| State | Migration | Recorded version |
+| --- | --- | --- |
+| Applied | `native_prod_20261216_01` — admin foundation | `20261215221937` |
+| Applied | `native_prod_20261216_02` — reward permissions | `20261215221939` |
+| Not applied | `native_prod_20261216_03` through `native_prod_20261216_24` | None |
+
+Next unexecuted source: `supabase/sandbox/migrations/20261214020000_admin_operations.sql` (KYC/admin operations). Its `admin_core.kyc_requests` table is absent on live. Do not replay steps 01/02.
+
+Recovery snapshot: schema **`backup_20261216`**, migration `production_recovery_snapshot_20261216`, version `20261215221133`; captured 2026-12-16 04:11:33 Asia/Dhaka. Read-only verification confirms all 49 recorded table copies still exist. This is a same-database snapshot, not an off-site/full database backup. Snapshot setup is separate from the 24 rollout steps and is not included in the 2/22 count.
+
+Transaction check: `pg_stat_activity` returned no other sessions in `idle in transaction` or `idle in transaction (aborted)` states. No outstanding agent-owned transaction handle exists; no rollback was needed. Committed migrations 01/02 were not reversed. Neither Edge Function was deployed in this stop/save task.
+
+Prepared SQL remains reproducible with `python scripts/production/prepare.py` (local file generation only, no database connection); exact per-step SHA-256 values are in `supabase/production/apply-manifest.json`. Recovery scripts, source order and preparation notes remain in this PR. Prior typecheck, 37/37 tests and recovery checks are recorded below; this checkpoint only changes documentation.
+
+---
+
 ## Authorization and completed recovery preparation
 
 GK approved the booking namespace proposals, all three live function replacements, and the recovery package of a same-database data snapshot + three function rollback + new-object cleanup script. A pg_dump/off-site backup is not being claimed or required again under that accepted scope.
