@@ -27,6 +27,7 @@ echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release.keystore
   echo "OPURNOTA_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
 } >> gradle.properties
 cat >> app/build.gradle <<'GRADLE'
+
 android {
     signingConfigs {
         opurnotaRelease {
