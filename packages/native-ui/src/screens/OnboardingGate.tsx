@@ -1,3 +1,4 @@
+import { BrandLogo } from '../ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
@@ -36,8 +37,8 @@ export function OnboardingGate({ role, logo, children }: { role: AppRole; logo?:
       <Text style={{ color: colors.brandDark, fontWeight: '700' }}>এড়িয়ে যান</Text>
     </Pressable>
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18 }}>
-      <View style={{ width: 150, height: 150, borderRadius: 42, backgroundColor: '#0E8679', justifyContent: 'center', alignItems: 'center' }}>
-        {logo !== undefined ? <Image source={logo} style={{ width: 82, height: 82, borderRadius: 20 }} /> : <Text style={{ color: '#FFFFFF', fontSize: 48 }}>{slide.symbol}</Text>}
+      <View style={{ width: 150, height: 150, borderRadius: 42, backgroundColor: '#081327', justifyContent: 'center', alignItems: 'center' }}>
+        <BrandLogo size={130} round={32} />
       </View>
       <Text accessibilityRole="header" style={{ color: colors.ink, fontSize: 27, fontWeight: '800', textAlign: 'center' }}>{slide.title}</Text>
       <Text style={{ color: colors.textSoft, fontSize: 16, lineHeight: 25, textAlign: 'center' }}>{slide.text}</Text>

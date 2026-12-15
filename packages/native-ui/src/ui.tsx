@@ -389,13 +389,14 @@ const buildStyles = () => StyleSheet.create({
   },
 });
 
-/** The real Opurnota logo (same image as the live web header: heart, two people, "অপূর্ণতা"). */
-export function BrandLogo({ size = 40 }: { size?: number }) {
-  return <Image source={require('../assets/opurnota-logo.png')} accessibilityLabel="অপূর্ণতা লোগো" accessibilityIgnoresInvertColors
-    style={{ width: size, height: size, borderRadius: size * 0.35, borderWidth: 1, borderColor: 'rgba(45,212,191,0.45)' }} />;
+/** The full Opurnota logo (heart, two people, "অপূর্ণতা"). Never cropped: square image, shown with `contain`. */
+export function BrandLogo({ size = 40, round }: { size?: number; round?: number }) {
+  const [failed, setFailed] = useState(false);
+  const r = round ?? size * 0.3;
+  if (failed) return <View style={{ width: size, height: size, borderRadius: r, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0B1926', fontSize: size * 0.5, fontWeight: '800' }}>অ</Text></View>;
+  return <Image source={require('../assets/opurnota-logo-full.png')} accessibilityLabel="অপূর্ণতা লোগো" accessibilityIgnoresInvertColors resizeMode="contain" onError={() => setFailed(true)}
+    style={{ width: size, height: size, borderRadius: r, backgroundColor: '#081327' }} />;
 }
-
-
 
 /** Square outlined header button (bell etc.) with an optional red count badge, as in the brand design. */
 export function HeaderIcon({ glyph, label, onPress, badge }: { glyph: string | ReactNode; label: string; onPress: () => void; badge?: number }) {
