@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -33,7 +33,7 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
   const showMenu = !onBack && Boolean(nav?.hasDrawer);
   const st = getStyles();
   return (
-    <View style={[st.screen, { paddingTop: deep ? 0 : insets.top }]}>
+    <View style={[st.screen, { paddingTop: deep ? 0 : insets.top, paddingBottom: insets.bottom }]}>
       {title !== undefined && (
         <View style={[st.header, deep && st.headerDeep, deep && { paddingTop: insets.top + 12 }]}>
           {onBack && (
@@ -50,7 +50,7 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
         </View>
       )}
       {fill ? <View style={{ flex: 1, padding: 12, paddingBottom: 12 }}>{children}</View> : <ScrollView
-        contentContainerStyle={[st.scroll, { paddingBottom: 40 + insets.bottom }]}
+        contentContainerStyle={[st.scroll, { paddingBottom: 40 }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} progressBackgroundColor={colors.card} /> : undefined}
       >
@@ -228,11 +228,32 @@ export function Loading() {
   );
 }
 
+/** Inside a <ChipRow> chips keep their natural width (one line) instead of sharing the row. */
+const ChipAutoWidth = createContext(false);
+
+/**
+ * A row of filter/choice chips. `scroll` = one line that scrolls sideways (many options, e.g. dates);
+ * otherwise chips wrap onto the next line. Chips never squeeze their text letter by letter.
+ */
+export function ChipRow({ children, scroll = false, gap = 8, center = false }: { children: ReactNode; scroll?: boolean; gap?: number; center?: boolean }) {
+  const body = <ChipAutoWidth.Provider value>{children}</ChipAutoWidth.Provider>;
+  if (scroll) {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap, paddingRight: 4 }} keyboardShouldPersistTaps="handled">
+        {body}
+      </ScrollView>
+    );
+  }
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap, justifyContent: center ? 'center' : 'flex-start' }}>{body}</View>;
+}
+
 export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const auto = useContext(ChipAutoWidth);
+  const st = getStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress}
-      style={[getStyles().chip, active && { backgroundColor: colors.brandDark, borderColor: colors.brandDark }]}>
-      <Text style={{ color: active ? colors.white : colors.brandDark, fontWeight: '700', fontSize: 12 }}>{label}</Text>
+      style={[st.chip, auto && st.chipAuto, active && { backgroundColor: colors.brandDark, borderColor: colors.brandDark }]}>
+      <Text numberOfLines={auto ? 1 : 2} style={{ color: active ? colors.white : colors.brandDark, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -310,8 +331,9 @@ const buildStyles = () => StyleSheet.create({
   banner: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
   chip: {
     flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.tealSoft,
-    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8,
   },
+  chipAuto: { flex: 0, flexGrow: 0, flexShrink: 0, minWidth: 64, paddingHorizontal: 14 },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
