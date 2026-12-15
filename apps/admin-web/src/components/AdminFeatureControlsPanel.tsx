@@ -327,7 +327,7 @@ export function AdminFeatureControlsPanel({
                       : 'bg-slate-200 text-slate-700'
                   } disabled:opacity-40`}
                 >
-                  {item.enabled && !item.killSwitch ? 'চালু (ON)' : 'বন্ধ (OFF)'}
+                  {item.enabled && !item.killSwitch ? "চালু (চালু)" : "বন্ধ (বন্ধ)"}
                 </button>
                 <button
                   type="button"

@@ -31,7 +31,7 @@ export default function LoginPage() {
     let active = true;
     void getSupabase().auth.mfa.listFactors().then(({ data, error: listError }) => {
       if (!active) return;
-      if (listError) setError('Authenticator load kora jayni.');
+      if (listError) setError("Authenticator লোড করা যায়নি.");
       else setFactorId(data.totp[0]?.id ?? '');
     });
     return () => {
@@ -46,7 +46,7 @@ export default function LoginPage() {
     const { error: signInError } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password });
     setPassword('');
     setWorking(false);
-    if (signInError) setError('Email ba password mileni.');
+    if (signInError) setError("ইমেইল বা পাসওয়ার্ড mileni.");
   }
 
   async function enroll() {
@@ -61,7 +61,7 @@ export default function LoginPage() {
     }
     const result = await supabase.auth.mfa.enroll({ factorType: 'totp', issuer: 'Opurnota Admin' });
     setWorking(false);
-    if (result.error) setError('Authenticator setup shuru kora jayni.');
+    if (result.error) setError("Authenticator setup শুরু করা যায়নি.");
     else setSetup({ id: result.data.id, secret: result.data.totp.secret });
   }
 
@@ -74,7 +74,7 @@ export default function LoginPage() {
     const { error: verifyError } = await getSupabase().auth.mfa.challengeAndVerify({ factorId: id, code: code.trim() });
     setWorking(false);
     setCode('');
-    if (verifyError) setError('Code mileni. Notun code diye abar try korun.');
+    if (verifyError) setError("কোড mileni. নতুন কোড দিয়ে আবার try করুন.");
     else await refresh();
   }
 
@@ -88,49 +88,49 @@ export default function LoginPage() {
         <div className="mb-6 flex items-center gap-3 text-white">
           <img src="/opurnota-app-192.png" alt="" className="size-11 rounded-xl shadow-lg" />
           <div>
-            <h1 className="text-xl font-bold">Opurnota Admin</h1>
-            <p className="text-sm text-white/75">Master control panel</p>
+            <h1 className="text-xl font-bold">অপূর্ণতা অ্যাডমিন</h1>
+            <p className="text-sm text-white/75">প্রধান নিয়ন্ত্রণ প্যানেল</p>
           </div>
           <span className="ml-auto">
             <Badge tone={adminEnvironment === 'production' ? 'danger' : 'warn'}>
-              {adminEnvironment === 'production' ? 'PRODUCTION' : 'SANDBOX'}
+              {adminEnvironment === 'production' ? "প্রোডাকশন" : "পরীক্ষামূলক পরিবেশ"}
             </Badge>
           </span>
         </div>
 
         <div className="grid gap-4 rounded-3xl border border-line bg-surface p-6 shadow-card">
           {!isSupabaseConfigured ? (
-            <Notice tone="warn" title="Supabase set kora nei">
-              <code>.env.local</code>-e sandbox project-er <code>NEXT_PUBLIC_SUPABASE_URL</code> ar{' '}
-              <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> din (<code>.env.example</code> dekhun). Production-er jonno GK-er OK lagbe.
+            <Notice tone="warn" title="Supabase সেট করা নেই">
+              <code>.env.local</code>-এ পরীক্ষামূলক পরিবেশ প্রকল্পের <code>NEXT_PUBLIC_SUPABASE_URL</code> আর{' '}
+              <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> দিন (<code>.env.example</code> দেখুন). প্রোডাকশন-er জন্য জিকের OK লাগবে.
             </Notice>
           ) : status === 'loading' ? (
-            <p role="status" className="text-sm text-ink-soft">Account check hocche…</p>
+            <p role="status" className="text-sm text-ink-soft">অ্যাকাউন্ট যাচাই হচ্ছে…</p>
           ) : status === 'signed_out' ? (
             <form onSubmit={signIn} className="grid gap-4">
-              <Field label="Email">
+              <Field label="ইমেইল">
                 <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
               </Field>
-              <Field label="Password">
+              <Field label="পাসওয়ার্ড">
                 <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
               </Field>
-              <Button type="submit" disabled={working}>{working ? 'Check hocche…' : 'Sign in'}</Button>
+              <Button type="submit" disabled={working}>{working ? "Check হচ্ছে…" : 'Sign in'}</Button>
             </form>
           ) : status === 'not_admin' ? (
             <>
-              <Notice tone="danger">Shudhu admin account dhukte parbe.</Notice>
-              <Button variant="secondary" onClick={() => void signOut()}>Onno account</Button>
+              <Notice tone="danger">শুধু অ্যাডমিন অ্যাকাউন্ট দিয়ে প্রবেশ করা যাবে.</Notice>
+              <Button variant="secondary" onClick={() => void signOut()}>অন্য অ্যাকাউন্ট</Button>
             </>
           ) : status === 'needs_mfa' ? (
             <>
               {setup && (
-                <Notice tone="primary" title="Authenticator app-e ei secret add korun">
+                <Notice tone="primary" title="Authenticator অ্যাপে এই secret add করুন">
                   <code className="break-all font-mono text-xs">{setup.secret}</code>
                 </Notice>
               )}
               {factorId || setup ? (
                 <form onSubmit={verify} className="grid gap-4">
-                  <Field label="Authenticator code (6 digit)">
+                  <Field label="Authenticator কোড (6 অঙ্ক)">
                     <Input
                       inputMode="numeric"
                       autoComplete="one-time-code"
@@ -142,12 +142,12 @@ export default function LoginPage() {
                       className="text-center font-mono text-lg tracking-[0.5em]"
                     />
                   </Field>
-                  <Button type="submit" disabled={working || code.length !== 6}>Verify</Button>
+                  <Button type="submit" disabled={working || code.length !== 6}>যাচাই</Button>
                 </form>
               ) : (
-                <Button onClick={() => void enroll()} disabled={working}>Authenticator setup shuru korun</Button>
+                <Button onClick={() => void enroll()} disabled={working}>Authenticator setup শুরু করুন</Button>
               )}
-              <Button variant="ghost" onClick={() => void signOut()}>Onno account</Button>
+              <Button variant="ghost" onClick={() => void signOut()}>অন্য অ্যাকাউন্ট</Button>
             </>
           ) : null}
           {error && <p role="alert" className="text-sm font-semibold text-danger-ink">{error}</p>}

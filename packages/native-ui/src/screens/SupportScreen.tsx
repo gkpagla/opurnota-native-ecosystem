@@ -79,7 +79,7 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
       <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ gap: 8, padding: 4 }}
         onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
         {loading && <ListState state="loading" title="চ্যাট লোড হচ্ছে…" />}
-        {!loading && !error && messages.length === 0 && <ListState state="empty" title="এখনও কোনো মেসেজ নেই" detail="এখান থেকে মেসেজ পাঠান।" />}
+        {!loading && !error && messages.length === 0 && <ListState state="empty" title="এখনও কোনো বার্তা নেই" detail="এখান থেকে বার্তা পাঠান।" />}
         {messages.map((m) => {
           const mine = m.sender_id === userId;
           return (
@@ -97,12 +97,12 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
         })}
       </ScrollView>
       {error ? <><Banner text={error} /><Button label="চ্যাট আবার লোড করুন" variant="outline" onPress={() => void load()} /></> : null}
-      {blocked ? <P soft>এই অ্যাকাউন্ট থেকে মেসেজ পাঠানো বন্ধ আছে।</P> : (
+      {blocked ? <P soft>এই অ্যাকাউন্ট থেকে বার্তা পাঠানো বন্ধ আছে।</P> : (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput accessibilityLabel="মেসেজ" value={draft} onChangeText={setDraft} maxLength={1000} multiline
-            placeholder={topic === 'report' ? 'রিপোর্টের বিবরণ লিখুন' : 'মেসেজ লিখুন'} placeholderTextColor="#94A3B8"
+          <TextInput accessibilityLabel="বার্তা" value={draft} onChangeText={setDraft} maxLength={1000} multiline
+            placeholder={topic === 'report' ? 'রিপোর্টের বিবরণ লিখুন' : "বার্তা লিখুন"} placeholderTextColor="#94A3B8"
             style={{ flex: 1, minHeight: 46, maxHeight: 120, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.white, color: colors.text }} />
-          <Pressable accessibilityRole="button" accessibilityLabel="মেসেজ পাঠান" onPress={() => void send()} disabled={sending || !draft.trim()}
+          <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" onPress={() => void send()} disabled={sending || !draft.trim()}
             style={{ minWidth: 64, borderRadius: 14, backgroundColor: colors.brandDark, alignItems: 'center', justifyContent: 'center', opacity: sending || !draft.trim() ? 0.4 : 1 }}>
             <Text style={{ color: colors.white, fontWeight: '700' }}>পাঠান</Text>
           </Pressable>
@@ -121,3 +121,4 @@ export function SupportScreen() {
     </KeyboardAvoidingView>
   );
 }
+

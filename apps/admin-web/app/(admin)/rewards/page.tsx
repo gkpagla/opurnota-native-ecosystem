@@ -10,10 +10,10 @@ import { useAdminSession } from '@/src/lib/admin-session';
 import { cx, Notice, PageHeader } from '@/src/ui/primitives';
 
 const TABS = [
-  { id: 'ledger', label: 'Rewards' },
-  { id: 'tasks', label: 'Tasks' },
-  { id: 'referrals', label: 'Referrals' },
-  { id: 'settings', label: 'Settings' },
+  { id: 'ledger', label: "পুরস্কার" },
+  { id: 'tasks', label: "কাজ" },
+  { id: 'referrals', label: "রেফারেল" },
+  { id: 'settings', label: "সেটিংস" },
 ] as const;
 
 type Tab = (typeof TABS)[number]['id'];
@@ -34,14 +34,14 @@ function Rewards() {
   return (
     <>
       <PageHeader
-        title="Rewards & Referrals"
-        description="Task ar referral reward alada reward balance-e held thake. Hold shesh hole ekbar main wallet-e jay. Shob change-e karon lage, audit log-e jay."
+        title="পুরস্কার ও রেফারেল"
+        description="কাজ ও রেফারেলের পুরস্কার আলাদা ব্যালেন্সে অপেক্ষমাণ থাকে। অপেক্ষার সময় শেষ হলে একবার মূল ওয়ালেটে যায়। প্রতিটি পরিবর্তনের কারণ নিরীক্ষা লগে লেখা হয়।"
       />
       <div className="grid gap-4">
         <Notice tone="primary">
-          Cash reward ar referral reward flag ekhono locked OFF. Flag ON na hole release kono taka pathabe na. Live-e chalu korar age GK test korben.
+          Cash পুরস্কার আর রেফারেল পুরস্কার ফিচার সেটিং এখনও বন্ধ অবস্থায় লক করা. ফিচার সেটিং চালু না হলে ছেড়ে দিন কোনো টাকা পাঠাবে না. লাইভ-এ চালু করার আগে GK পরীক্ষা করবেন.
         </Notice>
-        {!canManage && <Notice>Apnar shudhu dekhar permission ache. Release, reverse, settle Owner ba Finance role-er kaj.</Notice>}
+        {!canManage && <Notice>আপনার শুধু দেখার অনুমতি আছে. ছেড়ে দিন, ফিরিয়ে দিন, নিষ্পত্তি করুন মালিক বা অর্থ বিভাগ ভূমিকার কাজ.</Notice>}
         <div role="tablist" className="inline-flex w-fit flex-wrap rounded-xl border border-line bg-surface p-1">
           {TABS.map((t) => (
             <button

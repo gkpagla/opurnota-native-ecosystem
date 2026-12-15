@@ -36,7 +36,7 @@ export function LoginOptionsScreen() {
 
   async function turnOnQuick() {
     setMessage(null);
-    if (!identity) return setMessage({ text: 'এই একাউন্টে আঙুলের ছাপ লগইন চালু করা যায় না।', tone: 'error' });
+    if (!identity) return setMessage({ text: "এই অ্যাকাউন্টে আঙুলের ছাপ লগইন চালু করা যায় না।", tone: 'error' });
     setBusy(true);
     try {
       const credentials = await verifyPin(config, email, pin);

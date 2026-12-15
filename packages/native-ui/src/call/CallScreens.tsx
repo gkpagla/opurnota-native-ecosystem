@@ -20,7 +20,7 @@ export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | nul
         {(['audio', 'video'] as const).map((m) => {
           const rate = rates[m];
           return (
-            <Pressable key={m} accessibilityRole="button" disabled={state.busy || !rate} onPress={() => void startCall(m)}
+            <Pressable key={m} accessibilityRole="button" accessibilityLabel={mediaName[m] + " শুরু করুন"} disabled={state.busy || !rate} onPress={() => void startCall(m)}
               style={{ flex: 1, backgroundColor: colors.mintSoft, borderRadius: 16, padding: 12, opacity: state.busy || !rate ? 0.5 : 1 }}>
               <Text style={{ color: colors.deep, fontSize: 12, fontWeight: '700' }}>{mediaName[m]}</Text>
               <Text style={{ color: colors.deep, fontSize: 16, fontWeight: '800' }}>{rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
@@ -38,7 +38,7 @@ export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | nul
 
 function RoundButton({ label, onPress, on = false, danger = false }: { label: string; onPress: () => void; on?: boolean; danger?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={onPress}
       style={{ minWidth: 72, minHeight: 56, paddingHorizontal: 12, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
         backgroundColor: danger ? '#E11D48' : on ? colors.mintSoft : 'rgba(255,255,255,0.16)' }}>
       <Text style={{ color: danger ? '#FFFFFF' : on ? colors.deep : '#FFFFFF', fontWeight: '700', fontSize: 12, textAlign: 'center' }}>{label}</Text>
@@ -95,7 +95,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
     return (
       <Modal visible animationType="none" onRequestClose={() => undefined} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: colors.deep, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800', textAlign: 'center' }}>অপূর্নতা</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800', textAlign: 'center' }}>অপূর্ণতা</Text>
           <Text style={{ color: '#E2E8F0', marginTop: 8, textAlign: 'center' }}>চালিয়ে যেতে ফোন আনলক করুন।</Text>
         </View>
       </Modal>
@@ -108,8 +108,8 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
         {incoming ? (
           <View style={{ flex: 1, justifyContent: 'space-between' }}>
             <View style={{ alignItems: 'center', gap: 8, marginTop: 40 }}>
-              <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>ইনকামিং সেশন</Text>
-              <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্নতা অতিথি</Text>
+              <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>আয়িং সেশন</Text>
+              <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্ণতা অতিথি</Text>
               <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
               {topic ? <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>{`বিষয়: ${topic}`}</Text> : null}
               {state.prepError?.id === incoming.dispatch_id ? <Banner text={state.prepError.message} /> : null}

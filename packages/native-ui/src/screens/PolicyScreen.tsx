@@ -6,7 +6,7 @@ import { LegalReading } from './LegalReading';
 import { Card, LinkText, P, Screen } from '../ui';
 
 export const policyLabels: Record<PolicyDoc, string> = {
-  terms: 'শর্তাবলী',
+  terms: 'শর্তাবলি',
   privacy: 'গোপনীয়তা নীতি',
   refund: 'টাকা ফেরত নীতি',
 };
@@ -61,3 +61,4 @@ export function PolicyScreen({ doc }: { doc: PolicyDoc }) {
     </Screen>
   );
 }
+

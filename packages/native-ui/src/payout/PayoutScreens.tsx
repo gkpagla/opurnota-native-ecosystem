@@ -1,3 +1,4 @@
+import { CategoryEditor } from '../v3-screens';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -30,7 +31,7 @@ async function pickImage(camera: boolean) {
 
 function PhotoSlot({ label, uri, onPick, camera = false }: { label: string; uri: string | null; onPick: (uri: string) => void; camera?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={() => void pickImage(camera).then((u) => { if (u) onPick(u); })}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => void pickImage(camera).then((u) => { if (u) onPick(u); })}
       style={{ flex: 1, minHeight: 110, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {uri ? <Image source={{ uri }} style={{ width: '100%', height: 110 }} resizeMode="cover" /> : <Text style={{ color: colors.brandDark, fontWeight: '700', textAlign: 'center', padding: 8 }}>{label}</Text>}
     </Pressable>
@@ -143,7 +144,7 @@ export function PayoutScreen() {
       <Card>
         <H2>পেমেন্ট অ্যাকাউন্ট</H2>
         {accounts.map((a) => (
-          <Pressable key={a.id} accessibilityRole="radio" accessibilityState={{ selected: accountId === a.id }} onPress={() => setAccountId(a.id)}>
+          <Pressable key={a.id} accessibilityRole="radio" accessibilityLabel={methodLabel[a.method] + " " + a.accountNumber} accessibilityState={{ selected: accountId === a.id }} onPress={() => setAccountId(a.id)}>
             <Row left={`${accountId === a.id ? '● ' : '○ '}${methodLabel[a.method]} · ${a.accountNumber}`} sub={a.method === 'bank' ? `${a.accountName} · ${a.bankName} (${a.branch})` : a.accountName} />
           </Pressable>
         ))}
@@ -212,12 +213,13 @@ export function ListenerProfileEditor() {
   return (
     <Screen title="আমার পরিচিতি" subtitle="অতিথিরা যা দেখবেন" onBack={() => nav.back()}>
       <DemoNote />
-      <Card>
-        <P bold>প্রোফাইল ছবি</P>
+      <Card style={{ borderLeftWidth: 4, borderLeftColor: colors.brand }}>
+        <H2>প্রোফাইল ছবি</H2>
         <P soft small>নিজের আসল ছবি দিন। অন্যের বা AI দিয়ে বানানো ছবি দেওয়া যাবে না।</P>
         <View style={{ width: 140 }}><PhotoSlot label="ছবি বাছুন" uri={data.photoUri} onPick={(u) => setData({ ...data, photoUri: u })} /></View>
       </Card>
       <Card>
+        <H2>পরিচিতি ও শখ</H2>
         <Field label="পরিচিতি (সর্বোচ্চ ৩০০ অক্ষর)" value={data.bio} onChangeText={(v) => setData({ ...data, bio: v })} multiline maxLength={300} />
         <P soft small>ফোন নম্বর, লিংক বা ইমেইল দেবেন না।</P>
         <P bold>শখ</P>
@@ -227,6 +229,7 @@ export function ListenerProfileEditor() {
         <Field label="নতুন শখ" value={hobby} onChangeText={setHobby} onSubmitEditing={addHobby} maxLength={30} />
         <Button label="শখ যোগ করুন" variant="outline" onPress={addHobby} disabled={!hobby.trim()} />
       </Card>
+      <CategoryEditor />
       {error ? <Banner text={error} /> : null}
       {notice ? <Banner tone="success" text={notice} /> : null}
       <Button label="জমা দিন" onPress={() => void save()} />

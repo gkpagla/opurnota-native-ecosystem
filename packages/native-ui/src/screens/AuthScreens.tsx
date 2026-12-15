@@ -20,7 +20,7 @@ function Brand({ subtitle, logo }: { subtitle: string; logo?: number }) {
   return (
     <View style={{ alignItems: 'center', marginTop: 24, marginBottom: 8 }}>
       {logo !== undefined && <Image source={logo} style={{ width: 72, height: 72, borderRadius: 20, marginBottom: 12 }} accessibilityIgnoresInvertColors />}
-      <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text }}>অপূর্নতা</Text>
+      <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text }}>অপূর্ণতা</Text>
       <P soft>{subtitle}</P>
     </View>
   );
@@ -32,14 +32,14 @@ function InfoLinks() {
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20 }}>
       <LinkText label="আমাদের সম্পর্কে" onPress={() => nav.push({ name: 'about' })} />
       <LinkText label="নিরাপত্তা" onPress={() => nav.push({ name: 'safety' })} />
-      <LinkText label="শর্তাবলী ও নীতিমালা" onPress={() => nav.push({ name: 'policy', doc: 'terms' })} />
+      <LinkText label="শর্তাবলি ও নীতিমালা" onPress={() => nav.push({ name: 'policy', doc: 'terms' })} />
     </View>
   );
 }
 
 function Checkbox({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: string }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle}
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={children} accessibilityState={{ checked }} onPress={onToggle}
       style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
       <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.brand, marginTop: 2,
         backgroundColor: checked ? colors.brand : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
@@ -132,7 +132,7 @@ export function LoginScreen({ logo }: { logo?: number }) {
 
   return (
     <Screen>
-      <Brand subtitle={role === 'a' ? 'আপনার একাউন্টে লগইন করুন' : 'শ্রোতা একাউন্টে লগইন করুন'} logo={logo} />
+      <Brand subtitle={role === 'a' ? "আপনার অ্যাকাউন্টে লগইন করুন" : "শ্রোতা অ্যাকাউন্টে লগইন করুন"} logo={logo} />
       <InfoLinks />
       <Card>
         <Text style={{ fontSize: 16, fontWeight: '700' }}>লগইন</Text>
@@ -289,7 +289,7 @@ export function RegisterScreen() {
           <Field label="যাচাই কোড (৬ ডিজিট)" value={code} onChangeText={(v) => setCode(digits(v).slice(0, 6))} keyboardType="number-pad"
             autoComplete="sms-otp" textContentType="oneTimeCode" placeholder="••••••" maxLength={6} />
           {error && <Banner text={error} />}
-          <Button label="যাচাই করে রেজিস্টার করুন" onPress={() => void submitCode()} busy={busy} />
+          <Button label="যাচাই করে নিবন্ধন করুন" onPress={() => void submitCode()} busy={busy} />
           <Button label={waitLeft > 0 ? `আবার কোড পাঠান (${waitLeft} সেকেন্ড পর)` : 'আবার কোড পাঠান'} variant="outline"
             disabled={busy || waitLeft > 0} onPress={() => { setBusy(true); void sendCode(otp.identity).finally(() => setBusy(false)); }} />
         </Card>
@@ -298,7 +298,7 @@ export function RegisterScreen() {
   }
 
   return (
-    <Screen title={`${roleName(role)} হিসেবে রেজিস্ট্রেশন`} subtitle="অপূর্নতায় স্বাগতম" onBack={() => nav.back()}>
+    <Screen title={`${roleName(role)} হিসেবে রেজিস্ট্রেশন`} subtitle="অপূর্ণতায় স্বাগতম" onBack={() => nav.back()}>
       <InfoLinks />
       <Card>
         <PhoneField value={phone.value} onChange={phone.setValue} international={auth.international_enabled} />
@@ -316,13 +316,13 @@ export function RegisterScreen() {
         <Field label="পিন আবার লিখুন" value={confirmPin} onChangeText={(v) => setConfirmPin(digits(v))} keyboardType="number-pad"
           autoComplete="new-password" placeholder="••••••" maxLength={6} secureTextEntry error={mismatch ? 'পিন মেলে না' : null} />
         <Checkbox checked={consent} onToggle={() => setConsent((c) => !c)}>
-          আমার বয়স ১৮ বছর বা তার বেশি। আমি অপূর্ণতা সম্পর্কে ও নিরাপত্তা নির্দেশনা পড়েছি এবং মেনে চলব। একজন মানুষ একটির বেশি একাউন্ট খুলব না।
+          আমার বয়স ১৮ বছর বা তার বেশি। আমি অপূর্ণতা সম্পর্কে ও নিরাপত্তা নির্দেশনা পড়েছি এবং মেনে চলব। একজন মানুষ একটির বেশি অ্যাকাউন্ট খুলব না।
         </Checkbox>
         {info && <Banner text={info} tone="info" />}
         {error && <Banner text={error} />}
-        <Button label={auth.otp_required ? 'কোড পাঠান' : 'রেজিস্টার করুন'} onPress={() => void submit()} busy={busy} />
+        <Button label={auth.otp_required ? 'কোড পাঠান' : "নিবন্ধন করুন"} onPress={() => void submit()} busy={busy} />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 }}>
-          <P soft>একাউন্ট আছে?</P>
+          <P soft>অ্যাকাউন্ট আছে?</P>
           <LinkText label="লগইন করুন" onPress={() => nav.back()} />
         </View>
       </Card>

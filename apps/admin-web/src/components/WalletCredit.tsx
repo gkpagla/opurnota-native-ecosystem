@@ -34,12 +34,12 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
       setBusy(false);
       if (rpcError.code === '42501') {
         setRequestId(null);
-        setError('Permission nei ba MFA login lagbe.');
+        setError("অনুমতি নেই বা বহুধাপ যাচাই login লাগবে.");
       } else if (rpcError.code === 'PGRST202' || rpcError.code === '42883') {
         setRequestId(null);
-        setError('Security migration (20261214030000) ekhono apply hoy nai.');
+        setError("নিরাপত্তার মাইগ্রেশন (20261214030000) এখনও প্রয়োগ করা হয়নি।");
       } else {
-        setError('Taka joma nishchit hoyni. Eki tottho diye abar try korun.');
+        setError("টাকা joma nishchit হয়নি. Eki tottho দিয়ে আবার try করুন.");
       }
       return;
     }
@@ -47,13 +47,13 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
     setPaisa(null);
     setRequestId(null);
     setAmount('');
-    setResult({ tone: 'ok', text: `${taka(paisa)} jog hoyeche, audit log-e lekha hoyeche.` });
+    setResult({ tone: 'ok', text: `${taka(paisa)} যোগ হয়েছে, নিরীক্ষা লগে লেখা হয়েছে.` });
     onDone();
   }
 
   return (
     <div className="grid gap-3 rounded-xl border border-line p-3">
-      <h3 className="text-sm font-bold">Wallet-e taka jog (Guest)</h3>
+      <h3 className="text-sm font-bold">অতিথির ওয়ালেটে টাকা যোগ</h3>
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
       <form
         className="grid gap-3"
@@ -61,23 +61,23 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
           event.preventDefault();
           const value = parseTaka(amount);
           if (value === null || value <= 0 || value > 100_000_000) {
-            setResult({ tone: 'danger', text: 'Takar poriman thik moto likhun.' });
+            setResult({ tone: 'danger', text: "টাকার পরিমাণ ঠিকমতো লিখুন." });
             return;
           }
           setResult(null);
           setPaisa(value);
         }}
       >
-        <Field label="Poriman (taka)">
+        <Field label="পরিমাণ (টাকা)">
           <Input inputMode="decimal" required value={amount} readOnly={Boolean(requestId)} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Button type="submit" variant="secondary">Taka jog korun</Button>
+        <Button type="submit" variant="secondary">টাকা যোগ করুন</Button>
       </form>
       <ReasonDialog
         open={paisa !== null}
-        title="Wallet-e taka jog korben?"
-        summary={<>{nickname}-er wallet-e {paisa !== null ? taka(paisa) : ''} jog hobe. Ferot newar (debit) option live-e nei.</>}
-        confirmLabel="Jog korun"
+        title="ওয়ালেটে টাকা যোগ করবেন?"
+        summary={<>{nickname}-er ওয়ালেটে {paisa !== null ? taka(paisa) : ''} যোগ হবে. ফেরত নেওয়ার (debit) option লাইভ-এ নেই.</>}
+        confirmLabel="যোগ করুন"
         busy={busy}
         error={error}
         onConfirm={(reason) => void credit(reason)}

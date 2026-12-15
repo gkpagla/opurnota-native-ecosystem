@@ -14,7 +14,7 @@ export function AboutScreen() {
         <P>যৌনসেবা, অশ্লীল আচরণ, হয়রানি, প্রতারণা ও ব্ল্যাকমেইল নিষিদ্ধ। যেকোনো সময় সেশন শেষ করতে পারবেন। সমস্যায় অ্যাপের সাপোর্টে জানান।</P>
         <P>সেশনের আগে বর্তমান ফি দেখুন। কোনো মানসিক ফলাফল বা আয়ের নিশ্চয়তা দেওয়া হয় না।</P>
         <LinkText label="নিরাপত্তা নির্দেশনা" onPress={() => nav.push({ name: 'safety' })} />
-        <LinkText label="শর্তাবলী" onPress={() => nav.push({ name: 'policy', doc: 'terms' })} />
+        <LinkText label="শর্তাবলি" onPress={() => nav.push({ name: 'policy', doc: 'terms' })} />
         <LinkText label="গোপনীয়তা নীতি" onPress={() => nav.push({ name: 'policy', doc: 'privacy' })} />
         <LinkText label="টাকা ফেরত নীতি" onPress={() => nav.push({ name: 'policy', doc: 'refund' })} />
       </Card>
@@ -41,3 +41,4 @@ export function SafetyScreen() {
     </Screen>
   );
 }
+

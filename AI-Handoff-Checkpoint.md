@@ -371,6 +371,13 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Added: sandbox migration admin_broadcast, Edge Function native-broadcast, app token registration + Android 13 permission, Guest app gets call-native/Firebase. See docs/broadcast/README.md.
 - Tested: CI only. Pending: admin UI (ChatGPT), function secrets + deploy, new APK.
 
+
+## ChatGPT batch 4 — বাংলা, অ্যাক্সেসিবিলিটি ও সহায়তা
+
+- Batch 2-এর onboarding, notice/help, legal reading ও profile/settings UI একত্র করা হয়েছে।
+- Guest, Listener ও Admin-এর প্রদর্শিত লেখার বানান ও বাংলা পরিভাষা সংশোধন, shared control labels, বড় লেখার wrapping এবং role অনুযায়ী FAQ যোগ।
+- পরীক্ষা: পরিবর্তিত TypeScript/TSX-এর local syntax check। পূর্ণ typecheck, test ও device review বাকি।
+- টাকা, নিরাপত্তা, ডেটাবেস ও production অপরিবর্তিত। CI merge-এর আগে চালাতে হবে।
 ## 2026-12-16 — onboarding
 
 - পরিবর্তন: প্রথমবারের তিনটি পরিচিতি পর্দা, এড়িয়ে যাওয়া ও লগইনে যাওয়া যোগ করা হয়েছে।
@@ -395,3 +402,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: TypeScript syntax check passed for changed files. Full typecheck and npm test deferred until before merge at owner's request.
 - Pending: One CI run and device visual review before merge.
 - Safeguards: No financial, security, database or production changes.
+
+## Batch 4 — remaining UI polish
+
+- Admin rates, bookings, reports and flags headers, listener profile sections and booking cards polished. Existing category editor reused.
+- Local TypeScript syntax: 7 files, zero errors. Full CI and device review pending.
+- No database, financial or security rules changed.

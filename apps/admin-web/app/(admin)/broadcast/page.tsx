@@ -67,12 +67,12 @@ function Broadcast() {
   useEffect(() => () => { if (image) URL.revokeObjectURL(image); }, [image]);
 
   return <>
-    <PageHeader title="ব্রডকাস্ট" description="সব গেস্ট বা সব শ্রোতাকে নোটিফিকেশন পাঠান। বন্ধ থাকা অ্যাপেও পৌঁছায়।" />
+    <PageHeader title="ব্রডকাস্ট" description="সব অতিথি বা সব শ্রোতাকে নোটিফিকেশন পাঠান। বন্ধ থাকা অ্যাপেও পৌঁছায়।" />
     <div className="grid gap-5 lg:grid-cols-2">
       <Card className="grid content-start gap-4">
         <Field label="প্রাপক">
           <Select value={audience} onChange={e => setAudience(e.target.value as 'guest' | 'listener')}>
-            <option value="guest">সব গেস্ট</option>
+            <option value="guest">সব অতিথি</option>
             <option value="listener">সব শ্রোতা</option>
           </Select>
         </Field>
@@ -103,7 +103,7 @@ function Broadcast() {
       </Card>
       <Card className="grid content-start gap-3">
         <h2 className="text-lg font-bold">প্রিভিউ</h2>
-        <p className="text-sm text-ink-soft">{audience === 'guest' ? 'সব গেস্ট' : 'সব শ্রোতা'} · {scheduled ? [date || 'তারিখ বাকি', hour + ':' + minute, period].join(' ') : 'এখন'}</p>
+        <p className="text-sm text-ink-soft">{audience === 'guest' ? 'সব অতিথি' : 'সব শ্রোতা'} · {scheduled ? [date || 'তারিখ বাকি', hour + ':' + minute, period].join(' ') : 'এখন'}</p>
         <p className="font-bold">{title || 'শিরোনাম'}</p>
         <p className="whitespace-pre-wrap break-words">{message || 'এখানে বার্তা দেখা যাবে।'}</p>
       </Card>
@@ -125,10 +125,11 @@ function Broadcast() {
         {rows.length === 0 && <p className="text-sm text-ink-soft">এখনো কিছু নেই।</p>}
         {rows.map(r => <div key={r.id} className="grid gap-1 rounded-xl border border-line p-3">
           <div className="flex items-center justify-between gap-2"><b>{r.title}</b><Badge>{r.status}</Badge></div>
-          <p className="text-sm text-ink-soft">{r.audience === 'guest' ? 'সব গেস্ট' : 'সব শ্রোতা'} · {new Date(r.scheduled_at).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka' })} · সফল {r.sent_count} · ব্যর্থ {r.failed_count}</p>
+          <p className="text-sm text-ink-soft">{r.audience === 'guest' ? 'সব অতিথি' : 'সব শ্রোতা'} · {new Date(r.scheduled_at).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka' })} · সফল {r.sent_count} · ব্যর্থ {r.failed_count}</p>
           {r.status === 'scheduled' && <Button variant="secondary" onClick={() => void cancel(r.id)}>বাতিল</Button>}
         </div>)}
       </Card>
     </div>
   </>;
 }
+
