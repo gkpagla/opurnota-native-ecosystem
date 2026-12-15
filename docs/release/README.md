@@ -172,6 +172,9 @@ Actions → **OTA update** → Run workflow (main):
 Approve korle: typecheck + test → JS bundle → sign → R2-e upload. Phone porer bar app khulle background-e namay,
 tar porer bar khulle notun code chole; app-e "এখনই চালু করুন" card-o ase.
 
+**Preview test APK** (Android preview workflow, version jemon `0.9.2`): `tag` = oi app-er je kono beta tag (jemon `guest-v0.9.0-beta.1`),
+ar `preview_version` = APK-r version (`0.9.2`).
+
 Niyom: native code, permission, app.json, notun native package bodlale OTA na, notun APK. Taka/billing logic bodlano OTA-o owner approval chara na.
 
 ### 6.6 Kharap update hole (rollback)

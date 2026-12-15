@@ -34,6 +34,11 @@ on:
         required: false
         default: ''
         type: string
+      preview_version:
+        description: 'Only for preview test APKs (Android preview workflow), e.g. 0.9.2. Use any beta tag of the same app, e.g. guest-v0.9.0-beta.1'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -61,7 +66,17 @@ jobs:
       - id: info
         env:
           TAG: ${{ inputs.tag }}
-        run: node scripts/release/release-info.mjs "$TAG" | tee -a "$GITHUB_OUTPUT"
+          PREVIEW: ${{ inputs.preview_version }}
+        run: |
+          set -euo pipefail
+          node scripts/release/release-info.mjs "$TAG" > info.txt
+          if [ -n "$PREVIEW" ]; then
+            # Preview APKs are beta builds whose runtime is just their version (e.g. 0.9.2).
+            grep -qx 'channel=beta' info.txt || { echo "::error::preview_version needs a beta tag."; exit 1; }
+            echo "$PREVIEW" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::preview_version looks like 0.9.2"; exit 1; }
+            sed -i "s/^version=.*/version=$PREVIEW/" info.txt
+          fi
+          tee -a "$GITHUB_OUTPUT" < info.txt
 
   update:
     needs: prepare
