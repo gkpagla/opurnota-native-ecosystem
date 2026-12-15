@@ -402,3 +402,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Tests: TypeScript syntax check passed for changed files. Full typecheck and npm test deferred until before merge at owner's request.
 - Pending: One CI run and device visual review before merge.
 - Safeguards: No financial, security, database or production changes.
+
+## Batch 4 — remaining UI polish
+
+- Admin rates, bookings, reports and flags headers, listener profile sections and booking cards polished. Existing category editor reused.
+- Local TypeScript syntax: 7 files, zero errors. Full CI and device review pending.
+- No database, financial or security rules changed.

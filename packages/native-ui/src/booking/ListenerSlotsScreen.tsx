@@ -121,13 +121,13 @@ export function ListenerSlotsScreen() {
       ) : (
         <>
           <Button label="+ নতুন ফ্রি স্লট" onPress={startNew} />
-          {slots.length === 0 && <Card><P soft>এখনো কোনো স্লট নেই।</P></Card>}
+          {slots.length === 0 && <Card><H2>এখনও কোনো স্লট নেই</H2><P soft>নতুন ফ্রি সময় প্রকাশ করতে উপরের বাটন চাপুন।</P></Card>}
           {slots.map((s) => {
             const inSlot = bookings.filter((b) => b.slotId === s.id);
             const status = slotStatus(s, inSlot, now);
             const editable = status === 'available' || status === 'booked';
             return (
-              <Card key={s.id}>
+              <Card key={s.id} style={{ borderLeftWidth: 4, borderLeftColor: colors.brand }}>
                 <Row left={`${at(s.startsAt)} – ${clock(s.endsAt)}`} sub={`${modeLabel[s.mode]} · সর্বোচ্চ ${count(s.maxDurationMinutes)} মিনিট · বুকিং ${count(inSlot.filter((b) => b.status !== 'cancelled').length)}টি`} right={slotStatusLabel[status]} />
                 {editable && (
                   <View style={{ flexDirection: 'row', gap: 16 }}>
@@ -147,7 +147,7 @@ export function ListenerSlotsScreen() {
           {upcoming.map((b) => {
             const phase = sessionPhase(b, now);
             return (
-              <Card key={b.id}>
+              <Card key={b.id} style={{ borderLeftWidth: 4, borderLeftColor: colors.brand }}>
                 <Row left={`${at(b.startsAt)} – ${clock(b.endsAt)}`} sub={`${mediaLabel[b.media]} · ${count((b.endsAt - b.startsAt) / 60_000)} মিনিট`} right={bookingStatusLabel[b.status]} />
                 <P bold>{phase === 'upcoming' || phase === 'joinable' ? `শুরু হতে বাকি ${countdown((b.startsAt - now) / 1000)}` : `শেষ হতে বাকি ${countdown((b.endsAt - now) / 1000)}`}</P>
                 {phase !== 'upcoming' && <Button label="সেশনে যোগ দিন" onPress={() => nav.push({ name: 'booking-session', bookingId: b.id })} />}

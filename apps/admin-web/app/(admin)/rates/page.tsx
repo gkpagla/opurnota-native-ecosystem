@@ -104,10 +104,12 @@ function Rates() {
 
   return (
     <>
-      <PageHeader
+      <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
+        <PageHeader
         title="কলের রেট"
         description="প্রতি মিনিটের রেট টাকায় দেখানো হয়। admin_set_rate_checked দিয়ে অনুমতি ও কারণ যাচাই করে সংরক্ষণ করা হয়। নতুন রেট পরের কল থেকে কার্যকর হয়।"
       />
+      </div>
       <div className="grid gap-4">
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
         {!manage && <Notice>আপনার শুধু দেখার অনুমতি আছে.</Notice>}

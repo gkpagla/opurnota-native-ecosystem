@@ -176,7 +176,7 @@ function Flags() {
             %
           </label>
           <label className="flex items-center gap-1 whitespace-nowrap text-xs text-ink-soft">
-            মিনিট app
+            সর্বনিম্ন অ্যাপ
             <Input
               disabled={!foundationReady}
               className="min-h-8 w-20 px-2 text-xs"
@@ -206,10 +206,12 @@ function Flags() {
 
   return (
     <>
-      <PageHeader
+      <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
+        <PageHeader
         title="ফিচার সেটিংস ও বন্ধ করার নিয়ন্ত্রণ"
         description="নতুন ফিচার প্রাথমিকভাবে বন্ধ থাকে। বন্ধ করার নিয়ন্ত্রণ চালু থাকলে ফিচারটি সব অ্যাপে বন্ধ থাকে। টাকার সঙ্গে যুক্ত ফিচার বন্ধ অবস্থায় লক করা থাকে। প্রতিটি পরিবর্তনে অন্তত ৫ অক্ষরের কারণ দিন।"
       />
+      </div>
       <div className="grid gap-4">
         {missing && (
           <Notice tone="warn" title="V3 growth মাইগ্রেশন এই project-এ প্রয়োগ করা নেই">

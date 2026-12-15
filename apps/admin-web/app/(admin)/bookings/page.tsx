@@ -111,11 +111,13 @@ function Bookings() {
 
   return (
     <>
-      <PageHeader
+      <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
+        <PageHeader
         title="বুকিং"
         description="সংরক্ষিত সেশন, অ্যাডমিনের বাতিল, সম্পূর্ণ টাকা ফেরত, শ্রোতার অনুপস্থিতি পর্যালোচনা, জরিমানা ও বকেয়া। প্রতিটি পদক্ষেপের কারণ নিরীক্ষা লগে লেখা হয়।"
         actions={demo ? <Badge tone="warn">নমুনা data</Badge> : undefined}
       />
+      </div>
       <div className="grid gap-4">
         {state === 'missing' && (
           <Notice tone="warn" title="বুকিং সার্ভার এখনও চালু হয়নি">

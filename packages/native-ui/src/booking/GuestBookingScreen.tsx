@@ -1,3 +1,4 @@
+import { colors } from '../theme';
 import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -112,9 +113,9 @@ export function GuestBookingScreen() {
             </ChipRow>
           </Card>
           {onlyListener && <Chip label={`শুধু ${names[onlyListener] ?? 'এই শ্রোতা'} · সব শ্রোতা দেখুন`} active onPress={() => setOnlyListener(null)} />}
-          {shown.length === 0 && <Card><P soft>এই ফিল্টারে কোনো খালি স্লট নেই।</P></Card>}
+          {shown.length === 0 && <Card><H2>খালি স্লট পাওয়া যায়নি</H2><P soft>অন্য তারিখ বা সেশনের ধরন বেছে দেখুন।</P></Card>}
           {shown.map(({ slot, free }) => (
-            <Card key={slot.id}>
+            <Card key={slot.id} style={{ borderLeftWidth: 4, borderLeftColor: colors.brand }}>
               <H2>{names[slot.listenerId] ?? 'শ্রোতা'}</H2>
               <P soft small>{`${modeLabel[slot.mode]} · একবারে সর্বোচ্চ ${count(slot.maxDurationMinutes)} মিনিট`}</P>
               {free.slice(0, 3).map((w) => <P key={w.startsAt} small>{`খালি: ${at(w.startsAt)} – ${clock(w.endsAt)}`}</P>)}
@@ -131,7 +132,7 @@ export function GuestBookingScreen() {
           {upcoming.map((b) => {
             const phase = sessionPhase(b, now);
             return (
-              <Card key={b.id}>
+              <Card key={b.id} style={{ borderLeftWidth: 4, borderLeftColor: colors.brand }}>
                 <H2>{names[b.listenerId] ?? 'শ্রোতা'}</H2>
                 <Row left={`${at(b.startsAt)} – ${clock(b.endsAt)}`} sub={`${mediaLabel[b.media]} · রিজার্ভ ${taka(b.reservedPaisa)}`} right={bookingStatusLabel[b.status]} />
                 <P bold>{phase === 'upcoming' || phase === 'joinable' ? `শুরু হতে বাকি ${countdown((b.startsAt - now) / 1000)}` : `শেষ হতে বাকি ${countdown((b.endsAt - now) / 1000)}`}</P>

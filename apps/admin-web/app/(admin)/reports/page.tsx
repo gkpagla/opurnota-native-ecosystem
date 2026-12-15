@@ -157,10 +157,12 @@ function Reports() {
 
   return (
     <>
-      <PageHeader
+      <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
+        <PageHeader
         title="প্রতিবেদন ও নিষ্পত্তি"
         description="শুধু দেখার জন্য। লাইভ টাকার লেজার থেকে হিসাব দেখানো হয়। লাইভ নিয়ম বা ব্যালেন্স বদলায় না। তারিখ ও সময় ঢাকার সময় অনুযায়ী, পরিমাণ টাকায়।"
       />
+      </div>
       <div className="grid gap-4">
         {problem === 'missing' && (
           <Notice tone="warn" title="প্রতিবেদন function এখনও নেই">
