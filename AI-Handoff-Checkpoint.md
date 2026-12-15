@@ -292,3 +292,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 - Complete: `android-preview.yml`: tag `preview-N` builds debug-signed Guest + Listener beta-channel APKs (version 0.9.N) against staging Supabase `pvizxlcggtmvzicrrjev` and publishes a GitHub pre-release. No signing secret used. Listener gets Firebase config only if repo secret `LISTENER_GOOGLE_SERVICES_JSON_BASE64` exists.
 - Tests: actionlint. Pending: signed beta via android-release.yml once GK sets environment secrets.
+
+## Native step 10: apps wired to staging — 2026-12-14
+
+- Complete: in sandbox builds, when the server flag `calls.scheduled_bookings` is ON the apps switch to `LiveBookingAdapter` and `StagingPayoutAdapter` (KYC via `kyc_submit`/`kyc_my_status`, only last 4 NID digits, no photos); OFF or production = demo adapters. Screens remount on switch. Payout accounts/requests stay on the phone (no server functions yet).
+- Staging RPC check: all app RPCs exist with matching args except `v3_public_policy` (app falls back). Test plan: `docs/native/10-staging-test.md`.
+- Tests: typecheck, `npm test`, `expo export` both apps.

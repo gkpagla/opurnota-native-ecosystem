@@ -6,7 +6,7 @@ import { useSignedIn } from '../auth';
 import { count, dhakaToday, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Canopy, Card, Chip, Dock, H2, IconTile, P, Screen, SectionTitle, StatusPill, Tile } from '../ui';
+import { Banner, Button, Canopy, Card, Chip, ChipRow, Dock, H2, IconTile, P, Screen, SectionTitle, StatusPill, Tile } from '../ui';
 import { FreeRing } from '../shell/FreeRing';
 import { NoticeBoard } from './Announcements';
 import { useCall } from '../call/CallProvider';
@@ -129,10 +129,10 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
       <TextInput accessibilityLabel="শ্রোতা খুঁজুন" value={query} onChangeText={setQuery} placeholder="নাম দিয়ে খুঁজুন" placeholderTextColor={colors.muted}
         style={{ minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, color: colors.text, backgroundColor: colors.card }} />
       {extras.filterOn && categories.length > 0 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <ChipRow scroll gap={6}>
           <Chip label="সব বিষয়" active={!category} onPress={() => setCategory(null)} />
           {categories.map((c) => <Chip key={c.id} label={c.label_bn} active={category === c.id} onPress={() => setCategory(c.id)} />)}
-        </View>
+        </ChipRow>
       ) : null}
       {listenerError ? <Banner text={listenerError} /> : null}
       {(['audio', 'video'] as const).map((m) => {

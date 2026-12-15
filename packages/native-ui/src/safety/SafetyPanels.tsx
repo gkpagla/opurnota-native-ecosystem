@@ -7,7 +7,7 @@ import {
 import { useSignedIn } from '../auth';
 import { formatDate, formatDateTime } from '../format';
 import { colors } from '../theme';
-import { Banner, Button, Card, Chip, Field, H2, P } from '../ui';
+import { Banner, Button, Card, Chip, ChipRow, Field, H2, P } from '../ui';
 import { safetyApi, type BlockedRow, type RateableSessionRow } from './api';
 
 /**
@@ -136,11 +136,11 @@ export function ReportBlockCard({ user, session, onBlocked }: {
       {mode === 'report' && (
         <View style={{ gap: 10 }}>
           <H2>{user.nickname}-কে রিপোর্ট</H2>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <ChipRow gap={8}>
             {REPORT_CATEGORIES.map((c) => (
               <Chip key={c} label={REPORT_CATEGORY_LABELS[c].bn} active={category === c} onPress={() => setCategory(c)} />
             ))}
-          </View>
+          </ChipRow>
           <Field
             label={category === 'other' ? 'বিস্তারিত (দরকার)' : 'বিস্তারিত (ঐচ্ছিক)'}
             value={details}

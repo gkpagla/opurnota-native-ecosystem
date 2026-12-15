@@ -7,7 +7,7 @@ import { connectedSeconds, count, formatDate, formatDateTime, ledgerKinds, taka 
 import { useNav } from '../nav';
 import { randomId } from '../supabase';
 import { colors } from '../theme';
-import { Banner, Button, Card, Chip, Field, H2, LinkText, P, Row, Screen } from '../ui';
+import { Banner, Button, Card, Chip, ChipRow, Field, H2, LinkText, P, Row, Screen } from '../ui';
 import { SupportChat } from './SupportScreen';
 
 type Request = { id: string; paisa: number; status: string; created_at: string; ref: string | null; due_on: string | null };
@@ -184,9 +184,9 @@ export function WalletScreen() {
 
       <Card>
         <H2>রিকোয়েস্টের অবস্থা</H2>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <ChipRow scroll gap={6}>
           {filters.map(([value, label]) => <Chip key={value} label={label} active={filter === value} onPress={() => setFilter(value)} />)}
-        </View>
+        </ChipRow>
         <P soft small>শুধু সর্বশেষ ৩০টি পর্যন্ত রিকোয়েস্ট দেখানো হয়।</P>
         {requestsError && <Banner text="রিকোয়েস্ট লোড করা যায়নি।" />}
         {requests === null ? (!requestsError && <P soft>রিকোয়েস্ট লোড হচ্ছে…</P>)

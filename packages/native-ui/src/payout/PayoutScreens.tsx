@@ -6,7 +6,7 @@ import { useSignedIn } from '../auth';
 import { formatDateTime, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Card, Chip, Field, H2, P, Row, Screen } from '../ui';
+import { Banner, Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
 import {
   PAYOUT_MIN_PAISA, checkPayout, getPayoutAdapter,
   type KycRecord, type ListenerPublicProfile, type PayoutAccount, type PayoutMethod, type PayoutRequest,
@@ -58,7 +58,9 @@ export function KycScreen() {
   const canSubmit = kyc && (kyc.status === 'not_submitted' || kyc.status === 'rejected');
   return (
     <Screen title="পরিচয় যাচাই (KYC)" onBack={() => nav.back()} onRefresh={() => void load()}>
-      <DemoNote />
+      {'serverKyc' in adapter
+        ? <Banner tone="info" text="পরীক্ষামূলক সার্ভার: নাম, জন্ম তারিখ ও NID-এর শেষ ৪ সংখ্যা অ্যাডমিনের কাছে যাবে। ছবি এখনো পাঠানো হয় না।" />
+        : <DemoNote />}
       <Card>
         <Row left="অবস্থা" right={kyc ? kycLabel[kyc.status] : '…'} />
         {kyc?.status === 'rejected' && kyc.rejectReason ? <Banner text={kyc.rejectReason} /> : null}
@@ -219,9 +221,9 @@ export function ListenerProfileEditor() {
         <Field label="পরিচিতি (সর্বোচ্চ ৩০০ অক্ষর)" value={data.bio} onChangeText={(v) => setData({ ...data, bio: v })} multiline maxLength={300} />
         <P soft small>ফোন নম্বর, লিংক বা ইমেইল দেবেন না।</P>
         <P bold>শখ</P>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <ChipRow gap={8}>
           {data.hobbies.map((h) => <Chip key={h} label={`${h} ✕`} active onPress={() => setData({ ...data, hobbies: data.hobbies.filter((x) => x !== h) })} />)}
-        </View>
+        </ChipRow>
         <Field label="নতুন শখ" value={hobby} onChangeText={setHobby} onSubmitEditing={addHobby} maxLength={30} />
         <Button label="শখ যোগ করুন" variant="outline" onPress={addHobby} disabled={!hobby.trim()} />
       </Card>
