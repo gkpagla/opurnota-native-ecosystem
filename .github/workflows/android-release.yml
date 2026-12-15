@@ -153,6 +153,11 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ../../../scripts/release/android-signing.sh
+      - name: Use installed JDK for React Native Gradle
+        run: |
+          settings=node_modules/@react-native/gradle-plugin/settings.gradle.kts
+          # setup-java already installs the JDK 17 required by React Native.
+          sed -i '/^plugins { id("org\.gradle\.toolchains\.foojay-resolver-convention")\.version("1\.0\.0") }$/d' "$settings"
       - name: Build release APK
         working-directory: ${{ needs.prepare.outputs.workspace }}/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
