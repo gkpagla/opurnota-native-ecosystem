@@ -307,3 +307,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - `.github/workflows/ota-update.yml` rewritten: publish / rollback-previous / rollback-to-apk / republish-id, history in R2. `.github/workflows/ota-server.yml`: tests on PR, deploy on main (production approval).
 - Tests: `node --test services/ota-server/test/*.test.mjs` 5/5 (publish→Worker→signature verify, rollbacks, request validation), `wrangler deploy --dry-run` bundles. Not tested on a phone yet.
 - Pending (owner): enable R2 + bucket, API token, GitHub secrets/vars (docs/release/README.md section 6), then a new APK built with `OTA_UPDATES_URL` set.
+
+## Native: rating / report / block in apps (sandbox only) — 2026-12-15
+- Wires PR 15 safety backend into Guest/Listener apps. Only when `config.environment !== 'production'` (same gate as booking); production builds unchanged.
+- Guest home list uses `safety_online_listeners_by_media` (hides block pairs), falls back to live `online_listeners_by_media` if the RPC is missing.
+- Listener sheet: average rating + "রিপোর্ট বা ব্লক করুন" -> route `report-user`. New menu item "রেটিং ও ব্লক তালিকা" -> route `safety-center` (pending ratings + block list). Pending ratings card on Guest home.
+- JS only (OTA-compatible). No SQL change; staging already has the safety RPCs.

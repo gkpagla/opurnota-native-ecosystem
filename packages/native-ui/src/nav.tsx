@@ -13,6 +13,8 @@ export type Route =
   | { name: 'about' }
   | { name: 'safety' }
   | { name: 'policy'; doc: 'terms' | 'privacy' | 'refund' }
+  | { name: 'safety-center' }
+  | { name: 'report-user'; userId: string; nickname: string }
   | { name: 'login' }
   | { name: 'login-options' }
   | { name: 'register' };

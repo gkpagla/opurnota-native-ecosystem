@@ -13,6 +13,9 @@ import { useCall } from '../call/CallProvider';
 import { GuestCallButtons } from '../call/CallScreens';
 import { useV3 } from '../v3';
 import { useListenerExtras } from '../v3-screens';
+import { isMissingRpc } from '../v3';
+import { safetyApi } from '../safety/api';
+import { PendingRatings } from '../safety/SafetyPanels';
 
 type Listener = { id: string; nickname: string; avatar_url: string | null; is_busy: boolean; accepts_audio: boolean; accepts_video: boolean };
 type Media = 'audio' | 'video';
@@ -45,11 +48,15 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
 
   const loadListeners = useCallback(async () => {
     setListenerLoading(true);
-    const { data, error } = await supabase.rpc('online_listeners_by_media');
+    // Sandbox builds: the safety list leaves out Listeners in a block pair. Falls back to the live list.
+    let { data, error } = config.environment !== 'production'
+      ? await supabase.rpc('safety_online_listeners_by_media')
+      : await supabase.rpc('online_listeners_by_media');
+    if (error && isMissingRpc(error)) ({ data, error } = await supabase.rpc('online_listeners_by_media'));
     setListenerError(error ? 'শ্রোতার তালিকা লোড করা যায়নি।' : '');
     setListeners(Array.isArray(data) ? (data as Listener[]) : []);
     setListenerLoading(false);
-  }, [supabase]);
+  }, [supabase, config.environment]);
 
   const loadRates = useCallback(async () => {
     const { data } = await supabase.from('cash_rates').select('media,customer_paisa');
@@ -124,6 +131,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
       </Dock>
 
       <NoticeBoard />
+      {bookingOn ? <PendingRatings /> : null}
 
       <SectionTitle>শ্রোতার তালিকা</SectionTitle>
       <TextInput accessibilityLabel="শ্রোতা খুঁজুন" value={query} onChangeText={setQuery} placeholder="নাম দিয়ে খুঁজুন" placeholderTextColor={colors.muted}
@@ -193,7 +201,8 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
       </View>
       <P soft small>Opurnota © 2026</P>
 
-      <ListenerSheet listener={picked} onClose={() => setPicked(null)} rates={rates}
+      <ListenerSheet listener={picked} onClose={() => setPicked(null)} rates={rates} safetyOn={bookingOn}
+        onReport={(l) => { setPicked(null); nav.push({ name: 'report-user', userId: l.id, nickname: l.nickname || 'শ্রোতা' }); }}
         onBreak={picked ? extras.onBreak.has(picked.id) : false}
         tags={picked ? (extras.tags[picked.id] ?? []).map((id) => catLabel[id] ?? id) : []} />
     </Screen>
@@ -212,10 +221,20 @@ function Avatar({ listener, size }: { listener: Listener; size: number }) {
 }
 
 /** Bottom sheet with a listener's public profile. Information only: sessions still start from the call dock. */
-function ListenerSheet({ listener, onClose, rates, onBreak, tags }: {
+function ListenerSheet({ listener, onClose, rates, onBreak, tags, safetyOn, onReport }: {
   listener: Listener | null; onClose: () => void; rates: Partial<Record<Media, number>>; onBreak: boolean; tags: string[];
+  safetyOn: boolean; onReport: (listener: Listener) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { supabase } = useSignedIn();
+  const [rating, setRating] = useState<{ average: number | null; total: number } | null>(null);
+  useEffect(() => {
+    setRating(null);
+    if (!safetyOn || !listener) return;
+    let alive = true;
+    safetyApi.listenerRating(supabase, listener.id).then((r) => { if (alive) setRating(r); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [safetyOn, listener, supabase]);
   return (
     <Modal visible={listener !== null} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" accessibilityLabel="বন্ধ করুন" onPress={onClose} style={{ flex: 1, backgroundColor: colors.scrim }} />
@@ -246,7 +265,10 @@ function ListenerSheet({ listener, onClose, rates, onBreak, tags }: {
               );
             })}
           </View>
+          {rating && rating.total > 0 && rating.average !== null
+            ? <P small bold>{`★ ${rating.average.toFixed(1)} · ${count(rating.total)}টি রেটিং`}</P> : null}
           <P soft small>সেশন শুরু করতে হোমের অডিও বা ভিডিও সেশন বোতাম ব্যবহার করুন। শুরু হওয়ার আগেই রেট দেখানো হয়।</P>
+          {safetyOn ? <Button variant="outline" label="রিপোর্ট বা ব্লক করুন" onPress={() => onReport(listener)} /> : null}
           <Button variant="ghost" label="বন্ধ করুন" onPress={onClose} />
         </View>
       ) : null}
