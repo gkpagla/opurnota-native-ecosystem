@@ -13,3 +13,4 @@ export * from './phone';
 export * from './safety';
 export * from './app-release';
 export * from './payout';
+export * from './chat';

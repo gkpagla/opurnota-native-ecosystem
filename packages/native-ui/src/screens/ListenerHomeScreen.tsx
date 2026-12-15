@@ -8,6 +8,7 @@ import { useNav } from '../nav';
 import { colors } from '../theme';
 import { Banner, Button, Canopy, Card, Dock, H2, IconTile, P, Screen, SectionTitle, Tile } from '../ui';
 import { NoticeBoard } from './Announcements';
+import { ChatHomeCard } from '../chat/ChatScreens';
 import { BreakCard, RewardsCard } from '../v3-screens';
 import { RingReadinessCard } from '../call/RingReadinessCard';
 import { ensureCallPermissions } from '../call/agora';
@@ -223,6 +224,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
       </Dock>
 
       <NoticeBoard />
+      <ChatHomeCard />
       <RingReadinessCard />
       <BreakCard />
 

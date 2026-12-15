@@ -71,6 +71,12 @@ export const FEATURE_FLAGS = {
     description: 'Advance call slot booking with listeners',
     allowedRoles: ['a', 'b'],
   },
+  'chat.paid_messages': {
+    key: 'chat.paid_messages',
+    defaultEnabled: false,
+    description: 'Paid live chat between Guest and Listener (taka per message, Listener daily free count)',
+    allowedRoles: ['a', 'b'],
+  },
   'ai.smart_matching': {
     key: 'ai.smart_matching',
     defaultEnabled: false,
