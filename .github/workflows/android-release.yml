@@ -74,8 +74,8 @@ jobs:
       APP_VERSION: ${{ needs.prepare.outputs.version }}
       APP_VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
       APK_NAME: ${{ needs.prepare.outputs.apk_name }}
-      # Each app is its own Expo project. Empty = OTA updates off for this build.
-      EAS_PROJECT_ID: ${{ needs.prepare.outputs.app == 'guest' && vars.GUEST_EAS_PROJECT_ID || vars.LISTENER_EAS_PROJECT_ID }}
+      # Our own OTA server (Cloudflare Worker, services/ota-server). Empty = OTA updates off for this build.
+      OTA_UPDATES_URL: ${{ vars.OTA_UPDATES_URL }}
       # Public client values only, inlined into the app. Beta must point at the sandbox project.
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}

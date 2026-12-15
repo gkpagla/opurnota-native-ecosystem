@@ -1,0 +1,17 @@
+# Opurnota OTA update server. Deployed by .github/workflows/ota-server-deploy.yml.
+# Setup steps (Banglish): docs/release/README.md, section 6.
+name = "opurnota-ota"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Optional custom domain (only if the opurnota.app zone is in the same Cloudflare account).
+# Uncomment after GK confirms, then set the GitHub variable OTA_UPDATES_URL to https://updates.opurnota.app
+# routes = [{ pattern = "updates.opurnota.app", custom_domain = true }]
+
+[[r2_buckets]]
+binding = "OTA_BUCKET"
+bucket_name = "opurnota-ota"
+
+[observability]
+enabled = true

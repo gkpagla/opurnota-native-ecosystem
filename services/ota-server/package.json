@@ -1,0 +1,5 @@
+{
+  "name": "@opurnota/ota-server",
+  "private": true,
+  "type": "module"
+}

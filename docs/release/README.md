@@ -77,7 +77,8 @@ tai keu branch-e workflow bodle key churi korte parbe na.
 | `ANDROID_KEYSTORE_PASSWORD` | keystore password |
 | `ANDROID_KEY_ALIAS` | `opurnota` |
 | `ANDROID_KEY_PASSWORD` | key password |
-| `EXPO_TOKEN` | (OTA chaile) expo.dev → Access tokens |
+| `CLOUDFLARE_API_TOKEN` | OTA-r jonno (section 6) |
+| `OTA_CODE_SIGNING_PRIVATE_KEY` | OTA signing key (section 6) |
 
 Pore push notification (Firebase) jog hole `google-services.json`-o eki vabe environment secret hobe.
 
@@ -95,7 +96,7 @@ Workflow nije check kore: beta kokhono production server-e point korbe na, ar pr
 
 5. Repo-level **Variables** (Settings → Secrets and variables → Actions → Variables):
    - `DOWNLOAD_BASE_URL`: public APK storage-er URL, jemon `https://downloads.opurnota.app` (section 7 dekhun). Na thakle APK shudhu GitHub Release-e thakbe.
-   - `GUEST_EAS_PROJECT_ID`, `LISTENER_EAS_PROJECT_ID`: OTA chaile (section 6).
+   - `OTA_UPDATES_URL`, `CLOUDFLARE_ACCOUNT_ID`: OTA chaile (section 6).
 
 Age theke repository-level `ANDROID_*` secret thakle delete kore din.
 
@@ -119,18 +120,69 @@ GitHub Release (beta hole pre-release) e APK + `.sha256` + `latest.json` → `DO
 
 GitHub Release hocche shob APK-er master copy. Repo private, tai GitHub Release link public user-ra download korte parbe na; public download-er jonno section 7.
 
-## 6. OTA update (choto JS fix, notun APK chara)
+## 6. OTA update (choto JS fix, notun APK chara) — nijer Cloudflare server
 
-Expo EAS Update diye. Lagbe:
+Expo EAS-er bodole nijer server: Cloudflare Worker `opurnota-ota` + R2 bucket `opurnota-ota` (`services/ota-server`).
+Expo account/fee lage na. Khoroch: R2 free tier (10 GB, download free) + Workers free (din-e 100,000 request).
+Protiti app khola = 1-2 request, tai ~30-50 hazar daily user porjonto free; er beshi hole Workers Paid $5/mash (1 kori request/mash).
+Limit par hole update check fail hoy, app ager code-ei chole (crash na).
 
-1. expo.dev-e account → duita project: `opurnota-guest`, `opurnota-listener`. Project ID gulo `GUEST_EAS_PROJECT_ID` / `LISTENER_EAS_PROJECT_ID` variable-e din.
-2. `EXPO_TOKEN` environment secret.
-3. Project ID set korar **por** je APK build hobe, shudhu tatei OTA kaj korbe.
+**Nirapotta:** protiti update GitHub Actions-e ekta private key diye sign hoy. App-er vitore certificate
+(`scripts/ota/code-signing-certificate.pem`) ache, sign chara/vul sign-er update app nibe na. Worker-e kono secret nei.
 
-Pathano: Actions → **OTA update** → tag (je installed version-ke update korben, jemon `guest-v1.0.0-beta.1`) + ki bodlalo → Run → approve.
-Update shudhu oi exact version-er install-e jabe. App porer bar khulle notun code chole; app-e "এখনই চালু করুন" card-o ase.
+### 6.1 GK-er ekbar-er setup (Cloudflare)
+
+1. **R2 chalu:** dash.cloudflare.com → bam menu **R2 Object Storage** → "Purchase R2 / Enable" (free plan; card chaite pare, free limit-er moddhe taka kate na).
+2. **Bucket:** R2 → Create bucket → nam `opurnota-ota` → Location Automatic → Create. Public access/custom domain **lagbe na** (Worker serve kore).
+   (R2 chalu hole Claude-o connector diye bucket banate pare.)
+3. **Account ID:** dashboard-er dan dike "Account ID" copy.
+4. **API token:** My Profile → API Tokens → Create Token → **Custom token**:
+   - Permissions: `Account` → `Workers Scripts` → **Edit**; `Account` → `Workers R2 Storage` → **Edit**
+   - Account Resources: shudhu apnar account. TTL: khali ba 1 bochor.
+   - Create → token ekbar-i dekhabe, copy korun.
+
+### 6.2 GitHub-e (ekbar)
+
+- `beta` ar `production` duita environment-ei:
+  - Secret `CLOUDFLARE_API_TOKEN` = 6.1-er token
+  - Secret `OTA_CODE_SIGNING_PRIVATE_KEY` = OTA private key-er pura lekha (`-----BEGIN RSA PRIVATE KEY-----` theke sesh line porjonto)
+  - Variable `CLOUDFLARE_ACCOUNT_ID` = account ID
+- Repo-level Variable `OTA_UPDATES_URL` = Worker-er URL, jemon `https://opurnota-ota.<apnar-subdomain>.workers.dev`
+  (Workers & Pages → Overview-e subdomain dekha jay; prothom deploy-er log-eo URL ase.)
+
+**Private key harale:** notun key + notun certificate banate hobe, ar purono APK-gulo ar OTA pabe na (notun APK lagbe).
+Tai keystore-er moto 2-3 jaygay backup rakhun.
+
+### 6.3 Server deploy
+
+`services/ota-server` main-e merge hole **OTA server** workflow nije deploy kore (production approve lagbe).
+Hate: Actions → **OTA server** → Run workflow (main). Check: `<OTA_UPDATES_URL>/health` khulle `ok` dekhabe.
+
+### 6.4 Kon APK OTA pay
+
+Shudhu `OTA_UPDATES_URL` set korar **por** build kora APK. Update shudhu oi exact version-er install-e jay
+(runtimeVersion = app version, jemon `1.0.0-beta.2`). Beta update shudhu beta app-e, production shudhu production-e.
+
+### 6.5 Update pathano
+
+Actions → **OTA update** → Run workflow (main):
+- `tag`: je installed version-ke update korben, jemon `guest-v1.0.0-beta.2`
+- `action`: **publish**
+- `message`: ki bodlalo
+Approve korle: typecheck + test → JS bundle → sign → R2-e upload. Phone porer bar app khulle background-e namay,
+tar porer bar khulle notun code chole; app-e "এখনই চালু করুন" card-o ase.
 
 Niyom: native code, permission, app.json, notun native package bodlale OTA na, notun APK. Taka/billing logic bodlano OTA-o owner approval chara na.
+
+### 6.6 Kharap update hole (rollback)
+
+Eki workflow, `action`:
+- **rollback-previous**: ager update abar pathay (~1 minute-e server-e; phone porer bar khulle).
+- **rollback-to-apk**: shob phone APK-r vitorer original code-e fire jay.
+- **republish-id**: kono purono update (id run summary-te thake) abar pathano.
+
+Expo-r nijer protection-o ache: notun update khulei crash korle phone nije ager code-e fire jay.
+Tobu: production-e pathano-r age **beta-te test korun**.
 
 ## 7. Public download: Cloudflare R2 (`downloads.opurnota.app`)
 
