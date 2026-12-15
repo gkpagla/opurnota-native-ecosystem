@@ -333,3 +333,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - `20261217000200_admin_rbac_live_rpcs.sql`: checked wrapper RPCs (permission + reason + live RPC + audit) and EXECUTE revoked from `authenticated` on the live admin write RPCs + full-number cash queues (sandbox/staging only). Admin web rates / user page / payouts use the wrappers. `run.mjs` re-applies the lock after the unchanged live checks.
 - Tests: sandbox-e2e 279 pass, no known issues left (journey 09 security, 5 checks; 02/06/08 use wrappers), typecheck, `npm test`.
 - Pending (GK OK): same revoke on production after the live admin site uses the wrappers; restrictive read policies on live cash tables.
+
+## APK download site — 2026-12-15
+
+- Complete: `services/download-site` Cloudflare Worker (`opurnota-download`): serves `apps/download-page` and read-only R2 `opurnota-downloads` files at `/<guest|listener>/<production|beta>/<file>` (range, HEAD, JSON no-cache, APK immutable). Page now reads files from its own domain. `download-site.yml`: tests + wrangler dry-run on PRs; deploy only by manual run on main (production approval). Guide section 7 rewritten.
+- Tests: 4 worker tests, wrangler dry-run, actionlint. Not deployed; no APK built.
+- Pending: GK creates bucket + upload token + GitHub secrets/vars, then OK to deploy; custom domain later.

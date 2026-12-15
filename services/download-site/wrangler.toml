@@ -1,0 +1,22 @@
+# Opurnota APK download site: the page (apps/download-page) + APK files from R2, on one domain.
+# Deployed only by hand: Actions -> "Download site" -> Run workflow (needs GK's approval).
+# Setup steps (Banglish): docs/release/README.md, section 7.
+name = "opurnota-download"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Custom domain (opurnota.app zone must be in the same Cloudflare account). Uncomment after GK's OK.
+# routes = [{ pattern = "downloads.opurnota.app", custom_domain = true }]
+
+[assets]
+directory = "../../apps/download-page"
+binding = "ASSETS"
+run_worker_first = true
+
+[[r2_buckets]]
+binding = "DOWNLOADS"
+bucket_name = "opurnota-downloads"
+
+[observability]
+enabled = true
