@@ -93,7 +93,7 @@ export interface CashRequest {
 export const METHODS = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' } as const;
 
 export const loadCashQueue = (kind: CashKind, offset: number) =>
-  call<CashRequest[]>('admin_cash_requests', { p_kind: kind, p_offset: offset });
+  call<CashRequest[]>('admin_cash_requests_checked', { p_kind: kind, p_offset: offset });
 
 /**
  * admin_review_cash_checked: payouts.manage + reason + the unchanged live admin_review_cash + audit, one transaction.

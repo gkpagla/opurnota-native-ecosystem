@@ -7,7 +7,6 @@ import { ChevronLeft } from 'lucide-react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { WalletCredit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
-import { recordClientAudit, type ClientAuditAction } from '@/src/lib/audit';
 import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Badge, Button, Card, Notice, PageHeader } from '@/src/ui/primitives';
@@ -73,34 +72,18 @@ function UserDetail() {
     setBusy(true);
     setError('');
     const supabase = getSupabase();
-    // Existing live RPCs, called exactly as the live admin calls them.
+    // Checked RPCs: users.manage + reason + the unchanged live RPC + audit entry, one transaction.
     const result =
       pending === 'suspend' || pending === 'unsuspend'
-        ? await supabase.rpc('admin_set_account_suspended', {
-            p_user: user.id,
-            p_suspended: pending === 'suspend',
-            p_reason: pending === 'suspend' ? reason : null,
-          })
-        : await supabase.rpc('admin_set_user_verified', { p_user_id: user.id, p_verified: pending === 'verify' });
+        ? await supabase.rpc('admin_set_suspended_checked', { p_user: user.id, p_suspended: pending === 'suspend', p_reason: reason })
+        : await supabase.rpc('admin_set_verified_checked', { p_user: user.id, p_verified: pending === 'verify', p_reason: reason });
+    setBusy(false);
     if (result.error) {
-      setBusy(false);
-      setError('Change kora jayni. Refresh kore abar try korun.');
+      setError(/Permission/.test(result.error.message) ? 'Apnar ei kajer permission nei.' : 'Change kora jayni. Refresh kore abar try korun.');
       return;
     }
-    const action: ClientAuditAction = `account.${pending}`;
-    const audited = await recordClientAudit({
-      action,
-      targetType: 'account',
-      targetId: user.id,
-      reason,
-      before: { status: user.status, is_verified: user.is_verified },
-      after: pending === 'suspend' || pending === 'unsuspend'
-        ? { status: pending === 'suspend' ? 'suspended' : 'active' }
-        : { is_verified: pending === 'verify' },
-    });
-    setBusy(false);
     setPending(null);
-    setMessage(audited ? { tone: 'ok', text: 'Change save hoyeche, audit log-e lekha hoyeche.' } : { tone: 'warn', text: 'Change save hoyeche, kintu audit entry lekha jayni (migration apply hoyeche kina dekhun).' });
+    setMessage({ tone: 'ok', text: 'Change save hoyeche, audit log-e lekha hoyeche.' });
     await load();
   }
 

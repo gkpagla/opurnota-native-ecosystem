@@ -128,10 +128,10 @@ export default async function payout(w) {
   await as(listener, (c) => c.query("SELECT public.kyc_submit('Rahim Uddin','1995-04-01','nid','4321')"));
   const kyc2 = (await one("SELECT id FROM admin_core.kyc_requests WHERE listener_id=$1 AND status='pending'", [listener])).id;
   await as(owner, (c) => c.query("SELECT public.admin_review_kyc($1,'approve','e2e re-checked')", [kyc2]));
-  await as(owner, (c) => c.query("SELECT public.admin_set_account_suspended($1,true,'e2e fraud check')", [listener]));
+  await as(owner, (c) => c.query("SELECT public.admin_set_suspended_checked($1,true,'e2e fraud check')", [listener]));
   await as(finance, (c) => assert.rejects(() => c.query("SELECT public.admin_payout_mark_paid($1,'TRX12345','e2e sent')", [first]), msg('account_blocked')));
   await assert.rejects(() => req(10_000), msg('account_blocked'));
-  await as(owner, (c) => c.query("SELECT public.admin_set_account_suspended($1,false,'e2e cleared')", [listener]));
+  await as(owner, (c) => c.query("SELECT public.admin_set_suspended_checked($1,false,'e2e cleared')", [listener]));
   t.check('revoked KYC or a suspended account cannot be paid or ask for money');
 
   const walletBeforePaid = await wallet(listener);
@@ -189,6 +189,7 @@ export default async function payout(w) {
   assert.equal(paidInReport, 30_000);
   assert.ok(Number(summary.open.payout_pending_paisa) >= 10_000);
   t.check('finance report counts native payouts (paid, returned and pending) together with the live withdrawals');
+  await client.query('DELETE FROM admin_core.staff_roles');
 
   return t.count;
 }

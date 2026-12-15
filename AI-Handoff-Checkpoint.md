@@ -319,3 +319,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - `StagingPayoutAdapter` now uses the server for accounts, balances and requests. Admin web: new `/app-payouts` page.
 - Tests: sandbox-e2e 273 pass (new journey 08-payout, 19 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging (staging-db workflow picks it up after merge), production later.
+
+## Security review: payout, OTP, passkey, deep link + admin RBAC (sandbox) — 2026-12-15
+- Report: `docs/security/2026-12-15-payout-auth-review.md`.
+- `20261217000100_otp_global_limits.sql`: hourly OTP caps (all 300, international 20; admin settings). Edge Function: no code echo on the live project, `otp_busy` error. App: PIN asked again before adding a passkey.
+- `20261217000200_admin_rbac_live_rpcs.sql`: checked wrapper RPCs (permission + reason + live RPC + audit) and EXECUTE revoked from `authenticated` on the live admin write RPCs + full-number cash queues (sandbox/staging only). Admin web rates / user page / payouts use the wrappers. `run.mjs` re-applies the lock after the unchanged live checks.
+- Tests: sandbox-e2e 279 pass, no known issues left (journey 09 security, 5 checks; 02/06/08 use wrappers), typecheck, `npm test`.
+- Pending (GK OK): same revoke on production after the live admin site uses the wrappers; restrictive read policies on live cash tables.

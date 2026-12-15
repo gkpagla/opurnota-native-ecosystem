@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
-import { recordClientAudit } from '@/src/lib/audit';
 import { paisaToInput, parseTaka, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Field, Input, Notice, PageHeader } from '@/src/ui/primitives';
@@ -87,26 +86,17 @@ function Rates() {
     if (!pending) return;
     setBusy(true);
     setError('');
-    const fn = pending.side === 'customer' ? 'admin_set_cash_rate' : 'admin_set_listener_rate';
-    const { error: saveError } = await getSupabase().rpc(fn, { p_media: pending.media, p_paisa: pending.to });
-    if (saveError) {
-      setBusy(false);
-      setError('Rate save hoyni. Refresh kore abar try korun.');
-      return;
-    }
-    const audited = await recordClientAudit({
-      action: pending.side === 'customer' ? 'rate.customer_set' : 'rate.listener_set',
-      targetType: 'cash_rate',
-      targetId: pending.media,
-      reason,
-      before: { paisa: pending.from },
-      after: { paisa: pending.to },
+    // Checked RPC: rates.manage + reason + the unchanged live rate RPC + audit entry, one transaction.
+    const { error: saveError } = await getSupabase().rpc('admin_set_rate_checked', {
+      p_side: pending.side, p_media: pending.media, p_paisa: pending.to, p_reason: reason,
     });
     setBusy(false);
+    if (saveError) {
+      setError(/Permission/.test(saveError.message) ? 'Apnar rate bodlanor permission nei.' : 'Rate save hoyni. Refresh kore abar try korun.');
+      return;
+    }
     setPending(null);
-    setMessage(audited
-      ? { tone: 'ok', text: 'Notun rate porer call theke cholbe. Audit log-e lekha hoyeche.' }
-      : { tone: 'warn', text: 'Rate save hoyeche, kintu audit entry lekha jayni.' });
+    setMessage({ tone: 'ok', text: 'Notun rate porer call theke cholbe. Audit log-e lekha hoyeche.' });
     await load();
   }
 
@@ -116,7 +106,7 @@ function Rates() {
     <>
       <PageHeader
         title="Call rates"
-        description="Per-minute rate, taka-y. Live RPC (admin_set_cash_rate, admin_set_listener_rate) diye save hoy. Notun rate porer call theke."
+        description="Per-minute rate, taka-y. admin_set_rate_checked diye save hoy (permission + karon + audit, live rate rule same). Notun rate porer call theke."
       />
       <div className="grid gap-4">
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
