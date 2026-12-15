@@ -184,23 +184,20 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
 
   return (
     <Screen deep title="অপূর্ণতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
-      right={<Pressable accessibilityRole="button" accessibilityLabel="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} hitSlop={8}
-        style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}>
-        <Text style={{ color: colors.white, fontSize: 16 }}>✦</Text>
-      </Pressable>}>
-      <Canopy>
-        <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} style={{ gap: 4 }}>
-          <Text style={{ color: colors.mintSoft, fontSize: 12, fontWeight: '700' }}>আমার টাকা ব্যালেন্স</Text>
-          <Text style={{ color: colors.white, fontSize: 32, fontWeight: '800' }} adjustsFontSizeToFit>{balance === null ? '—' : taka(balance)}</Text>
+      right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} hitSlop={6}
+          style={{ borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(242,201,107,0.55)', paddingHorizontal: 14, paddingVertical: 8 }}>
+          <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 14 }} numberOfLines={1}>{balance === null ? '৳…' : taka(balance)}</Text>
         </Pressable>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 6 }}>
-          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: statusTone }} />
-          <Text style={{ color: statusTone, fontWeight: '700', fontSize: 12 }}>{isBusy ? 'সেশনে ব্যস্ত' : isOnline ? 'প্রস্তুত' : 'অপ্রস্তুত'}</Text>
-        </View>
-      </Canopy>
-
-      <Dock>
-        <H2 light>নতুন সেশন</H2>
+        <Pressable accessibilityRole="button" accessibilityLabel="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} hitSlop={8}
+          style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}>
+          <Text style={{ color: colors.white, fontSize: 16 }}>✦</Text>
+        </Pressable>
+      </View>}>
+      <View style={{ borderRadius: 26, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 10 }}>
+        <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.14)' }} />
+        <View style={{ position: 'absolute', left: -36, bottom: -44, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(244,147,122,0.14)' }} />
+        <Text style={{ color: colors.gold, fontSize: 22, fontWeight: '800' }}>{isBusy ? 'আপনি সেশনে আছেন' : isOnline ? 'আপনি অনলাইন' : 'আপনি অফলাইন'}</Text>
         <P light small>সেশন গ্রহণ করে কথা বলুন। সময় অনুযায়ী আয় জমবে।</P>
         {callSlot}
         <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)', paddingTop: 10, gap: 8 }}>
@@ -222,38 +219,16 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
           {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
           {statusLoading ? <ListState state="loading" title="প্রস্তুতির অবস্থা দেখা হচ্ছে…" /> : statusError ? <><Banner text={statusError} /><ListState state="error" title="প্রস্তুতির অবস্থা আবার দেখুন" onRetry={() => void loadPresence()} /></> : null}
         </View>
-      </Dock>
+      </View>
 
-      <NoticeBoard />
-      <ChatHomeCard />
       <OnlinePeopleStrip title="অনলাইন গেস্ট" />
+      <ChatHomeCard />
       <RingReadinessCard />
       <BreakCard />
 
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <IconTile glyph="৳" size={34} />
-          <H2>আয়ের হার</H2>
-        </View>
-        {rates ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1, backgroundColor: colors.tealSoft, borderRadius: 14, padding: 12 }}><P>অডিও</P><P bold>{`${taka(rates.audio)}/মিনিট`}</P></View>
-            <View style={{ flex: 1, backgroundColor: colors.tealSoft, borderRadius: 14, padding: 12 }}><P>ভিডিও</P><P bold>{`${taka(rates.video)}/মিনিট`}</P></View>
-          </View>
-        ) : <P soft>আয়ের হার লোড হচ্ছে…</P>}
-        <P soft small>কথার সময় অনুযায়ী প্রতি সেকেন্ডে আয় জমবে।</P>
-      </Card>
-
       <RewardsCard />
 
-      <SectionTitle>দ্রুত যান</SectionTitle>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Tile glyph="↗" label="আয় উত্তোলন" sub="ওয়ালেট ও আয়ের হিসাব" onPress={() => nav.setTab('wallet')} />
-        {bookingOn ? <Tile glyph="◷" label="বুকিং স্লট" sub="ফ্রি সময় প্রকাশ করুন" onPress={() => nav.setTab('booking')} /> : null}
-        <Tile glyph="◉" label="প্রোফাইল" sub="ছবি, পরিচিতি, বিষয়" onPress={() => nav.setTab('profile')} />
-        <Tile glyph="✉" label="লাইভ চ্যাট" sub="অ্যাডমিনের সাথে কথা বলুন" onPress={() => nav.setTab('support')} />
-        <Tile glyph="⛨" label="নিরাপত্তা" sub="রিপোর্ট, ব্লক ও নির্দেশনা" onPress={() => nav.push({ name: 'safety' })} />
-      </View>
+      <NoticeBoard />
 
       <Card>
         <H2>কাজের এলাকা (ঐচ্ছিক)</H2>
@@ -261,7 +236,6 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
         <Button variant="ghost" busy={locationBusy} label={locationShared ? 'লোকেশন আবার শেয়ার করুন' : 'আনুমানিক লোকেশন শেয়ার করুন'} onPress={() => void shareLocation()} />
         {locationMsg ? <P small>{locationMsg}</P> : null}
       </Card>
-      <P soft small>Opurnota © 2026</P>
     </Screen>
   );
 }
