@@ -3,6 +3,7 @@ import { Animated, Easing, Image, Pressable, ScrollView, Text, View, useWindowDi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNav } from '../nav';
 import { colors } from '../theme';
+import { BrandLogo } from '../ui';
 
 export interface DrawerItem {
   key: string;
@@ -67,9 +68,7 @@ export function SideDrawer({ sections, logo, name, roleLabel, footer, onSignOut,
         <View pointerEvents="none" style={{ position: 'absolute', left: -60, right: -60, bottom: -220, height: 360, borderRadius: 260, backgroundColor: colors.canopy2, opacity: 0.18 }} />
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingHorizontal: 14, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 10 }}>
-            {logo !== undefined
-              ? <Image source={logo} style={{ width: 52, height: 52, borderRadius: 14 }} />
-              : <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.mint }} />}
+            <BrandLogo size={52} round={14} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.white, fontSize: 18, fontWeight: '800' }}>অপূর্ণতা</Text>
               <Text style={{ color: colors.mintSoft, fontSize: 12, fontWeight: '600' }}>{roleLabel}</Text>

@@ -11,7 +11,7 @@ import { PhoneField, phoneErrorText, usePhoneValue } from '../phone-input';
 import { biometricReady, enableQuickLogin, quickLoginInfo, signInWithQuickLogin, type QuickLoginInfo } from '../quick-login';
 import { credentialsFor } from '../supabase';
 import { colors } from '../theme';
-import { Banner, Button, Card, Field, LinkText, P, Screen } from '../ui';
+import { Banner, BrandLogo, Button, Card, Field, LinkText, P, Screen } from '../ui';
 
 const digits = (value: string) => value.replace(/\D/g, '');
 const roleName = (role: 'a' | 'b') => (role === 'a' ? 'অতিথি' : 'শ্রোতা');
@@ -19,7 +19,7 @@ const roleName = (role: 'a' | 'b') => (role === 'a' ? 'অতিথি' : 'শ�
 function Brand({ subtitle, logo }: { subtitle: string; logo?: number }) {
   return (
     <View style={{ alignItems: 'center', marginTop: 24, marginBottom: 8 }}>
-      {logo !== undefined && <Image source={logo} style={{ width: 72, height: 72, borderRadius: 20, marginBottom: 12 }} accessibilityIgnoresInvertColors />}
+      <View style={{ marginBottom: 12 }}><BrandLogo size={96} round={24} /></View>
       <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text }}>অপূর্ণতা</Text>
       <P soft>{subtitle}</P>
     </View>
