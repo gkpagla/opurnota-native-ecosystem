@@ -94,8 +94,8 @@ export function KnockButton({ userId, onDone, compact = false }: { userId: strin
     <View style={{ gap: 6 }}>
       {compact
         ? <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" disabled={busy} onPress={() => void knock()}
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 12, backgroundColor: colors.tealSoft, paddingVertical: 7, opacity: busy ? 0.6 : 1 }}>
-            <Text style={{ color: colors.brandDark, fontWeight: '800', fontSize: 12 }}>✉ বার্তা পাঠান</Text>
+            style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 14, borderWidth: 1.5, borderColor: 'rgba(45,212,191,0.5)', backgroundColor: colors.tealSoft, paddingVertical: 8, opacity: busy ? 0.6 : 1 }}>
+            <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 12.5 }}>▢ বার্তা</Text>
           </Pressable>
         : <Button variant="outline" label="✉ বার্তা পাঠান" busy={busy} onPress={() => void knock()} />}
       {error ? <Banner text={error} /> : null}
@@ -486,9 +486,9 @@ export function OnlinePeopleStrip({ title }: { title: string }) {
       {people.length === 0 ? <P soft small>এখন কেউ অনলাইনে নেই।</P> : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
           {people.map((c) => (
-            <View key={c.user_id} style={{ width: 128, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 12, gap: 8, alignItems: 'center' }}>
-              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: colors.white, fontWeight: '800', fontSize: 19 }}>{c.nickname?.charAt(0) || '?'}</Text>
+            <View key={c.user_id} style={{ width: 112, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: 14, paddingHorizontal: 8, gap: 8, alignItems: 'center' }}>
+              <View style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 2.5, borderColor: colors.mint, backgroundColor: colors.deep, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 22 }}>{c.nickname?.charAt(0) || '?'}</Text>
                 <View style={{ position: 'absolute', right: 0, bottom: 0, width: 13, height: 13, borderRadius: 7, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.card }} />
               </View>
               <Text style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>{c.nickname || 'গেস্ট'}</Text>

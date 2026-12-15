@@ -1,13 +1,13 @@
 import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DAILY_FREE_SECONDS, canStartCall } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
 import { count, dhakaToday, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Button, Card, Chip, ChipRow, H2, P, Screen, StatusPill } from '../ui';
+import { Button, Card, HeaderIcon, Chip, ChipRow, H2, P, Screen, StatusPill } from '../ui';
 import { NoticeBoard } from './Announcements';
 import { useCall } from '../call/CallProvider';
 import { GuestCallButtons } from '../call/CallScreens';
@@ -90,20 +90,18 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
   const lowBalance = balance !== null && rates.audio !== undefined && freeLeft !== null && !canStartCall(freeLeft, balance, rates.audio);
 
   const bookingOn = config.environment !== 'production';
+  const cardW = Math.max(104, Math.floor((useWindowDimensions().width - 32 - 20) / 3));
   const [picked, setPicked] = useState<Listener | null>(null);
 
   return (
-    <Screen deep title="অপূর্ণতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
+    <Screen deep title="অপূর্ণতা" subtitle={`${profile.nickname || 'বন্ধু'} • গেস্ট`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
       right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} hitSlop={6}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(242,201,107,0.55)', paddingLeft: 12, paddingRight: 4, paddingVertical: 4 }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(242,201,107,0.6)', paddingLeft: 12, paddingRight: 4, paddingVertical: 4 }}>
           <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 14 }}>{balance === null ? '৳…' : taka(balance)}</Text>
-          <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.canopy, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>+</Text></View>
+          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.canopy, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>+</Text></View>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} hitSlop={8}
-          style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}>
-          <Text style={{ color: colors.white, fontSize: 16 }}>✦</Text>
-        </Pressable>
+        <HeaderIcon glyph="🔔" label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />
       </View>}>
       <View style={{ borderRadius: 26, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 8 }}>
         <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.14)' }} />
@@ -112,7 +110,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.mint }} />
           <Text style={{ color: colors.mint, fontSize: 12, fontWeight: '600' }}>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : `${count(listeners.length)} জন শ্রোতা এখন অনলাইন`}</Text>
         </View>
-        <Text style={{ color: colors.gold, fontSize: 22, fontWeight: '800' }}>এখনই মন খুলে কথা বলুন</Text>
+        <Text style={{ color: colors.gold, fontSize: 25, fontWeight: '800' }}>এখনই মন খুলে কথা বলুন</Text>
         <Text style={{ color: 'rgba(248,250,252,0.85)', fontSize: 13, lineHeight: 19 }}>সম্পূর্ণ নিরাপদ ও গোপনীয় পরিবেশে আপনার মনের কথা শেয়ার করুন। যিনি আগে রিং ধরবেন তাঁর সাথেই সংযুক্ত হবেন।</Text>
         {callSlot ? callSlot(rates, () => void refreshAll()) : <GuestCallButtons balancePaisa={balance} />}
         <Text style={{ color: colors.onDeep, fontSize: 12 }}>{freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</Text>
@@ -130,21 +128,26 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
       ) : null}
       {listenerLoading ? <ListState state="loading" title="শ্রোতার তালিকা লোড হচ্ছে…" /> : listenerError ? <ListState state="error" title={listenerError} onRetry={() => void loadListeners()} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <P bold>{`এখন অনলাইন শ্রোতা (${count(shown.length)})`}</P>
-        <P soft small>নির্দিষ্ট শ্রোতার জন্য বুকিং স্লট</P>
+        <Text style={{ color: colors.text, fontSize: 19, fontWeight: '800' }}>এখন অনলাইন শ্রোতা</Text>
       </View>
       {shown.length === 0 ? (listenerLoading || listenerError ? null : <Card><P soft>এখন কোনো শ্রোতা অনলাইনে নেই।</P></Card>) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-          {shown.map((l) => {
+          {shown.map((l, i) => {
             const onBreak = extras.onBreak.has(l.id);
-            const tags = (extras.tags[l.id] ?? []).map((id) => catLabel[id] ?? id);
+            const ring = [colors.mint, colors.coral, colors.gold][i % 3]!;
+            const media = [l.accepts_audio ? 'অডিও' : '', l.accepts_video ? 'ভিডিও' : ''].filter(Boolean).join(' + ');
             return (
-              <View key={l.id} style={{ width: 150, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 12, gap: 8, alignItems: 'center' }}>
+              <View key={l.id} style={{ width: cardW, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: 14, paddingHorizontal: 8, gap: 6, alignItems: 'center' }}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${l.nickname || 'Listener'} এর পরিচিতি`} onPress={() => setPicked(l)} style={{ alignItems: 'center', gap: 6 }}>
-                  <Avatar listener={l} size={56} />
-                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>{l.nickname || 'Listener'}</Text>
-                  <StatusPill label={onBreak ? 'বিরতিতে' : l.is_busy ? 'সেশনে ব্যস্ত' : 'ফ্রি'} tone={l.is_busy || onBreak ? 'amber' : 'green'} />
-                  <Text style={{ color: colors.textSoft, fontSize: 11 }}>{[l.accepts_audio ? 'অডিও' : '', l.accepts_video ? 'ভিডিও' : '', ...tags].filter(Boolean).join(' · ')}</Text>
+                  <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 2.5, borderColor: ring, alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: colors.deep, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                      {l.avatar_url ? <Image source={{ uri: l.avatar_url }} accessibilityIgnoresInvertColors style={{ width: 54, height: 54 }} />
+                        : <Text style={{ color: ring, fontWeight: '800', fontSize: 22 }}>{l.nickname?.charAt(0) || 'L'}</Text>}
+                    </View>
+                    <View style={{ position: 'absolute', right: 0, bottom: 2, width: 14, height: 14, borderRadius: 7, backgroundColor: l.is_busy || onBreak ? colors.amber : colors.mint, borderWidth: 2, borderColor: colors.card }} />
+                  </View>
+                  <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>{l.nickname || 'Listener'}</Text>
+                  <Text numberOfLines={1} style={{ color: colors.textSoft, fontSize: 11.5 }}>{onBreak ? 'বিরতিতে' : l.is_busy ? 'সেশনে ব্যস্ত' : media}</Text>
                 </Pressable>
                 <KnockButton userId={l.id} compact />
               </View>

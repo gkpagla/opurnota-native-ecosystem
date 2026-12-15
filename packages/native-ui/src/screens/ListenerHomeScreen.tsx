@@ -7,7 +7,9 @@ import { useSignedIn } from '../auth';
 import { taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Canopy, Card, Dock, H2, IconTile, P, Screen, SectionTitle, Tile } from '../ui';
+import { Banner, Button, Card, H2, HeaderIcon, P, Screen } from '../ui';
+import { getBookingAdapter } from '../booking/adapter';
+import { clock } from '../booking/common';
 import { NoticeBoard } from './Announcements';
 import { ChatHomeCard, OnlinePeopleStrip } from '../chat/ChatScreens';
 import { BreakCard, RewardsCard } from '../v3-screens';
@@ -32,6 +34,8 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [isBusy, setIsBusy] = useState(false);
   const [modes, setModes] = useState<Modes>({ audio: true, video: true });
   const [presenceFresh, setPresenceFresh] = useState(false);
+  const [onBreak, setOnBreak] = useState(false);
+  const [nextBooking, setNextBooking] = useState<{ startsAt: number; endsAt: number; media: string } | null>(null);
   const joined = useRef(false);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState('');
@@ -111,6 +115,16 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     return () => { active = false; clearTimeout(expiry); clearTimeout(retry); clearInterval(timer); sub.remove(); };
   }, [supabase, id, isOnline, canTakeCalls]);
 
+  useEffect(() => {
+    if (config.environment === 'production') return;
+    let alive = true;
+    getBookingAdapter().listBookings({ listenerId: id }).then((list) => {
+      const next = list.filter((b) => (b.status === 'confirmed' || b.status === 'active') && b.endsAt > Date.now()).sort((x, y) => x.startsAt - y.startsAt)[0];
+      if (alive) setNextBooking(next ? { startsAt: next.startsAt, endsAt: next.endsAt, media: String((next as { media?: string }).media ?? 'audio') } : null);
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [id, config.environment]);
+
   const { onSettled } = useCall();
   useEffect(() => onSettled(() => void refreshAll()), [onSettled, refreshAll]);
 
@@ -135,6 +149,16 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     if (error || !data) setStatusError('স্ট্যাটাস পরিবর্তন করা যায়নি।');
     else { setIsOnline(nextOnline); setModes(next); }
     setStatusLoading(false);
+  }
+
+  async function goOnline() {
+    if (onBreak) { await supabase.rpc('v3_set_break', { p_on: false, p_minutes: null }); setOnBreak(false); }
+    if (!isOnline) await toggle(modes.video && !modes.audio ? 'video' : 'audio');
+  }
+
+  async function takeBreak() {
+    const { error } = await supabase.rpc('v3_set_break', { p_on: true, p_minutes: 30 });
+    if (error) setStatusError('বিরতি এখন চালু করা যায়নি।'); else { setStatusError(''); setOnBreak(true); }
   }
 
   async function goOffline() {
@@ -183,43 +207,72 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const statusTone = isBusy ? '#FDE68A' : isOnline ? colors.mintSoft : '#E2E8F0';
 
   return (
-    <Screen deep title="অপূর্ণতা" subtitle={`স্বাগতম, ${profile.nickname || 'বন্ধু'}`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
-      right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} hitSlop={6}
-          style={{ borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(242,201,107,0.55)', paddingHorizontal: 14, paddingVertical: 8 }}>
-          <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 14 }} numberOfLines={1}>{balance === null ? '৳…' : taka(balance)}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} hitSlop={8}
-          style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}>
-          <Text style={{ color: colors.white, fontSize: 16 }}>✦</Text>
-        </Pressable>
-      </View>}>
-      <View style={{ borderRadius: 26, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 10 }}>
-        <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.14)' }} />
-        <View style={{ position: 'absolute', left: -36, bottom: -44, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(244,147,122,0.14)' }} />
-        <Text style={{ color: colors.gold, fontSize: 22, fontWeight: '800' }}>{isBusy ? 'আপনি সেশনে আছেন' : isOnline ? 'আপনি অনলাইন' : 'আপনি অফলাইন'}</Text>
-        <P light small>সেশন গ্রহণ করে কথা বলুন। সময় অনুযায়ী আয় জমবে।</P>
-        {callSlot}
-        <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)', paddingTop: 10, gap: 8 }}>
-          <P light bold>শ্রোতার অবস্থা</P>
-          <Text accessibilityRole="text" style={{ color: statusTone, fontWeight: '700' }}>● {statusText}</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {(['audio', 'video'] as const).map((m) => {
-              const on = isOnline && modes[m];
-              return (
-                <Pressable key={m} accessibilityRole="switch" accessibilityLabel={m === "audio" ? "অডিও সেশন প্রস্তুতি" : "ভিডিও সেশন প্রস্তুতি"} accessibilityState={{ checked: on, disabled: statusLoading || isBusy }}
-                  disabled={statusLoading || isBusy} onPress={() => void toggle(m)}
-                  style={{ flex: 1, minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? colors.mintSoft : 'rgba(255,255,255,0.12)', opacity: statusLoading || isBusy ? 0.5 : 1 }}>
-                  <Text style={{ color: on ? colors.deep : colors.white, fontWeight: '800' }}>{m === 'audio' ? '♪ অডিও' : '▶ ভিডিও'}</Text>
-                  <Text style={{ color: on ? colors.deep : colors.onDeep, fontSize: 11, fontWeight: '600' }}>{on ? 'প্রস্তুত' : 'অপ্রস্তুত'}</Text>
-                </Pressable>
-              );
-            })}
+    <Screen deep title="অপূর্ণতা" subtitle={`${profile.nickname || 'বন্ধু'} • শ্রোতা`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
+      right={<HeaderIcon glyph="🔔" label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />}>
+      <View style={{ borderRadius: 28, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 14 }}>
+        <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.12)' }} />
+        <View style={{ position: 'absolute', left: -36, bottom: -44, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(244,147,122,0.10)' }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={isOnline ? 'অফলাইন হন' : 'অনলাইন হন'} disabled={statusLoading || isBusy}
+            onPress={() => void (isOnline ? goOffline() : toggle('audio'))}
+            style={{ width: 82, height: 82, borderRadius: 41, borderWidth: 2, borderColor: 'rgba(45,212,191,0.4)', backgroundColor: 'rgba(45,212,191,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: isOnline ? colors.mint : colors.muted, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#0B1926', fontSize: 28, fontWeight: '800' }}>⏻</Text>
+            </View>
+          </Pressable>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: colors.gold, fontSize: 25, fontWeight: '800' }}>{isBusy ? 'আপনি সেশনে আছেন' : onBreak ? 'আপনি বিরতিতে' : isOnline ? 'আপনি অনলাইন' : 'আপনি অফলাইন'}</Text>
+            <Text style={{ color: 'rgba(248,250,252,0.85)', fontSize: 12.5 }}>{statusText}</Text>
           </View>
-          {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
-          {statusLoading ? <ListState state="loading" title="প্রস্তুতির অবস্থা দেখা হচ্ছে…" /> : statusError ? <><Banner text={statusError} /><ListState state="error" title="প্রস্তুতির অবস্থা আবার দেখুন" onRetry={() => void loadPresence()} /></> : null}
         </View>
+        <View style={{ flexDirection: 'row', borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: 'rgba(6,18,28,0.55)', padding: 5, gap: 4 }}>
+          {([['অনলাইন', isOnline && !onBreak, () => void goOnline()], ['বিরতি', onBreak, () => void takeBreak()], ['অফলাইন', !isOnline && !onBreak, () => void goOffline()]] as const).map(([l, on, fn]) => (
+            <Pressable key={l} accessibilityRole="button" accessibilityState={{ selected: on }} disabled={statusLoading || isBusy} onPress={fn}
+              style={{ flex: 1, alignItems: 'center', borderRadius: 14, paddingVertical: 10, backgroundColor: on ? colors.mint : 'transparent' }}>
+              <Text style={{ color: on ? '#0B1926' : 'rgba(248,250,252,0.8)', fontWeight: '800', fontSize: 14 }}>{l}</Text>
+            </Pressable>))}
+        </View>
+        {callSlot}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {(['audio', 'video'] as const).map((m) => {
+            const on = isOnline && modes[m]; const c = m === 'audio' ? colors.mint : colors.coral;
+            return (
+              <Pressable key={m} accessibilityRole="switch" accessibilityLabel={m === 'audio' ? 'অডিও সেশন প্রস্তুতি' : 'ভিডিও সেশন প্রস্তুতি'} accessibilityState={{ checked: on, disabled: statusLoading || isBusy }}
+                disabled={statusLoading || isBusy} onPress={() => void toggle(m)}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 16, borderWidth: 1.5, borderColor: on ? c : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12, opacity: statusLoading || isBusy ? 0.5 : 1 }}>
+                <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>{m === 'audio' ? '🎙 অডিও' : '🎥 ভিডিও'}</Text>
+                <Text style={{ color: on ? c : colors.muted, fontSize: 16, fontWeight: '800' }}>{on ? '✓' : '○'}</Text>
+              </Pressable>);
+          })}
+        </View>
+        {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
+        {statusLoading ? <ListState state="loading" title="প্রস্তুতির অবস্থা দেখা হচ্ছে…" /> : statusError ? <><Banner text={statusError} /><ListState state="error" title="প্রস্তুতির অবস্থা আবার দেখুন" onRetry={() => void loadPresence()} /></> : null}
       </View>
+
+      <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')}
+        style={{ borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 16, gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ color: colors.textSoft, fontSize: 13 }}>আমার ওয়ালেট</Text>
+          <Text style={{ color: colors.gold, backgroundColor: 'rgba(242,201,107,0.14)', fontSize: 11, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' }}>বিকাশ/নগদ</Text>
+        </View>
+        <Text style={{ color: colors.gold, fontSize: 32, fontWeight: '800' }} adjustsFontSizeToFit numberOfLines={1}>{balance === null ? '৳…' : taka(balance)}</Text>
+        <Text style={{ color: colors.textSoft, fontSize: 12 }}>আয়, উত্তোলন ও ইতিহাস দেখুন ›</Text>
+      </Pressable>
+
+      {nextBooking ? (
+        <Pressable accessibilityRole="button" onPress={() => nav.setTab('booking')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 14 }}>
+          <View style={{ borderRadius: 18, backgroundColor: colors.coral, paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' }}>
+            <Text style={{ color: '#0B1926', fontWeight: '800', fontSize: 18 }}>{clock(nextBooking.startsAt).replace(/\s?(AM|PM)/i, '')}</Text>
+            <Text style={{ color: '#0B1926', fontWeight: '800', fontSize: 12 }}>{/PM/i.test(clock(nextBooking.startsAt)) ? 'PM' : 'AM'}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.coral, fontWeight: '700', fontSize: 12.5 }}>পরবর্তী বুকিং</Text>
+            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{nextBooking.media === 'video' ? 'ভিডিও কল' : 'অডিও কল'}</Text>
+            <Text style={{ color: colors.textSoft, fontSize: 12 }}>{`${clock(nextBooking.startsAt)} – ${clock(nextBooking.endsAt)}`}</Text>
+          </View>
+          <Text style={{ color: colors.mint, fontSize: 22 }}>›</Text>
+        </Pressable>) : null}
 
       <OnlinePeopleStrip title="অনলাইন গেস্ট" />
       <ChatHomeCard />

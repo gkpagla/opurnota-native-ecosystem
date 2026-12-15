@@ -71,10 +71,10 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
             </Pressable>
           )}
           {showMenu && nav && <MenuButton onPress={nav.openDrawer} light={deep} />}
-          {deep && !onBack ? <BrandLogo size={38} /> : null}
+          {deep && !onBack ? <BrandLogo size={46} /> : null}
           <View style={{ flex: 1 }}>
             <Text accessibilityRole="header" numberOfLines={1} style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
-            {subtitle ? <Text numberOfLines={1} style={[st.headerSub, deep && { color: colors.onDeep }]}>{subtitle}</Text> : null}
+            {subtitle ? <Text numberOfLines={1} style={[st.headerSub, deep && { color: colors.mint, fontWeight: '600' }]}>{subtitle}</Text> : null}
           </View>
           {right}
         </View>
@@ -339,14 +339,14 @@ const buildStyles = () => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 12,
     backgroundColor: colors.header, borderBottomWidth: 1, borderBottomColor: colors.border,
   },
-  headerDeep: { backgroundColor: colors.canopy, borderBottomWidth: 0, paddingBottom: 6 },
+  headerDeep: { backgroundColor: currentScheme() === 'dark' ? colors.bg : colors.canopy, borderBottomWidth: 0, paddingBottom: 10 },
   headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink },
   headerSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   iconBtn: {
     width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.tealSoft,
   },
-  iconBtnDeep: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  iconBtnDeep: { backgroundColor: 'rgba(16,53,66,0.7)', borderWidth: 1, borderColor: 'rgba(45,212,191,0.28)', width: 44, height: 44, borderRadius: 14 },
   backText: { fontSize: 30, lineHeight: 32, color: colors.brandDark, marginTop: -3 },
   scroll: { padding: 16, gap: 14, paddingBottom: 40 },
   card: {
@@ -395,3 +395,16 @@ export function BrandLogo({ size = 40 }: { size?: number }) {
     style={{ width: size, height: size, borderRadius: size * 0.35, borderWidth: 1, borderColor: 'rgba(45,212,191,0.45)' }} />;
 }
 
+
+
+/** Square outlined header button (bell etc.) with an optional red count badge, as in the brand design. */
+export function HeaderIcon({ glyph, label, onPress, badge }: { glyph: string; label: string; onPress: () => void; badge?: number }) {
+  const st = getStyles();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={[st.iconBtn, st.iconBtnDeep]}>
+      <Text style={{ color: colors.white, fontSize: 18 }}>{glyph}</Text>
+      {badge ? <View style={{ position: 'absolute', top: -6, right: -6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+        <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{badge}</Text></View> : null}
+    </Pressable>
+  );
+}
