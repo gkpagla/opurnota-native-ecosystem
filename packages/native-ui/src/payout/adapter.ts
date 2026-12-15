@@ -45,7 +45,7 @@ export interface PayoutRequest {
   id: string;
   accountId: string;
   amountPaisa: number;
-  status: 'pending' | 'approved' | 'paid' | 'rejected';
+  status: 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled';
   createdAt: number;
   note: string | null;
 }

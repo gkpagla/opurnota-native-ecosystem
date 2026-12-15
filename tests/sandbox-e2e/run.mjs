@@ -55,6 +55,7 @@ const journeys = [
   ['flags', './journeys/05-flags-locked.mjs'],
   ['rbac', './journeys/06-rbac-audit.mjs'],
   ['rewards', './journeys/07-rewards-referrals.mjs'],
+  ['payout', './journeys/08-payout.mjs'],
 ];
 
 let client; let started = false; let world;

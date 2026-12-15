@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Banknote,
+  Wallet,
   Bell,
   CalendarClock,
   ChartColumn,
@@ -45,6 +46,7 @@ const NAV: NavItem[] = [
   { href: '/bookings', label: 'Bookings', Icon: CalendarClock, permission: 'bookings.read' },
   { href: '/kyc', label: 'KYC', Icon: IdCard, permission: 'kyc.read' },
   { href: '/payouts', label: 'Payouts & wallet', Icon: Banknote, permission: 'payouts.read' },
+  { href: '/app-payouts', label: 'App payouts', Icon: Wallet, permission: 'payouts.read' },
   { href: '/reports', label: 'Reports & settlement', Icon: ChartColumn, permission: 'finance.read' },
   { href: '/rewards', label: 'Rewards & Referrals', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },

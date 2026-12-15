@@ -18,7 +18,7 @@ const kycLabel: Record<KycRecord['status'], string> = {
   not_submitted: 'জমা দেওয়া হয়নি', pending: 'যাচাই চলছে', verified: 'যাচাই সম্পন্ন', rejected: 'বাতিল হয়েছে',
 };
 const methodLabel: Record<PayoutMethod, string> = { bkash: 'বিকাশ', nagad: 'নগদ', bank: 'ব্যাংক' };
-const requestLabel: Record<PayoutRequest['status'], string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', paid: 'পাঠানো হয়েছে', rejected: 'বাতিল' };
+const requestLabel: Record<PayoutRequest['status'], string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', paid: 'পাঠানো হয়েছে', rejected: 'বাতিল', cancelled: 'আপনি বাতিল করেছেন' };
 
 async function pickImage(camera: boolean) {
   const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();

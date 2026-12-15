@@ -1,12 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { validateNid } from '@opurnota/shared-core';
-import { MockPayoutAdapter, type KycRecord } from './adapter';
+import { randomId } from '../supabase';
+import { MockPayoutAdapter, type KycRecord, type PayoutAccount, type PayoutRequest } from './adapter';
 
 /**
  * Staging adapter for step 8. KYC goes to the server (kyc_submit / kyc_my_status, admin reviews it in
- * admin-web /kyc). The due comes from the booking adapter (booking_my_due on staging). Payout accounts,
- * payout requests and the public profile have no server functions yet, so they stay on the phone
- * (demo) like the mock.
+ * admin-web /kyc). Payout accounts, balances (wallet + open booking due) and payout requests use the
+ * sandbox payout server (supabase/sandbox/migrations/20261217000000_listener_payout.sql); the server
+ * checks KYC, due, limits and the 24-hour hold on new accounts again. The public profile stays on the
+ * phone (demo) like the mock.
  *
  * Security rule: the full NID number and the document photos never leave this screen. Only the last
  * 4 digits are sent; the server has no photo storage yet (needs a private bucket, later step).
@@ -48,6 +50,65 @@ export class StagingPayoutAdapter extends MockPayoutAdapter {
     this.submitted.set(userId, record);
     return record;
   }
+
+  override async listAccounts(): Promise<PayoutAccount[]> {
+    const { data, error } = await this.db.rpc('payout_my_accounts');
+    if (error) throw new Error(payoutErrorText(error.message));
+    return ((data ?? []) as Array<Record<string, string | null>>).map((a) => ({
+      id: a.id as string, method: a.method as PayoutAccount['method'], accountName: a.account_name as string,
+      accountNumber: a.account_number as string, bankName: a.bank_name ?? undefined, branch: a.branch ?? undefined,
+      routingNumber: a.routing_number ?? undefined,
+    }));
+  }
+
+  override async saveAccount(_userId: string, account: Omit<PayoutAccount, 'id'>): Promise<PayoutAccount> {
+    const { data, error } = await this.db.rpc('payout_add_account', {
+      p_method: account.method, p_account_name: account.accountName.trim(), p_account_number: account.accountNumber.trim(),
+      p_bank_name: account.bankName?.trim() ?? null, p_branch: account.branch?.trim() ?? null, p_routing_number: account.routingNumber?.trim() ?? null,
+    });
+    if (error) throw new Error(payoutErrorText(error.message));
+    return { ...account, id: data as string };
+  }
+
+  override async removeAccount(_userId: string, id: string): Promise<void> {
+    const { error } = await this.db.rpc('payout_remove_account', { p_account: id });
+    if (error) throw new Error(payoutErrorText(error.message));
+  }
+
+  override async getBalances(): Promise<{ availablePaisa: number; duePaisa: number }> {
+    const { data, error } = await this.db.rpc('payout_my_summary');
+    if (error) throw new Error(payoutErrorText(error.message));
+    const s = data as { balancePaisa: number; duePaisa: number };
+    // The screen keeps the due back itself (checkPayout), so give it the wallet balance and the due separately.
+    return { availablePaisa: Number(s.balancePaisa), duePaisa: Number(s.duePaisa) };
+  }
+
+  override async listRequests(): Promise<PayoutRequest[]> {
+    const { data, error } = await this.db.rpc('payout_my_requests', { p_offset: 0 });
+    if (error) throw new Error(payoutErrorText(error.message));
+    return ((data ?? []) as Array<{ id: string; account_id: string; paisa: number; status: PayoutRequest['status']; created_at: string; reason: string | null }>)
+      .map((r) => ({ id: r.id, accountId: r.account_id, amountPaisa: Number(r.paisa), status: r.status, createdAt: Date.parse(r.created_at), note: r.reason }));
+  }
+
+  override async requestPayout(_userId: string, accountId: string, amountPaisa: number): Promise<PayoutRequest> {
+    const id = randomId();
+    const { error } = await this.db.rpc('payout_request', { p_id: id, p_account: accountId, p_paisa: amountPaisa });
+    if (error) throw new Error(payoutErrorText(error.message));
+    return { id, accountId, amountPaisa, status: 'pending', createdAt: Date.now(), note: null };
+  }
+}
+
+export function payoutErrorText(message: string): string {
+  if (message.includes('KYC required')) return 'KYC যাচাই শেষ না হলে টাকা তোলা যাবে না।';
+  if (message.includes('New payout account on hold')) return 'নতুন অ্যাকাউন্টে ২৪ ঘণ্টা পর টাকা তোলা যাবে (নিরাপত্তার জন্য)।';
+  if (message.includes('Insufficient payout balance')) return 'বকেয়া বাদ দিয়ে এত টাকা তোলা যাবে না।';
+  if (message.includes('Payout amount out of range')) return 'এই পরিমাণ তোলা যাবে না (কমপক্ষে ৳১০০)।';
+  if (message.includes('Too many open payout requests')) return 'আগের রিকোয়েস্টগুলো শেষ হলে আবার চেষ্টা করুন।';
+  if (message.includes('Too many payout accounts')) return 'সর্বোচ্চ ৫টি অ্যাকাউন্ট রাখা যায়।';
+  if (message.includes('Invalid payout account')) return 'অ্যাকাউন্টের তথ্য সঠিক নয়। আবার দেখে নিন।';
+  if (message.includes('Account has an open payout request')) return 'এই অ্যাকাউন্টে অপেক্ষমাণ রিকোয়েস্ট আছে।';
+  if (message.includes('account_blocked')) return 'আপনার অ্যাকাউন্ট এখন বন্ধ আছে। সাপোর্টে যোগাযোগ করুন।';
+  return 'কাজটি হয়নি। আবার চেষ্টা করুন।';
 }
 
 export function kycErrorText(message: string): string {
