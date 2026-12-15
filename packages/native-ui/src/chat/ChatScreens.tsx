@@ -73,8 +73,8 @@ export function ChatHomeCard() {
   );
 }
 
-/** "নক করুন" = send a chat request to this person, then open Messages. Hidden when chat is off. */
-export function KnockButton({ userId, onDone }: { userId: string; onDone?: () => void }) {
+/** "বার্তা পাঠান" = send a chat request to this person, then open Messages. Hidden when chat is off. */
+export function KnockButton({ userId, onDone, compact = false }: { userId: string; onDone?: () => void; compact?: boolean }) {
   const on = useChatOn();
   const nav = useNav();
   const { supabase } = useSignedIn();
@@ -91,7 +91,12 @@ export function KnockButton({ userId, onDone }: { userId: string; onDone?: () =>
   }
   return (
     <View style={{ gap: 6 }}>
-      <Button variant="outline" label="✉ নক করুন (চ্যাট অনুরোধ)" busy={busy} onPress={() => void knock()} />
+      {compact
+        ? <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" disabled={busy} onPress={() => void knock()}
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 12, backgroundColor: colors.tealSoft, paddingVertical: 7, opacity: busy ? 0.6 : 1 }}>
+            <Text style={{ color: colors.brandDark, fontWeight: '800', fontSize: 12 }}>✉ বার্তা পাঠান</Text>
+          </Pressable>
+        : <Button variant="outline" label="✉ বার্তা পাঠান" busy={busy} onPress={() => void knock()} />}
       {error ? <Banner text={error} /> : null}
     </View>
   );
@@ -159,7 +164,7 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
 
       {tab === 'chats' ? (
         <>
-          {!loading && chats.length === 0 ? <P soft>এখনো কোনো চ্যাট নেই। "অনুরোধ" ট্যাব থেকে কাউকে নক করুন।</P> : null}
+          {!loading && chats.length === 0 ? <P soft>এখনো কোনো চ্যাট নেই। "অনুরোধ" ট্যাব থেকে কাউকে বার্তা পাঠান।</P> : null}
           {chats.map((r) => (
             <Pressable key={r.conversation_id} accessibilityRole="button" onPress={() => open(r)}
               style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', borderRadius: 16, padding: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, opacity: pressed ? 0.85 : 1 })}>
@@ -191,7 +196,7 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
                 <Initial name={r.other_nickname} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text, fontWeight: '800' }}>{r.other_nickname}</Text>
-                  <Text style={{ color: colors.textSoft, fontSize: 12 }}>{`${formatDateTime(r.requested_at)} এ নক করেছেন`}</Text>
+                  <Text style={{ color: colors.textSoft, fontSize: 12 }}>{`${formatDateTime(r.requested_at)} এ বার্তা পাঠিয়েছেন`}</Text>
                 </View>
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -210,13 +215,13 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
               <StatusPill label="অপেক্ষায়" tone="amber" />
             </View>
           ))}
-          <SectionTitle>{role === 'a' ? 'অনলাইন শ্রোতাকে নক করুন' : 'আগের অতিথিকে নক করুন'}</SectionTitle>
+          <SectionTitle>{role === 'a' ? 'অনলাইন শ্রোতাকে বার্তা পাঠান' : 'আগের অতিথিকে বার্তা পাঠান'}</SectionTitle>
           {knockable.length === 0 ? <P soft small>{role === 'a' ? 'এখন কোনো শ্রোতা অনলাইনে নেই।' : 'আগে কথা হয়েছে এমন কোনো অতিথি নেই।'}</P> : null}
           {knockable.map((c) => (
             <View key={c.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
               <Initial name={c.nickname} online={c.online} />
               <Text style={{ flex: 1, color: colors.text, fontWeight: '700' }} numberOfLines={1}>{c.nickname}</Text>
-              <Button label="নক" busy={busyId === c.user_id} disabled={Boolean(status?.suspendedUntil)}
+              <Button label="বার্তা পাঠান" busy={busyId === c.user_id} disabled={Boolean(status?.suspendedUntil)}
                 onPress={() => void act(c.user_id, () => chatApi.knock(supabase, c.user_id))} />
             </View>
           ))}
@@ -358,7 +363,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
         {notice?.text.startsWith('ব্যালেন্স কম') ? <Button variant="outline" label="টাকা যোগ করুন" onPress={() => nav.setTab('wallet')} /> : null}
         {suspended && status?.suspendedUntil ? <Banner text={suspendedText(status.suspendedUntil)} />
           : blockedByMe ? <P soft small>আপনি চ্যাট ব্লক করেছেন। অপশন (⋯) থেকে তুলে নিতে পারেন।</P>
-          : conv && !active ? <P soft small>{conv.status === 'requested' ? 'অনুরোধ গ্রহণের অপেক্ষায়…' : 'চ্যাটটি শেষ হয়েছে। মেসেজ পেজ থেকে আবার নক করুন।'}</P>
+          : conv && !active ? <P soft small>{conv.status === 'requested' ? 'অনুরোধ গ্রহণের অপেক্ষায়…' : 'চ্যাটটি শেষ হয়েছে। মেসেজ পেজ থেকে আবার বার্তা পাঠান।'}</P>
           : (
             <View style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -458,5 +463,38 @@ function ReportSheet({ visible, message, conversationId, otherId, nickname, onCl
         </SheetBody>
       </Pressable>
     </Modal>
+  );
+}
+
+/** Horizontal strip of people who are online now, each with a "বার্তা পাঠান" button (Listener home: online Guests). */
+export function OnlinePeopleStrip({ title }: { title: string }) {
+  const on = useChatOn();
+  const { supabase } = useSignedIn();
+  const [people, setPeople] = useState<ContactRow[]>([]);
+  useEffect(() => {
+    if (!on) return;
+    let alive = true;
+    const load = () => chatApi.contacts(supabase).then((l) => { if (alive) setPeople(l.filter((c) => c.online)); }).catch(() => undefined);
+    void load(); const t = setInterval(load, 20000);
+    return () => { alive = false; clearInterval(t); };
+  }, [on, supabase]);
+  if (!on) return null;
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: colors.ink, fontSize: 17, fontWeight: '800' }}>{title}</Text>
+      {people.length === 0 ? <P soft small>এখন কেউ অনলাইনে নেই।</P> : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {people.map((c) => (
+            <View key={c.user_id} style={{ width: 128, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, padding: 12, gap: 8, alignItems: 'center' }}>
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: colors.white, fontWeight: '800', fontSize: 19 }}>{c.nickname?.charAt(0) || '?'}</Text>
+                <View style={{ position: 'absolute', right: 0, bottom: 0, width: 13, height: 13, borderRadius: 7, backgroundColor: colors.green, borderWidth: 2, borderColor: colors.card }} />
+              </View>
+              <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', fontSize: 14 }}>{c.nickname || 'গেস্ট'}</Text>
+              <KnockButton userId={c.user_id} compact />
+            </View>
+          ))}
+        </ScrollView>)}
+    </View>
   );
 }
