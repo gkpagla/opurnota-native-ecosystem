@@ -1,3 +1,4 @@
+import { BellIcon, CheckCircleIcon, MicIcon, PowerIcon, VideoIcon } from '../icons';
 import { ListState } from '../ListState';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -208,7 +209,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
 
   return (
     <Screen deep title="অপূর্ণতা" subtitle={`${profile.nickname || 'বন্ধু'} • শ্রোতা`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
-      right={<HeaderIcon glyph="🔔" label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />}>
+      right={<HeaderIcon glyph={<BellIcon color={colors.white} />} label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />}>
       <View style={{ borderRadius: 28, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 14 }}>
         <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.12)' }} />
         <View style={{ position: 'absolute', left: -36, bottom: -44, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(244,147,122,0.10)' }} />
@@ -217,7 +218,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
             onPress={() => void (isOnline ? goOffline() : toggle('audio'))}
             style={{ width: 82, height: 82, borderRadius: 41, borderWidth: 2, borderColor: 'rgba(45,212,191,0.4)', backgroundColor: 'rgba(45,212,191,0.12)', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: isOnline ? colors.mint : colors.muted, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: '#0B1926', fontSize: 28, fontWeight: '800' }}>⏻</Text>
+              <PowerIcon size={28} color="#0B1926" />
             </View>
           </Pressable>
           <View style={{ flex: 1, gap: 4 }}>
@@ -240,8 +241,11 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
               <Pressable key={m} accessibilityRole="switch" accessibilityLabel={m === 'audio' ? 'অডিও সেশন প্রস্তুতি' : 'ভিডিও সেশন প্রস্তুতি'} accessibilityState={{ checked: on, disabled: statusLoading || isBusy }}
                 disabled={statusLoading || isBusy} onPress={() => void toggle(m)}
                 style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 16, borderWidth: 1.5, borderColor: on ? c : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12, opacity: statusLoading || isBusy ? 0.5 : 1 }}>
-                <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>{m === 'audio' ? '🎙 অডিও' : '🎥 ভিডিও'}</Text>
-                <Text style={{ color: on ? c : colors.muted, fontSize: 16, fontWeight: '800' }}>{on ? '✓' : '○'}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {m === 'audio' ? <MicIcon size={20} color={c} /> : <VideoIcon size={20} color={c} />}
+                  <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>{m === 'audio' ? 'অডিও' : 'ভিডিও'}</Text>
+                </View>
+                <CheckCircleIcon size={20} color={on ? c : colors.muted} on={on} />
               </Pressable>);
           })}
         </View>

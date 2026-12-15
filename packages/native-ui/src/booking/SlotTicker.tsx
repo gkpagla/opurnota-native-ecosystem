@@ -60,7 +60,7 @@ export function SlotTicker() {
   return (
     <View style={{ borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 10, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 15 }}>✦ চলমান • কে কখন ফ্রি</Text>
+        <Text style={{ color: colors.gold, fontWeight: '800', fontSize: 15 }}>চলমান • কে কখন ফ্রি</Text>
         <View style={{ flexDirection: 'row', borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.deep, padding: 2 }}>
           {(['আজ', 'কাল'] as const).map((l, i) => (
             <Pressable key={l} accessibilityRole="button" onPress={() => setDay(i as 0 | 1)} style={{ borderRadius: 10, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: day === i ? colors.mint : 'transparent' }}>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, PermissionsAndroid, Platform, View } from 'react-native';
 import { callNative, type CallReadiness } from '@opurnota/call-native';
 import { Button, Card, H2, P } from '../ui';
@@ -11,6 +12,8 @@ import { ensureCallPermissions, hasCallPermissions } from './agora';
 export function RingReadinessCard() {
   const [r, setR] = useState<CallReadiness | null>(null);
   const [media, setMedia] = useState(true);
+  const [oemDone, setOemDone] = useState<boolean | null>(null);
+  useEffect(() => { void AsyncStorage.getItem('ring_oem_done').then((v) => setOemDone(v === '1')).catch(() => setOemDone(false)); }, []);
   const load = useCallback(() => {
     if (callNative) setR(callNative.getReadiness());
     void hasCallPermissions('video').then(setMedia).catch(() => undefined);
@@ -39,7 +42,9 @@ export function RingReadinessCard() {
   ].filter(Boolean) as { label: string; run: () => void }[];
   const oem = /xiaomi|redmi|poco|oppo|realme|vivo|huawei|honor|infinix|tecno|itel|oneplus/i.test(r.manufacturer);
 
-  if (missing.length === 0 && r.firebase && !oem) return null;
+  if (oemDone === null) return null;
+  const oemPending = oem && !oemDone;
+  if (missing.length === 0 && r.firebase && !oemPending) return null;
   return (
     <Card>
       <H2>অ্যাপ বন্ধ থাকলেও সেশন বাজবে</H2>
@@ -47,9 +52,10 @@ export function RingReadinessCard() {
       {!r.firebase && <P small>এই সংস্করণে অ্যাপ বন্ধ থাকলে রিং করার সুবিধা এখনো চালু হয়নি। অ্যাপ খোলা থাকলে রিং হবে।</P>}
       <View style={{ gap: 8 }}>
         {missing.map((m) => <Button key={m.label} variant="outline" label={m.label} onPress={m.run} />)}
-        {oem && <Button variant="outline" label="অটো-স্টার্ট / ব্যাকগ্রাউন্ড চালু রাখুন" onPress={() => native.openSettings('app')} />}
+        {oemPending && <Button variant="outline" label="অটো-স্টার্ট / ব্যাকগ্রাউন্ড চালু রাখুন" onPress={() => native.openSettings('app')} />}
+        {oemPending && missing.length === 0 && <Button label="হয়ে গেছে" onPress={() => { setOemDone(true); void AsyncStorage.setItem('ring_oem_done', '1'); }} />}
       </View>
-      {oem && <P soft small>{`${r.manufacturer} ফোনে অ্যাপ সেটিংসে "Autostart" চালু করুন এবং ব্যাটারি সেভার থেকে অপূর্ণতা বাদ দিন।`}</P>}
+      {oemPending && <P soft small>{`${r.manufacturer} ফোনে অ্যাপ সেটিংসে "Autostart" চালু করুন এবং ব্যাটারি সেভার থেকে অপূর্ণতা বাদ দিন।`}</P>}
     </Card>
   );
 }
