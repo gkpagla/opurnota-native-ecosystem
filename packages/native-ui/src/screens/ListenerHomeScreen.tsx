@@ -1,3 +1,4 @@
+import { ListState } from '../ListState';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
@@ -219,7 +220,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
             })}
           </View>
           {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
-          {statusError ? <Banner text={statusError} /> : null}
+          {statusLoading ? <ListState state="loading" title="প্রস্তুতির অবস্থা দেখা হচ্ছে…" /> : statusError ? <><Banner text={statusError} /><ListState state="error" title="প্রস্তুতির অবস্থা আবার দেখুন" onRetry={() => void loadPresence()} /></> : null}
         </View>
       </Dock>
 

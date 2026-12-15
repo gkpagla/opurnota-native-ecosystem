@@ -1,3 +1,4 @@
+import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import { useSignedIn } from '../auth';
 import { count, dhakaToday, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { Banner, Button, Canopy, Card, Chip, ChipRow, Dock, H2, IconTile, P, Screen, SectionTitle, StatusPill, Tile } from '../ui';
+import { Button, Canopy, Card, Chip, ChipRow, Dock, H2, IconTile, P, Screen, SectionTitle, StatusPill, Tile } from '../ui';
 import { FreeRing } from '../shell/FreeRing';
 import { NoticeBoard } from './Announcements';
 import { useCall } from '../call/CallProvider';
@@ -144,7 +145,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           {categories.map((c) => <Chip key={c.id} label={c.label_bn} active={category === c.id} onPress={() => setCategory(c.id)} />)}
         </ChipRow>
       ) : null}
-      {listenerError ? <Banner text={listenerError} /> : null}
+      {listenerLoading ? <ListState state="loading" title="শ্রোতার তালিকা লোড হচ্ছে…" /> : listenerError ? <ListState state="error" title={listenerError} onRetry={() => void loadListeners()} /> : null}
       {(['audio', 'video'] as const).map((m) => {
         const online = shown.filter((l) => (m === 'audio' ? l.accepts_audio : l.accepts_video));
         const free = online.filter((l) => !l.is_busy).length;
@@ -157,7 +158,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
                 <P soft small>{`${count(online.length)} জন প্রস্তুত · ${count(free)} জন ফ্রি`}</P>
               </View>
             </View>
-            {online.length === 0 && <P soft>এখন কোনো শ্রোতা উপলভ্য নেই।</P>}
+            {!listenerLoading && !listenerError && online.length === 0 && <ListState state="empty" title="এখন কোনো শ্রোতা উপলভ্য নেই" detail="কিছুক্ষণ পরে আবার দেখুন।" />}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {online.map((l) => {
                 const onBreak = extras.onBreak.has(l.id);

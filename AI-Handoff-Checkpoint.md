@@ -344,3 +344,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Rules in `packages/shared-core/src/chat.ts` (+ unit tests). App: menu "মেসেজ" (Chat/Request tabs), chat screen with price/free count, home card + Knock button on Listener sheet. Admin web `/app-chat`. Details: `docs/chat/README.md`.
 - Tests: sandbox-e2e 296 pass (journey 10 chat, 16 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging + turn flag on there; separate audio/video call blocks; push for new messages.
+
+## 2026-12-16 — states
+
+- পরিবর্তন: গেস্ট ও শ্রোতার তালিকা, ঘোষণা, ইতিহাস, চ্যাট এবং নির্বাচিত ওয়ালেট ও স্ট্যাটাস পর্দায় লোডিং, খালি ও পুনরায় চেষ্টার উপাদান যোগ করা হয়েছে।
+- যাচাই: কোড পর্যালোচনা করা হয়েছে। পূর্ণ টাইপচেক ও ডিভাইস যাচাই বাকি। সব পর্দায় তালিকাভিত্তিক স্টেট প্রযোজ্য নয়।
+- বাকি: CI ও প্রযোজ্য হাতে পরীক্ষা। লাইভ, ডেটাবেস, নিরাপত্তা ও টাকার নিয়ম অপরিবর্তিত।
