@@ -21,6 +21,11 @@ export interface BlockedRow {
   blocked_at: string;
 }
 
+export interface CallBlockRow extends BlockedRow {
+  audio: boolean;
+  video: boolean;
+}
+
 export interface OnlineListenerRow {
   id: string;
   nickname: string;
@@ -49,6 +54,10 @@ export const safetyApi = {
   blockUser: (s: SupabaseClient, userId: string) => call<void>(s, 'safety_block_user', { p_user: userId }),
   unblockUser: (s: SupabaseClient, userId: string) => call<void>(s, 'safety_unblock_user', { p_user: userId }),
   myBlocks: (s: SupabaseClient) => call<BlockedRow[]>(s, 'safety_my_blocks'),
+  /** Audio and video are separate switches (20261218000100). (false,false) removes the call block. */
+  setCallBlock: (s: SupabaseClient, userId: string, audio: boolean, video: boolean) =>
+    call<void>(s, 'safety_set_call_block', { p_user: userId, p_audio: audio, p_video: video }),
+  myCallBlocks: (s: SupabaseClient) => call<CallBlockRow[]>(s, 'safety_my_call_blocks'),
   canInteract: (s: SupabaseClient, otherId: string) => call<boolean>(s, 'safety_can_interact', { p_other: otherId }),
   /** Use instead of live online_listeners_by_media() so blocked Listeners never show. */
   onlineListeners: (s: SupabaseClient) => call<OnlineListenerRow[]>(s, 'safety_online_listeners_by_media'),

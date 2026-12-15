@@ -79,6 +79,7 @@ export const chatApi = {
     unwrap<ChatMessage[]>(await s.rpc('chat_messages', { p_conversation: conversationId, p_before: before ?? null, p_limit: 50 })) ?? [],
   send: async (s: SupabaseClient, conversationId: string, clientId: string, body: string) =>
     unwrap<SendResult>(await s.rpc('chat_send', { p_conversation: conversationId, p_client_id: clientId, p_body: body })),
+  myBlocks: async (s: SupabaseClient) => unwrap<{ user_id: string; nickname: string; avatar_url: string | null; blocked_at: string }[]>(await s.rpc('chat_my_blocks')) ?? [],
   markRead: async (s: SupabaseClient, conversationId: string) => { await s.rpc('chat_mark_read', { p_conversation: conversationId }); },
   setMessageBlock: async (s: SupabaseClient, userId: string, blocked: boolean) => {
     unwrap(await s.rpc('chat_set_message_block', { p_user: userId, p_blocked: blocked }));

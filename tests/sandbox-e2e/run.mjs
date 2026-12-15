@@ -58,6 +58,7 @@ const journeys = [
   ['payout', './journeys/08-payout.mjs'],
   ['security', './journeys/09-security.mjs'],
   ['chat', './journeys/10-chat.mjs'],
+  ['callblocks', './journeys/11-call-blocks.mjs'],
 ];
 
 let client; let started = false; let world;

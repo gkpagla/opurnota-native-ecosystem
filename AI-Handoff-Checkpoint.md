@@ -344,3 +344,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Rules in `packages/shared-core/src/chat.ts` (+ unit tests). App: menu "মেসেজ" (Chat/Request tabs), chat screen with price/free count, home card + Knock button on Listener sheet. Admin web `/app-chat`. Details: `docs/chat/README.md`.
 - Tests: sandbox-e2e 296 pass (journey 10 chat, 16 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging + turn flag on there; separate audio/video call blocks; push for new messages.
+
+## Separate audio / video call blocks (sandbox / staging) — 2026-12-15
+- New `supabase/sandbox/migrations/20261218000100_call_block_media.sql`: `safety.user_blocks` gets `audio`/`video` flags (old blocks = both). Instant ring (`cash_start_call`, `cash_incoming`), online list and booking (slot list + book) check the media of that call only. New RPCs `safety_set_call_block`, `safety_my_call_blocks`, `chat_my_blocks`. Patches are exact-text (stop if not found once).
+- App: block sheet and block list show three switches (audio, video, chat). Docs `docs/chat/README.md`.
+- Tests: sandbox-e2e journey 11 (8 checks), typecheck, `npm test`.
+- Pending: GK OK to apply on staging; production needs separate OK (replaces live call functions).

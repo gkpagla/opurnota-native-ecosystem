@@ -18,6 +18,8 @@ GK 2026-12-15. Server: `supabase/sandbox/migrations/20261218000000_paid_chat.sql
 `/app-chat`: summary, report review, suspension (dewa / tule dewa), niyom bhonger list, dam o niyom. Sob kaj e karon + `admin_core.audit_log`.
 
 ## Baki
-- Audio call block ar video call block alada kora (GK 2026-12-15) = call side kaj, ei PR e na.
 - Notun message er push notification (app bondho thakle) ekhono nei.
 - Production e jete GK er alada OK.
+
+## Audio / video call block (alada migration `20261218000100_call_block_media.sql`)
+Tin alada switch: chat, audio call, video call. `safety.user_blocks` e `audio`/`video` flag (ager sob block = dui-i true). Audio block = random call e audio ring jay na, audio-only slot dekha jay na, audio booking refuse; video cholbe. Je block dilo ar je khelo, dui pokkhe-i. Purono `safety_block_user` = audio+video. App: block korar somoy ar "ব্লক করা তালিকা" e tin chip. `cash_start_call`/`cash_incoming`/booking function text-patch kora (production e GK er alada OK lagbe). e2e journey 11.
