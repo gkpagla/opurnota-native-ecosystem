@@ -9,10 +9,19 @@ name: Android preview (staging)
 on:
   push:
     tags: ['preview-*']
+  # Easiest way: Actions tab -> "Android preview (staging)" -> Run workflow. Replaces the release of
+  # the same name (old files and tag removed), so GK keeps one download link.
+  workflow_dispatch:
+    inputs:
+      name:
+        description: 'Release name preview-N (same N = same version, installs over the old test app)'
+        required: true
+        default: 'preview-1'
+        type: string
 permissions:
   contents: read
 concurrency:
-  group: android-preview-${{ github.ref_name }}
+  group: android-preview-${{ inputs.name || github.ref_name }}
   cancel-in-progress: false
 jobs:
   apk:
@@ -30,11 +39,12 @@ jobs:
       EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_4QNPlHFhN2_ZAL6EFlW4uA_eE-H-CfS
       # Self-hosted OTA server (PR 42). Empty = OTA off in this build.
       OTA_UPDATES_URL: ${{ vars.OTA_UPDATES_URL }}
+      PREVIEW_NAME: ${{ inputs.name || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - name: Version from tag
         run: |
-          n="${GITHUB_REF_NAME#preview-}"
+          n="${PREVIEW_NAME#preview-}"
           case "$n" in ''|*[!0-9]*) echo "::error::Tag must be preview-<number>"; exit 1;; esac
           [ "$n" -ge 1 ] && [ "$n" -le 99 ] || { echo "::error::N must be 1..99"; exit 1; }
           # 0.9.N sorts below every real release (1.0.0-beta.1 = 1000001).
@@ -93,13 +103,18 @@ jobs:
       - name: GitHub pre-release
         env:
           GH_TOKEN: ${{ github.token }}
+          PREVIEW_NAME: ${{ inputs.name || github.ref_name }}
         run: |
           ls -la out
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            # Manual run: replace the old test release (and its tag) of the same name.
+            gh release delete "$PREVIEW_NAME" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          fi
           # The tag may come from a release made in the GitHub web page: then add the files to it.
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+          if gh release view "$PREVIEW_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$PREVIEW_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --prerelease \
-              --title "Test APK $GITHUB_REF_NAME (staging)" \
+            gh release create "$PREVIEW_NAME" out/* --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+              --title "Test APK $PREVIEW_NAME (staging)" \
               --notes "Staging (nokol user, nokol taka) test APK. Debug-signed, shudhu test-er jonno."
           fi
