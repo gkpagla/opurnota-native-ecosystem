@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@opurnota/call-native": "*",
     "@opurnota/feature-flags": "*",
     "@opurnota/native-core": "*",
     "@opurnota/native-ui": "*",

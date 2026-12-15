@@ -344,3 +344,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Rules in `packages/shared-core/src/chat.ts` (+ unit tests). App: menu "মেসেজ" (Chat/Request tabs), chat screen with price/free count, home card + Knock button on Listener sheet. Admin web `/app-chat`. Details: `docs/chat/README.md`.
 - Tests: sandbox-e2e 296 pass (journey 10 chat, 16 checks), typecheck, `npm test`.
 - Pending: GK OK to apply on staging + turn flag on there; separate audio/video call blocks; push for new messages.
+
+## Admin Broadcast push (backend, flag OFF)
+- Added: sandbox migration admin_broadcast, Edge Function native-broadcast, app token registration + Android 13 permission, Guest app gets call-native/Firebase. See docs/broadcast/README.md.
+- Tested: CI only. Pending: admin UI (ChatGPT), function secrets + deploy, new APK.
