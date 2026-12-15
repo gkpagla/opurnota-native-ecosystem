@@ -137,6 +137,7 @@ export function WalletScreen() {
   return (
     <Screen title="ওয়ালেট" subtitle="সব হিসাব টাকায় (৳)" onRefresh={() => void refresh()} refreshing={refreshing}>
       <Card dark>
+        {!listener && <P light small bold>গেস্ট ওয়ালেট</P>}
         <P light bold>বর্তমান ব্যালেন্স</P>
         <Text style={{ color: colors.white, fontSize: 40, fontWeight: '800' }}>{balance === null ? '—' : taka(balance)}</Text>
         <P light small>{listener ? 'কথা বলে অর্জিত আপনার মোট উত্তোলনযোগ্য ব্যালেন্স' : 'সেশনের জন্য আপনার বর্তমান ব্যালেন্স'}</P>
@@ -221,3 +222,4 @@ export function WalletScreen() {
     </Screen>
   );
 }
+
