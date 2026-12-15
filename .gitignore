@@ -23,3 +23,6 @@ source-backup.zip
 apps/*/android/
 apps/*/ios/
 apps/*/dist/
+
+# Cloudflare wrangler local state
+.wrangler/

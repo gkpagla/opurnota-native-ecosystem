@@ -1,0 +1,66 @@
+# OTA server (Cloudflare Worker + R2, services/ota-server): tests on every PR, deploy on main.
+# Guide (Banglish): docs/release/README.md, section 6.
+name: OTA server
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'services/ota-server/**'
+      - 'scripts/ota/**'
+      - '.github/workflows/ota-server.yml'
+      - '.github/workflows/ota-update.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/ota-server/**'
+      - '.github/workflows/ota-server.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ota-server-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test services/ota-server/test/*.test.mjs
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Needs GK's approval, like every release.
+    environment: production
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Check setup
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN (secret) and CLOUDFLARE_ACCOUNT_ID (variable) in the 'production' environment."; exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Deploy Worker
+        working-directory: services/ota-server
+        run: npx --yes wrangler@4 deploy
+      - name: Health check
+        env:
+          OTA_UPDATES_URL: ${{ vars.OTA_UPDATES_URL }}
+        run: |
+          if [ -z "$OTA_UPDATES_URL" ]; then
+            echo "::notice::Deployed. Copy the workers.dev URL from the deploy log above into the OTA_UPDATES_URL variable."; exit 0
+          fi
+          sleep 5
+          body=$(curl -s "$OTA_UPDATES_URL/health")
+          [ "$body" = ok ] || { echo "::error::$OTA_UPDATES_URL/health answered '$body'"; exit 1; }
+          echo "Health ok"
