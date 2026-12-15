@@ -48,7 +48,7 @@ export default async function rbacAudit(w) {
   // Live rate change through the live RPC, then the panel writes the client audit entry.
   const audio = await rate('audio');
   await as(finance, async (c) => {
-    await c.query("SELECT public.admin_set_cash_rate('audio',$1)", [audio.customer_paisa + 100]);
+    await c.query("SELECT public.admin_set_rate_checked('customer','audio',$1,'e2e rate review')", [audio.customer_paisa + 100]);
     await c.query("SELECT public.admin_record_audit('rate.customer_set','cash_rate','audio','e2e rate review',$1,$2)", [{ paisa: audio.customer_paisa }, { paisa: audio.customer_paisa + 100 }]);
     await assert.rejects(() => c.query("SELECT public.admin_record_audit('wallet.drain','cash_wallet','x','nope',NULL,NULL)"), code('22023'));
   });
@@ -58,39 +58,38 @@ export default async function rbacAudit(w) {
   await as(g, (c) => assert.rejects(() => c.query("SELECT public.cash_start_call('audio',$1)", [audio.customer_paisa]), msg('Call rate changed')));
   t.check('Admin rate change applies to the next session (app showing the old rate is refused) and is audited; unknown audit actions refused');
   await as(finance, async (c) => {
-    await c.query("SELECT public.admin_set_cash_rate('audio',$1)", [audio.customer_paisa]);
+    await c.query("SELECT public.admin_set_rate_checked('customer','audio',$1,'e2e rate restored')", [audio.customer_paisa]);
     await c.query("SELECT public.admin_record_audit('rate.customer_set','cash_rate','audio','e2e rate restored',$1,$2)", [{ paisa: audio.customer_paisa + 100 }, { paisa: audio.customer_paisa }]);
   });
-  await as(finance, (c) => assert.rejects(() => c.query("SELECT public.admin_set_cash_rate('audio',$1)", [audio.listener_paisa - 1]), msg('Rate must cover listener payment')));
+  await as(finance, (c) => assert.rejects(() => c.query("SELECT public.admin_set_rate_checked('customer','audio',$1,'e2e too low')", [audio.listener_paisa - 1]), msg('Rate must cover listener payment')));
   t.check('a Guest rate below the Listener rate is refused');
 
   // Suspension blocks calls, booking and V3 actions; un-suspend restores.
-  await as(owner, (c) => assert.rejects(() => c.query('SELECT public.admin_set_account_suspended($1,true,NULL)', [guest]), code('22023')));
+  await as(owner, (c) => assert.rejects(() => c.query('SELECT public.admin_set_suspended_checked($1,true,NULL)', [guest]), code('22023')));
   await as(owner, async (c) => {
-    await c.query("SELECT public.admin_set_account_suspended($1,true,'e2e harassment report verified')", [guest]);
+    await c.query("SELECT public.admin_set_suspended_checked($1,true,'e2e harassment report verified')", [guest]);
     await c.query("SELECT public.admin_record_audit('account.suspend','profile',$1,'e2e harassment report verified',NULL,NULL)", [guest]);
   });
   await w.useFreeAllowance(guest);
   await as(guest, (c) => assert.rejects(() => c.query("SELECT public.cash_start_call('audio',$1)", [audio.customer_paisa]), code('42501')));
   await as(guest, (c) => assert.rejects(() => c.query('SELECT * FROM public.v3_feature_flags()'), msg('account_blocked')));
   t.check('suspension needs a reason and stops the Guest from calling and using the app API');
-  await as(owner, (c) => c.query("SELECT public.admin_set_account_suspended($1,false,'e2e appeal accepted')", [guest]));
+  await as(owner, (c) => c.query("SELECT public.admin_set_suspended_checked($1,false,'e2e appeal accepted')", [guest]));
   assert.ok((await as(guest, (c) => c.query("SELECT public.cash_start_call('audio',$1) id", [audio.customer_paisa]))).rows[0].id);
   await client.query("UPDATE public.cash_dispatches SET state='closed', closed_at=now() WHERE caller_id=$1 AND state='ringing'", [guest]);
   t.check('lifting the suspension lets the Guest call again');
 
-  // Wallet adjustment (live RPC): idempotent by request id.
+  // Wallet adjustment (admin_wallet_credit = wallet.adjust + reason + live admin_adjust_cash + audit): idempotent by request id.
   const adj = w.uuid();
   const before = await wallet(guest);
   await as(owner, async (c) => {
-    await c.query("SELECT public.admin_adjust_cash($1,$2,700,'e2e refund for dropped session')", [adj, guest]);
-    await c.query("SELECT public.admin_adjust_cash($1,$2,700,'e2e refund for dropped session')", [adj, guest]);
+    await c.query("SELECT public.admin_wallet_credit($1,$2,700,'e2e refund for dropped session')", [adj, guest]);
+    await c.query("SELECT public.admin_wallet_credit($1,$2,700,'e2e refund for dropped session')", [adj, guest]);
   });
   assert.equal(await wallet(guest), before + 700);
   t.check('Admin wallet adjustment adds money once even if submitted twice');
-  await t.knownIssue('a wallet adjustment without a reason is refused (plan: "Wallet adjustment with reason")', async () => {
-    await as(owner, (c) => assert.rejects(() => c.query("SELECT public.admin_adjust_cash($1,$2,100,'')", [w.uuid(), guest])));
-  });
+  await as(owner, (c) => assert.rejects(() => c.query("SELECT public.admin_wallet_credit($1,$2,100,'')", [w.uuid(), guest]), msg('Reason required')));
+  t.check('a wallet adjustment without a reason is refused (plan: "Wallet adjustment with reason")');
 
 
   // Append-only audit log and the merged reader.

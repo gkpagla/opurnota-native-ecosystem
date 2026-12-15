@@ -22,6 +22,7 @@ export function LoginOptionsScreen() {
   const [saved, setSaved] = useState(false);
   const [pin, setPin] = useState('');
   const [keys, setKeys] = useState<PasskeyRow[] | null>(null);
+  const [passkeyPin, setPasskeyPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: 'error' | 'success' } | null>(null);
   const passkeyOn = auth.passkey_enabled && passkeySupported();
@@ -55,7 +56,14 @@ export function LoginOptionsScreen() {
     setMessage(null);
     setBusy(true);
     try {
+      // Adding a passkey gives lasting access to the account, so the PIN is asked again first
+      // (someone holding an unlocked phone must not be able to add their own passkey).
+      if (!id && !(await verifyPin(config, email, passkeyPin))) {
+        setMessage({ text: 'পাসকি যোগ করতে সঠিক পিন দিন।', tone: 'error' });
+        return;
+      }
       const ok = id ? await deletePasskey(supabase, id) : (await registerNativePasskey(supabase)).ok;
+      if (!id) setPasskeyPin('');
       setMessage(ok ? { text: id ? 'পাসকি সরানো হয়েছে।' : 'পাসকি যোগ হয়েছে।', tone: 'success' } : { text: 'পাসকি পরিবর্তন করা যায়নি।', tone: 'error' });
       await loadKeys();
     } finally {
@@ -95,6 +103,8 @@ export function LoginOptionsScreen() {
               <Button label="সরান" variant="danger" disabled={busy} onPress={() => void changePasskeys(key.id)} />
             </View>
           ))}
+          <Field label="পিন (৬ ডিজিট)" value={passkeyPin} onChangeText={(v) => setPasskeyPin(v.replace(/\D/g, ''))} keyboardType="number-pad"
+            placeholder="••••••" maxLength={6} secureToggle />
           <Button label="পাসকি যোগ করুন" onPress={() => void changePasskeys()} busy={busy} />
         </Card>
       )}

@@ -55,6 +55,8 @@ const journeys = [
   ['flags', './journeys/05-flags-locked.mjs'],
   ['rbac', './journeys/06-rbac-audit.mjs'],
   ['rewards', './journeys/07-rewards-referrals.mjs'],
+  ['payout', './journeys/08-payout.mjs'],
+  ['security', './journeys/09-security.mjs'],
 ];
 
 let client; let started = false; let world;
@@ -126,6 +128,11 @@ try {
   if (live !== EXPECTED_LIVE_CHECKS) throw new Error(`Expected ${EXPECTED_LIVE_CHECKS} unchanged live checks, got ${live}`);
   console.log(`PASS ${live} unchanged live parity and security checks with every sandbox migration present`);
   summary.push(['live parity (unchanged)', live]);
+  // Staging applies security.sql BEFORE the sandbox migrations, so their revokes stay. Here security.sql ran after
+  // them (for the unchanged live checks above), so re-apply the staff lock on the live admin RPCs (20261217000200).
+  if ((await client.query("SELECT to_regprocedure('admin_core.lock_live_admin_rpcs()') IS NOT NULL ok")).rows[0].ok) {
+    await client.query('SELECT admin_core.lock_live_admin_rpcs()');
+  }
 
   // 2. Journeys. Every earlier suite leaves listeners online; start each journey from a quiet directory.
   world = createWorld(client, newClient);

@@ -18,7 +18,7 @@ const kycLabel: Record<KycRecord['status'], string> = {
   not_submitted: 'জমা দেওয়া হয়নি', pending: 'যাচাই চলছে', verified: 'যাচাই সম্পন্ন', rejected: 'বাতিল হয়েছে',
 };
 const methodLabel: Record<PayoutMethod, string> = { bkash: 'বিকাশ', nagad: 'নগদ', bank: 'ব্যাংক' };
-const requestLabel: Record<PayoutRequest['status'], string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', paid: 'পাঠানো হয়েছে', rejected: 'বাতিল' };
+const requestLabel: Record<PayoutRequest['status'], string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', paid: 'পাঠানো হয়েছে', rejected: 'বাতিল', cancelled: 'আপনি বাতিল করেছেন' };
 
 async function pickImage(camera: boolean) {
   const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -92,7 +92,7 @@ export function PayoutScreen() {
   const [kyc, setKyc] = useState<KycRecord | null>(null);
   const [accounts, setAccounts] = useState<PayoutAccount[]>([]);
   const [requests, setRequests] = useState<PayoutRequest[]>([]);
-  const [balances, setBalances] = useState({ availablePaisa: 0, duePaisa: 0 });
+  const [balances, setBalances] = useState<{ availablePaisa: number; duePaisa: number; kycRequired?: boolean }>({ availablePaisa: 0, duePaisa: 0 });
   const [adding, setAdding] = useState<Omit<PayoutAccount, 'id'> | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -115,7 +115,7 @@ export function PayoutScreen() {
   };
 
   const paisa = parseTaka(amount);
-  const blocker = kyc ? checkPayout({ kyc: kyc.status, availablePaisa: balances.availablePaisa, duePaisa: balances.duePaisa, amountPaisa: paisa, hasAccount: Boolean(accountId) }) : '…';
+  const blocker = kyc ? checkPayout({ kyc: kyc.status, availablePaisa: balances.availablePaisa, duePaisa: balances.duePaisa, amountPaisa: paisa, hasAccount: Boolean(accountId), kycRequired: balances.kycRequired }) : '…';
   const request = async () => {
     if (!accountId || paisa === null) return;
     setBusy(true); setError(''); setNotice('');
@@ -132,7 +132,7 @@ export function PayoutScreen() {
         <Text style={{ color: colors.white, fontSize: 32, fontWeight: '800' }}>{taka(Math.max(0, balances.availablePaisa - balances.duePaisa))}</Text>
         {balances.duePaisa > 0 ? <P light small>{`বকেয়া ${taka(balances.duePaisa)} (নো-শো জরিমানা) আগে কেটে রাখা হবে। পরের আয় থেকেও বকেয়া আদায় হয়।`}</P> : null}
       </Card>
-      {kyc && kyc.status !== 'verified' && (
+      {kyc && kyc.status !== 'verified' && balances.kycRequired && (
         <Card>
           <P bold>{`পরিচয় যাচাই: ${kycLabel[kyc.status]}`}</P>
           <P soft small>যাচাই শেষ না হলে টাকা তোলা যাবে না।</P>

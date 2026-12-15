@@ -5,8 +5,11 @@ import { PAYOUT_MIN_PAISA, checkPayout, validateBankAccount, validateMobileWalle
 test('payout needs KYC, an account, the minimum and room after due', () => {
   const base = { kyc: 'verified', availablePaisa: 50_000, duePaisa: 0, amountPaisa: 20_000, hasAccount: true };
   assert.equal(checkPayout(base), null);
-  assert.match(checkPayout({ ...base, kyc: 'pending' }), /KYC/);
-  assert.match(checkPayout({ ...base, kyc: 'not_submitted' }), /KYC/);
+  // KYC is an admin switch (GK 2026-12-15: optional for now).
+  assert.equal(checkPayout({ ...base, kyc: 'not_submitted' }), null);
+  assert.match(checkPayout({ ...base, kyc: 'pending', kycRequired: true }), /KYC/);
+  assert.match(checkPayout({ ...base, kyc: 'not_submitted', kycRequired: true }), /KYC/);
+  assert.equal(checkPayout({ ...base, kycRequired: true }), null);
   assert.notEqual(checkPayout({ ...base, hasAccount: false }), null);
   assert.notEqual(checkPayout({ ...base, amountPaisa: PAYOUT_MIN_PAISA - 1 }), null);
   assert.equal(checkPayout({ ...base, amountPaisa: PAYOUT_MIN_PAISA }), null);
