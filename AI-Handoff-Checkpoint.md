@@ -413,3 +413,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 - Separate the signing block from Expo's generated app/build.gradle even when it has no final newline.
 - Verified script syntax and both append boundaries with synthetic signing inputs. Pending: signed Guest and Listener release builds.
+
+## Android release Java toolchain
+
+- Use CI's installed JDK 17 without downloading the Foojay resolver. Verified the edit against React Native's installed Gradle settings. Signed build verification pending.
