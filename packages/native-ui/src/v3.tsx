@@ -16,7 +16,8 @@ export type V3FlagKey =
   | 'opportunity.centre_enabled'
   | 'opportunity.cash_rewards_enabled'
   | 'opportunity.referral_rewards_enabled'
-  | 'policy.consent_gate';
+  | 'policy.consent_gate'
+  | 'calls.scheduled_bookings';
 
 export interface ServiceCategoryRow { id: string; label_bn: string; label_en: string; description_bn: string; sort_order: number; scheduled_only: boolean }
 

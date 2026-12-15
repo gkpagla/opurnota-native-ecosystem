@@ -287,3 +287,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 - Complete: `PolicyScreen` (route `policy`, doc terms/privacy/refund) reads admin-published text from `public.v3_public_policy` (no login needed); falls back to the bundled demo text (`packages/native-ui/src/policy-text.ts`, same as the website) with a "ডেমো লেখা" notice. Links in the drawer, About screen and login/register footer. Consent flow unchanged.
 - Tests: typecheck, `npm test`, guest `expo export`.
+
+## Native step 10: apps wired to staging — 2026-12-14
+
+- Complete: in sandbox builds, when the server flag `calls.scheduled_bookings` is ON the apps switch to `LiveBookingAdapter` and `StagingPayoutAdapter` (KYC via `kyc_submit`/`kyc_my_status`, only last 4 NID digits, no photos); OFF or production = demo adapters. Screens remount on switch. Payout accounts/requests stay on the phone (no server functions yet).
+- Staging RPC check: all app RPCs exist with matching args except `v3_public_policy` (app falls back). Test plan: `docs/native/10-staging-test.md`.
+- Tests: typecheck, `npm test`, `expo export` both apps.

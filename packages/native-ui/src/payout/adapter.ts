@@ -162,3 +162,8 @@ export function getPayoutAdapter(): PayoutAdapter {
   shared ??= new MockPayoutAdapter();
   return shared;
 }
+
+/** Switch adapter, e.g. the staging adapter (KYC on the server) in sandbox builds. */
+export function setPayoutAdapter(adapter: PayoutAdapter) {
+  shared = adapter;
+}

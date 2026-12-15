@@ -58,7 +58,9 @@ export function KycScreen() {
   const canSubmit = kyc && (kyc.status === 'not_submitted' || kyc.status === 'rejected');
   return (
     <Screen title="পরিচয় যাচাই (KYC)" onBack={() => nav.back()} onRefresh={() => void load()}>
-      <DemoNote />
+      {'serverKyc' in adapter
+        ? <Banner tone="info" text="পরীক্ষামূলক সার্ভার: নাম, জন্ম তারিখ ও NID-এর শেষ ৪ সংখ্যা অ্যাডমিনের কাছে যাবে। ছবি এখনো পাঠানো হয় না।" />
+        : <DemoNote />}
       <Card>
         <Row left="অবস্থা" right={kyc ? kycLabel[kyc.status] : '…'} />
         {kyc?.status === 'rejected' && kyc.rejectReason ? <Banner text={kyc.rejectReason} /> : null}
