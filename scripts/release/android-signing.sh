@@ -20,6 +20,7 @@ fi
 
 echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release.keystore
 {
+  echo ""
   echo "OPURNOTA_STORE_FILE=release.keystore"
   echo "OPURNOTA_STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
   echo "OPURNOTA_KEY_ALIAS=$ANDROID_KEY_ALIAS"
