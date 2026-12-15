@@ -13,6 +13,7 @@ import { LoginScreen, RegisterScreen } from './screens/AuthScreens';
 import { LoginOptionsScreen } from './screens/LoginOptionsScreen';
 import { AboutScreen, SafetyScreen } from './screens/InfoScreens';
 import { PolicyScreen, policyLabels } from './screens/PolicyScreen';
+import { ReportUserScreen, SafetyCenterScreen } from './safety/SafetyScreens';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { AnnouncementsScreen } from './screens/Announcements';
 import { HistoryScreen } from './screens/HistoryScreen';
@@ -159,6 +160,9 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'kyc' && bookingOn) return <KycScreen />;
   if (route.name === 'payout' && bookingOn) return <PayoutScreen />;
   if (route.name === 'listener-profile' && bookingOn) return <ListenerProfileEditor />;
+  // Safety backend (rating/report/block) exists only on sandbox/staging so far.
+  if (route.name === 'safety-center' && bookingOn) return <SafetyCenterScreen />;
+  if (route.name === 'report-user' && bookingOn) return <ReportUserScreen userId={route.userId} nickname={route.nickname} />;
   return tab === 'profile' ? <ProfileScreen /> : <>{tabs?.[tab]?.() ?? <HomePlaceholder />}</>;
 }
 
@@ -172,7 +176,7 @@ function menuSections({ role, route, tab, available, bookingOn, nav }: {
     key, label, glyph: tabGlyph[key], active: onTab && tab === key, onPress: () => nav.setTab(key),
     badge: key === 'booking' ? 'পরীক্ষামূলক' : undefined,
   });
-  const page = (name: 'history' | 'announcements' | 'safety' | 'about' | 'kyc' | 'payout' | 'listener-profile', label: string, glyph: string, badge?: string): DrawerItem => ({
+  const page = (name: 'history' | 'announcements' | 'safety' | 'about' | 'kyc' | 'payout' | 'listener-profile' | 'safety-center', label: string, glyph: string, badge?: string): DrawerItem => ({
     key: name, label, glyph, badge, active: route.name === name,
     // Home stays underneath, so Android back returns to Home instead of closing the app.
     onPress: () => { nav.setTab('home'); nav.push({ name } as SignedInRoute); },
@@ -194,6 +198,7 @@ function menuSections({ role, route, tab, available, bookingOn, nav }: {
   }
   const account: DrawerItem[] = [tabItem('profile', 'প্রোফাইল ও সেটিংস')];
   if (has('support')) account.push(tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'));
+  if (bookingOn) account.push(page('safety-center', 'রেটিং ও ব্লক তালিকা', '★', 'পরীক্ষামূলক'));
   account.push(page('safety', 'নিরাপত্তা নির্দেশনা', '⛨'));
   account.push(page('about', 'আমাদের সম্পর্কে', 'i'));
   for (const doc of ['terms', 'privacy', 'refund'] as const) {
