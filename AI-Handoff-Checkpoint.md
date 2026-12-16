@@ -471,3 +471,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Check Expo OTA before GitHub APK metadata so slow APK lookup cannot delay JS fixes. Native UI typecheck passed. Device update delivery still needs verification.
 
 - Added direct call beside the online listener message button, with current rate confirmation and target-only eligibility checks in the new RPC. Native UI typecheck passed. Sandbox migration and device call verification pending.
+
+- Direct call offers both supported media options when a listener accepts both. Native UI typecheck passed. Device verification pending.
