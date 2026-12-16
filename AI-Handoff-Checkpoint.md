@@ -469,3 +469,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Native ongoing calls: send the end RPC independently of peer signaling, close on an explicit Agora peer quit, and surface join failures. The silent audio report still needs a two-device reproduction and audio diagnostics.
 
 - Check Expo OTA before GitHub APK metadata so slow APK lookup cannot delay JS fixes. Native UI typecheck passed. Device update delivery still needs verification.
+
+- Added direct call beside the online listener message button, with current rate confirmation and target-only eligibility checks in the new RPC. Native UI typecheck passed. Sandbox migration and device call verification pending.
