@@ -16,9 +16,9 @@ function apply(choice: ThemeChoice) {
 }
 
 const OPTIONS: Array<{ id: ThemeChoice; label: string; Icon: typeof Sun }> = [
-  { id: 'light', label: "হালকা", Icon: Sun },
-  { id: 'dark', label: "গাঢ়", Icon: Moon },
-  { id: 'system', label: "সিস্টেম", Icon: Monitor },
+  { id: 'light', label: "Light", Icon: Sun },
+  { id: 'dark', label: "Dark", Icon: Moon },
+  { id: 'system', label: "System", Icon: Monitor },
 ];
 
 export function ThemeToggle() {
@@ -38,7 +38,7 @@ export function ThemeToggle() {
   }, [choice]);
 
   return (
-    <div role="radiogroup" aria-label="রঙের ধরন" className="inline-flex rounded-xl border border-line bg-surface-2 p-0.5">
+    <div role="radiogroup" aria-label="Color theme" className="inline-flex rounded-xl border border-line bg-surface-2 p-0.5">
       {OPTIONS.map(({ id, label, Icon }) => (
         <button
           key={id}

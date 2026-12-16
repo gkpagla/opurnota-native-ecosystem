@@ -63,16 +63,16 @@ function Audit() {
   return (
     <>
       <PageHeader
-        title="নিরীক্ষা লগ"
-        description="এই লগে শুধু নতুন রেকর্ড যোগ হয়। পুরোনো রেকর্ড সম্পাদনা বা মুছে ফেলা যায় না। 'rpc' অ্যাডমিন RPC, 'growth' V3 RPC এবং 'client' লাইভ RPC চালানোর পর অ্যাডমিন প্যানেলের লেখা রেকর্ড বোঝায়।"
+        title="Audit log"
+        description="Only new records are added to this log. Old records cannot be edited or deleted. 'rpc' Admin RPC, 'growth' V3 RPCs and 'client' Records written by the admin panel after running a live RPC."
       />
       <div className="grid gap-4">
         <FoundationNotice />
-        {failed && <Notice tone="danger">নিরীক্ষা লগ লোড করা যায়নি.</Notice>}
+        {failed && <Notice tone="danger">Could not load the audit log.</Notice>}
         {foundationReady && (
           <Card className="p-0">
             {rows.length === 0 && !loading ? (
-              <div className="p-5"><EmptyState>এখনও কোনো রেকর্ড নেই.</EmptyState></div>
+              <div className="p-5"><EmptyState>No records yet.</EmptyState></div>
             ) : (
               <ul className="divide-y divide-line">
                 {rows.map((row) => (
@@ -85,11 +85,11 @@ function Audit() {
                     </div>
                     <p>
                       <span className="font-semibold">{row.actor_name ?? row.actor_id.slice(0, 8)}</span>
-                      {row.reason && <span className="text-ink-soft"> · কারণ: {row.reason}</span>}
+                      {row.reason && <span className="text-ink-soft"> · reason: {row.reason}</span>}
                     </p>
                     {(row.before_value !== null || row.after_value !== null) && (
                       <details className="text-xs">
-                        <summary className="cursor-pointer text-primary-ink">আগে / পরে</summary>
+                        <summary className="cursor-pointer text-primary-ink">Before / after</summary>
                         <div className="mt-2 grid gap-2 sm:grid-cols-2">
                           <pre className="overflow-x-auto rounded-lg bg-surface-2 p-2">{JSON.stringify(row.before_value, null, 2)}</pre>
                           <pre className="overflow-x-auto rounded-lg bg-surface-2 p-2">{JSON.stringify(row.after_value, null, 2)}</pre>
@@ -103,7 +103,7 @@ function Audit() {
             {!done && rows.length > 0 && (
               <div className="border-t border-line p-3 text-center">
                 <Button variant="secondary" disabled={loading} onClick={() => void loadMore(rows[rows.length - 1] ?? null)}>
-                  {loading ? "লোড হচ্ছে…" : "Aro দেখুন"}
+                  {loading ? "Loading…" : "See more"}
                 </Button>
               </div>
             )}

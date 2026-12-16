@@ -62,25 +62,25 @@ function Staff() {
     });
     setBusy(false);
     if (saveError) {
-      setError("সংরক্ষণ হয়নি. নিজের মালিক ভূমিকা নিজে বাদ দেওয়া যায় না.");
+      setError("Not saved. You cannot remove your own Owner role.");
       return;
     }
     setPendingUser(null);
-    setMessage(`${pending.nickname}-er ভূমিকা সংরক্ষিত হয়েছে.`);
+    setMessage(`${pending.nickname}role saved.`);
     await load();
   }
 
   return (
     <>
       <PageHeader
-        title="কর্মীদের ভূমিকা (RBAC)"
-        description="প্রথম মালিক নির্ধারণের আগে ভূমিকা ছাড়া অ্যাডমিনরা মালিকের সমান প্রবেশাধিকার পান। একজন মালিক নির্ধারিত হলে অন্য ভূমিকা ছাড়া অ্যাডমিনরা শুধু দেখতে পারেন। অর্থ বিভাগের অনুমতি আলাদা।"
+        title="Staff roles (RBAC)"
+        description="Until the first owner is assigned, admins without a role get the same access as an owner. Once an owner is assigned, admins without a role are read-only. Finance permissions are separate."
       />
       <div className="grid gap-4">
         <FoundationNotice />
         {message && <Notice tone="ok">{message}</Notice>}
         <Card>
-          <h2 className="mb-3 text-sm font-bold">ভূমিকা কী কী করতে পারে</h2>
+          <h2 className="mb-3 text-sm font-bold">What each role can do</h2>
           <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
             {STAFF_ROLES.map((role) => (
               <div key={role} className="rounded-xl bg-surface-2 p-3">
@@ -100,8 +100,8 @@ function Staff() {
                 return (
                   <li key={row.user_id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                     <div className="min-w-[10rem] flex-1">
-                      <p className="font-semibold">{row.nickname} {row.user_id === profile?.id && <Badge>আপনি</Badge>}</p>
-                      <p className="text-xs text-ink-soft">{row.updated_at ? "ভূমিকা সেট করা" : "ভূমিকা সেট করা নেই (মালিক)"}</p>
+                      <p className="font-semibold">{row.nickname} {row.user_id === profile?.id && <Badge>You</Badge>}</p>
+                      <p className="text-xs text-ink-soft">{row.updated_at ? "Role set" : "Role not set (Owner)"}</p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {STAFF_ROLES.map((role) => {
@@ -126,7 +126,7 @@ function Staff() {
                         );
                       })}
                     </div>
-                    {manage && <Button className="min-h-8 px-3 text-xs" disabled={!dirty} onClick={() => setPendingUser(row.user_id)}>সংরক্ষণ</Button>}
+                    {manage && <Button className="min-h-8 px-3 text-xs" disabled={!dirty} onClick={() => setPendingUser(row.user_id)}>Save</Button>}
                   </li>
                 );
               })}
@@ -136,7 +136,7 @@ function Staff() {
       </div>
       <ReasonDialog
         open={pending !== null}
-        title="কর্মী ভূমিকা পরিবর্তন নিশ্চিত করুন"
+        title="Confirm staff role change"
         summary={pending && <p>{pending.nickname}: {(drafts[pending.user_id] ?? []).map((r) => ROLE_LABELS[r].name).join(', ')}</p>}
         busy={busy}
         error={error}

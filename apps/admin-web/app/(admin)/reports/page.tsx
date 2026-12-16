@@ -40,30 +40,30 @@ type Range = { from: string; to: string };
 function presets(today: string): { label: string; range: Range }[] {
   const lastMonthEnd = addDays(monthStart(today), -1);
   return [
-    { label: "আজ", range: { from: today, to: today } },
-    { label: "এই মাস", range: { from: monthStart(today), to: today } },
-    { label: "গত মাস", range: { from: monthStart(lastMonthEnd), to: lastMonthEnd } },
-    { label: "শেষ 30 দিন", range: { from: addDays(today, -29), to: today } },
+    { label: "Today", range: { from: today, to: today } },
+    { label: "This month", range: { from: monthStart(today), to: today } },
+    { label: "Last month", range: { from: monthStart(lastMonthEnd), to: lastMonthEnd } },
+    { label: "Last 30 days", range: { from: addDays(today, -29), to: today } },
   ];
 }
 
 const REPORT_COLUMNS: { key: keyof ReportRow; label: string; hint: string }[] = [
-  { key: 'guest_spend_paisa', label: "অতিথির খরচ", hint: "সেশন ফি (instant + বুকিং)" },
-  { key: 'guest_refund_paisa', label: "অতিথির টাকা ফেরত", hint: "অতিথিকে ফেরত" },
-  { key: 'listener_earning_paisa', label: "শ্রোতার আয়", hint: "Connected সময়-er আয়" },
-  { key: 'platform_paisa', label: "প্ল্যাটফর্মের অংশ", hint: "লাইভ লেজারে প্ল্যাটফর্মের রেকর্ড (জরিমানাসহ)" },
-  { key: 'penalty_paisa', label: "অনুপস্থিতির জরিমানা", hint: "বুকিং 10% জরিমানা" },
-  { key: 'due_created_paisa', label: "নতুন বকেয়া", hint: "ব্যালেন্স না thakay বকেয়া হয়েছে" },
-  { key: 'due_recovered_paisa', label: "বকেয়া আদায়", hint: "পরবর্তী আয় থেকে কাটা" },
-  { key: 'listener_gift_paisa', label: "মাসিক উপহার", hint: "লাইভ monthly gift" },
-  { key: 'reward_cost_paisa', label: "Reward/referral খরচ", hint: "V3 পুরস্কার, ফিরিয়ে দিন বাদ" },
-  { key: 'reward_released_paisa', label: "পুরস্কার ওয়ালেটে", hint: "পুরস্কার ওয়ালেটে transfer" },
-  { key: 'admin_credit_paisa', label: "অ্যাডমিনের জমা", hint: "অতিথি ওয়ালেট জমা (কারণসহ)" },
-  { key: 'topup_paisa', label: "টাকা যোগ", hint: "অনুমোদিত অতিথি জমা" },
-  { key: 'payout_requested_paisa', label: "উত্তোলনের অনুরোধ", hint: "শ্রোতা উত্তোলন অনুরোধ" },
-  { key: 'payout_paid_paisa', label: "উত্তোলন পরিশোধিত", hint: "পরিশোধিত mark করা (bKash/Nagad/Rocket)" },
-  { key: 'payout_returned_paisa', label: "উত্তোলনের টাকা ফেরত", hint: "বাতিল করে ওয়ালেটে ফেরত" },
-  { key: 'direct_expense_paisa', label: "সরাসরি খরচ", hint: "পরিশোধিত মিনিট × অ্যাডমিন নির্ধারিত প্রতি মিনিট খরচ" },
+  { key: 'guest_spend_paisa', label: "Guest cost", hint: "Session fee (instant + booking)" },
+  { key: 'guest_refund_paisa', label: "Guest refund", hint: "Refund to Guest" },
+  { key: 'listener_earning_paisa', label: "Listener earnings", hint: "Connected time earnings" },
+  { key: 'platform_paisa', label: "Platform share", hint: "Platform record in the live ledger (including penalties)" },
+  { key: 'penalty_paisa', label: "No-show penalty", hint: "Booking 10% penalty" },
+  { key: 'due_created_paisa', label: "New dues", hint: "Due created because of no balance" },
+  { key: 'due_recovered_paisa', label: "Dues recovery", hint: "Deducted from future earnings" },
+  { key: 'listener_gift_paisa', label: "Monthly gift", hint: "Live monthly gift" },
+  { key: 'reward_cost_paisa', label: "Reward/referral cost", hint: "V3 rewards, excluding reversal" },
+  { key: 'reward_released_paisa', label: "Reward in wallet", hint: "Transfer reward to wallet" },
+  { key: 'admin_credit_paisa', label: "Admin deposit", hint: "Guest wallet deposit (with reason)" },
+  { key: 'topup_paisa', label: "Add money", hint: "Approved Guest deposits" },
+  { key: 'payout_requested_paisa', label: "Withdrawal request", hint: "Listener withdrawal requests" },
+  { key: 'payout_paid_paisa', label: "Withdrawal paid", hint: "Mark as paid (bKash/Nagad/Rocket)" },
+  { key: 'payout_returned_paisa', label: "Withdrawal refund", hint: "Cancel and refund to wallet" },
+  { key: 'direct_expense_paisa', label: "Direct cost", hint: "Paid minutes × admin-set cost per minute" },
 ];
 
 function Reports() {
@@ -82,13 +82,13 @@ function Reports() {
   const days = dayCount(draft.from, draft.to);
   const draftError =
     !draft.from || !draft.to || draft.from > draft.to
-      ? 'শুরুর তারিখ শেষের তারিখের আগে হতে হবে।'
+      ? 'Start date must be before the end date.'
       : draft.to > today
-        ? 'ভবিষ্যতের তারিখ দেওয়া যাবে না।'
+        ? 'Future dates are not allowed.'
         : bucket === 'day' && days > 366
-          ? "Daily প্রতিবেদনে max 366 দিন. Monthly beche nin."
+          ? "Daily reports max 366 days. Choose monthly."
           : days > 1100
-            ? "Max 3 বছর."
+            ? "Max 3 years."
             : '';
 
   const load = useCallback(async () => {
@@ -122,11 +122,11 @@ function Reports() {
   async function exportCsv<T>(report: ExportReport, list: T[], columns: CsvColumn<T>[]) {
     const logged = await logExport(report, range.from, range.to, list.length);
     if (logged.state !== 'ok') {
-      setMessage({ tone: 'danger', text: "রপ্তানি নিরীক্ষা লগে লেখা যায়নি, তাই CSV দেওয়া holo না." });
+      setMessage({ tone: 'danger', text: "Could not write the export to the audit log, so the CSV was not provided." });
       return;
     }
     downloadCsv(`opurnota-${report}-${range.from}-to-${range.to}.csv`, toCsv(list, columns));
-    setMessage({ tone: 'ok', text: "CSV download হয়েছে, নিরীক্ষা লগে লেখা হয়েছে." });
+    setMessage({ tone: 'ok', text: "CSV downloaded and written to the audit log." });
   }
 
   const reportCsvColumns: CsvColumn<ReportRow>[] = [
@@ -159,17 +159,17 @@ function Reports() {
     <>
       <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
         <PageHeader
-        title="প্রতিবেদন ও নিষ্পত্তি"
-        description="শুধু দেখার জন্য। লাইভ টাকার লেজার থেকে হিসাব দেখানো হয়। লাইভ নিয়ম বা ব্যালেন্স বদলায় না। তারিখ ও সময় ঢাকার সময় অনুযায়ী, পরিমাণ টাকায়।"
+        title="Reports and settlement"
+        description="View only. Figures come from the live money ledger. Live rules and balances are not changed. Dates and times are in Dhaka time, amounts in taka."
       />
       </div>
       <div className="grid gap-4">
         {problem === 'missing' && (
-          <Notice tone="warn" title="প্রতিবেদন function এখনও নেই">
-            পরীক্ষামূলক পরিবেশ মাইগ্রেশন 20261216000000_finance_reports.sql প্রয়োগ হয়নি. Apply হলে প্রতিবেদন দেখাবে.
+          <Notice tone="warn" title="The report function is not available yet">
+            The sandbox migration 20261216000000_finance_reports.sql has not been applied. Reports will show once applied.
           </Notice>
         )}
-        {problem === 'error' && <Notice tone="danger">প্রতিবেদন লোড করা যায়নি. তারিখ check করে আবার চেষ্টা করুন.</Notice>}
+        {problem === 'error' && <Notice tone="danger">Could not load the report. Check the dates and try again.</Notice>}
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
         <Card>
@@ -185,10 +185,10 @@ function Reports() {
                 </Button>
               ))}
             </div>
-            <Field label="থেকে">
+            <Field label="from">
               <Input type="date" value={draft.from} max={today} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
             </Field>
-            <Field label="পর্যন্ত">
+            <Field label="until">
               <Input type="date" value={draft.to} max={today} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
             </Field>
             <Button variant="secondary" disabled={!!draftError} onClick={() => apply(draft)}>
@@ -212,69 +212,69 @@ function Reports() {
         </Card>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="অতিথির খরচ" value={t ? taka(t.spend) : '…'} hint={t ? `টাকা ফেরত ${taka(t.refund)}` : undefined} />
-          <Stat label="শ্রোতার আয়" value={t ? taka(t.earning) : '…'} hint={t ? `${t.minutes} পরিশোধিত মিনিট` : undefined} />
-          <Stat label="প্ল্যাটফর্মের অংশ" value={t ? taka(t.platform) : '…'} hint={t ? `জরিমানা ${taka(t.penalty)} সহ` : undefined} />
+          <Stat label="Guest cost" value={t ? taka(t.spend) : '…'} hint={t ? `Refund ${taka(t.refund)}` : undefined} />
+          <Stat label="Listener earnings" value={t ? taka(t.earning) : '…'} hint={t ? `${t.minutes} Paid minutes` : undefined} />
+          <Stat label="Platform share" value={t ? taka(t.platform) : '…'} hint={t ? `Penalty ${taka(t.penalty)} with` : undefined} />
           <Stat
             label="Net platform result"
             value={profit ? taka(profit.net_result_paisa) : '…'}
-            hint="প্ল্যাটফর্মের অংশ − উপহার − অ্যাডমিনের জমা − পুরস্কার − সরাসরি খরচ"
+            hint="Platform share − gifts − admin deposits − rewards − direct cost"
           />
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-ink">Marketing মুনাফা সুরক্ষা ({profit ? profit.share_bps / 100 : 20}% দেখুন)</h2>
-              {profit && <Badge tone={profit.within_limit ? 'ok' : 'danger'}>{profit.within_limit ? "সীমার মধ্যে" : "সীমা অতিক্রম করেছে"}</Badge>}
+              <h2 className="text-base font-bold text-ink">Marketing profit protection ({profit ? profit.share_bps / 100 : 20}% see)</h2>
+              {profit && <Badge tone={profit.within_limit ? 'ok' : 'danger'}>{profit.within_limit ? "Within limit" : "Exceeded limit"}</Badge>}
             </div>
             {profit && t ? (
               <dl className="grid gap-2 text-sm">
-                <Row label="অতিথির খরচ" value={taka(t.spend)} />
-                <Row label="− শ্রোতার আয়" value={taka(t.earning)} />
-                <Row label={`− সরাসরি খরচ (${taka(profit.expense_per_minute_paisa)}/মিনিট)`} value={taka(t.expense)} />
-                <Row label="− অতিথির টাকা ফেরত" value={taka(t.refund)} />
-                <Row label="= অবদান" value={taka(profit.contribution_paisa)} strong />
-                <Row label={`পুরস্কার limit (${profit.share_bps / 100}%)`} value={taka(profit.reward_limit_paisa)} />
+                <Row label="Guest cost" value={taka(t.spend)} />
+                <Row label="− Listener earnings" value={taka(t.earning)} />
+                <Row label={`− direct cost (${taka(profit.expense_per_minute_paisa)}/minute)`} value={taka(t.expense)} />
+                <Row label="− Guest refunds" value={taka(t.refund)} />
+                <Row label="= contribution" value={taka(profit.contribution_paisa)} strong />
+                <Row label={`Reward limit (${profit.share_bps / 100}%)`} value={taka(profit.reward_limit_paisa)} />
                 <Row
-                  label="Reward/referral খরচ"
+                  label="Reward/referral cost"
                   value={`${taka(profit.reward_cost_paisa)}${usedPct !== null ? ` (${usedPct}%)` : ''}`}
                   strong
                 />
               </dl>
             ) : (
-              <p className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+              <p className="text-sm text-ink-soft">Loading…</p>
             )}
             {summary && !summary.sources.rewards && (
-              <p className="mt-3 text-xs text-ink-soft">V3 পুরস্কার table এখনও নেই, তাই পুরস্কার খরচ 0. প্রতি মিনিট খরচ পুরস্কার পৃষ্ঠায় অ্যাডমিন set করে.</p>
+              <p className="mt-3 text-xs text-ink-soft">The V3 rewards table does not exist yet, so reward cost is 0. The per-minute cost is set by the admin on the Rewards page.</p>
             )}
           </Card>
 
           <Card>
-            <h2 className="mb-3 text-base font-bold text-ink">এখন বাকি (aj পর্যন্ত)</h2>
+            <h2 className="mb-3 text-base font-bold text-ink">Remaining now (as of today)</h2>
             {open ? (
               <dl className="grid gap-2 text-sm">
-                <Row label={`অপেক্ষমাণ উত্তোলন (${open.payout_pending_count} ti)`} value={taka(open.payout_pending_paisa)} strong />
-                <Row label="শ্রোতা ওয়ালেট মোট" value={taka(open.listener_wallets_paisa)} />
-                <Row label="অতিথি ওয়ালেট মোট" value={taka(open.guest_wallets_paisa)} />
-                <Row label="শ্রোতা বকেয়া (বাকি জরিমানা)" value={taka(open.due_open_paisa)} />
-                <Row label="পুরস্কার অপেক্ষা-এ" value={taka(open.reward_held_paisa)} />
+                <Row label={`Pending withdrawals (${open.payout_pending_count} ti)`} value={taka(open.payout_pending_paisa)} strong />
+                <Row label="Listener wallet total" value={taka(open.listener_wallets_paisa)} />
+                <Row label="Guest wallet total" value={taka(open.guest_wallets_paisa)} />
+                <Row label="Listener dues (remaining penalty)" value={taka(open.due_open_paisa)} />
+                <Row label="Reward pending" value={taka(open.reward_held_paisa)} />
               </dl>
             ) : (
-              <p className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+              <p className="text-sm text-ink-soft">Loading…</p>
             )}
             {summary && !summary.sources.booking && (
-              <p className="mt-3 text-xs text-ink-soft">বুকিং backend এখনও নেই, তাই penalty/due 0.</p>
+              <p className="mt-3 text-xs text-ink-soft">The booking backend is not available yet, so penalty/due is 0.</p>
             )}
             <p className="mt-3 text-sm">
-              <Link href="/payouts" className="font-semibold text-primary-ink underline">উত্তোলন পৃষ্ঠায় যান</Link> paid/reject করতে (কারণসহ, নিরীক্ষা লগে যায়).
+              <Link href="/payouts" className="font-semibold text-primary-ink underline">Go to the Withdrawals page</Link> to mark paid/reject (with reason, goes to the audit log).
             </p>
           </Card>
         </div>
 
         <Card className="p-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
-            <h2 className="text-base font-bold text-ink">{bucket === 'day' ? "Daily প্রতিবেদন" : "Monthly প্রতিবেদন"}</h2>
+            <h2 className="text-base font-bold text-ink">{bucket === 'day' ? "Daily report" : "Monthly report"}</h2>
             {canExport && (
               <Button
                 variant="secondary"
@@ -286,15 +286,15 @@ function Reports() {
             )}
           </div>
           {rows === null ? (
-            <p className="px-5 py-6 text-sm text-ink-soft">লোড হচ্ছে…</p>
+            <p className="px-5 py-6 text-sm text-ink-soft">Loading…</p>
           ) : rows.length === 0 ? (
-            <div className="p-5"><EmptyState>এই সময়ে কোনো হিসাব নেই.</EmptyState></div>
+            <div className="p-5"><EmptyState>No figures for this period.</EmptyState></div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[72rem] text-right text-sm tabular-nums">
                 <thead className="bg-surface-2 text-xs text-ink-soft">
                   <tr>
-                    <th className="sticky left-0 bg-surface-2 px-3 py-2 text-left">{bucket === 'day' ? "তারিখ" : "মাস"}</th>
+                    <th className="sticky left-0 bg-surface-2 px-3 py-2 text-left">{bucket === 'day' ? "Date" : "months"}</th>
                     {REPORT_COLUMNS.map((c) => (
                       <th key={c.key} title={c.hint} className="px-3 py-2 font-semibold">{c.label}</th>
                     ))}
@@ -320,8 +320,8 @@ function Reports() {
         <Card className="p-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
             <div>
-              <h2 className="text-base font-bold text-ink">শ্রোতা নিষ্পত্তি</h2>
-              <p className="text-xs text-ink-soft">এই সময়ের আয় ও উত্তোলন, আর এখনকার ওয়ালেট, অপেক্ষমাণ উত্তোলন, বকেয়া ও পরিচয় যাচাই.</p>
+              <h2 className="text-base font-bold text-ink">Listener settlement</h2>
+              <p className="text-xs text-ink-soft">Earnings and withdrawals for this period, plus current wallets, pending withdrawals, dues and identity verification.</p>
             </div>
             {canExport && (
               <Button
@@ -334,23 +334,23 @@ function Reports() {
             )}
           </div>
           {settlement === null ? (
-            <p className="px-5 py-6 text-sm text-ink-soft">লোড হচ্ছে…</p>
+            <p className="px-5 py-6 text-sm text-ink-soft">Loading…</p>
           ) : settlement.length === 0 ? (
-            <div className="p-5"><EmptyState>কোনো শ্রোতার হিসাব নেই.</EmptyState></div>
+            <div className="p-5"><EmptyState>No Listener figures.</EmptyState></div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[60rem] text-right text-sm tabular-nums">
                 <thead className="bg-surface-2 text-xs text-ink-soft">
                   <tr>
-                    <th className="px-3 py-2 text-left">শ্রোতা</th>
-                    <th className="px-3 py-2">আয়</th>
-                    <th className="px-3 py-2">উপহার + পুরস্কার</th>
-                    <th className="px-3 py-2" title="বুকিং জরিমানা, বকেয়া আদায়, reversal">বুকিং adj.</th>
-                    <th className="px-3 py-2">উত্তোলন পরিশোধিত</th>
-                    <th className="px-3 py-2">অপেক্ষমাণ উত্তোলন</th>
-                    <th className="px-3 py-2">ওয়ালেট</th>
-                    <th className="px-3 py-2">বকেয়া</th>
-                    <th className="px-3 py-2 text-left">পরিচয় যাচাই</th>
+                    <th className="px-3 py-2 text-left">Listener</th>
+                    <th className="px-3 py-2">Earnings</th>
+                    <th className="px-3 py-2">Gifts + rewards</th>
+                    <th className="px-3 py-2" title="Booking penalties, dues recovery, reversal">Booking adj.</th>
+                    <th className="px-3 py-2">Withdrawal paid</th>
+                    <th className="px-3 py-2">Pending withdrawals</th>
+                    <th className="px-3 py-2">Wallet</th>
+                    <th className="px-3 py-2">Dues</th>
+                    <th className="px-3 py-2 text-left">Identity verification</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -368,7 +368,7 @@ function Reports() {
                       <td className={cx('px-3 py-2', r.due_open_paisa > 0 && 'font-semibold text-danger-ink')}>{taka(r.due_open_paisa)}</td>
                       <td className="px-3 py-2 text-left">
                         <Badge tone={r.kyc_verified ? 'ok' : r.payout_pending_paisa > 0 ? 'danger' : 'neutral'}>
-                          {r.kyc_verified ? "যাচাইকৃত" : "নেই"}
+                          {r.kyc_verified ? "Verified" : "None"}
                         </Badge>
                       </td>
                     </tr>
@@ -379,7 +379,7 @@ function Reports() {
           )}
         </Card>
 
-        {!canExport && <Notice>CSV রপ্তানি-er অনুমতি (finance.export) শুধু মালিক আর অর্থ বিভাগ ভূমিকার.</Notice>}
+        {!canExport && <Notice>CSV export permission (finance.export) is for the Owner and Finance roles only.</Notice>}
       </div>
     </>
   );

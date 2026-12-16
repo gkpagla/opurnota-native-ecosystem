@@ -28,10 +28,10 @@ import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
 type Tab = 'reports' | 'suspensions' | 'violations' | 'settings';
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'reports', label: "প্রতিবেদন" },
-  { key: 'suspensions', label: "স্থগিতাদেশ" },
-  { key: 'violations', label: "নম্বর বা লিংক দেওয়ার চেষ্টা" },
-  { key: 'settings', label: "মূল্য ও নিয়ম" },
+  { key: 'reports', label: "Report" },
+  { key: 'suspensions', label: "Suspension" },
+  { key: 'violations', label: "Attempt to share a number or link" },
+  { key: 'settings', label: "Price and rules" },
 ];
 
 type Pending =
@@ -71,7 +71,7 @@ function AppChat() {
     const [sum, set, rep, sus, vio] = await Promise.all([
       loadChatSummary(), loadChatSettings(), loadChatReports(reportStatus), loadChatSuspensions(true), loadChatViolations(),
     ]);
-    if (sum.state === 'missing') setNote({ tone: 'warn', text: "মূল্যযুক্ত চ্যাটের মাইগ্রেশন (20261218000000) এখনও প্রয়োগ করা হয়নি।" });
+    if (sum.state === 'missing') setNote({ tone: 'warn', text: "The paid chat migration (20261218000000) has not been applied yet." });
     setSummary(sum.state === 'ok' ? sum.data : null);
     if (set.state === 'ok') {
       setSettings(set.data);
@@ -103,9 +103,9 @@ function AppChat() {
             maxWords: Number(f.words), suspensionDays: Number(f.days), warnFirst: f.warnFirst }, reason);
     }
     setBusy(false);
-    if (result.state !== 'ok') { setError(result.state === 'missing' ? 'মাইগ্রেশন প্রয়োগ করা হয়নি।' : chatAdminErrorText(result.message)); return; }
+    if (result.state !== 'ok') { setError(result.state === 'missing' ? 'The migration is not applied.' : chatAdminErrorText(result.message)); return; }
     setPending(null);
-    setNote({ tone: 'ok', text: "সংরক্ষণ হয়েছে, নিরীক্ষা লগে লেখা হয়েছে." });
+    setNote({ tone: 'ok', text: "Saved and written to the audit log." });
     await load();
   }
 
@@ -116,18 +116,18 @@ function AppChat() {
   return (
     <>
       <PageHeader
-        title="অ্যাপ চ্যাট"
-        description="অতিথি ও শ্রোতার মূল্যযুক্ত লাইভ চ্যাট। অতিথি প্রতি বার্তায় মূল্য দেন। শ্রোতা দৈনিক নির্ধারিত সংখ্যক বার্তা বিনামূল্যে পাঠাতে পারেন। টাকা প্ল্যাটফর্ম পায়। নম্বর, ইমেইল, লিংক বা বাইরের অ্যাপের নাম দিলে প্রথমবার সতর্কতা, পরে স্থগিতাদেশ প্রযোজ্য। সহায়তা চ্যাটের নিয়ম আলাদা।"
+        title="App chat"
+        description="Paid live chat between Guests and Listeners. Guests pay per message. Listeners get a fixed number of free messages per day. The platform keeps the money. Sharing a number, email, link or outside app name gives a warning first, then a suspension. Support chat follows separate rules."
       />
       <div className="grid gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
-        {settings && !settings.flagOn && <Notice tone="warn">ফিচার সেটিং chat.paid_messages এখন বন্ধ, তাই অ্যাপে চ্যাট দেখায় না. ফিচার সেটিংস পৃষ্ঠা থেকে চালু করুন (শুধু স্টেজিং).</Notice>}
+        {settings && !settings.flagOn && <Notice tone="warn">The feature setting chat.paid_messages is off now, so chat does not show in the apps. Turn it on from the Feature settings page (staging only).</Notice>}
         {summary && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="আজকের বার্তা" value={summary.messagesToday} />
-            <Stat label="আজকের আয়" value={taka(summary.revenueTodayPaisa)} hint={`30 দিন: ${taka(summary.revenue30dPaisa)}`} />
-            <Stat label="চালু চ্যাট" value={summary.activeChats} />
-            <Stat label="খোলা প্রতিবেদন / স্থগিতাদেশ" value={`${summary.openReports} / ${summary.activeSuspensions}`} hint={`7 দিনে নিয়ম ভঙ্গ: ${summary.violations7d}`} />
+            <Stat label="Today’s messages" value={summary.messagesToday} />
+            <Stat label="Today’s earnings" value={taka(summary.revenueTodayPaisa)} hint={`30 days: ${taka(summary.revenue30dPaisa)}`} />
+            <Stat label="Active chats" value={summary.activeChats} />
+            <Stat label="Open reports / suspensions" value={`${summary.openReports} / ${summary.activeSuspensions}`} hint={`Violations in 7 days: ${summary.violations7d}`} />
           </div>
         )}
 
@@ -143,29 +143,29 @@ function AppChat() {
         {tab === 'reports' && (
           <>
             <div className="flex gap-2">
-              <Button variant={reportStatus === 'open' ? 'primary' : 'secondary'} onClick={() => setReportStatus('open')}>খোলা</Button>
-              <Button variant={reportStatus === 'all' ? 'primary' : 'secondary'} onClick={() => setReportStatus('all')}>সব</Button>
+              <Button variant={reportStatus === 'open' ? 'primary' : 'secondary'} onClick={() => setReportStatus('open')}>Open</Button>
+              <Button variant={reportStatus === 'all' ? 'primary' : 'secondary'} onClick={() => setReportStatus('all')}>All</Button>
             </div>
-            {!reports ? <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
-              : !reports.length ? <EmptyState>কোনো প্রতিবেদন নেই.</EmptyState>
+            {!reports ? <p role="status" className="text-sm text-ink-soft">Loading…</p>
+              : !reports.length ? <EmptyState>No reports.</EmptyState>
               : (
                 <div className="grid gap-3 lg:grid-cols-2">
                   {reports.map((r) => (
                     <Card key={r.id} className="grid gap-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-bold">{r.reported_name ?? "ব্যবহারকারী"} <span className="text-sm font-normal text-ink-soft">({r.reported_role === 'a' ? "অতিথি" : "শ্রোতা"})</span></p>
+                        <p className="font-bold">{r.reported_name ?? "Users"} <span className="text-sm font-normal text-ink-soft">({r.reported_role === 'a' ? "Guest" : "Listener"})</span></p>
                         <Badge tone={r.status === 'open' ? 'warn' : r.status === 'actioned' ? 'danger' : 'neutral'}>{r.status}</Badge>
                       </div>
-                      <p className="text-sm"><b>{CHAT_CATEGORY_LABELS[r.category] ?? r.category}</b> · প্রতিবেদন দিয়েছেন {r.reporter_name ?? "ব্যবহারকারী"} · {dhakaTime(r.created_at)}</p>
+                      <p className="text-sm"><b>{CHAT_CATEGORY_LABELS[r.category] ?? r.category}</b> · filed a report {r.reporter_name ?? "Users"} · {dhakaTime(r.created_at)}</p>
                       {r.message_body && <p className="rounded-lg bg-surface-2 p-2 text-sm">“{r.message_body}”</p>}
                       {r.details && <p className="text-sm text-ink-soft">{r.details}</p>}
-                      <p className="text-xs text-ink-soft">নিয়ম ভঙ্গ: {r.reported_violations} বার{r.reported_suspended_until ? ` · চ্যাট বন্ধ ${dhakaTime(r.reported_suspended_until)} পর্যন্ত` : ''}</p>
-                      {r.review_note && <p className="text-xs text-ink-soft">পর্যালোচনা: {r.review_note}</p>}
+                      <p className="text-xs text-ink-soft">Violations: {r.reported_violations} times{r.reported_suspended_until ? ` · chat off ${dhakaTime(r.reported_suspended_until)} until` : ''}</p>
+                      {r.review_note && <p className="text-xs text-ink-soft">Review: {r.review_note}</p>}
                       {canManage && (
                         <div className="flex flex-wrap gap-2">
-                          {r.status === 'open' && <Button onClick={() => setPending({ kind: 'review', row: r, status: 'actioned' })}>ব্যবস্থা নিলাম</Button>}
-                          {r.status === 'open' && <Button variant="secondary" onClick={() => setPending({ kind: 'review', row: r, status: 'dismissed' })}>খারিজ</Button>}
-                          {!r.reported_suspended_until && <Button variant="danger" onClick={() => setPending({ kind: 'suspend', userId: r.reported_id, name: r.reported_name ?? 'User', days: settings?.suspensionDays ?? 7 })}>চ্যাট স্থগিত</Button>}
+                          {r.status === 'open' && <Button onClick={() => setPending({ kind: 'review', row: r, status: 'actioned' })}>Took action</Button>}
+                          {r.status === 'open' && <Button variant="secondary" onClick={() => setPending({ kind: 'review', row: r, status: 'dismissed' })}>Dismiss</Button>}
+                          {!r.reported_suspended_until && <Button variant="danger" onClick={() => setPending({ kind: 'suspend', userId: r.reported_id, name: r.reported_name ?? 'User', days: settings?.suspensionDays ?? 7 })}>Chat suspended</Button>}
                         </div>
                       )}
                     </Card>
@@ -176,16 +176,16 @@ function AppChat() {
         )}
 
         {tab === 'suspensions' && (
-          !suspensions ? <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
-            : !suspensions.length ? <EmptyState>এখন কোনো চ্যাট স্থগিতাদেশ নেই.</EmptyState>
+          !suspensions ? <p role="status" className="text-sm text-ink-soft">Loading…</p>
+            : !suspensions.length ? <EmptyState>No chat suspensions right now.</EmptyState>
             : (
               <div className="grid gap-3 lg:grid-cols-2">
                 {suspensions.map((s) => (
                   <Card key={s.id} className="grid gap-2">
-                    <p className="font-bold">{s.nickname ?? "ব্যবহারকারী"} <span className="text-sm font-normal text-ink-soft">({s.role === 'a' ? "অতিথি" : "শ্রোতা"})</span></p>
-                    <p className="text-sm">{dhakaTime(s.starts_at)} থেকে {dhakaTime(s.ends_at)} পর্যন্ত</p>
-                    <p className="text-sm text-ink-soft">{s.automatic ? `স্বয়ংক্রিয়ভাবে: ${s.reason.replace('contact_', '')} অংশ` : `অ্যাডমিন: ${s.reason}`}</p>
-                    {canManage && <Button variant="secondary" onClick={() => setPending({ kind: 'lift', userId: s.user_id, name: s.nickname ?? 'User' })}>স্থগিতাদেশ তুলে দিন</Button>}
+                    <p className="font-bold">{s.nickname ?? "Users"} <span className="text-sm font-normal text-ink-soft">({s.role === 'a' ? "Guest" : "Listener"})</span></p>
+                    <p className="text-sm">{dhakaTime(s.starts_at)} from {dhakaTime(s.ends_at)} until</p>
+                    <p className="text-sm text-ink-soft">{s.automatic ? `Automatic: ${s.reason.replace('contact_', '')} Share` : `Admin: ${s.reason}`}</p>
+                    {canManage && <Button variant="secondary" onClick={() => setPending({ kind: 'lift', userId: s.user_id, name: s.nickname ?? 'User' })}>Lift suspension</Button>}
                   </Card>
                 ))}
               </div>
@@ -193,20 +193,20 @@ function AppChat() {
         )}
 
         {tab === 'violations' && (
-          !violations ? <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
-            : !violations.length ? <EmptyState>কোনো চেষ্টা নেই.</EmptyState>
+          !violations ? <p role="status" className="text-sm text-ink-soft">Loading…</p>
+            : !violations.length ? <EmptyState>No attempts.</EmptyState>
             : (
               <Card className="overflow-x-auto p-0">
                 <table className="w-full text-sm">
-                  <thead><tr className="text-left text-ink-soft"><th className="p-3">সময়</th><th className="p-3">ব্যবহারকারী</th><th className="p-3">কী</th><th className="p-3">বার্তা</th><th className="p-3">ফল</th></tr></thead>
+                  <thead><tr className="text-left text-ink-soft"><th className="p-3">Time</th><th className="p-3">Users</th><th className="p-3">Key</th><th className="p-3">Message</th><th className="p-3">Result</th></tr></thead>
                   <tbody>
                     {violations.map((v) => (
                       <tr key={v.id} className="border-t border-line">
                         <td className="p-3 whitespace-nowrap">{dhakaTime(v.created_at)}</td>
-                        <td className="p-3">{v.nickname ?? "ব্যবহারকারী"} ({v.role === 'a' ? "অতিথি" : "শ্রোতা"})</td>
+                        <td className="p-3">{v.nickname ?? "Users"} ({v.role === 'a' ? "Guest" : "Listener"})</td>
                         <td className="p-3">{CHAT_KIND_LABELS[v.kind]}</td>
                         <td className="p-3 max-w-xs break-words">{v.body}</td>
-                        <td className="p-3"><Badge tone={v.outcome === 'warning' ? 'warn' : 'danger'}>{v.outcome === 'warning' ? "সতর্কতা" : "স্থগিত"}</Badge></td>
+                        <td className="p-3"><Badge tone={v.outcome === 'warning' ? 'warn' : 'danger'}>{v.outcome === 'warning' ? "Warning" : "Suspended"}</Badge></td>
                       </tr>
                     ))}
                   </tbody>
@@ -217,41 +217,41 @@ function AppChat() {
 
         {tab === 'settings' && form && (
           <Card className="grid gap-4">
-            {!canRates && <Notice>মূল্য বদলাতে মালিক বা অর্থ বিভাগ ভূমিকা লাগবে. আপনি শুধু দেখতে পারবেন.</Notice>}
+            {!canRates && <Notice>Changing prices requires the Owner or Finance role. You can only view.</Notice>}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="অতিথি: প্রতিটি বার্তা (৳)"><Input inputMode="decimal" value={form.guest} disabled={!canRates} onChange={(e) => setForm({ ...form, guest: e.target.value })} /></Field>
-              <Field label="শ্রোতা: বিনামূল্যে শেষ হলে প্রতিটি বার্তা (৳)"><Input inputMode="decimal" value={form.listener} disabled={!canRates} onChange={(e) => setForm({ ...form, listener: e.target.value })} /></Field>
-              <Field label="শ্রোতা: প্রতিদিন বিনামূল্যে বার্তা" hint="রাত 12 টায় (Dhaka) নতুন করে শুরু"><Input inputMode="numeric" value={form.free} disabled={!canRates} onChange={(e) => setForm({ ...form, free: e.target.value })} /></Field>
-              <Field label="বার্তায় সর্বোচ্চ শব্দ"><Input inputMode="numeric" value={form.words} disabled={!canRates} onChange={(e) => setForm({ ...form, words: e.target.value })} /></Field>
-              <Field label="স্থগিতাদেশ কত দিন"><Input inputMode="numeric" value={form.days} disabled={!canRates} onChange={(e) => setForm({ ...form, days: e.target.value })} /></Field>
-              <Field label="প্রথমবার শুধু সতর্কতা">
+              <Field label="Guest: each message (৳)"><Input inputMode="decimal" value={form.guest} disabled={!canRates} onChange={(e) => setForm({ ...form, guest: e.target.value })} /></Field>
+              <Field label="Listener: each message after free ones run out (৳)"><Input inputMode="decimal" value={form.listener} disabled={!canRates} onChange={(e) => setForm({ ...form, listener: e.target.value })} /></Field>
+              <Field label="Listener: free messages per day" hint="Resets at 12 midnight (Dhaka)"><Input inputMode="numeric" value={form.free} disabled={!canRates} onChange={(e) => setForm({ ...form, free: e.target.value })} /></Field>
+              <Field label="Maximum words per message"><Input inputMode="numeric" value={form.words} disabled={!canRates} onChange={(e) => setForm({ ...form, words: e.target.value })} /></Field>
+              <Field label="Suspension duration"><Input inputMode="numeric" value={form.days} disabled={!canRates} onChange={(e) => setForm({ ...form, days: e.target.value })} /></Field>
+              <Field label="Warning only the first time">
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={form.warnFirst} disabled={!canRates} onChange={(e) => setForm({ ...form, warnFirst: e.target.checked })} />
-                  {form.warnFirst ? "Ha, প্রথমবার সতর্কতা" : "না, প্রথমবার-i স্থগিতাদেশ"}
+                  {form.warnFirst ? "Yes, warning the first time" : "No, suspension on the first offence"}
                 </label>
               </Field>
             </div>
-            {canRates && <Button disabled={!formValid} onClick={() => form && setPending({ kind: 'settings', next: form })}>সংরক্ষণ করুন</Button>}
-            {settings && <p className="text-xs text-ink-soft">শেষ বদল: {dhakaTime(settings.updatedAt)}</p>}
+            {canRates && <Button disabled={!formValid} onClick={() => form && setPending({ kind: 'settings', next: form })}>Save</Button>}
+            {settings && <p className="text-xs text-ink-soft">Last change: {dhakaTime(settings.updatedAt)}</p>}
           </Card>
         )}
       </div>
 
       <ReasonDialog
         open={pending !== null}
-        title={pending?.kind === 'review' ? "প্রতিবেদন পর্যালোচনা" : pending?.kind === 'suspend' ? "চ্যাট স্থগিত" : pending?.kind === 'lift' ? "স্থগিতাদেশ তুলে দেওয়া" : "চ্যাটের মূল্য ও নিয়ম পরিবর্তন"}
-        summary={pending?.kind === 'review' ? `${pending.row.reported_name ?? "ব্যবহারকারী"}: ${pending.status === 'actioned' ? 'ব্যবস্থা নেওয়া হয়েছে' : 'খারিজ'}`
+        title={pending?.kind === 'review' ? "Report review" : pending?.kind === 'suspend' ? "Chat suspended" : pending?.kind === 'lift' ? "Lift suspension" : "Change chat price and rules"}
+        summary={pending?.kind === 'review' ? `${pending.row.reported_name ?? "Users"}: ${pending.status === 'actioned' ? 'Action taken' : 'Dismiss'}`
           : pending?.kind === 'suspend' ? (
             <span className="grid gap-2">
-              <span>{pending.name}-er চ্যাট বন্ধ হবে (call/booking চলবে).</span>
-              <label className="flex items-center gap-2">দিন:
+              <span>{pending.name}chat will be off (calls/bookings continue).</span>
+              <label className="flex items-center gap-2">days:
                 <Input className="w-24" inputMode="numeric" value={String(pending.days)} onChange={(e) => setPending({ ...pending, days: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
               </label>
             </span>
           )
-          : pending?.kind === 'lift' ? `${pending.name}-এর চ্যাট আবার চালু হবে।`
-          : pending?.kind === 'settings' ? `অতিথি ৳${pending.next.guest}, শ্রোতা ৳${pending.next.listener}, বিনামূল্যে ${pending.next.free}/দিন, ${pending.next.words} শব্দ, স্থগিতাদেশ ${pending.next.days} দিন.` : ''}
-        confirmLabel="নিশ্চিত করুন"
+          : pending?.kind === 'lift' ? `${pending.name}chat will be turned back on.`
+          : pending?.kind === 'settings' ? `Guest ৳${pending.next.guest}, Listener ৳${pending.next.listener}, free ${pending.next.free}/day, ${pending.next.words} words, suspension ${pending.next.days} days.` : ''}
+        confirmLabel="Confirm"
         danger={pending?.kind === 'suspend'}
         busy={busy}
         error={error}

@@ -63,12 +63,12 @@ export async function loadKycStatus(userIds: string[]): Promise<Map<string, bool
 }
 
 export function kycErrorText(message: string): string {
-  if (message.includes('Reason required')) return 'Karon lagbe.';
-  if (message.includes('not pending')) return 'Ei request ar pending nei. Refresh korun.';
-  if (message.includes('18 or older')) return '18 bochorer kom boyosh. Approve kora jabe na.';
-  if (message.includes('not KYC verified')) return 'Ei listener KYC verified na.';
-  if (message.includes('Permission')) return 'Apnar ei kajer permission nei.';
-  return 'Save hoyni. Abar try korun.';
+  if (message.includes('Reason required')) return 'A reason is required.';
+  if (message.includes('not pending')) return 'This request is no longer pending. Refresh.';
+  if (message.includes('18 or older')) return 'Under 18. Cannot approve.';
+  if (message.includes('not KYC verified')) return 'This Listener is not KYC verified.';
+  if (message.includes('Permission')) return 'You do not have permission for this action.';
+  return 'Not saved. Please try again.';
 }
 
 // Cash queue (live) ---------------------------------------------------------------------------
@@ -176,14 +176,14 @@ export const saveAppPayoutSettings = (s: AppPayoutSettings, reason: string) =>
   });
 
 export function appPayoutErrorText(message: string): string {
-  if (message.includes('Reason required')) return 'Karon lagbe.';
-  if (message.includes('already processed')) return 'Ei request age-i process hoyeche. Refresh korun.';
-  if (message.includes('not due')) return 'Payout din ekhono asheni.';
-  if (message.includes('reference already used')) return 'Ei TrxID age-i use hoyeche.';
-  if (message.includes('Invalid payment reference')) return 'TrxID 4-40 ta English okkhor/shongkha hote hobe.';
-  if (message.includes('KYC required')) return 'Listener-er KYC ekhon verified na. Paid kora jabe na, batil korun.';
-  if (message.includes('account_blocked')) return 'Listener account suspend/bondho. Paid kora jabe na.';
-  if (message.includes('own payout')) return 'Nijer payout nije review kora jay na.';
-  if (message.includes('Permission')) return 'Apnar ei kajer permission nei.';
-  return 'Save hoyni. Abar try korun.';
+  if (message.includes('Reason required')) return 'A reason is required.';
+  if (message.includes('already processed')) return 'This request was already processed. Refresh.';
+  if (message.includes('not due')) return 'The payout day has not arrived yet.';
+  if (message.includes('reference already used')) return 'This TrxID was already used.';
+  if (message.includes('Invalid payment reference')) return 'TrxID must be 4-40 English letters/digits.';
+  if (message.includes('KYC required')) return 'Listener KYC is not verified. Cannot mark paid; cancel instead.';
+  if (message.includes('account_blocked')) return 'Listener account is suspended/closed. Cannot mark paid.';
+  if (message.includes('own payout')) return 'You cannot review your own payout.';
+  if (message.includes('Permission')) return 'You do not have permission for this action.';
+  return 'Not saved. Please try again.';
 }

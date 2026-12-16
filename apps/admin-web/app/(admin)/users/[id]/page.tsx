@@ -31,10 +31,10 @@ interface UserProfile {
 }
 
 const STATUS: Record<UserProfile['status'], { label: string; tone: 'ok' | 'warn' | 'danger' }> = {
-  active: { label: "সক্রিয়", tone: 'ok' },
-  suspended: { label: "স্থগিত", tone: 'warn' },
-  closed: { label: "বন্ধ", tone: 'danger' },
-  restricted: { label: "সীমিত", tone: 'danger' },
+  active: { label: "Active", tone: 'ok' },
+  suspended: { label: "Suspended", tone: 'warn' },
+  closed: { label: "Off", tone: 'danger' },
+  restricted: { label: "Limited", tone: 'danger' },
 };
 
 type PendingAction = 'suspend' | 'unsuspend' | 'verify' | 'unverify';
@@ -79,11 +79,11 @@ function UserDetail() {
         : await supabase.rpc('admin_set_verified_checked', { p_user: user.id, p_verified: pending === 'verify', p_reason: reason });
     setBusy(false);
     if (result.error) {
-      setError(/Permission/.test(result.error.message) ? 'এই কাজের অনুমতি আপনার নেই।' : 'পরিবর্তন করা যায়নি। আবার লোড করে চেষ্টা করুন।');
+      setError(/Permission/.test(result.error.message) ? 'You do not have permission for this action.' : 'Could not change. Reload and try again.');
       return;
     }
     setPending(null);
-    setMessage({ tone: 'ok', text: "পরিবর্তন সংরক্ষণ হয়েছে, নিরীক্ষা লগে লেখা হয়েছে." });
+    setMessage({ tone: 'ok', text: "Change saved and written to the audit log." });
     await load();
   }
 
@@ -92,12 +92,12 @@ function UserDetail() {
   return (
     <>
       <Link href="/users" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-primary-ink">
-        <ChevronLeft size={16} /> ব্যবহারকারী তালিকা
+        <ChevronLeft size={16} /> User list
       </Link>
       {user === undefined ? (
-        <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+        <p role="status" className="text-sm text-ink-soft">Loading…</p>
       ) : failed || !user ? (
-        <Notice tone="danger">প্রোফাইল লোড করা যায়নি বা ব্যবহারকারী নেই.</Notice>
+        <Notice tone="danger">Could not load the profile or the user does not exist.</Notice>
       ) : (
         <>
           <PageHeader
@@ -136,29 +136,29 @@ function UserDetail() {
               </dl>
               {user.suspension && (
                 <div className="mt-5 rounded-xl border border-line p-3 text-xs">
-                  <p className="font-bold">{user.suspension.suspended ? "সর্বশেষ স্থগিত" : "সর্বশেষ আবার চালু"}</p>
-                  <p className="text-ink-soft">{dhakaTime(user.suspension.at)} · অ্যাডমিন {user.suspension.actor_id.slice(0, 8)}</p>
-                  {user.suspension.reason && <p className="mt-1 whitespace-pre-wrap">কারণ: {user.suspension.reason}</p>}
+                  <p className="font-bold">{user.suspension.suspended ? "Last suspended" : "Last reactivated"}</p>
+                  <p className="text-ink-soft">{dhakaTime(user.suspension.at)} · Admin {user.suspension.actor_id.slice(0, 8)}</p>
+                  {user.suspension.reason && <p className="mt-1 whitespace-pre-wrap">Reason: {user.suspension.reason}</p>}
                 </div>
               )}
             </Card>
 
             <Card className="grid content-start gap-3">
-              <h2 className="text-sm font-bold">অ্যাকাউন্ট পদক্ষেপ</h2>
+              <h2 className="text-sm font-bold">Account actions</h2>
               {message && <Notice tone={message.tone}>{message.text}</Notice>}
               {!manage ? (
-                <p className="text-sm text-ink-soft">আপনার শুধু দেখার অনুমতি আছে.</p>
+                <p className="text-sm text-ink-soft">You have view-only access.</p>
               ) : user.role === 'admin' ? (
-                <p className="text-sm text-ink-soft">অ্যাডমিন অ্যাকাউন্ট এখানে বদলানো যায় না. কর্মীদের ভূমিকা পৃষ্ঠা দেখুন.</p>
+                <p className="text-sm text-ink-soft">Admin accounts cannot be changed here. See the Staff roles page.</p>
               ) : (
                 <>
-                  {user.status === 'active' && <Button variant="danger" onClick={() => setPending('suspend')}>স্থগিত করুন</Button>}
-                  {user.status === 'suspended' && <Button onClick={() => setPending('unsuspend')}>আবার চালু করুন</Button>}
+                  {user.status === 'active' && <Button variant="danger" onClick={() => setPending('suspend')}>Suspend</Button>}
+                  {user.status === 'suspended' && <Button onClick={() => setPending('unsuspend')}>Reactivate</Button>}
                   <Button variant="secondary" onClick={() => setPending(user.is_verified ? 'unverify' : 'verify')}>
-                    {user.is_verified ? "যাচাইকৃত তুলে nin" : "যাচাইকৃত mark করুন"}
+                    {user.is_verified ? "Withdraw verification" : "Mark as verified"}
                   </Button>
                   <p className="text-xs text-ink-soft">
-                    চ্যাট আর permanent close এখনও লাইভ অ্যাডমিন-এ (admin.opurnota.app).
+                    Chat and permanent close are still in the live admin (admin.opurnota.app).
                   </p>
                 </>
               )}
@@ -170,13 +170,13 @@ function UserDetail() {
           <ReasonDialog
             open={pending !== null}
             title={
-              pending === 'suspend' ? "অ্যাকাউন্ট স্থগিত করবেন?" :
-              pending === 'unsuspend' ? "অ্যাকাউন্ট আবার চালু করবেন?" :
-              pending === 'verify' ? "যাচাইকৃত mark করবেন?" : "যাচাইকৃত তুলে নেবেন?"
+              pending === 'suspend' ? "Suspend the account?" :
+              pending === 'unsuspend' ? "Reactivate the account?" :
+              pending === 'verify' ? "Mark as verified?" : "Withdraw verification?"
             }
             summary={
               pending === 'suspend'
-                ? `${user.nickname}: কল, অনুরোধ আর presence বন্ধ হবে (লাইভ rule).`
+                ? `${user.nickname}: calls, requests and presence stop (live rule).`
                 : `${user.nickname} (${ROLE_NAMES[user.role]})`
             }
             danger={pending === 'suspend'}

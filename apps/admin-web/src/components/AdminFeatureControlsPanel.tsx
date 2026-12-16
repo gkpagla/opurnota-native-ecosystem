@@ -17,18 +17,18 @@ import {
 } from '../feature-control-store';
 
 const GROUPS: ReadonlyArray<{ id: 'all' | AdminControlGroup; labelBn: string }> = [
-  { id: 'all', labelBn: 'সব অপশন' },
-  { id: 'calling', labelBn: 'কলিং ও নোটিফিকেশন' },
-  { id: 'experience', labelBn: 'ডিসপ্লে ও ইউএক্স' },
-  { id: 'growth', labelBn: 'এআই ও গ্রোথ' },
-  { id: 'wallet_addons', labelBn: 'ওয়ালেট অ্যাড-অন' },
-  { id: 'offline', labelBn: 'অফলাইন ও ক্যাশ' },
+  { id: 'all', labelBn: 'All options' },
+  { id: 'calling', labelBn: 'Calling and notifications' },
+  { id: 'experience', labelBn: 'Display & UX' },
+  { id: 'growth', labelBn: 'AI & growth' },
+  { id: 'wallet_addons', labelBn: 'Wallet add-on' },
+  { id: 'offline', labelBn: 'Offline & cache' },
 ];
 
 const ROLE_LABELS: Record<TargetRole, string> = {
-  a: 'অতিথি (A)',
-  b: 'শ্রোতা (B)',
-  admin: 'অ্যাডমিন',
+  a: 'Guest (A)',
+  b: 'Listener (B)',
+  admin: 'Admin',
 };
 
 export interface AdminFeatureControlsPanelProps {
@@ -101,11 +101,11 @@ export function AdminFeatureControlsPanel({
       await activeTransport.save(bundle);
       setStatusMessage(
         mode === 'production'
-          ? 'সব ফিচার ও ভ্যালু লাইভ কনফিগারেশনে সংরক্ষিত হয়েছে।'
-          : 'স্যান্ডবক্স প্রিভিউতে সংরক্ষিত হয়েছে (লাইভ ডাটাবেস অপরিবর্তিত)।',
+          ? 'All features and values saved in the live configuration.'
+          : 'Saved in the sandbox preview (live database unchanged).',
       );
     } catch {
-      setStatusMessage('সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।');
+      setStatusMessage('Could not save. Try again.');
     } finally {
       setSaving(false);
     }
@@ -115,16 +115,16 @@ export function AdminFeatureControlsPanel({
     const defaults = createInitialAdminControlState(null);
     setItems(defaults.items);
     setRuntimeValues(DEFAULT_ADMIN_NATIVE_VALUES);
-    setStatusMessage('ডিফল্ট সেটিংস লোড হয়েছে। সংরক্ষণ করতে সেভ বাটনে চাপুন।');
+    setStatusMessage('Default settings loaded. Press Save to keep them.');
   }
 
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">ফিচার ও অ্যাপ ভ্যালু কন্ট্রোল</h2>
+          <h2 className="text-lg font-bold text-slate-900">Feature and app value control</h2>
           <p className="mt-1 text-xs text-slate-600">
-            অতিথি ও শ্রোতা অ্যাপের সব ফিচার, রোলআউট %, কিল-সুইচ এবং কল প্যারামিটার এখান থেকে নিয়ন্ত্রণ করুন।
+            Control all Guest and Listener app features, rollout %, kill switches and call parameters from here.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -133,7 +133,7 @@ export function AdminFeatureControlsPanel({
             onClick={handleResetDefaults}
             className="min-h-10 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-700"
           >
-            ডিফল্ট রিসেট
+            Reset to default
           </button>
           <button
             type="button"
@@ -141,7 +141,7 @@ export function AdminFeatureControlsPanel({
             onClick={() => void handleSave()}
             className="min-h-10 rounded-xl bg-indigo-950 px-4 text-xs font-bold text-white disabled:opacity-50"
           >
-            {saving ? 'সংরক্ষণ হচ্ছে…' : 'সব পরিবর্তন সেভ করুন'}
+            {saving ? 'Saving…' : 'Save all changes'}
           </button>
         </div>
       </header>
@@ -154,10 +154,10 @@ export function AdminFeatureControlsPanel({
 
       {/* Tunable Native Operational Values */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900">কল, নেটওয়ার্ক ও ডিসপ্লে ভ্যালু (নন-ফিন্যান্সিয়াল)</h3>
+        <h3 className="text-sm font-bold text-slate-900">Call, network and display values (non-financial)</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
-            রিং টাইমআউট (২০–৯০ সেকেন্ড)
+            Ring timeout (20–90 seconds)
             <input
               type="number"
               min={20}
@@ -170,7 +170,7 @@ export function AdminFeatureControlsPanel({
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
-            কল অটো-রিকানেক্ট সময় (৫–৪৫ সেকেন্ড)
+            Call auto-reconnect time (5–45 seconds)
             <input
               type="number"
               min={5}
@@ -183,7 +183,7 @@ export function AdminFeatureControlsPanel({
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
-            অনলাইন হার্টবিট (১৫–৫০ সেকেন্ড)
+            Online heartbeat (15–50 seconds)
             <input
               type="number"
               min={15}
@@ -196,7 +196,7 @@ export function AdminFeatureControlsPanel({
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
-            সর্বোচ্চ ফন্ট স্কেল (১.০ – ১.৪)
+            Maximum font scale (1.0 – 1.4)
             <input
               type="number"
               step={0.05}
@@ -210,7 +210,7 @@ export function AdminFeatureControlsPanel({
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
-            ন্যূনতম গেস্ট অ্যাপ ভার্সন
+            Minimum Guest app version
             <input
               type="text"
               value={runtimeValues.minSupportedGuestVersion}
@@ -221,7 +221,7 @@ export function AdminFeatureControlsPanel({
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
-            ন্যূনতম শ্রোতা অ্যাপ ভার্সন
+            Minimum Listener app version
             <input
               type="text"
               value={runtimeValues.minSupportedListenerVersion}
@@ -258,7 +258,7 @@ export function AdminFeatureControlsPanel({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="ফিচার খুঁজুন…"
+            placeholder="Search features…"
             className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs"
           />
         </div>
@@ -274,7 +274,7 @@ export function AdminFeatureControlsPanel({
                   </code>
                   {item.requiresBackendApproval && (
                     <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                      ব্যাকএন্ড অনুমোদন প্রয়োজন
+                      Backend approval required
                     </span>
                   )}
                 </div>
@@ -301,7 +301,7 @@ export function AdminFeatureControlsPanel({
                   );
                 })}
                 <label className="flex items-center gap-1 text-xs text-slate-700">
-                  রোলআউট %
+                  Rollout %
                   <input
                     type="number"
                     min={0}
@@ -327,7 +327,7 @@ export function AdminFeatureControlsPanel({
                       : 'bg-slate-200 text-slate-700'
                   } disabled:opacity-40`}
                 >
-                  {item.enabled && !item.killSwitch ? "চালু (চালু)" : "বন্ধ (বন্ধ)"}
+                  {item.enabled && !item.killSwitch ? "On (on)" : "Off (off)"}
                 </button>
                 <button
                   type="button"
@@ -339,7 +339,7 @@ export function AdminFeatureControlsPanel({
                       : 'border-rose-200 bg-rose-50 text-rose-800'
                   }`}
                 >
-                  {item.killSwitch ? 'কিল-সুইচ সক্রিয়' : 'কিল-সুইচ'}
+                  {item.killSwitch ? 'Kill switch active' : 'Kill switch'}
                 </button>
               </div>
             </li>

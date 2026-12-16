@@ -20,5 +20,5 @@ export function paisaToInput(paisa: number): string {
   return (paisa / 100).toFixed(paisa % 100 === 0 ? 0 : 2);
 }
 
-export const ROLE_NAMES = { a: 'অতিথি', b: 'শ্রোতা', admin: 'অ্যাডমিন' } as const;
+export const ROLE_NAMES = { a: 'Guest', b: 'Listener', admin: 'Admin' } as const;
 

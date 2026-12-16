@@ -15,10 +15,10 @@ import { Badge, Button, Card, cx, EmptyState, Notice, Stat } from '../../ui/prim
 import { ReasonDialog } from '../../ui/ReasonDialog';
 
 const FILTERS: Array<{ id: RewardStatus | null; label: string }> = [
-  { id: 'held', label: "আটক রাখা" },
-  { id: 'released', label: "ছাড়া হয়েছে" },
-  { id: 'reversed', label: "ফিরিয়ে দেওয়া" },
-  { id: null, label: "সব" },
+  { id: 'held', label: "Held" },
+  { id: 'released', label: "Released" },
+  { id: 'reversed', label: "Reversed" },
+  { id: null, label: "All" },
 ];
 
 const STATUS_TONE = { held: 'warn', released: 'ok', reversed: 'danger' } as const;
@@ -41,7 +41,7 @@ export function RewardLedger({ canManage }: { canManage: boolean }) {
       setMissing(true);
       setRows([]);
     } else if (result.state === 'error') {
-      setMessage({ tone: 'danger', text: "পুরস্কার তালিকা লোড করা যায়নি." });
+      setMessage({ tone: 'danger', text: "Could not load the reward list." });
       setRows([]);
     } else {
       setRows(result.data ?? []);
@@ -72,14 +72,14 @@ export function RewardLedger({ canManage }: { canManage: boolean }) {
     const result = pending.kind === 'reverse' ? await reverseReward(pending.reward.id, reason) : await releaseDueRewards(reason);
     setBusy(false);
     if (result.state !== 'ok') {
-      setError(result.state === 'error' ? rewardErrorText(result.message) : 'RPC পাওয়া যায়নি।');
+      setError(result.state === 'error' ? rewardErrorText(result.message) : 'RPC not found.');
       return;
     }
     setMessage({
       tone: 'ok',
       text: pending.kind === 'reverse'
-        ? 'পুরস্কার ফিরিয়ে দেওয়া হয়েছে। ওয়ালেটে কোনো টাকা যায়নি।'
-        : `${result.data ?? 0}-তা পুরস্কার main ওয়ালেটে transfer হয়েছে (প্রতি পুরস্কার একবারই).`,
+        ? 'Reward reversed. No money went to the wallet.'
+        : `${result.data ?? 0}reward transferred to the main wallet (once per reward).`,
     });
     setPending(null);
     await load();
@@ -87,8 +87,8 @@ export function RewardLedger({ canManage }: { canManage: boolean }) {
 
   if (missing) {
     return (
-      <Notice tone="warn" title="V3 পুরস্কার মাইগ্রেশন এই project-এ প্রয়োগ করা নেই">
-        <code>supabase/sandbox/v3/003_rewards_referrals_consent.sql</code> (PR 8) পরীক্ষামূলক পরিবেশে প্রয়োগ করলে এই tab চালু হবে.
+      <Notice tone="warn" title="The V3 rewards migration is not applied in this project">
+        <code>supabase/sandbox/v3/003_rewards_referrals_consent.sql</code> (PR 8) applying it in the sandbox will enable this tab.
       </Notice>
     );
   }
@@ -97,13 +97,13 @@ export function RewardLedger({ canManage }: { canManage: boolean }) {
     <div className="grid gap-4">
       {filter === 'held' && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label="আটক রাখা (মোট)" value={taka(totals.held)} hint="Verification/hold চলছে" />
+          <Stat label="Held (total)" value={taka(totals.held)} hint="Verification/hold in progress" />
 
-          <Stat label="ছাড়ার জন্য প্রস্তুত" value={taka(totals.due)} hint={`${totals.dueCount}-তা পুরস্কার এখন ছেড়ে দিন হবে`} />
+          <Stat label="Ready to release" value={taka(totals.due)} hint={`${totals.dueCount}reward will be released now`} />
           <div className="flex items-end">
             {canManage && (
               <Button className="w-full" disabled={totals.dueCount === 0} onClick={() => setPending({ kind: 'release' })}>
-                Ready পুরস্কার ছেড়ে দিন করুন
+                Release ready rewards
               </Button>
             )}
           </div>
@@ -125,19 +125,19 @@ export function RewardLedger({ canManage }: { canManage: boolean }) {
           ))}
         </div>
         {rows === null ? (
-          <p role="status" className="p-5 text-sm text-ink-soft">লোড হচ্ছে…</p>
+          <p role="status" className="p-5 text-sm text-ink-soft">Loading…</p>
         ) : rows.length === 0 ? (
-          <div className="p-5"><EmptyState>কোনো পুরস্কার নেই.</EmptyState></div>
+          <div className="p-5"><EmptyState>No rewards.</EmptyState></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[44rem] text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-ink-soft">
                 <tr className="border-b border-line">
-                  <th className="px-4 py-2.5">শ্রোতা</th>
-                  <th className="px-4 py-2.5">উৎস</th>
-                  <th className="px-4 py-2.5 text-right">পরিমাণ</th>
-                  <th className="px-4 py-2.5">অবস্থা</th>
-                  <th className="px-4 py-2.5">অপেক্ষা শেষ</th>
+                  <th className="px-4 py-2.5">Listener</th>
+                  <th className="px-4 py-2.5">Source</th>
+                  <th className="px-4 py-2.5 text-right">Amount</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Wait over</th>
                   <th className="px-4 py-2.5" />
                 </tr>
               </thead>
@@ -151,25 +151,25 @@ export function RewardLedger({ canManage }: { canManage: boolean }) {
                       <td className="px-4 py-3">
                         <p className="font-semibold">{row.listener_nickname ?? row.listener_id.slice(0, 8)}</p>
                         {row.kyc_verified != null && (
-                          <p className="text-xs text-ink-soft">{row.kyc_verified ? "পরিচয় যাচাই সম্পন্ন" : "পরিচয় যাচাই হয়নি"}</p>
+                          <p className="text-xs text-ink-soft">{row.kyc_verified ? "Identity verification complete" : "Identity not verified"}</p>
                         )}
                       </td>
-                      <td className="px-4 py-3">{row.source_kind === 'task' ? "কাজ" : "রেফারেল"}</td>
+                      <td className="px-4 py-3">{row.source_kind === 'task' ? "Task" : "Referral"}</td>
                       <td className="px-4 py-3 text-right font-semibold tabular-nums">{taka(Number(row.amount_paisa))}</td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           <Badge tone={STATUS_TONE[row.status]}>{row.status}</Badge>
                           {block && <Badge>{BLOCK_TEXT[block]}</Badge>}
                         </div>
-                        {row.reversed_reason && <p className="mt-1 text-xs text-ink-soft">কারণ: {row.reversed_reason}</p>}
+                        {row.reversed_reason && <p className="mt-1 text-xs text-ink-soft">Reason: {row.reversed_reason}</p>}
                       </td>
                       <td className="px-4 py-3 text-xs text-ink-soft">
-                        {row.status === 'released' ? `ছাড়া হয়েছে ${dhakaTime(row.released_at)}` : dhakaTime(row.hold_until)}
+                        {row.status === 'released' ? `Released ${dhakaTime(row.released_at)}` : dhakaTime(row.hold_until)}
                       </td>
                       <td className="px-4 py-3 text-right">
                         {canManage && row.status === 'held' && (
                           <Button variant="secondary" className="min-h-8 px-3 text-xs" onClick={() => setPending({ kind: 'reverse', reward: row })}>
-                            ফিরিয়ে দিন
+                            Reverse
                           </Button>
                         )}
                       </td>
@@ -182,21 +182,21 @@ export function RewardLedger({ canManage }: { canManage: boolean }) {
         )}
       </Card>
       <p className="text-xs text-ink-soft">
-        ছেড়ে দিন: অপেক্ষা শেষ, ফিচার সেটিং চালু, অ্যাকাউন্ট ব্লক করা না, আর রেফারেল হলে পরিচয় যাচাই সম্পন্ন, tobei একবার মূল ওয়ালেটে যায় (cash_ledger bonus). ছাড়া হয়েছে পুরস্কার
-        ফিরিয়ে দিন করা যায় না.
+        Release: waiting period over, feature setting on, account not blocked, and for referrals the referrer’s identity verified, then it moves once to the main wallet (cash_ledger bonus). Released reward
+        cannot be reversed.
       </p>
       <ReasonDialog
         open={pending !== null}
-        title={pending?.kind === 'reverse' ? "পুরস্কার ফিরিয়ে দিন করবেন?" : "Ready পুরস্কার ছেড়ে দিন করবেন?"}
+        title={pending?.kind === 'reverse' ? "Reverse the reward?" : "Release ready rewards?"}
         summary={pending?.kind === 'reverse' ? (
           <p>
             {pending.reward.listener_nickname ?? pending.reward.listener_id.slice(0, 8)} · {taka(Number(pending.reward.amount_paisa))} ·{' '}
-            {pending.reward.source_kind === 'task' ? "কাজ" : "রেফারেল"}. শ্রোতা এই টাকা পাবে না.
+            {pending.reward.source_kind === 'task' ? "Task" : "Referral"}. The Listener will not get this money.
           </p>
         ) : (
-          <p>{totals.dueCount}-তা পুরস্কার ({taka(totals.due)}) মূল ওয়ালেটে যাবে. ফিচার সেটিং বন্ধ, পরিচয় যাচাই বাকি বা ব্লক করা অ্যাকাউন্টের পুরস্কার আটক রাখা থাকবে.</p>
+          <p>{totals.dueCount}reward ({taka(totals.due)}) will go to the main wallet. Rewards of accounts with the feature setting off, verification pending or blocked are held.</p>
         )}
-        confirmLabel={pending?.kind === 'reverse' ? "ফিরিয়ে দিন" : "ছেড়ে দিন"}
+        confirmLabel={pending?.kind === 'reverse' ? "Reverse" : "Release"}
         danger={pending?.kind === 'reverse'}
         busy={busy}
         error={error}

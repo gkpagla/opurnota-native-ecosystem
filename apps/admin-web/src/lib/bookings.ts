@@ -175,11 +175,11 @@ export function createDemoBookingSource(now = Date.now()): AdminBookingSource {
 }
 
 export function bookingErrorText(message: string): string {
-  if (message.includes('Reason required')) return 'Karon lagbe.';
-  if (message.includes('cannot be cancelled')) return 'Ei booking ar batil kora jay na (shuru/shesh hoye geche).';
-  if (message.includes('No pending no-show')) return 'Review baki emon no-show nei. Refresh korun.';
-  if (message.includes('Permission')) return 'Apnar ei kajer permission nei.';
-  return 'Save hoyni. Abar try korun.';
+  if (message.includes('Reason required')) return 'A reason is required.';
+  if (message.includes('cannot be cancelled')) return 'This booking can no longer be cancelled (started/ended).';
+  if (message.includes('No pending no-show')) return 'No pending no-show to review. Refresh.';
+  if (message.includes('Permission')) return 'You do not have permission for this action.';
+  return 'Not saved. Please try again.';
 }
 
 export const BOOKING_STATUS: Record<BookingStatus, { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' | 'primary' }> = {
@@ -188,5 +188,5 @@ export const BOOKING_STATUS: Record<BookingStatus, { label: string; tone: 'ok' |
   completed: { label: 'Shesh', tone: 'neutral' },
   cancelled: { label: 'Batil', tone: 'neutral' },
   listener_no_show: { label: 'Listener no-show', tone: 'danger' },
-  both_no_show: { label: 'Dujonei ashe nai', tone: 'warn' },
+  both_no_show: { label: 'Neither showed up', tone: 'warn' },
 };

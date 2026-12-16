@@ -34,12 +34,12 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
       setBusy(false);
       if (rpcError.code === '42501') {
         setRequestId(null);
-        setError("অনুমতি নেই বা বহুধাপ যাচাই login লাগবে.");
+        setError("No permission, or multi-step verified login is required.");
       } else if (rpcError.code === 'PGRST202' || rpcError.code === '42883') {
         setRequestId(null);
-        setError("নিরাপত্তার মাইগ্রেশন (20261214030000) এখনও প্রয়োগ করা হয়নি।");
+        setError("The security migration (20261214030000) has not been applied yet.");
       } else {
-        setError("টাকা joma nishchit হয়নি. Eki tottho দিয়ে আবার try করুন.");
+        setError("Deposit not confirmed. Try again with the same details.");
       }
       return;
     }
@@ -47,13 +47,13 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
     setPaisa(null);
     setRequestId(null);
     setAmount('');
-    setResult({ tone: 'ok', text: `${taka(paisa)} যোগ হয়েছে, নিরীক্ষা লগে লেখা হয়েছে.` });
+    setResult({ tone: 'ok', text: `${taka(paisa)} Added and written to the audit log.` });
     onDone();
   }
 
   return (
     <div className="grid gap-3 rounded-xl border border-line p-3">
-      <h3 className="text-sm font-bold">অতিথির ওয়ালেটে টাকা যোগ</h3>
+      <h3 className="text-sm font-bold">Add money to Guest wallet</h3>
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
       <form
         className="grid gap-3"
@@ -61,23 +61,23 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
           event.preventDefault();
           const value = parseTaka(amount);
           if (value === null || value <= 0 || value > 100_000_000) {
-            setResult({ tone: 'danger', text: "টাকার পরিমাণ ঠিকমতো লিখুন." });
+            setResult({ tone: 'danger', text: "Enter the amount correctly." });
             return;
           }
           setResult(null);
           setPaisa(value);
         }}
       >
-        <Field label="পরিমাণ (টাকা)">
+        <Field label="Amount (taka)">
           <Input inputMode="decimal" required value={amount} readOnly={Boolean(requestId)} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Button type="submit" variant="secondary">টাকা যোগ করুন</Button>
+        <Button type="submit" variant="secondary">Add money</Button>
       </form>
       <ReasonDialog
         open={paisa !== null}
-        title="ওয়ালেটে টাকা যোগ করবেন?"
-        summary={<>{nickname}-er ওয়ালেটে {paisa !== null ? taka(paisa) : ''} যোগ হবে. ফেরত নেওয়ার (debit) option লাইভ-এ নেই.</>}
-        confirmLabel="যোগ করুন"
+        title="Add money to the wallet?"
+        summary={<>{nickname}’s wallet {paisa !== null ? taka(paisa) : ''} will be added. Debit option is not available on live.</>}
+        confirmLabel="Add"
         busy={busy}
         error={error}
         onConfirm={(reason) => void credit(reason)}

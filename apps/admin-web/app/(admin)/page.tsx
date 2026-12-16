@@ -52,20 +52,20 @@ export default function DashboardPage() {
         <div className="relative flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs">
             <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-[#2DD4BF] opacity-70" /><span className="relative inline-flex size-2.5 rounded-full bg-[#2DD4BF]" /></span>
-            {runtime ? (runtime.maintenance.enabled ? 'রক্ষণাবেক্ষণ চলছে' : 'সিস্টেম সচল') : 'চেক হচ্ছে…'}
+            {runtime ? (runtime.maintenance.enabled ? 'Maintenance in progress' : 'System operational') : 'Checking…'}
           </span>
           <img src="/opurnota-logo.webp" alt="Opurnota" className="h-12 w-auto rounded-xl bg-white/95 p-1" />
         </div>
-        <p className="relative mt-5 text-sm text-white/70">আসসালামু আলাইকুম,</p>
-        <h1 className="relative mt-1 text-3xl font-bold text-[#F2C96B] sm:text-4xl">{profile?.nickname ?? 'অ্যাডমিন'}</h1>
+        <p className="relative mt-5 text-sm text-white/70">Assalamu alaikum,</p>
+        <h1 className="relative mt-1 text-3xl font-bold text-[#F2C96B] sm:text-4xl">{profile?.nickname ?? 'Admin'}</h1>
         <p className="relative mt-2 max-w-xl text-sm text-white/80">
-          লাইভ নিয়ম, রেট ও ওয়ালেট বিদ্যমান Supabase ফাংশনে চলে। সংরক্ষিত সেটিংস ও সাম্প্রতিক অডিট এখানে দেখুন।
+          Live rules, rates and wallets run on the existing Supabase functions. See saved settings and recent audit here.
         </p>
         <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
           {(rates ?? []).map((rate) => (
             <div key={rate.media} className={`rounded-2xl border-2 bg-[#0B1926]/60 p-4 ${rate.media === 'audio' ? 'border-[#2DD4BF]/70' : 'border-[#F4937A]/70'}`}>
-              <p className="font-bold">{rate.media === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</p>
-              <p className={`text-sm ${rate.media === 'audio' ? 'text-[#2DD4BF]' : 'text-[#F4937A]'}`}>{taka(rate.customer_paisa)} / মিনিট · শ্রোতা {taka(rate.listener_paisa)}</p>
+              <p className="font-bold">{rate.media === 'audio' ? 'Audio call' : 'Video call'}</p>
+              <p className={`text-sm ${rate.media === 'audio' ? 'text-[#2DD4BF]' : 'text-[#F4937A]'}`}>{taka(rate.customer_paisa)} / minute · Listener {taka(rate.listener_paisa)}</p>
             </div>
           ))}
         </div>
@@ -75,21 +75,21 @@ export default function DashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Stat
-          label="রক্ষণাবেক্ষণ"
+          label="Maintenance"
           value={runtime ? (runtime.maintenance.enabled ? 'ON' : 'OFF') : '—'}
-          hint={runtime?.maintenance.enabled ? `Roles: ${runtime.maintenance.roles.join(', ')}` : 'অ্যাপ স্বাভাবিক চলছে'}
+          hint={runtime?.maintenance.enabled ? `Roles: ${runtime.maintenance.roles.join(', ')}` : 'App running normally'}
         />
-        <Stat label="ফিচার সেটিংস" value={runtime ? flags.length : '—'} hint={killed ? `${killed}-ta kill-switch active` : 'Kono kill-switch nei'} />
+        <Stat label="Feature settings" value={runtime ? flags.length : '—'} hint={killed ? `${killed} kill-switch active` : 'No kill-switch active'} />
       </div>
 
       {audit && (
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold">সাম্প্রতিক অডিট</h2>
-            <Link href="/audit" className="text-sm font-semibold text-primary-ink">সব দেখুন</Link>
+            <h2 className="text-base font-bold">Recent audit</h2>
+            <Link href="/audit" className="text-sm font-semibold text-primary-ink">View all</Link>
           </div>
           {audit.length === 0 ? (
-            <p className="text-sm text-ink-soft">এখনও কোনো রেকর্ড নেই।</p>
+            <p className="text-sm text-ink-soft">No records yet.</p>
           ) : (
             <ul className="divide-y divide-line">
               {audit.map((row) => (

@@ -61,7 +61,7 @@ type ReviewStatus = 'open' | 'reviewing' | 'actioned' | 'dismissed';
 type Tab = 'reports' | 'review' | 'thresholds';
 
 const STATUS_LABEL: Record<ReviewStatus, string> = {
-  open: "নতুন", reviewing: "দেখছি", actioned: "পদক্ষেপ neya হয়েছে", dismissed: "বাতিল (vitti নেই)",
+  open: "New", reviewing: "Viewing", actioned: "Action taken", dismissed: "Cancelled (no reason)",
 };
 const STATUS_TONE: Record<ReviewStatus, 'danger' | 'warn' | 'ok' | 'neutral'> = {
   open: 'danger', reviewing: 'warn', actioned: 'ok', dismissed: 'neutral',
@@ -80,16 +80,16 @@ export default function SafetyPage() {
 function Safety() {
   const [tab, setTab] = useState<Tab>('reports');
   const [missing, setMissing] = useState(false);
-  const tabs: [Tab, string][] = [['reports', "প্রতিবেদনের তালিকা"], ['review', "পর্যালোচনার তালিকা"], ['thresholds', 'Thresholds']];
+  const tabs: [Tab, string][] = [['reports', "Report list"], ['review', "Review list"], ['thresholds', 'Thresholds']];
   return (
     <>
       <PageHeader
-        title="প্রতিবেদন ও নিরাপত্তা"
-        description="অতিথি ও শ্রোতার প্রতিবেদন, ব্লক, রেটিং, দেরি ও অনুপস্থিতির তথ্য দেখুন। সিদ্ধান্তের কারণ নিরীক্ষা লগে থাকে। স্থগিত বা নিষিদ্ধ করতে ব্যবহারকারী পৃষ্ঠায় যান।"
+        title="Reports and safety"
+        description="View Guest and Listener reports, blocks, ratings, late and no-show data. Decision reasons are kept in the audit log. To suspend or ban, go to the Users page."
       />
       {missing && (
-        <Notice tone="warn" title="Safety মাইগ্রেশন এখনও প্রয়োগ হয়নি">
-          এই ডেটাবেসে admin_safety_* function নেই. পরীক্ষামূলক পরিবেশে supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql প্রয়োগ করুন (প্রোডাকশন-এ জিকের OK ছাড়া না).
+        <Notice tone="warn" title="The Safety migration is not applied yet">
+          The admin_safety_* functions do not exist in this database. Apply supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql in the sandbox (not in production without GK’s OK).
         </Notice>
       )}
       <div className="my-4 inline-flex rounded-xl border border-line bg-surface p-1">
@@ -146,7 +146,7 @@ function Reports({ onMissing }: { onMissing: () => void }) {
     });
     setBusy(false);
     if (rpcError) {
-      setError("সংরক্ষণ করা যায়নি. আবার try করুন.");
+      setError("Could not save. Try again.");
       return;
     }
     setDeciding(null);
@@ -156,19 +156,19 @@ function Reports({ onMissing }: { onMissing: () => void }) {
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="অবস্থা">
+        <Field label="Status">
           <Select value={status} onChange={(e) => setStatus(e.target.value as ReviewStatus | 'all')}>
             {(['open', 'reviewing', 'actioned', 'dismissed'] as const).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-            <option value="all">সব</option>
+            <option value="all">All</option>
           </Select>
         </Field>
-        <Button variant="ghost" onClick={() => void reload()}>আবার লোড করুন</Button>
+        <Button variant="ghost" onClick={() => void reload()}>Reload</Button>
       </div>
-      {failed && <Notice tone="danger">প্রতিবেদন লোড করা যায়নি.</Notice>}
+      {failed && <Notice tone="danger">Could not load the report.</Notice>}
       {rows === null ? (
-        <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+        <p role="status" className="text-sm text-ink-soft">Loading…</p>
       ) : rows.length === 0 ? (
-        <EmptyState>এই অবস্থায় কোনো প্রতিবেদন নেই.</EmptyState>
+        <EmptyState>No reports in this status.</EmptyState>
       ) : (
         <ul className="grid gap-3">
           {rows.map((row) => (
@@ -176,28 +176,28 @@ function Reports({ onMissing }: { onMissing: () => void }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={row.category === 'other' ? 'neutral' : 'danger'}>{categoryLabel(row.category)}</Badge>
                 <Badge tone={STATUS_TONE[row.review_status]}>{STATUS_LABEL[row.review_status]}</Badge>
-                {row.also_blocked && <Badge>ব্লক-o করেছে</Badge>}
-                {row.reports_against_30d >= 2 && <Badge tone="warn">30 দিনে {row.reports_against_30d} জন প্রতিবেদন করেছে</Badge>}
+                {row.also_blocked && <Badge>also blocked</Badge>}
+                {row.reports_against_30d >= 2 && <Badge tone="warn">in 30 days {row.reports_against_30d} people reported</Badge>}
                 <span className="ml-auto text-xs text-ink-soft">{dhakaTime(row.created_at)}</span>
               </div>
               <p>
                 <Link className="font-semibold underline" href={`/users/${row.reporter_id}`}>{row.reporter_name ?? 'Unknown'}</Link>
-                {' '}({roleName(row.reporter_role)}) প্রতিবেদন করেছে{' '}
+                {' '}({roleName(row.reporter_role)}) reported{' '}
                 <Link className="font-semibold underline" href={`/users/${row.reported_id}`}>{row.reported_name ?? 'Unknown'}</Link>
                 {' '}({roleName(row.reported_role)})
               </p>
               <p className="whitespace-pre-wrap break-words text-ink-soft">{row.details ?? row.live_reason}</p>
               {row.session_kind && (
-                <p className="text-xs text-ink-soft">সেশন: {row.session_kind === 'instant' ? "Instant কল" : "বুকিং"} · {row.session_id}</p>
+                <p className="text-xs text-ink-soft">Session: {row.session_kind === 'instant' ? "Instant call" : "Booking"} · {row.session_id}</p>
               )}
               {row.review_note && (
-                <p className="text-xs text-ink-soft">অ্যাডমিন note ({row.reviewed_at ? dhakaTime(row.reviewed_at) : ''}): {row.review_note}</p>
+                <p className="text-xs text-ink-soft">Admin note ({row.reviewed_at ? dhakaTime(row.reviewed_at) : ''}): {row.review_note}</p>
               )}
               {can('users.manage') && (
                 <div className="flex flex-wrap gap-2">
-                  {row.review_status !== 'reviewing' && <Button variant="ghost" onClick={() => setDeciding({ row, to: 'reviewing' })}>দেখছি</Button>}
-                  {row.review_status !== 'actioned' && <Button onClick={() => setDeciding({ row, to: 'actioned' })}>পদক্ষেপ নিয়েছি</Button>}
-                  {row.review_status !== 'dismissed' && <Button variant="ghost" onClick={() => setDeciding({ row, to: 'dismissed' })}>বাতিল</Button>}
+                  {row.review_status !== 'reviewing' && <Button variant="ghost" onClick={() => setDeciding({ row, to: 'reviewing' })}>Viewing</Button>}
+                  {row.review_status !== 'actioned' && <Button onClick={() => setDeciding({ row, to: 'actioned' })}>Action taken</Button>}
+                  {row.review_status !== 'dismissed' && <Button variant="ghost" onClick={() => setDeciding({ row, to: 'dismissed' })}>Cancel</Button>}
                 </div>
               )}
             </li>
@@ -206,14 +206,14 @@ function Reports({ onMissing }: { onMissing: () => void }) {
       )}
       <ReasonDialog
         open={deciding !== null}
-        title={deciding ? `প্রতিবেদন: ${STATUS_LABEL[deciding.to]}` : ''}
+        title={deciding ? `Reports: ${STATUS_LABEL[deciding.to]}` : ''}
         summary={deciding && (
           <p>
-            {deciding.row.reported_name} — {categoryLabel(deciding.row.category)}. Suspend/ban দরকার হলে ব্যবহারকারী পৃষ্ঠা থেকে করুন; এখানে শুধু
-            decision আর কারণ সংরক্ষণ হয়.
+            {deciding.row.reported_name} — {categoryLabel(deciding.row.category)}. If suspend/ban is needed, do it from the Users page; here only
+            the decision and reason are saved.
           </p>
         )}
-        confirmLabel="সংরক্ষণ"
+        confirmLabel="Save"
         danger={deciding?.to === 'dismissed'}
         busy={busy}
         error={error}
@@ -238,7 +238,7 @@ function ReviewQueue({ onMissing }: { onMissing: () => void }) {
     const { error: rpcError } = await getSupabase().rpc('admin_safety_clear_review', { p_user: clearing.user_id, p_reason: reason });
     setBusy(false);
     if (rpcError) {
-      setError("সংরক্ষণ করা যায়নি. আবার try করুন.");
+      setError("Could not save. Try again.");
       return;
     }
     setClearing(null);
@@ -253,13 +253,13 @@ function ReviewQueue({ onMissing }: { onMissing: () => void }) {
   return (
     <Card className="grid gap-3">
       <p className="text-sm text-ink-soft">
-        সীমার বেশি সংকেত থাকলে ব্যবহারকারী এখানে আসে. &quot;দেখা হয়েছে&quot; দিলে অপেক্ষমাণ তালিকা থেকে সরে যায়, নতুন সংকেত এলে আবার আসবে.
+        Users who exceed the limit appear here. Marking "Seen" removes them from the pending list; they return if a new signal arrives.
       </p>
-      {failed && <Notice tone="danger">পর্যালোচনার তালিকা লোড করা যায়নি.</Notice>}
+      {failed && <Notice tone="danger">Could not load the review list.</Notice>}
       {rows === null ? (
-        <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+        <p role="status" className="text-sm text-ink-soft">Loading…</p>
       ) : rows.length === 0 ? (
-        <EmptyState>এখন পর্যালোচনার জন্য কেউ নেই.</EmptyState>
+        <EmptyState>No one to review right now.</EmptyState>
       ) : (
         <ul className="grid gap-3">
           {rows.map((row) => (
@@ -268,7 +268,7 @@ function ReviewQueue({ onMissing }: { onMissing: () => void }) {
                 <Link className="font-semibold underline" href={`/users/${row.user_id}`}>{row.nickname}</Link>
                 <Badge>{roleName(row.role)}</Badge>
                 {row.average_rating !== null && <Badge tone="primary">★ {row.average_rating} ({row.total_ratings})</Badge>}
-                <span className="ml-auto text-xs text-ink-soft">শেষ সংকেত {dhakaTime(row.last_signal_at)}</span>
+                <span className="ml-auto text-xs text-ink-soft">Last signal {dhakaTime(row.last_signal_at)}</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {counts(row).filter(([, n]) => n > 0).map(([signal, n]) => (
@@ -279,7 +279,7 @@ function ReviewQueue({ onMissing }: { onMissing: () => void }) {
               </div>
               {can('users.manage') && (
                 <div>
-                  <Button variant="ghost" onClick={() => setClearing(row)}>দেখা হয়েছে</Button>
+                  <Button variant="ghost" onClick={() => setClearing(row)}>Seen</Button>
                 </div>
               )}
             </li>
@@ -288,9 +288,9 @@ function ReviewQueue({ onMissing }: { onMissing: () => void }) {
       )}
       <ReasonDialog
         open={clearing !== null}
-        title={clearing ? `${clearing.nickname}: পর্যালোচনা শেষ?` : ''}
-        summary={<p>অপেক্ষমাণ তালিকা থেকে shore যাবে. নতুন report/late/no-show আসলে আবার দেখাবে.</p>}
-        confirmLabel="সংরক্ষণ"
+        title={clearing ? `${clearing.nickname}: review done?` : ''}
+        summary={<p>will move out of the pending list. A new report/late/no-show brings it back.</p>}
+        confirmLabel="Save"
         busy={busy}
         error={error}
         onConfirm={(reason) => void clear(reason)}
@@ -321,7 +321,7 @@ function Thresholds({ onMissing }: { onMissing: () => void }) {
     });
     setBusy(false);
     if (rpcError) {
-      setError("সংরক্ষণ করা যায়নি. আবার try করুন.");
+      setError("Could not save. Try again.");
       return;
     }
     setConfirming(false);
@@ -332,11 +332,11 @@ function Thresholds({ onMissing }: { onMissing: () => void }) {
   return (
     <Card className="grid gap-3">
       <p className="text-sm text-ink-soft">
-        &quot;Barbar&quot; mane কতবার, কত diner মধ্যে. প্রতিবেদনে আলাদা আলাদা মানুষ gona হয়; বাকি সংকেত-এ প্রতিটি ঘটনা.
+        "Repeat" means how many times within how many days. Reports count distinct people; the remaining signals count every event.
       </p>
-      {failed && <Notice tone="danger">সীমা লোড করা যায়নি.</Notice>}
+      {failed && <Notice tone="danger">Could not load the limit.</Notice>}
       {rows === null ? (
-        <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+        <p role="status" className="text-sm text-ink-soft">Loading…</p>
       ) : (
         <ul className="grid gap-2">
           {rows.map((row) => (
@@ -344,17 +344,17 @@ function Thresholds({ onMissing }: { onMissing: () => void }) {
               <span className="min-w-40 font-semibold">{REVIEW_SIGNAL_LABELS[row.signal]}</span>
               {edit?.signal === row.signal ? (
                 <>
-                  <Field label="কতবার"><Input inputMode="numeric" value={edit.min} onChange={(e) => setEdit({ ...edit, min: e.target.value })} /></Field>
-                  <Field label="কত দিনে"><Input inputMode="numeric" value={edit.days} onChange={(e) => setEdit({ ...edit, days: e.target.value })} /></Field>
-                  <Button disabled={!valid} onClick={() => setConfirming(true)}>সংরক্ষণ</Button>
-                  <Button variant="ghost" onClick={() => setEdit(null)}>বাতিল</Button>
+                  <Field label="How many times"><Input inputMode="numeric" value={edit.min} onChange={(e) => setEdit({ ...edit, min: e.target.value })} /></Field>
+                  <Field label="Within how many days"><Input inputMode="numeric" value={edit.days} onChange={(e) => setEdit({ ...edit, days: e.target.value })} /></Field>
+                  <Button disabled={!valid} onClick={() => setConfirming(true)}>Save</Button>
+                  <Button variant="ghost" onClick={() => setEdit(null)}>Cancel</Button>
                 </>
               ) : (
                 <>
-                  <span>{row.min_count} বার / {row.window_days} দিন</span>
+                  <span>{row.min_count} times / {row.window_days} days</span>
                   {can('users.manage') && (
                     <Button variant="ghost" onClick={() => setEdit({ signal: row.signal, min: String(row.min_count), days: String(row.window_days) })}>
-                      বদলান
+                      Change
                     </Button>
                   )}
                 </>
@@ -365,9 +365,9 @@ function Thresholds({ onMissing }: { onMissing: () => void }) {
       )}
       <ReasonDialog
         open={confirming}
-        title="সীমা বদলাবেন?"
-        summary={edit && <p>{REVIEW_SIGNAL_LABELS[edit.signal]}: {edit.min} বার / {edit.days} দিন</p>}
-        confirmLabel="সংরক্ষণ"
+        title="Change the limit?"
+        summary={edit && <p>{REVIEW_SIGNAL_LABELS[edit.signal]}: {edit.min} times / {edit.days} days</p>}
+        confirmLabel="Save"
         busy={busy}
         error={error}
         onConfirm={(reason) => void save(reason)}

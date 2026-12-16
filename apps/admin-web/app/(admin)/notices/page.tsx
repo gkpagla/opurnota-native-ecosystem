@@ -16,7 +16,7 @@ interface NoticeRow {
   created_at: string;
 }
 
-const AUDIENCE: Record<Audience, string> = { a: "অতিথি", b: "শ্রোতা" };
+const AUDIENCE: Record<Audience, string> = { a: "Guest", b: "Listener" };
 
 export default function NoticesPage() {
   return (
@@ -45,7 +45,7 @@ function Notices() {
       .eq('audience', audience)
       .order('created_at', { ascending: false })
       .limit(50);
-    if (loadError) setMessage({ tone: 'danger', text: "নোটিশ লোড করা যায়নি." });
+    if (loadError) setMessage({ tone: 'danger', text: "Could not load notices." });
     setRows((data as NoticeRow[] | null) ?? []);
   }, [audience]);
 
@@ -63,7 +63,7 @@ function Notices() {
     const { error: insertError } = await getSupabase().from('group_announcements').insert({ id, body: text, audience });
     if (insertError && insertError.code !== '23505') {
       setBusy(false);
-      setError("প্রকাশ করুন nishchit করা যায়নি. আবার try করুন (double হবে না).");
+      setError("Could not confirm publish. Try again (it will not double).");
       return;
     }
     const audited = await recordClientAudit({ action: 'notice.publish', targetType: 'notice', targetId: id, reason, after: { audience, body: text } });
@@ -71,13 +71,13 @@ function Notices() {
     setConfirming(false);
     setBody('');
     setDraftId(null);
-    setMessage(audited ? { tone: 'ok', text: "Notice প্রকাশ করুন হয়েছে." } : { tone: 'warn', text: "Notice প্রকাশ করুন হয়েছে, কিন্তু নিরীক্ষা রেকর্ড লেখা যায়নি." });
+    setMessage(audited ? { tone: 'ok', text: "Notice published." } : { tone: 'warn', text: "Notice published, but the audit record could not be written." });
     await load();
   }
 
   return (
     <>
-      <PageHeader title="নোটিশ বোর্ড" description="অতিথি ও শ্রোতা অ্যাপের হোম নোটিশ (লাইভ group_announcements)। প্রকাশ করলে সঙ্গে সঙ্গে দেখাবে।" />
+      <PageHeader title="Notice board" description="Home notices for the Guest and Listener apps (live group_announcements). Shown immediately when published." />
       <div className="mb-4 inline-flex rounded-xl border border-line bg-surface p-1">
         {(Object.keys(AUDIENCE) as Audience[]).map((key) => (
           <button
@@ -93,18 +93,18 @@ function Notices() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card className="grid content-start gap-3">
-          <Field label={`নতুন notice: ${AUDIENCE[audience]}`} hint={`${body.trim().length}/2000`}>
+          <Field label={`New notice: ${AUDIENCE[audience]}`} hint={`${body.trim().length}/2000`}>
             <Textarea rows={6} maxLength={2000} value={body} onChange={(e) => { setBody(e.target.value); setDraftId(null); }} />
           </Field>
           {message && <Notice tone={message.tone}>{message.text}</Notice>}
-          <Button disabled={!body.trim()} onClick={() => setConfirming(true)}>প্রাক্‌দর্শন আর প্রকাশ করুন</Button>
+          <Button disabled={!body.trim()} onClick={() => setConfirming(true)}>Preview and publish</Button>
         </Card>
         <Card className="grid content-start gap-3">
-          <h2 className="text-sm font-bold">সর্বশেষ 50 তা</h2>
+          <h2 className="text-sm font-bold">Last 50</h2>
           {rows === null ? (
-            <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+            <p role="status" className="text-sm text-ink-soft">Loading…</p>
           ) : rows.length === 0 ? (
-            <EmptyState>কোনো নোটিশ নেই.</EmptyState>
+            <EmptyState>No notices.</EmptyState>
           ) : (
             <ul className="grid gap-2">
               {rows.map((row) => (
@@ -119,9 +119,9 @@ function Notices() {
       </div>
       <ReasonDialog
         open={confirming}
-        title={`${AUDIENCE[audience]}-der notice প্রকাশ করুন করবেন?`}
+        title={`${AUDIENCE[audience]}Publish this notice?`}
         summary={<p className="whitespace-pre-wrap break-words">{body.trim()}</p>}
-        confirmLabel="প্রকাশ করুন"
+        confirmLabel="Publish"
         busy={busy}
         error={error}
         onConfirm={(reason) => void publish(reason)}

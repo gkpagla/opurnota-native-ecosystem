@@ -9,10 +9,10 @@ import { Badge, Button, Card, cx, EmptyState, Notice, PageHeader } from '@/src/u
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
 const FILTERS: Array<{ id: KycStatus; label: string }> = [
-  { id: 'pending', label: "অপেক্ষমাণ" },
-  { id: 'approved', label: "অনুমোদিত" },
-  { id: 'rejected', label: "বাতিল" },
-  { id: 'revoked', label: "প্রত্যাহৃত" },
+  { id: 'pending', label: "Pending" },
+  { id: 'approved', label: "Approved" },
+  { id: 'rejected', label: "Cancel" },
+  { id: 'revoked', label: "Withdrawn" },
 ];
 
 const TONE = { pending: 'warn', approved: 'ok', rejected: 'danger', revoked: 'neutral' } as const;
@@ -62,15 +62,15 @@ function Kyc() {
         : await reviewKyc(pending.row.id, pending.kind, reason);
     setBusy(false);
     if (result.state !== 'ok') {
-      setError(result.state === 'missing' ? 'পরিচয় যাচাইয়ের মাইগ্রেশন প্রয়োগ করা হয়নি।' : kycErrorText(result.message));
+      setError(result.state === 'missing' ? 'The identity verification migration is not applied.' : kycErrorText(result.message));
       return;
     }
     setMessage(
       pending.kind === 'approve'
-        ? `${pending.row.nickname ?? "শ্রোতা"} পরিচয় যাচাই সম্পন্ন. এখন উত্তোলন আর রেফারেল পুরস্কার ছেড়ে দিন হতে পারবে.`
+        ? `${pending.row.nickname ?? "Listener"} Identity verification complete. Withdrawals and referral rewards can now be released.`
         : pending.kind === 'reject'
-          ? 'পরিচয় যাচাইয়ের অনুরোধ বাতিল হয়েছে। শ্রোতা আবার জমা দিতে পারবেন।'
-          : 'পরিচয় যাচাই প্রত্যাহার করা হয়েছে।',
+          ? 'Identity verification request cancelled. The Listener can submit again.'
+          : 'Identity verification withdrawn.',
     );
     setPending(null);
     await load();
@@ -81,17 +81,17 @@ function Kyc() {
   return (
     <>
       <PageHeader
-        title="পরিচয় যাচাই"
-        description="শ্রোতার পরিচয় যাচাইয়ের অনুরোধ পর্যালোচনা করুন। ১৮ বছরের কম হলে অনুমোদন দেওয়া যায় না। প্রতিটি সিদ্ধান্তের কারণ নিরীক্ষা লগে লেখা হয়।"
+        title="Identity verification"
+        description="Review Listener identity verification requests. Under-18 requests cannot be approved. Every decision’s reason is written to the audit log."
       />
       <div className="grid gap-4">
-        {missing && <Notice tone="warn">পরিচয় যাচাই মাইগ্রেশন (20261214020000_admin_operations.sql) এখনও এই ডেটাবেসে নেই. স্টেজিং-এ প্রয়োগ করলে কাজ করবে.</Notice>}
-        {failed && <Notice tone="danger">পরিচয় যাচাই তালিকা লোড করা যায়নি.</Notice>}
+        {missing && <Notice tone="warn">The identity verification migration (20261214020000_admin_operations.sql) is not in this database yet. It will work after applying to staging.</Notice>}
+        {failed && <Notice tone="danger">Could not load the identity verification list.</Notice>}
         {message && <Notice tone="ok">{message}</Notice>}
         <Notice>
-          নথির chobi রাখার private storage স্টেজিং-এ আসবে (step 8). এখন পর্যালোচক মূল নথি মিলিয়ে দেখে শেষ ৪ অক্ষর আর জন্ম তারিখ মিলিয়ে নেবেন.
+          Private storage for document images will arrive in staging (step 8). For now the reviewer checks the original document and matches the last 4 characters and date of birth.
         </Notice>
-        {!canManage && <Notice>আপনার শুধু দেখার অনুমতি আছে. Approve/reject মালিক বা পরিচালনা বিভাগ ভূমিকার কাজ.</Notice>}
+        {!canManage && <Notice>You have view-only access. Approve/reject is for the Owner or Operations role.</Notice>}
 
         <div className="inline-flex w-fit flex-wrap rounded-xl border border-line bg-surface p-1">
           {FILTERS.map((f) => (
@@ -108,9 +108,9 @@ function Kyc() {
         </div>
 
         {rows === null ? (
-          <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+          <p role="status" className="text-sm text-ink-soft">Loading…</p>
         ) : rows.length === 0 ? (
-          <EmptyState>এই talikay কোনো পরিচয় যাচাই অনুরোধ নেই.</EmptyState>
+          <EmptyState>No identity verification requests in this list.</EmptyState>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
             {rows.map((row) => (
@@ -135,21 +135,21 @@ function Kyc() {
                     </div>
                   ))}
                 </dl>
-                {row.age < 18 && <Notice tone="danger">18 বছরের কম. অনুমোদন করা যাবে না.</Notice>}
+                {row.age < 18 && <Notice tone="danger">Under 18. Cannot approve.</Notice>}
                 {row.reviewed_at && (
                   <p className="text-xs text-ink-soft">
-                    {row.reviewed_by_name ?? "অ্যাডমিন"} · {dhakaTime(row.reviewed_at)}
-                    {row.review_reason && <span className="block text-ink">কারণ: {row.review_reason}</span>}
+                    {row.reviewed_by_name ?? "Admin"} · {dhakaTime(row.reviewed_at)}
+                    {row.review_reason && <span className="block text-ink">Reason: {row.review_reason}</span>}
                   </p>
                 )}
                 {canManage && row.status === 'pending' && (
                   <div className="flex gap-2">
-                    <Button disabled={row.age < 18} onClick={() => setPending({ kind: 'approve', row })}>অনুমোদন</Button>
-                    <Button variant="danger" onClick={() => setPending({ kind: 'reject', row })}>বাতিল</Button>
+                    <Button disabled={row.age < 18} onClick={() => setPending({ kind: 'approve', row })}>Approve</Button>
+                    <Button variant="danger" onClick={() => setPending({ kind: 'reject', row })}>Cancel</Button>
                   </div>
                 )}
                 {canManage && row.status === 'approved' && (
-                  <Button variant="secondary" className="w-fit" onClick={() => setPending({ kind: 'revoke', row })}>যাচাই তুলে nin</Button>
+                  <Button variant="secondary" className="w-fit" onClick={() => setPending({ kind: 'revoke', row })}>Withdraw verification</Button>
                 )}
               </Card>
             ))}
@@ -158,25 +158,25 @@ function Kyc() {
 
         {(offset > 0 || total > offset + 25) && (
           <div className="flex justify-between">
-            <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>আগের</Button>
-            <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>পরের</Button>
+            <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>Previous</Button>
+            <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>Next</Button>
           </div>
         )}
       </div>
 
       <ReasonDialog
         open={pending !== null}
-        title={pending?.kind === 'approve' ? "পরিচয় যাচাই অনুমোদন করবেন?" : pending?.kind === 'reject' ? "পরিচয় যাচাই বাতিল করবেন?" : "পরিচয় পরিচয় যাচাই তুলে নেবেন?"}
+        title={pending?.kind === 'approve' ? "Approve identity verification?" : pending?.kind === 'reject' ? "Cancel identity verification?" : "Withdraw identity verification?"}
         summary={
           pending ? (
             <>
               {pending.row.nickname} · {pending.row.legal_name} · {DOC_TYPES[pending.row.doc_type]} ****{pending.row.doc_last4}
-              {pending.kind === 'approve' && <><br />মূল নথি মিলিয়ে দেখেছেন to? অনুমোদন করলে উত্তোলন আর রেফারেল পুরস্কার চালু হতে পারবে.</>}
-              {pending.kind === 'revoke' && <><br />উত্তোলন আর রেফারেল পুরস্কার ছেড়ে দিন আবার বন্ধ হবে.</>}
+              {pending.kind === 'approve' && <><br />Did you check the original document? Approving allows withdrawals and referral rewards to be enabled.</>}
+              {pending.kind === 'revoke' && <><br />Withdrawals and referral rewards will be off again after release.</>}
             </>
           ) : null
         }
-        confirmLabel={pending?.kind === 'approve' ? "অনুমোদন" : pending?.kind === 'reject' ? "বাতিল" : "তুলে nin"}
+        confirmLabel={pending?.kind === 'approve' ? "Approve" : pending?.kind === 'reject' ? "Cancel" : "Withdraw"}
         danger={pending?.kind !== 'approve'}
         busy={busy}
         error={error}

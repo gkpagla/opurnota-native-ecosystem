@@ -18,7 +18,7 @@ type Pending =
   | { kind: 'reward'; task: TaskRow; rewardKind: TaskRow['reward_kind']; paisa: number | null }
   | { kind: 'review'; row: TaskQueueRow; approve: boolean };
 
-const KIND_LABEL: Record<TaskRow['reward_kind'], string> = { none: "কিছু না", badge: 'Badge', cash: 'Cash (৳)' };
+const KIND_LABEL: Record<TaskRow['reward_kind'], string> = { none: "None", badge: 'Badge', cash: 'Cash (৳)' };
 
 /** D6: Admin sets a fixed reward per task; the amount is locked when a Listener accepts. Approving creates a held reward (D1). */
 export function TaskRewards({ canManage }: { canManage: boolean }) {
@@ -40,7 +40,7 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
     setTasks(taskRows);
     setQueue(q.state === 'ok' ? q.data ?? [] : []);
     setDrafts(Object.fromEntries(taskRows.map((task) => [task.id, { kind: task.reward_kind, amount: task.reward_paisa ? paisaToInput(task.reward_paisa) : '' }])));
-    if (t.state === 'error' || q.state === 'error') setMessage({ tone: 'danger', text: "কাজ লোড করা যায়নি." });
+    if (t.state === 'error' || q.state === 'error') setMessage({ tone: 'danger', text: "Could not load tasks." });
   }, []);
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
     if (draft.kind === 'cash') {
       paisa = parseTaka(draft.amount);
       if (paisa === null || paisa < 1 || paisa > 10_000_000) {
-        setMessage({ tone: 'danger', text: "Cash পুরস্কার ৳0.01 থেকে ৳1,00,000-er মধ্যে." });
+        setMessage({ tone: 'danger', text: "Cash reward must be between ৳0.01 and ৳1,00,000." });
         return;
       }
     }
@@ -71,14 +71,14 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
       : await reviewTask(pending.row.participation_id, pending.approve, reason);
     setBusy(false);
     if (result.state !== 'ok') {
-      setError(result.state === 'error' ? rewardErrorText(result.message) : 'RPC পাওয়া যায়নি।');
+      setError(result.state === 'error' ? rewardErrorText(result.message) : 'RPC not found.');
       return;
     }
     setMessage({
       tone: 'ok',
       text: pending.kind === 'reward'
-        ? 'কাজের পুরস্কার সংরক্ষিত হয়েছে। আগে গ্রহণ করা শ্রোতার পরিমাণ বদলাবে না।'
-        : pending.approve ? 'অনুমোদন হয়েছে। টাকার পুরস্কার হলে তা অপেক্ষমাণ আছে।' : 'বাতিল হয়েছে।',
+        ? 'Task reward saved. Amounts for Listeners who already accepted will not change.'
+        : pending.approve ? 'Approved. If it has a cash reward, it is pending.' : 'Cancelled.',
     });
     setPending(null);
     await load();
@@ -86,15 +86,15 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="grid gap-4">
-      {missing && <Notice tone="warn">কিছু V3 RPC (v3_admin_tasks / v3_admin_task_queue) এই project-এ নেই. PR 8 মাইগ্রেশন প্রয়োগ করুন.</Notice>}
+      {missing && <Notice tone="warn">Some V3 RPCs (v3_admin_tasks / v3_admin_task_queue) are missing in this project. Apply the PR 8 migration.</Notice>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
       <Card className="p-0">
-        <h2 className="border-b border-line px-5 py-4 text-base font-bold">পর্যালোচনার তালিকা</h2>
+        <h2 className="border-b border-line px-5 py-4 text-base font-bold">Review list</h2>
         {queue === null ? (
-          <p role="status" className="p-5 text-sm text-ink-soft">লোড হচ্ছে…</p>
+          <p role="status" className="p-5 text-sm text-ink-soft">Loading…</p>
         ) : queue.length === 0 ? (
-          <div className="p-5"><EmptyState>পর্যালোচনার জন্য কোনো কাজ নেই.</EmptyState></div>
+          <div className="p-5"><EmptyState>No tasks to review.</EmptyState></div>
         ) : (
           <ul className="divide-y divide-line">
             {queue.map((row) => (
@@ -105,13 +105,13 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
                     <Badge tone={row.status === 'appealed' ? 'warn' : 'primary'}>{row.status}</Badge>
                   </div>
                   <p className="text-xs text-ink-soft">{row.listener_nickname ?? row.listener_id.slice(0, 8)} · {dhakaTime(row.submitted_at)}</p>
-                  {row.proof && <p className="mt-1 break-words rounded-lg bg-surface-2 p-2 text-xs">প্রমাণ: {row.proof}</p>}
-                  {row.appeal_text && <p className="mt-1 break-words text-xs">আপিল: {row.appeal_text}</p>}
+                  {row.proof && <p className="mt-1 break-words rounded-lg bg-surface-2 p-2 text-xs">Proof: {row.proof}</p>}
+                  {row.appeal_text && <p className="mt-1 break-words text-xs">Appeal: {row.appeal_text}</p>}
                 </div>
                 {canManage && (
                   <div className="flex gap-2">
-                    <Button variant="secondary" className="min-h-8 px-3 text-xs" onClick={() => setPending({ kind: 'review', row, approve: false })}>বাতিল</Button>
-                    <Button className="min-h-8 px-3 text-xs" onClick={() => setPending({ kind: 'review', row, approve: true })}>অনুমোদন</Button>
+                    <Button variant="secondary" className="min-h-8 px-3 text-xs" onClick={() => setPending({ kind: 'review', row, approve: false })}>Cancel</Button>
+                    <Button className="min-h-8 px-3 text-xs" onClick={() => setPending({ kind: 'review', row, approve: true })}>Approve</Button>
                   </div>
                 )}
               </li>
@@ -121,11 +121,11 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
       </Card>
 
       <Card className="p-0">
-        <h2 className="border-b border-line px-5 py-4 text-base font-bold">কাজের পুরস্কার</h2>
+        <h2 className="border-b border-line px-5 py-4 text-base font-bold">Task reward</h2>
         {tasks === null ? (
-          <p role="status" className="p-5 text-sm text-ink-soft">লোড হচ্ছে…</p>
+          <p role="status" className="p-5 text-sm text-ink-soft">Loading…</p>
         ) : tasks.length === 0 ? (
-          <div className="p-5"><EmptyState>কোনো কাজ নেই.</EmptyState></div>
+          <div className="p-5"><EmptyState>No tasks.</EmptyState></div>
         ) : (
           <ul className="divide-y divide-line">
             {tasks.map((task) => {
@@ -136,16 +136,16 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{task.title_bn}</span>
-                      <Badge tone={task.active ? 'ok' : 'neutral'}>{task.active ? "সক্রিয়" : "বন্ধ"}</Badge>
+                      <Badge tone={task.active ? 'ok' : 'neutral'}>{task.active ? "Active" : "Off"}</Badge>
                     </div>
                     <p className="text-xs text-ink-soft">
-                      {task.track} · এখন: {task.reward_kind === 'cash' && task.reward_paisa ? taka(task.reward_paisa) : KIND_LABEL[task.reward_kind]}
+                      {task.track} · now: {task.reward_kind === 'cash' && task.reward_paisa ? taka(task.reward_paisa) : KIND_LABEL[task.reward_kind]}
                       {task.deadline_at && ` · deadline ${dhakaTime(task.deadline_at)}`}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Select
-                      aria-label="পুরস্কার kind"
+                      aria-label="Reward kind"
                       className="min-h-9 !w-36 text-xs"
                       disabled={!canManage}
                       value={draft.kind}
@@ -155,7 +155,7 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
                     </Select>
                     {draft.kind === 'cash' && (
                       <Input
-                        aria-label="টাকা"
+                        aria-label="Taka"
                         inputMode="decimal"
                         placeholder="৳"
                         className="min-h-9 !w-24 text-xs"
@@ -164,7 +164,7 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
                         onChange={(e) => setDrafts((d) => ({ ...d, [task.id]: { ...draft, amount: e.target.value } }))}
                       />
                     )}
-                    {canManage && <Button className="min-h-9 px-3 text-xs" disabled={!dirty} onClick={() => proposeReward(task)}>সংরক্ষণ</Button>}
+                    {canManage && <Button className="min-h-9 px-3 text-xs" disabled={!dirty} onClick={() => proposeReward(task)}>Save</Button>}
                   </div>
                 </li>
               );
@@ -175,19 +175,19 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
 
       <ReasonDialog
         open={pending !== null}
-        title={pending?.kind === 'reward' ? "কাজের পুরস্কার পরিবর্তন নিশ্চিত করুন" : pending?.approve ? "কাজ অনুমোদন করবেন?" : "কাজ বাতিল করবেন?"}
+        title={pending?.kind === 'reward' ? "Confirm task reward change" : pending?.approve ? "Approve the task?" : "Cancel the task?"}
         summary={pending?.kind === 'reward' ? (
           <p>
-            {pending.task.title_bn}: <strong>{pending.rewardKind === 'cash' && pending.paisa ? taka(pending.paisa) : KIND_LABEL[pending.rewardKind]}</strong>. নতুন
-            accept থেকে lock হবে.
+            {pending.task.title_bn}: <strong>{pending.rewardKind === 'cash' && pending.paisa ? taka(pending.paisa) : KIND_LABEL[pending.rewardKind]}</strong>. New
+            will lock on accept.
           </p>
         ) : pending ? (
           <p>
             {pending.row.task_title_bn} · {pending.row.listener_nickname ?? pending.row.listener_id.slice(0, 8)}.{' '}
-            {pending.approve ? "Cash কাজ হলে লক করা পরিমাণ আটক রাখা পুরস্কার হবে, অপেক্ষা শেষ হলে ছেড়ে দিন." : "কারণ শ্রোতা দেখবে."}
+            {pending.approve ? "If a Cash task is done, the locked amount becomes a held reward; release after the waiting period." : "The Listener will see the reason."}
           </p>
         ) : null}
-        confirmLabel={pending?.kind === 'review' ? (pending.approve ? "অনুমোদন" : "বাতিল") : "সংরক্ষণ"}
+        confirmLabel={pending?.kind === 'review' ? (pending.approve ? "Approve" : "Cancel") : "Save"}
         danger={pending?.kind === 'review' && !pending.approve}
         busy={busy}
         error={error}

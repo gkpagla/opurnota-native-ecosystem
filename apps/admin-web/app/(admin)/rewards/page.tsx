@@ -10,10 +10,10 @@ import { useAdminSession } from '@/src/lib/admin-session';
 import { cx, Notice, PageHeader } from '@/src/ui/primitives';
 
 const TABS = [
-  { id: 'ledger', label: "পুরস্কার" },
-  { id: 'tasks', label: "কাজ" },
-  { id: 'referrals', label: "রেফারেল" },
-  { id: 'settings', label: "সেটিংস" },
+  { id: 'ledger', label: "Reward" },
+  { id: 'tasks', label: "Task" },
+  { id: 'referrals', label: "Referral" },
+  { id: 'settings', label: "Settings" },
 ] as const;
 
 type Tab = (typeof TABS)[number]['id'];
@@ -34,14 +34,14 @@ function Rewards() {
   return (
     <>
       <PageHeader
-        title="পুরস্কার ও রেফারেল"
-        description="কাজ ও রেফারেলের পুরস্কার আলাদা ব্যালেন্সে অপেক্ষমাণ থাকে। অপেক্ষার সময় শেষ হলে একবার মূল ওয়ালেটে যায়। প্রতিটি পরিবর্তনের কারণ নিরীক্ষা লগে লেখা হয়।"
+        title="Rewards and referrals"
+        description="Task and referral rewards wait in a separate balance. When the waiting period ends, they move once to the main wallet. The reason for each change is written to the audit log."
       />
       <div className="grid gap-4">
         <Notice tone="primary">
-          Cash পুরস্কার আর রেফারেল পুরস্কার ফিচার সেটিং এখনও বন্ধ অবস্থায় লক করা. ফিচার সেটিং চালু না হলে ছেড়ে দিন কোনো টাকা পাঠাবে না. লাইভ-এ চালু করার আগে GK পরীক্ষা করবেন.
+          The Cash reward and Referral reward feature settings are still locked off. Release will not send any money unless the feature setting is on. GK will test before enabling on live.
         </Notice>
-        {!canManage && <Notice>আপনার শুধু দেখার অনুমতি আছে. ছেড়ে দিন, ফিরিয়ে দিন, নিষ্পত্তি করুন মালিক বা অর্থ বিভাগ ভূমিকার কাজ.</Notice>}
+        {!canManage && <Notice>You have view-only access. Release, reverse and settle are for the Owner or Finance role.</Notice>}
         <div role="tablist" className="inline-flex w-fit flex-wrap rounded-xl border border-line bg-surface p-1">
           {TABS.map((t) => (
             <button

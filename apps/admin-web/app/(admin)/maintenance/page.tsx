@@ -56,11 +56,11 @@ function Maintenance() {
     });
     setBusy(false);
     if (saveError) {
-      setError("সংরক্ষণ হয়নি. Input check করুন.");
+      setError("Not saved. Check the input.");
       return;
     }
     setPending(null);
-    setMessage({ tone: 'ok', text: "সংরক্ষণ হয়েছে. অ্যাপগুলো পরের config আবার লোড করুন-এ নতুন value পাবে." });
+    setMessage({ tone: 'ok', text: "Saved. Apps will pick up the new value the next time they reload config." });
     await load();
   }
 
@@ -68,22 +68,22 @@ function Maintenance() {
 
   return (
     <>
-      <PageHeader title="রক্ষণাবেক্ষণ" description="রক্ষণাবেক্ষণ চালু করলে নির্বাচিত অ্যাপে নতুন কল ও বুকিং বন্ধ থাকে এবং বার্তা দেখানো হয়। অ্যাডমিন প্যানেল সব সময় খোলা থাকে।" />
+      <PageHeader title="Maintenance" description="When maintenance is on, new calls and bookings are blocked in the selected apps and a message is shown. The admin panel always stays open." />
       <div className="grid gap-4">
         <FoundationNotice />
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="grid content-start gap-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-bold">রক্ষণাবেক্ষণ mode</h2>
-              <Badge tone={saved?.maintenance.enabled ? 'danger' : 'ok'}>{saved?.maintenance.enabled ? "এখন চালু" : "এখন বন্ধ"}</Badge>
+              <h2 className="text-base font-bold">Maintenance mode</h2>
+              <Badge tone={saved?.maintenance.enabled ? 'danger' : 'ok'}>{saved?.maintenance.enabled ? "Now on" : "Now off"}</Badge>
             </div>
             <div className="flex items-center gap-3">
-              <Switch label="রক্ষণাবেক্ষণ" checked={maintenance.enabled} disabled={disabled} onChange={(enabled) => setMaintenance((m) => ({ ...m, enabled }))} />
-              <span className="text-sm font-semibold">{maintenance.enabled ? "চালু" : "বন্ধ"}</span>
+              <Switch label="Maintenance" checked={maintenance.enabled} disabled={disabled} onChange={(enabled) => setMaintenance((m) => ({ ...m, enabled }))} />
+              <span className="text-sm font-semibold">{maintenance.enabled ? "On" : "Off"}</span>
             </div>
             <fieldset className="grid gap-2 text-sm">
-              <legend className="mb-1 font-semibold">কোন অ্যাপে</legend>
+              <legend className="mb-1 font-semibold">Which app</legend>
               {(['a', 'b'] as const).map((role) => (
                 <label key={role} className="flex items-center gap-2">
                   <input
@@ -96,11 +96,11 @@ function Maintenance() {
                       roles: e.target.checked ? [...new Set([...m.roles, role])] : m.roles.filter((r) => r !== role),
                     }))}
                   />
-                  {role === 'a' ? "অতিথি app" : "শ্রোতা app"}
+                  {role === 'a' ? "Guest app" : "Listener app"}
                 </label>
               ))}
             </fieldset>
-            <Field label="ব্যবহারকারীকে কী বার্তা দেখাবে" hint={`${maintenance.message.length}/500`}>
+            <Field label="What message to show the user" hint={`${maintenance.message.length}/500`}>
               <Textarea rows={3} maxLength={500} disabled={disabled} value={maintenance.message} onChange={(e) => setMaintenance((m) => ({ ...m, message: e.target.value }))} />
             </Field>
             <Button
@@ -108,29 +108,29 @@ function Maintenance() {
               disabled={disabled || maintenance.roles.length === 0}
               onClick={() => setPending({ key: 'maintenance', value: { enabled: maintenance.enabled, roles: maintenance.roles, message: maintenance.message.trim() } })}
             >
-              রক্ষণাবেক্ষণ সংরক্ষণ করুন
+              Save maintenance
             </Button>
           </Card>
 
           <Card className="grid content-start gap-3">
-            <h2 className="text-base font-bold">শর্তাবলি সংস্করণ</h2>
+            <h2 className="text-base font-bold">Terms version</h2>
             <p className="text-sm text-ink-soft">
-              এখন প্রকাশিত: <strong>{typeof saved?.terms === 'number' ? saved.terms : "কোনো সংস্করণ প্রকাশ করুন হয়নি"}</strong>
+              Published now: <strong>{typeof saved?.terms === 'number' ? saved.terms : "No version published"}</strong>
             </p>
             <p className="text-sm text-ink-soft">
-              শর্তাবলি, গোপনীয়তা আর টাকা ফেরত-er লেখা edit, প্রাক্‌দর্শন আর প্রকাশ করুন{' '}
-              <Link className="font-semibold text-primary underline" href="/policies">শর্তাবলি &amp; নীতিমালা</Link> পৃষ্ঠায়. নতুন সংস্করণ প্রকাশ করুন
-              হলেই app ব্যবহারকারীকে আবার সম্মতি দিতে বলবে. প্রকাশ করুন না করা পর্যন্ত ওয়েবসাইট-এ নমুনা লেখা দেখায়.
+              Edit, preview and publish Terms, Privacy and Refund text{' '}
+              <Link className="font-semibold text-primary underline" href="/policies">Terms &amp; policies</Link> page. Publish a new version
+              The app will ask users to consent again. Until you publish, the website shows the sample text.
             </p>
           </Card>
         </div>
       </div>
       <ReasonDialog
         open={pending !== null}
-        title="রক্ষণাবেক্ষণ পরিবর্তন নিশ্চিত করুন"
+        title="Confirm maintenance change"
         summary={pending && (
           <p>
-            রক্ষণাবেক্ষণ <strong>{pending.value.enabled ? "চালু" : "বন্ধ"}</strong> · {pending.value.roles.map((r) => (r === 'a' ? 'Guest' : 'Listener')).join(', ')}
+            Maintenance <strong>{pending.value.enabled ? "On" : "Off"}</strong> · {pending.value.roles.map((r) => (r === 'a' ? 'Guest' : 'Listener')).join(', ')}
           </p>
         )}
         danger={pending?.value.enabled}
