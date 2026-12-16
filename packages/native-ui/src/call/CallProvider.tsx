@@ -102,7 +102,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     deactivateKeepAwake('opurnota-call');
   }, []);
 
-  const finish = useCallback(async (notify = true, message = '') => {
+  const finish = useCallback(async (_notify = true, message = '') => {
     if (finishing.current) return;
     finishing.current = true;
     const { callId, requestId } = stateRef.current;
@@ -332,7 +332,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
     let audioLive = false;
     let videoLive = media !== 'video';
     let pulling = false;
-    const seen = new Set<string>();
 
     const getProvider = async (): Promise<ProviderResponse> => {
       const request = (accessToken: string) => fetch(`${config.apiBaseUrl}/api/agora`, {
