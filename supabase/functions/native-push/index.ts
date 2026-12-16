@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
           token,
           notification: { title: 'নতুন বার্তা', body: `${String(body.sender ?? 'কেউ').slice(0, 40)} আপনাকে বার্তা পাঠিয়েছেন` },
           data: { type: 'chat_message', conversation_id: String(body.conversation_id ?? '') },
-          android: { priority: 'HIGH', ttl: '3600s', notification: { channel_id: 'opurnota_updates_v1' } },
+          android: { priority: 'HIGH', ttl: '3600s', notification: { channel_id: 'opurnota_chat_v1', default_sound: true, default_vibrate_timings: true } },
         } : {
           token,
           data: { type: body.type, dispatch_id: String(body.dispatch_id), media: String(body.media ?? 'audio'), expires_at_ms: String(body.expires_at_ms) },
@@ -76,10 +76,11 @@ Deno.serve(async (req) => {
         },
       }),
     });
-    if (res.status === 404 || res.status === 400) {
+    if (!res.ok) {
       const text = await res.text();
-      if (/UNREGISTERED|INVALID_ARGUMENT/.test(text)) gone.push(token);
-    }
+      console.error('FCM', res.status, text.slice(0, 300));
+      if ((res.status === 404 || res.status === 400) && /UNREGISTERED|INVALID_ARGUMENT/.test(text)) gone.push(token);
+    } else console.log('FCM ok', body.type);
   }));
 
   if (gone.length) {
