@@ -102,8 +102,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             href={href}
             aria-current={active ? 'page' : undefined}
             className={cx(
-              'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition',
-              active ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white',
+              'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition',
+              active ? 'bg-[#2DD4BF] text-[#0B1926] shadow-lg shadow-[#2DD4BF]/20' : 'text-white/75 hover:bg-white/10 hover:text-white',
             )}
           >
             <Icon size={18} aria-hidden />
@@ -118,14 +118,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside
         className={cx(
-          'fixed inset-y-0 left-0 z-40 w-64 flex-col bg-gradient-to-b from-brand-ocean to-[#0A3F44] p-4 text-white lg:sticky lg:top-0 lg:flex lg:h-screen',
+          'fixed inset-y-0 left-0 z-40 w-64 flex-col bg-gradient-to-b from-[#0B1926] to-[#103542] p-4 text-white lg:sticky lg:top-0 lg:flex lg:h-screen',
           menuOpen ? 'flex' : 'hidden',
         )}
       >
         <div className="mb-6 flex items-center justify-between gap-2 px-2">
           <Link href="/" className="flex items-center gap-2">
-            <img src="/opurnota-app-192.png" alt="" className="size-8 rounded-lg" />
-            <span className="text-base font-bold">Opurnota Admin</span>
+            <img src="/opurnota-logo.webp" alt="Opurnota" className="h-9 w-auto rounded-lg bg-white/95 p-0.5" />
+            <span className="text-sm font-bold text-[#F2C96B]">Admin</span>
           </Link>
           <button type="button" className="lg:hidden" aria-label="Menu bondho" onClick={() => setMenuOpen(false)}>
             <X size={20} />
@@ -140,7 +140,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {menuOpen && <div className="fixed inset-0 z-30 bg-brand-ocean/50 lg:hidden" onClick={() => setMenuOpen(false)} />}
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex items-center gap-3 m-3 rounded-3xl border border-line bg-surface/80 px-4 py-2.5 shadow-card backdrop-blur sm:mx-6">
           <button
             type="button"
             className="inline-flex size-10 items-center justify-center rounded-xl border border-line lg:hidden"

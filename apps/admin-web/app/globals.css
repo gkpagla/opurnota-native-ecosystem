@@ -6,15 +6,15 @@
 @layer base {
   :root {
     color-scheme: light;
-    --canvas: 237 247 246;      /* #EDF7F6 foam */
+    --canvas: 244 248 250;      /* #EDF7F6 foam */
     --surface: 255 255 255;
-    --surface-2: 243 250 249;
-    --surface-3: 207 227 224;
-    --ink: 6 44 48;             /* #062C30 deep ocean */
-    --ink-soft: 62 95 98;
-    --line: 207 227 224;
-    --primary: 15 118 110;      /* #0F766E teal */
-    --primary-ink: 15 118 110;
+    --surface-2: 238 245 248;
+    --surface-3: 207 223 230;
+    --ink: 11 25 38;             /* #062C30 deep ocean */
+    --ink-soft: 71 95 112;
+    --line: 214 227 233;
+    --primary: 23 72 89;      /* #0F766E teal */
+    --primary-ink: 23 72 89;
     --on-primary: 255 255 255;
     --mint-soft: 227 247 239;
     --mint-line: 167 227 203;
@@ -30,16 +30,16 @@
 
   .dark {
     color-scheme: dark;
-    --canvas: 4 29 32;
-    --surface: 6 44 48;         /* #062C30 */
-    --surface-2: 10 58 63;
-    --surface-3: 26 81 87;
-    --ink: 230 244 242;
-    --ink-soft: 159 195 191;
-    --line: 26 81 87;
-    --primary: 16 185 129;      /* #10B981 mint */
-    --primary-ink: 52 211 153;
-    --on-primary: 6 44 48;
+    --canvas: 11 25 38;
+    --surface: 16 53 66;         /* #062C30 */
+    --surface-2: 23 72 89;
+    --surface-3: 38 94 112;
+    --ink: 248 250 252;
+    --ink-soft: 170 196 208;
+    --line: 30 80 97;
+    --primary: 45 212 191;      /* #10B981 mint */
+    --primary-ink: 45 212 191;
+    --on-primary: 11 25 38;
     --mint-soft: 11 59 51;
     --mint-line: 22 111 87;
     --mint-ink: 110 231 183;
@@ -57,6 +57,7 @@
   }
 
   body {
+    font-family: 'Hind Siliguri', ui-sans-serif, system-ui, sans-serif;
     @apply min-h-screen bg-canvas font-sans;
   }
 }

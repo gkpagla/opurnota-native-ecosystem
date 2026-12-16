@@ -36,7 +36,7 @@ export function Button({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx('rounded-2xl border border-line bg-surface p-5 text-ink shadow-card', className)}>{children}</section>;
+  return <section className={cx('rounded-3xl border border-line bg-gradient-to-br from-surface to-surface-2 p-5 text-ink shadow-card', className)}>{children}</section>;
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
@@ -144,9 +144,10 @@ export function EmptyState({ children }: { children: ReactNode }) {
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{value}</p>
+    <div className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-br from-surface to-surface-2 p-4 shadow-card">
+      <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-gradient-to-r from-[#2DD4BF] to-[#F2C96B]" />
+      <p className="text-xs font-semibold text-ink-soft">{label}</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums text-primary-ink">{value}</p>
       {hint && <p className="mt-1 text-xs text-ink-soft">{hint}</p>}
     </div>
   );
