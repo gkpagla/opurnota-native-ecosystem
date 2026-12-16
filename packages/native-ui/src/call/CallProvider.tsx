@@ -223,8 +223,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => { if (callNative) callNative.stopRinging(); else Vibration.cancel(); };
   }, [ringing]);
 
-  // Push token for closed-app ringing (listener only).
-  usePushRegistration(role === 'listener');
+  // Push token: closed-app ringing (listener) and new-chat-message notifications (Guest and Listener).
+  usePushRegistration(true);
 
   // Guest: wait for a listener to accept the request.
   useEffect(() => {

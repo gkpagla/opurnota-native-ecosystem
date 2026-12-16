@@ -4,7 +4,7 @@
 // plus the built-in SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
 // Data-only, high priority, short TTL: the app's CallMessagingService rings like a phone call.
 
-type Payload = { type: 'incoming_session' | 'session_closed'; dispatch_id: string; media: string; expires_at_ms: number; tokens: string[] };
+type Payload = { type: 'incoming_session' | 'session_closed' | 'chat_message'; dispatch_id?: string; media?: string; expires_at_ms?: number; tokens: string[]; sender?: string; conversation_id?: string };
 type ServiceAccount = { client_email: string; private_key: string; project_id: string };
 
 let cached: { token: string; exp: number } | null = null;
@@ -51,10 +51,11 @@ Deno.serve(async (req) => {
 
   const body = await req.json() as Payload;
   const tokens = Array.isArray(body.tokens) ? body.tokens.filter((t) => typeof t === 'string').slice(0, 5) : [];
-  if (!tokens.length || !body.dispatch_id) return new Response('ok');
+  if (!tokens.length || (body.type !== 'chat_message' && !body.dispatch_id)) return new Response('ok');
 
   const sa = JSON.parse(Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') ?? '{}') as ServiceAccount;
   const bearer = await accessToken(sa);
+  const chat = body.type === 'chat_message';
   const ttlSeconds = Math.max(1, Math.min(60, Math.ceil((Number(body.expires_at_ms) - Date.now()) / 1000)));
   const gone: string[] = [];
 
@@ -63,9 +64,14 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
       body: JSON.stringify({
-        message: {
+        message: chat ? {
           token,
-          data: { type: body.type, dispatch_id: body.dispatch_id, media: String(body.media ?? 'audio'), expires_at_ms: String(body.expires_at_ms) },
+          notification: { title: 'নতুন বার্তা', body: `${String(body.sender ?? 'কেউ').slice(0, 40)} আপনাকে বার্তা পাঠিয়েছেন` },
+          data: { type: 'chat_message', conversation_id: String(body.conversation_id ?? '') },
+          android: { priority: 'HIGH', ttl: '3600s', notification: { channel_id: 'opurnota_updates_v1' } },
+        } : {
+          token,
+          data: { type: body.type, dispatch_id: String(body.dispatch_id), media: String(body.media ?? 'audio'), expires_at_ms: String(body.expires_at_ms) },
           android: { priority: 'HIGH', ttl: `${body.type === 'incoming_session' ? ttlSeconds : 60}s` },
         },
       }),
