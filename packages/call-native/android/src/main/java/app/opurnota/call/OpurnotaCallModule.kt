@@ -37,6 +37,7 @@ class OpurnotaCallModule : Module() {
     OnCreate {
       instance = WeakReference(this@OpurnotaCallModule)
       applyOverLock()
+      ensureChatChannel()
     }
     OnActivityEntersForeground { applyOverLock() }
 
@@ -119,6 +120,25 @@ class OpurnotaCallModule : Module() {
         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       }
     }
+  }
+
+  /**
+   * Chat message notifications (sent by the server with channel_id opurnota_chat_v1). The channel must exist on the phone
+   * before the first message, with HIGH importance, so Android shows the heads-up popup with sound and vibration.
+   */
+  private fun ensureChatChannel() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    try {
+      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (nm.getNotificationChannel("opurnota_chat_v1") == null) {
+        val ch = android.app.NotificationChannel("opurnota_chat_v1", "বার্তা", NotificationManager.IMPORTANCE_HIGH)
+        ch.description = "নতুন চ্যাট বার্তার নোটিফিকেশন"
+        ch.enableVibration(true)
+        ch.vibrationPattern = longArrayOf(0, 250, 150, 250)
+        ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+        nm.createNotificationChannel(ch)
+      }
+    } catch (_: Exception) {}
   }
 
   private fun applyOverLock() {
