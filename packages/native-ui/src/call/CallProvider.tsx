@@ -115,9 +115,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
     });
     try {
       if (callId && notify && peerId) {
-        await supabase.from('call_signals').insert({
-          call_id: callId, sender_id: userId, recipient_id: peerId, signal_type: 'hangup', payload: {},
-        });
+        // A slow signaling request must not delay closing the call on the server.
+        void (async () => {
+          await supabase.from('call_signals').insert({
+            call_id: callId, sender_id: userId, recipient_id: peerId, signal_type: 'hangup', payload: {},
+          });
+        })().catch(() => undefined);
       }
       const id = callId ?? (role === 'caller' ? requestId : null);
       if (id) {
@@ -146,7 +149,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch {
-      setState({ status: 'সেশন বন্ধ হয়েছে। সংযোগ ফিরলে ব্যালেন্স রিফ্রেশ করুন।' });
+      setState({ status: 'সার্ভারে সেশন শেষ হয়েছে কি না নিশ্চিত করা যায়নি।' });
     } finally {
       setState({ busy: false, media: null });
       finishing.current = false;
@@ -458,7 +461,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
             onAudioRoute: route => { setState({ speakerOn: route === 3 || route === 4 }); },
             onRemoteAudio: (live) => { audioLive = live; if (live) { setState({ status: 'অডিও ও ভিডিও সংযোগ যাচাই হচ্ছে…' }); void meter(); } },
             onRemoteVideo: (live) => { videoLive = live || media !== 'video'; setState({ remoteVideoReady: live }); if (live) void meter(); },
-            onRemoteLeft: () => { audioLive = false; if (media === 'video') videoLive = false; },
+            onRemoteLeft: (quit) => {
+              audioLive = false;
+              if (media === 'video') videoLive = false;
+              if (quit && !isStopped()) void finish(false, 'অপর পক্ষ সেশন শেষ করেছেন।');
+            },
             onTokenWillExpire: () => {
               void getProvider().then((next) => { if (next.provider === 'agora' && !isStopped()) agoraRef.current?.renewToken(next.token); }).catch(() => undefined);
             },
