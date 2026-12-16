@@ -1,11 +1,12 @@
 import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
+import { callNative } from '@opurnota/call-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   readUpdateManifest, updateManifestPath, updateStatus,
-  type ReleaseApp, type ReleaseChannel, type UpdateStatus,
+  type ReleaseApp, type ReleaseChannel, type UpdateStatus, type UpdateManifest,
 } from '@opurnota/shared-core';
 import type { AppRole } from './config';
 import { colors } from './theme';
@@ -95,6 +96,30 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
   const { apk, otaReady } = useAppUpdates(role);
   const [hidden, setHidden] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
+  const [installBusy, setInstallBusy] = useState(false);
+  const [installMessage, setInstallMessage] = useState('');
+  const [installPermission, setInstallPermission] = useState(false);
+  const installing = useRef(false);
+  const download = useCallback(async (manifest: UpdateManifest) => {
+    if (installing.current) return;
+    if (!callNative?.canInstallApk) { await Linking.openURL(manifest.apkUrl); return; }
+    installing.current = true; setInstallBusy(true); setInstallMessage('ডাউনলোড ও যাচাই হচ্ছে…');
+    try {
+      const result = await callNative.downloadAndInstallApk(manifest.apkUrl, manifest.sha256, manifest.sizeBytes, manifest.versionCode);
+      setInstallPermission(result === 'permission_required');
+      setInstallMessage(result === 'permission_required' ? 'ডাউনলোড হয়েছে। ইনস্টল করার অনুমতি দিন।' : 'ইনস্টল করতে ফোনের নির্দেশনা অনুসরণ করুন।');
+    } catch { setInstallMessage('আপডেট ডাউনলোড বা যাচাই হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।'); }
+    finally { installing.current = false; setInstallBusy(false); }
+  }, []);
+  const manifest = apk.kind === 'none' ? null : apk.manifest;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => { if (s === 'active' && installPermission && manifest) void download(manifest); });
+    return () => sub.remove();
+  }, [installPermission, manifest, download]);
+  const install = (m: UpdateManifest) => {
+    if (installPermission && callNative) callNative.openSettings('install');
+    else void download(m);
+  };
 
   if (apk.kind === 'required') {
     return (
@@ -103,7 +128,8 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
           <H2>অ্যাপ আপডেট করুন</H2>
           <P>এই ভার্সন আর চলবে না। নিচের বাটন থেকে নতুন ভার্সন ({apk.manifest.version}) ডাউনলোড করে ইনস্টল করুন। আপনার অ্যাকাউন্ট ও ওয়ালেট ব্যালান্স ঠিক থাকবে।</P>
           {apk.manifest.notes ? <P soft small>{apk.manifest.notes}</P> : null}
-          <Button label="নতুন ভার্সন ডাউনলোড" onPress={() => void Linking.openURL(apk.manifest.apkUrl)} />
+          <Button label={installPermission ? 'ইনস্টল করার অনুমতি দিন' : 'ডাউনলোড ও ইনস্টল করুন'} busy={installBusy} onPress={() => install(apk.manifest)} />
+          {installMessage ? <P small>{installMessage}</P> : null}
         </Card>
       </Screen>
     );
@@ -131,16 +157,17 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pressable accessibilityRole="button" onPress={() => {
-                if (apk.kind === 'optional') void Linking.openURL(apk.manifest.apkUrl);
+                if (apk.kind === 'optional') install(apk.manifest);
                 else void Updates.reloadAsync();
-              }} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: colors.deep, fontWeight: '800' }}>{apk.kind === 'optional' ? 'ডাউনলোড' : 'এখনই চালু করুন'}</Text>
+              }} disabled={installBusy} style={{ flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: colors.deep, fontWeight: '800' }}>{apk.kind === 'optional' ? (installBusy ? 'ডাউনলোড হচ্ছে…' : installPermission ? 'ইনস্টল করার অনুমতি দিন' : 'ডাউনলোড') : 'এখনই চালু করুন'}</Text>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={() => setHidden(optionalKey)}
                 style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: colors.onDeep, fontWeight: '700' }}>পরে</Text>
               </Pressable>
             </View>
+            {installMessage ? <Text style={{ color: colors.onDeep }}>{installMessage}</Text> : null}
           </View>
         </View>
       ) : null}

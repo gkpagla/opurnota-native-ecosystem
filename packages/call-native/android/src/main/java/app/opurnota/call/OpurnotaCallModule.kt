@@ -39,7 +39,10 @@ class OpurnotaCallModule : Module() {
       applyOverLock()
       ensureChatChannel()
     }
-    OnActivityEntersForeground { PresenceAuth.foreground = true; applyOverLock() }
+    OnActivityEntersForeground {
+      PresenceAuth.foreground = true; applyOverLock()
+      appContext.currentActivity?.let { activity -> activity.runOnUiThread { CallDeviceFeatures.applyCapture(activity) } }
+    }
     OnActivityEntersBackground { PresenceAuth.foreground = false }
     OnNewIntent { intent ->
       NotificationTargets.capture(intent)?.let { sendEvent("onNotificationOpen", it) }
@@ -53,6 +56,22 @@ class OpurnotaCallModule : Module() {
     AsyncFunction("authSetItem") { key: String, value: String -> PresenceAuth.put(context, key, value) }
     AsyncFunction("authRemoveItem") { key: String -> PresenceAuth.remove(context, key) }
     AsyncFunction("configurePresence") { url: String, apiKey: String -> PresenceAuth.configure(context, url, apiKey) }
+    AsyncFunction("downloadAndInstallApk") { url: String, hash: String, size: Double, version: Double ->
+      ApkUpdates.downloadAndInstall(context, url, hash, size.toLong(), version.toLong())
+    }
+    AsyncFunction("setCaptureBlocked") { owner: String, blocked: Boolean, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) promise.reject("NO_ACTIVITY", "অ্যাপ খুলে আবার চেষ্টা করুন", null)
+      else activity.runOnUiThread {
+        CallDeviceFeatures.capture(activity, owner, blocked)
+        promise.resolve(null)
+      }
+    }
+    Function("setProximity") { enabled: Boolean -> CallDeviceFeatures.setProximity(context, enabled) }
+    Function("setCallMediaActive") { active: Boolean, video: Boolean ->
+      if (active) ActiveCallService.start(context, video) else { ActiveCallService.stop(context); true }
+    }
+    OnDestroy { CallDeviceFeatures.releaseProximity() }
 
     /** FCM token for this phone, or null when Firebase is not set up in this build. */
     AsyncFunction("getPushToken") { promise: Promise ->
@@ -83,6 +102,7 @@ class OpurnotaCallModule : Module() {
       CallStore.setSignedIn(context, signedIn)
       if (signedIn) PresenceService.start(context)
       if (!signedIn) {
+        ActiveCallService.stop(context)
         PresenceService.stop(context)
         NotificationTargets.clear()
         IncomingCallService.stop(context)
@@ -132,6 +152,7 @@ class OpurnotaCallModule : Module() {
     Function("openSettings") { which: String ->
       val pkg = Uri.parse("package:" + context.packageName)
       val intent = when (which) {
+        "install" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
         "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         "battery" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
         "notifications" -> if (Build.VERSION.SDK_INT >= 26) {

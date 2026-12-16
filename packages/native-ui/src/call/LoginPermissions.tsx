@@ -26,6 +26,9 @@ export function LoginPermissions() {
     const camera = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
     if (!r.notifications || r.chatAlerts === false) next.push({ key: 'notifications', label: 'নোটিফিকেশন, পপআপ ও শব্দ চালু করুন' });
     if (!mic || !camera) next.push({ key: 'app', label: 'মাইক ও ক্যামেরার অনুমতি দিন' });
+    if (Number(Platform.Version) >= 31 && !(await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT))) {
+      next.push({ key: 'app', label: 'ব্লুটুথ হেডসেটের জন্য কাছাকাছি ডিভাইসের অনুমতি দিন' });
+    }
     if (!r.fullScreen) next.push({ key: 'fullScreen', label: 'লক স্ক্রিনে কল দেখানোর অনুমতি দিন' });
     if (!r.batteryUnrestricted) next.push({ key: 'battery', label: 'ব্যাটারি ব্যবহারের সীমা তুলে দিন' });
     if (alive.current) setMissing(next);
@@ -43,6 +46,7 @@ export function LoginPermissions() {
       void (async () => {
         const wanted: Permission[] = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, PermissionsAndroid.PERMISSIONS.CAMERA];
         if (Number(Platform.Version) >= 33) wanted.unshift(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        if (Number(Platform.Version) >= 31) wanted.push(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT);
         const denied: Permission[] = [];
         for (const p of wanted) if (!(await PermissionsAndroid.check(p))) denied.push(p);
         if (denied.length) await PermissionsAndroid.requestMultiple(denied);
@@ -56,7 +60,7 @@ export function LoginPermissions() {
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 16, backgroundColor: colors.bg }}>
       <H2>কল ও বার্তার অনুমতি</H2>
       <P>ফোন লক থাকলেও কল, বার্তা ও অনলাইন সংযোগ পেতে অনুমতিগুলো চালু করুন। না দিলেও অ্যাপ ব্যবহার করতে পারবেন। পরের লগইনে আবার মনে করিয়ে দেওয়া হবে।</P>
-      {missing.map(item => <Card key={item.key}>
+      {missing.map(item => <Card key={item.label}>
         <P bold>{item.label}</P>
         <Button label="সেটিংসে গিয়ে চালু করুন" variant="outline" onPress={() => callNative?.openSettings(item.key)} />
       </Card>)}

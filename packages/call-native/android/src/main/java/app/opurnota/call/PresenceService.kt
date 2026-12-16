@@ -43,7 +43,7 @@ class PresenceService : Service() {
     val launch = packageManager.getLaunchIntentForPackage(packageName)
     val open = launch?.let { PendingIntent.getActivity(this, 73, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
     val notification = NotificationCompat.Builder(this, CHANNEL)
-      .setSmallIcon(applicationInfo.icon).setContentTitle("অপূর্ণতা চালু আছে")
+      .setSmallIcon(R.drawable.ic_opurnota_notification).setContentTitle("অপূর্ণতা চালু আছে")
       .setContentText("অনলাইন সংযোগ সচল রাখা হচ্ছে")
       .setContentIntent(open).setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
       .setCategory(NotificationCompat.CATEGORY_SERVICE).build()

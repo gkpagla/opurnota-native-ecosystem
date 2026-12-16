@@ -12,6 +12,10 @@ export interface CallReadiness {
 }
 
 interface NativeModule {
+  downloadAndInstallApk?(url: string, sha256: string, size: number, version: number): Promise<'permission_required' | 'installer_opened'>;
+  setCaptureBlocked?(owner: string, blocked: boolean): Promise<void>;
+  setProximity?(enabled: boolean): void;
+  setCallMediaActive?(active: boolean, video: boolean): boolean;
   takeNotificationTarget?(): { type: string; conversation_id?: string; dispatch_id?: string } | null;
   authGetItem?(key: string): Promise<string | null>;
   authSetItem?(key: string, value: string): Promise<void>;
@@ -26,7 +30,7 @@ interface NativeModule {
   setOverLockScreen(on: boolean): void;
   isDeviceLocked(): boolean;
   getReadiness(): CallReadiness;
-  openSettings(which: 'fullScreen' | 'battery' | 'notifications' | 'app'): void;
+  openSettings(which: 'fullScreen' | 'battery' | 'notifications' | 'app' | 'install'): void;
   addListener(event: string, listener: (e: any) => void): EventSubscription;
 }
 
@@ -42,6 +46,11 @@ export const presenceStorage = native?.authGetItem && native.authSetItem && nati
 export const callNative = native
   ? {
       available: true as const,
+      canInstallApk: Boolean(native.downloadAndInstallApk),
+      downloadAndInstallApk: (url: string, sha256: string, size: number, version: number) => native.downloadAndInstallApk!(url, sha256, size, version),
+      setCaptureBlocked: (owner: string, blocked: boolean) => native.setCaptureBlocked?.(owner, blocked) ?? Promise.resolve(),
+      setProximity: (enabled: boolean) => native.setProximity?.(enabled),
+      setCallMediaActive: (active: boolean, video: boolean) => native.setCallMediaActive?.(active, video) ?? false,
       takeNotificationTarget: () => native.takeNotificationTarget?.() ?? null,
       onNotificationOpen: (fn: () => void) => native.addListener('onNotificationOpen', fn),
       configurePresence: (url: string, apiKey: string) => native.configurePresence?.(url, apiKey),
@@ -54,7 +63,7 @@ export const callNative = native
       setOverLockScreen: (on: boolean) => native.setOverLockScreen(on),
       isDeviceLocked: () => { try { return native.isDeviceLocked(); } catch { return false; } },
       getReadiness: () => native.getReadiness(),
-      openSettings: (which: 'fullScreen' | 'battery' | 'notifications' | 'app') => native.openSettings(which),
+      openSettings: (which: 'fullScreen' | 'battery' | 'notifications' | 'app' | 'install') => native.openSettings(which),
       onPushToken: (fn: (token: string) => void) => native.addListener('onPushToken', (e) => fn(e.token)),
     }
   : null;

@@ -77,7 +77,7 @@ class IncomingCallService : Service() {
       val screen = PendingIntent.getActivity(context, 1, IncomingCallActivity.intent(context,id,media,expires,null,null),immutable)
       val answer = PendingIntent.getActivity(context, 2, IncomingCallActivity.intent(context,id,media,expires,null,"answer"),immutable)
       val decline = PendingIntent.getActivity(context, 3, IncomingCallActivity.intent(context,id,media,expires,null,"decline"),immutable)
-      val n = NotificationCompat.Builder(context, CHANNEL_RING).setSmallIcon(context.applicationInfo.icon)
+      val n = NotificationCompat.Builder(context, CHANNEL_RING).setSmallIcon(R.drawable.ic_opurnota_notification)
         .setContentTitle("ইনকামিং ${mediaLabel(media)}").setContentText("অপূর্নতা অতিথি কথা বলতে চান")
         .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
         .setContentIntent(screen).setFullScreenIntent(screen,true).setOngoing(true)
@@ -129,7 +129,7 @@ class IncomingCallService : Service() {
 
     val caller = Person.Builder().setName("অপূর্নতা অতিথি").setImportant(true).build()
     val notification = NotificationCompat.Builder(this, CHANNEL_RING)
-      .setSmallIcon(applicationInfo.icon)
+      .setSmallIcon(R.drawable.ic_opurnota_notification)
       .setContentTitle("ইনকামিং ${mediaLabel(media)}")
       .setContentText(topic?.let { "বিষয়: $it" } ?: "অপূর্নতা অতিথি কথা বলতে চান")
       .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -163,7 +163,7 @@ class IncomingCallService : Service() {
       ?.putExtra("type", "missed_session")?.putExtra("dispatch_id", dispatchId)
     val pi = open?.let { PendingIntent.getActivity(this, 4, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
     val n = NotificationCompat.Builder(this, CHANNEL_MISSED)
-      .setSmallIcon(applicationInfo.icon)
+      .setSmallIcon(R.drawable.ic_opurnota_notification)
       .setContentTitle("মিসড ${mediaLabel(media)}")
       .setContentText("একজন অতিথি কথা বলতে চেয়েছিলেন")
       .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)

@@ -32,7 +32,59 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#081327"
-      }
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/home/a"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/guest"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/chat/"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/call/"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/login"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/register"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/booking"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "path": "/"
+            }
+          ]
+        }
+      ]
     },
     "extra": {
       "appRole": "a",
@@ -58,7 +110,14 @@
         }
       ],
       "expo-local-authentication",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "প্রোফাইল ছবি বেছে নিতে ছবির অনুমতি দিন।",
+          "cameraPermission": "প্রোফাইল ছবি তুলতে ক্যামেরার অনুমতি দিন।"
+        }
+      ]
     ]
   }
 }

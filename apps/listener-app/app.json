@@ -41,6 +41,53 @@
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/home/b"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/listener"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/chat/"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/call/"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/login"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/booking"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "path": "/"
+            }
+          ]
+        }
       ]
     },
     "extra": {

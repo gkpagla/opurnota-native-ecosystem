@@ -6,7 +6,9 @@ import createAgoraRtcEngine, {
   RemoteAudioState,
   RemoteVideoState,
   type IRtcEngine,
+  AudioRoute,
 } from 'react-native-agora';
+import { callNative } from '@opurnota/call-native';
 
 export type MediaKind = 'audio' | 'video';
 
@@ -28,6 +30,10 @@ export async function hasCallPermissions(media: MediaKind): Promise<boolean> {
  */
 export async function ensureCallPermissions(media: MediaKind): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
+  // Optional: denial leaves built-in audio usable. Agora routes connected headsets itself.
+  if (Number(Platform.Version) >= 31 && !(await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT))) {
+    await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT);
+  }
   if (await hasCallPermissions(media)) return true;
   const wanted = wantedFor(media);
   const result = await PermissionsAndroid.requestMultiple(wanted);
@@ -37,6 +43,7 @@ export async function ensureCallPermissions(media: MediaKind): Promise<boolean> 
 }
 
 export interface AgoraSessionEvents {
+  onAudioRoute?: (route: number) => void;
   onConnected: (connected: boolean) => void;
   onRemoteAudio: (live: boolean) => void;
   onRemoteVideo: (live: boolean) => void;
@@ -65,6 +72,10 @@ export class AgoraSession {
     engine.initialize({ appId: this.params.appId, channelProfile: ChannelProfileType.ChannelProfileCommunication });
     engine.registerEventHandler({
       onConnectionStateChanged: (_c, state) => this.events.onConnected(state === ConnectionStateType.ConnectionStateConnected),
+      onAudioRoutingChanged: route => {
+        callNative?.setProximity(this.params.media === 'audio' && route === AudioRoute.RouteEarpiece);
+        this.events.onAudioRoute?.(route);
+      },
       onRemoteAudioStateChanged: (_c, uid, state) => {
         if (uid !== this.remoteUid) return;
         if (state === RemoteAudioState.RemoteAudioStateDecoding || state === RemoteAudioState.RemoteAudioStateStarting) this.events.onRemoteAudio(true);
@@ -84,6 +95,7 @@ export class AgoraSession {
       engine.enableVideo();
       engine.startPreview();
     }
+    callNative?.setCallMediaActive(true, video);
     // Voice calls start on the earpiece like a phone call; video calls on the speaker.
     engine.setDefaultAudioRouteToSpeakerphone(video);
     engine.joinChannel(this.params.token, this.params.channel, this.params.uid, {
@@ -107,6 +119,8 @@ export class AgoraSession {
   switchCamera() { this.engine?.switchCamera(); }
 
   leave() {
+    callNative?.setProximity(false);
+    callNative?.setCallMediaActive(false, false);
     const engine = this.engine;
     this.engine = null;
     if (!engine) return;
