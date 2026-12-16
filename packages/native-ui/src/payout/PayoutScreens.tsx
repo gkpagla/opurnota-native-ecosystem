@@ -1,5 +1,5 @@
 import { CategoryEditor } from '../v3-screens';
-import * as ImagePicker from 'expo-image-picker';
+import { pickPhoto } from '../photo-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { parseTaka } from '@opurnota/shared-core';
@@ -22,19 +22,19 @@ const methodLabel: Record<PayoutMethod, string> = { bkash: 'বিকাশ', na
 const requestLabel: Record<PayoutRequest['status'], string> = { pending: 'অপেক্ষমাণ', approved: 'অনুমোদিত', paid: 'পাঠানো হয়েছে', rejected: 'বাতিল', cancelled: 'আপনি বাতিল করেছেন' };
 
 async function pickImage(camera: boolean) {
-  const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return null;
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7, allowsEditing: !camera };
-  const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-  return result.canceled ? null : result.assets[0]?.uri ?? null;
+  return (await pickPhoto(camera))?.uri ?? null;
 }
 
 function PhotoSlot({ label, uri, onPick, camera = false }: { label: string; uri: string | null; onPick: (uri: string) => void; camera?: boolean }) {
   return (
+    <View style={{ flex: 1, gap: 6 }}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => void pickImage(camera).then((u) => { if (u) onPick(u); })}
       style={{ flex: 1, minHeight: 110, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       {uri ? <Image source={{ uri }} style={{ width: '100%', height: 110 }} resizeMode="cover" /> : <Text style={{ color: colors.brandDark, fontWeight: '700', textAlign: 'center', padding: 8 }}>{label}</Text>}
     </Pressable>
+    <Button label="গ্যালারি থেকে নিন" variant="outline" onPress={() => void pickImage(false).then(u => { if (u) onPick(u); })} />
+    {!camera && <Button label="ক্যামেরা দিয়ে নিন" variant="outline" onPress={() => void pickImage(true).then(u => { if (u) onPick(u); })} />}
+    </View>
   );
 }
 

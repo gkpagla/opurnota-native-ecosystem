@@ -1,6 +1,7 @@
 import { DeviceSettings } from './DeviceSettings';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
+import { pickPhoto } from '../photo-picker';
 import { useSignedIn } from '../auth';
 import { useNav } from '../nav';
 import { useBiometricSetting } from '../security';
@@ -23,6 +24,34 @@ export function ProfileScreen() {
   const [pinFeedback, setPinFeedback] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
   const biometric = useBiometricSetting();
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  async function changePhoto(camera: boolean) {
+    if (photoBusy) return;
+    setPhotoBusy(true); setMsg(null);
+    try {
+      const photo = await pickPhoto(camera, true);
+      if (!photo) return;
+      if (!photo.base64) throw new Error('missing image');
+      const bytes = Uint8Array.from(atob(photo.base64), c => c.charCodeAt(0));
+      const mime = photo.mimeType ?? 'image/jpeg';
+      if (bytes.length > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(mime)) {
+        setMsg({ ok: false, text: '৫ মেগাবাইটের কম আকারের জেপিজি, পিএনজি বা ওয়েবপি ছবি দিন।' }); return;
+      }
+      const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+      const path = `${profile.id}/profile-${Date.now()}.${ext}`;
+      const bucket = supabase.storage.from('avatars');
+      const { error } = await bucket.upload(path, bytes.buffer as ArrayBuffer, { contentType: mime, upsert: false });
+      if (error) throw error;
+      const url = bucket.getPublicUrl(path).data.publicUrl;
+      const saved = await supabase.from('profiles').update({ avatar_url: url }).eq('id', profile.id);
+      if (saved.error) { await bucket.remove([path]); throw saved.error; }
+      const old = profile.avatar_url?.split('/storage/v1/object/public/avatars/')[1];
+      if (old?.startsWith(`${profile.id}/`)) await bucket.remove([decodeURIComponent(old)]);
+      await refreshProfile(); setMsg({ ok: true, text: 'প্রোফাইল ছবি সংরক্ষিত হয়েছে।' });
+    } catch { setMsg({ ok: false, text: 'ছবি সংরক্ষণ করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।' }); }
+    finally { setPhotoBusy(false); }
+  }
 
   async function save() {
     setMsg(null);
@@ -56,7 +85,8 @@ export function ProfileScreen() {
     <Screen title="প্রোফাইল" subtitle="আপনার তথ্য ও সেটিংস">
       <Card dark style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={{ width: 60, height: 60, borderRadius: 18, backgroundColor: '#14B8A6', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: colors.white, fontSize: 26, fontWeight: '800' }}>{profile.nickname.charAt(0).toUpperCase() || '?'}</Text>
+          {profile.avatar_url ? <Image source={{ uri: profile.avatar_url }} style={{ width: 60, height: 60, borderRadius: 18 }} />
+            : <Text style={{ color: colors.white, fontSize: 26, fontWeight: '800' }}>{profile.nickname.charAt(0).toUpperCase() || '?'}</Text>}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: colors.white, fontSize: 18, fontWeight: '700' }}>{profile.nickname}</Text>
@@ -66,6 +96,10 @@ export function ProfileScreen() {
 
       <Card>
         <H2>ব্যক্তিগত তথ্য</H2>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button label="গ্যালারি থেকে ছবি" variant="outline" busy={photoBusy} onPress={() => void changePhoto(false)} />
+          <Button label="ক্যামেরা দিয়ে ছবি" variant="outline" busy={photoBusy} onPress={() => void changePhoto(true)} />
+        </View>
         <Field label="ডাকনাম" value={nickname} onChangeText={setNickname} maxLength={30} />
         <P bold>ভাষা</P>
         <View style={{ flexDirection: 'row', gap: 8 }}>

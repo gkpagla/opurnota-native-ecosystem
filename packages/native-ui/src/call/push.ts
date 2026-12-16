@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { callNative } from '@opurnota/call-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useApp, useSignedIn } from '../auth';
@@ -15,14 +15,15 @@ export function usePushRegistration(enabled: boolean) {
   useEffect(() => {
     if (!enabled || !callNative || Platform.OS !== 'android') return;
     const native = callNative;
+    let alive = true;
     native.setSignedIn(true);
     const register = async (token: string | null) => {
-      if (!token) return;
+      if (!token || !alive) return;
       await supabase.rpc('native_push_register', { p_token: token, p_app: role === 'b' ? 'listener' : 'guest', p_platform: 'android' });
     };
-    void native.getPushToken().then(register);
-    const sub = native.onPushToken((t) => void register(t));
-    return () => sub.remove();
+    void native.getPushToken().then(register).catch(() => undefined);
+    const sub = native.onPushToken((t) => void register(t).catch(() => undefined));
+    return () => { alive = false; sub.remove(); };
   }, [enabled, supabase, role]);
 }
 
@@ -52,9 +53,6 @@ export function useBroadcastRegistration() {
       if (!token) return;
       await supabase.rpc('native_broadcast_register', { p_token: token, p_app: app });
     };
-    if (Number(Platform.Version) >= 33) {
-      void PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS' as never).catch(() => undefined);
-    }
     void native.getPushToken().then(register).catch(() => undefined);
     const sub = native.onPushToken((t) => void register(t).catch(() => undefined));
     return () => sub.remove();

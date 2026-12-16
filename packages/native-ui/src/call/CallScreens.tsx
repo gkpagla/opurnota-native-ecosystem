@@ -8,6 +8,7 @@ import { colors } from '../theme';
 import { Banner, Button, P } from '../ui';
 import { useCall } from './CallProvider';
 import { TopicPicker, useSessionTopic } from '../v3-screens';
+import { useCaptureProtection } from './screen-protection';
 
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
 
@@ -92,6 +93,8 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const visible = Boolean(incoming || waiting || live);
   const topic = useSessionTopic(incoming?.dispatch_id ?? null);
   const locked = useDeviceLocked();
+  const captureReady = useCaptureProtection('call', visible || locked);
+  if ((visible || locked) && !captureReady) return null;
 
   // Over the lock screen only the session screen may show. Anything else (wallet, payout, tabs)
   // stays behind an opaque cover until the phone is unlocked.

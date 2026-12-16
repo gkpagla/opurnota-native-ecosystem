@@ -2,14 +2,14 @@
   "expo": {
     "name": "অপূর্নতা শ্রোতা",
     "slug": "opurnota-listener",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "opurnota-listener",
     "android": {
       "allowBackup": false,
       "package": "app.opurnota.listener",
-      "versionCode": 2,
+      "versionCode": 3,
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
@@ -41,6 +41,53 @@
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/home/b"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/listener"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/chat/"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/call/"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/login"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "pathPrefix": "/booking"
+            },
+            {
+              "scheme": "https",
+              "host": "opurnota.app",
+              "path": "/"
+            }
+          ]
+        }
       ]
     },
     "extra": {
