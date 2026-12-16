@@ -99,7 +99,7 @@ export function ProfileScreen() {
 
       {profile.role === 'b' ? <CategoryEditor /> : <ReferralClaimCard />}
 
-      {profile.role === 'b' && config.environment !== 'production' ? (
+      {profile.role === 'b' ? (
         <Card>
           <H2>শ্রোতা প্রোফাইল ও পেমেন্ট</H2>
           <P soft small>পরীক্ষামূলক: নমুনা তথ্য দিয়ে চলে</P>

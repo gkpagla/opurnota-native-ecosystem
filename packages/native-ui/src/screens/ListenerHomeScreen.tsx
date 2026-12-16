@@ -117,14 +117,13 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   }, [supabase, id, isOnline, canTakeCalls]);
 
   useEffect(() => {
-    if (config.environment === 'production') return;
     let alive = true;
     getBookingAdapter().listBookings({ listenerId: id }).then((list) => {
       const next = list.filter((b) => (b.status === 'confirmed' || b.status === 'active') && b.endsAt > Date.now()).sort((x, y) => x.startsAt - y.startsAt)[0];
       if (alive) setNextBooking(next ? { startsAt: next.startsAt, endsAt: next.endsAt, media: String((next as { media?: string }).media ?? 'audio') } : null);
     }).catch(() => undefined);
     return () => { alive = false; };
-  }, [id, config.environment]);
+  }, [id]);
 
   const { onSettled } = useCall();
   useEffect(() => onSettled(() => void refreshAll()), [onSettled, refreshAll]);
@@ -204,7 +203,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     : isOnline ? (canTakeCalls ? (presenceFresh ? 'প্রস্তুত আছেন — সেশনের অপেক্ষায়' : 'সংযোগ যাচাই হচ্ছে। সেশন পেতে অ্যাপটি খোলা রাখুন।') : 'প্রস্তুত (অন্য ডিভাইস বা ওয়েবসাইট থেকে)')
     : 'অপ্রস্তুত — এখন সেশন আসবে না';
 
-  const bookingOn = config.environment !== 'production';
+  const bookingOn = true;
   const statusTone = isBusy ? '#FDE68A' : isOnline ? colors.mintSoft : '#E2E8F0';
 
   return (
