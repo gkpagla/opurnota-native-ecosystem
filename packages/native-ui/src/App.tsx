@@ -172,7 +172,7 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'safety-center' && bookingOn) return <SafetyCenterScreen />;
   if (route.name === 'report-user' && bookingOn) return <ReportUserScreen userId={route.userId} nickname={route.nickname} />;
   // Paid chat: sandbox/staging only and only when the server flag chat.paid_messages is on.
-  if (route.name === 'messages' && chatOn) return <MessagesScreen initialTab={route.tab} />;
+  if (route.name === 'messages' && chatOn) return <MessagesScreen />;
   if (route.name === 'chat-thread' && chatOn) return <ChatThreadScreen conversationId={route.conversationId} otherId={route.otherId} nickname={route.nickname} />;
   return tab === 'profile' ? <ProfileScreen /> : <>{tabs?.[tab]?.() ?? <HomePlaceholder />}</>;
 }

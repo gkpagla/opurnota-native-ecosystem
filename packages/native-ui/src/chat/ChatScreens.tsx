@@ -8,7 +8,7 @@ import { count, formatDateTime, formatTime, taka } from '../format';
 import { useNav } from '../nav';
 import { randomId } from '../supabase';
 import { colors } from '../theme';
-import { Banner, Button, Card, Chip, ChipRow, H2, P, Screen, SectionTitle, StatusPill } from '../ui';
+import { Banner, Button, Card, Chip, ChipRow, H2, P, Screen, SectionTitle } from '../ui';
 import { useV3 } from '../v3';
 import { CHAT_REPORT_CATEGORIES, chatApi, chatErrorText, type ChatMessage, type ChatStatus, type ContactRow, type ConversationRow } from './api';
 
@@ -84,17 +84,21 @@ export function KnockButton({ userId, onDone, compact = false }: { userId: strin
   async function knock() {
     setBusy(true); setError('');
     try {
-      await chatApi.knock(supabase, userId);
+      const conversationId = await chatApi.knock(supabase, userId);
+      const row = (await chatApi.conversations(supabase)).find((c) => c.conversation_id === conversationId);
       onDone?.();
-      nav.setTab('home'); nav.push({ name: 'messages', tab: 'requests' });
+      nav.setTab('home');
+      nav.push({ name: 'chat-thread', conversationId, otherId: userId, nickname: row?.other_nickname ?? 'চ্যাট' });
     } catch (e) { setError(chatErrorText(e)); } finally { setBusy(false); }
   }
   return (
     <View style={{ gap: 6 }}>
       {compact
         ? <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" disabled={busy} onPress={() => void knock()}
-            style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 14, borderWidth: 1.5, borderColor: 'rgba(45,212,191,0.5)', backgroundColor: colors.tealSoft, paddingVertical: 8, opacity: busy ? 0.6 : 1 }}>
-            <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 12.5 }}>বার্তা</Text>
+            style={({ pressed }) => ({ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 999,
+              backgroundColor: '#0E8679', paddingVertical: 9, paddingHorizontal: 8, minHeight: 38, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
+            <Text style={{ color: '#FFFFFF', fontSize: 13 }}>✉</Text>
+            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12.5, flexShrink: 1 }}>বার্তা পাঠান</Text>
           </Pressable>
         : <Button variant="outline" label="✉ বার্তা পাঠান" busy={busy} onPress={() => void knock()} />}
       {error ? <Banner text={error} /> : null}
@@ -104,10 +108,9 @@ export function KnockButton({ userId, onDone, compact = false }: { userId: strin
 
 // Messages page --------------------------------------------------------------------------------------
 
-export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' | 'requests' }) {
+export function MessagesScreen() {
   const { supabase, profile, role } = useSignedIn();
   const nav = useNav();
-  const [tab, setTab] = useState(initialTab);
   const [rows, setRows] = useState<ConversationRow[]>([]);
   const [contacts, setContacts] = useState<ContactRow[]>([]);
   const { status, reload: reloadStatus } = useChatStatus();
@@ -134,9 +137,7 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
     return () => { clearInterval(timer); void supabase.removeChannel(channel); };
   }, [supabase, profile.id, load]);
 
-  const chats = rows.filter((r) => r.status === 'active' || r.status === 'closed' || (r.last_message_at && r.status !== 'requested'));
-  const incoming = rows.filter((r) => r.status === 'requested' && !r.requested_by_me);
-  const outgoing = rows.filter((r) => r.status === 'requested' && r.requested_by_me);
+  const chats = rows.filter((r) => r.status !== 'declined');
   const knockable = contacts.filter((c) => c.status !== 'active' && c.status !== 'requested');
 
   async function act(id: string, fn: () => Promise<unknown>) {
@@ -155,16 +156,11 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
           : `প্রতিদিন ${count(status?.listenerFreePerDay ?? 10)}টি মেসেজ ফ্রি, তারপর প্রতি মেসেজ ${status ? taka(status.listenerPricePaisa) : '৳১'}। রাত ১২টায় (ঢাকা) আবার ফ্রি শুরু।`}</P>
         <P small soft>চ্যাটে কোনো সংখ্যা/নম্বর, ইমেইল, লিংক বা WhatsApp/Telegram এর নাম লেখা যাবে না। প্রথমবার সতর্কতা, তারপর ৭ দিন চ্যাট বন্ধ।</P>
       </Card>
-      <ChipRow>
-        <Chip label="চ্যাট" active={tab === 'chats'} onPress={() => setTab('chats')} />
-        <Chip label={`অনুরোধ${incoming.length ? ` (${count(incoming.length)})` : ''}`} active={tab === 'requests'} onPress={() => setTab('requests')} />
-      </ChipRow>
       {error ? <ListState state="error" title={error} onRetry={() => { setLoading(true); void load(); }} /> : null}
       {loading ? <ListState state="loading" title="মেসেজ লোড হচ্ছে…" /> : null}
 
-      {tab === 'chats' ? (
-        <>
-          {!loading && chats.length === 0 ? <ListState state="empty" title="এখনও কোনো চ্যাট নেই" detail="'অনুরোধ' ট্যাব থেকে কাউকে বার্তা পাঠান।" /> : null}
+      <>
+          {!loading && chats.length === 0 ? <ListState state="empty" title="এখনও কোনো চ্যাট নেই" detail="নিচের তালিকা থেকে কাউকে বার্তা পাঠান।" /> : null}
           {chats.map((r) => (
             <Pressable key={r.conversation_id} accessibilityRole="button" accessibilityLabel={'চ্যাট খুলুন: ' + r.other_nickname} onPress={() => open(r)}
               style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', borderRadius: 20, padding: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: r.unread > 0 ? '#0E8679' : colors.border, opacity: pressed ? 0.85 : 1 })}>
@@ -185,36 +181,6 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
               </View>
             </Pressable>
           ))}
-        </>
-      ) : (
-        <>
-          <SectionTitle>আপনার কাছে আসা অনুরোধ</SectionTitle>
-          {incoming.length === 0 ? <P soft small>কোনো নতুন অনুরোধ নেই।</P> : null}
-          {incoming.map((r) => (
-            <Card key={r.conversation_id}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Initial name={r.other_nickname} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontWeight: '800' }}>{r.other_nickname}</Text>
-                  <Text style={{ color: colors.textSoft, fontSize: 12 }}>{`${formatDateTime(r.requested_at)} এ বার্তা পাঠিয়েছেন`}</Text>
-                </View>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button style={{ flex: 1 }} label="গ্রহণ করুন" busy={busyId === r.conversation_id} onPress={() => void act(r.conversation_id, async () => {
-                  await chatApi.respond(supabase, r.conversation_id, true); open(r);
-                })} />
-                <Button style={{ flex: 1 }} variant="outline" label="না" onPress={() => void act(r.conversation_id, () => chatApi.respond(supabase, r.conversation_id, false))} />
-              </View>
-            </Card>
-          ))}
-          {outgoing.length > 0 ? <SectionTitle>আপনার পাঠানো অনুরোধ</SectionTitle> : null}
-          {outgoing.map((r) => (
-            <View key={r.conversation_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.card }}>
-              <Initial name={r.other_nickname} />
-              <Text style={{ flex: 1, color: colors.text, fontWeight: '700' }}>{r.other_nickname}</Text>
-              <StatusPill label="অপেক্ষায়" tone="amber" />
-            </View>
-          ))}
           <SectionTitle>{role === 'a' ? 'অনলাইন শ্রোতাকে বার্তা পাঠান' : 'আগের অতিথিকে বার্তা পাঠান'}</SectionTitle>
           {knockable.length === 0 ? <P soft small>{role === 'a' ? 'এখন কোনো শ্রোতা অনলাইনে নেই।' : 'আগে কথা হয়েছে এমন কোনো অতিথি নেই।'}</P> : null}
           {knockable.map((c) => (
@@ -222,11 +188,13 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
               <Initial name={c.nickname} online={c.online} />
               <Text style={{ flex: 1, color: colors.text, fontWeight: '700' }}>{c.nickname}</Text>
               <Button label="বার্তা পাঠান" busy={busyId === c.user_id} disabled={Boolean(status?.suspendedUntil)}
-                onPress={() => void act(c.user_id, () => chatApi.knock(supabase, c.user_id))} />
+                onPress={() => void act(c.user_id, async () => {
+                  const id = await chatApi.knock(supabase, c.user_id);
+                  nav.push({ name: 'chat-thread', conversationId: id, otherId: c.user_id, nickname: c.nickname });
+                })} />
             </View>
           ))}
-        </>
-      )}
+      </>
     </Screen>
   );
 }

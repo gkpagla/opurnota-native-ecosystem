@@ -77,13 +77,10 @@ export default async function chat(w) {
     assert.ok(contacts.some((r) => r.user_id === listener));
     const conv = (await as(guest, (c) => c.query('SELECT public.chat_knock($1) id', [listener]))).rows[0].id;
     assert.equal((await as(guest, (c) => c.query('SELECT public.chat_knock($1) id', [listener]))).rows[0].id, conv);
-    await as(guest, (c) => assert.rejects(() => c.query('SELECT public.chat_respond($1,true)', [conv]), msg('chat_not_requested')));
-    await as(guest, (c) => assert.rejects(() => c.query("SELECT public.chat_send($1,$2,'hello')", [conv, uuid()]), msg('chat_not_active')));
     const req = (await as(listener, (c) => c.query('SELECT * FROM public.chat_my_conversations()'))).rows;
-    assert.equal(req.length, 1); assert.equal(req[0].status, 'requested'); assert.equal(req[0].requested_by_me, false);
-    assert.equal((await as(listener, (c) => c.query('SELECT public.chat_status() s'))).rows[0].s.requests, 1);
-    assert.equal((await as(listener, (c) => c.query('SELECT public.chat_respond($1,true) s', [conv]))).rows[0].s, 'active');
-    t.check('Guest with no money cannot knock; Guest sees online Listener, knocks (twice = same chat); only the Listener can accept; no message before accept');
+    assert.equal(req.length, 1); assert.equal(req[0].status, 'active'); assert.equal(req[0].requested_by_me, false);
+    assert.equal((await as(listener, (c) => c.query('SELECT public.chat_status() s'))).rows[0].s.requests, 0);
+    t.check('Guest with no money cannot knock; Guest sees online Listener, "বার্তা পাঠান" opens the chat at once (twice = same chat); the Listener sees it active, no accept step');
 
     // Guest pays every message, once ------------------------------------------------------------------
     const ledger = async (source) => rows('SELECT user_id, kind, paisa FROM public.cash_ledger WHERE source=$1 ORDER BY kind', [source]);
@@ -208,7 +205,6 @@ export default async function chat(w) {
     await as(guest, (c) => c.query('SELECT public.chat_close($1)', [conv]));
     await as(guest, (c) => assert.rejects(() => c.query("SELECT public.chat_send($1,$2,'x')", [conv, uuid()]), msg('chat_not_active')));
     await as(listener, (c) => c.query('SELECT public.chat_knock($1)', [guest]));
-    await as(guest, (c) => c.query('SELECT public.chat_respond($1,true)', [conv]));
     await as(guest, (c) => c.query('SELECT public.safety_block_user($1)', [listener]));
     assert.equal((await send(guest, uuid(), 'call block kintu chat chalu')).ok, true);
     await as(guest, (c) => c.query('SELECT public.safety_unblock_user($1)', [listener]));
