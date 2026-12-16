@@ -1,3 +1,4 @@
+import { UpcomingBookingCard } from '../booking/UpcomingBookingCard';
 import { BellIcon } from '../icons';
 import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -117,6 +118,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
         {walletError ? <Text style={{ color: '#FDE68A', fontSize: 12 }}>{walletError}</Text> : null}
       </View>
 
+      {bookingOn ? <UpcomingBookingCard /> : null}
       {bookingOn ? <SlotTicker /> : null}
 
       {extras.filterOn && categories.length > 0 ? (
