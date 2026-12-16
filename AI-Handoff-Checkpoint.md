@@ -425,3 +425,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Validation: source review; no additional local tests per owner. Existing CI/release workflows run typecheck and tests. Signed builds and device heads-up delivery pending.
 - Release tags: guest-v1.0.1 and listener-v1.0.1. Future production OTA must use those tags (runtimeVersion 1.0.1); leave preview_version empty because that override is beta-only. For preview APKs of version 1.0.1 only, use preview_version=1.0.1 with a beta tag.
 - Package ids, signing, OTA_UPDATES_URL, database and money/chat rules unchanged.
+
+## Android domain association — 2026-12-16
+- Dedicated Worker opurnota-android-links serves only /.well-known/assetlinks.json on opurnota.app; exact-path zone route 42576f295ae54d57bc63b88ad63b0e4f. Existing website Worker/configuration untouched.
+- Both production package IDs and shared signing SHA-256 verified from successful Guest/Listener 1.0.1 release logs. Native passkey flag/Auth settings unchanged.
+- Live endpoint returned expected JSON. Native verification waits for owner-approved 1.0.2 APK; no APK build started. Source syntax checked; unrelated app checks remain on native PR #95.
