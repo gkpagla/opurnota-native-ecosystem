@@ -6,6 +6,7 @@ import { AppState, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   readUpdateManifest, updateManifestPath, updateStatus,
+  parseReleaseTag,
   type ReleaseApp, type ReleaseChannel, type UpdateStatus, type UpdateManifest,
 } from '@opurnota/shared-core';
 import type { AppRole } from './config';
@@ -17,7 +18,7 @@ declare const process: { env: Record<string, string | undefined> };
 /** Check the APK manifest at most this often while the app stays open. */
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
-interface ReleaseInfo { app: ReleaseApp; channel: ReleaseChannel; manifestUrl: string }
+interface ReleaseInfo { app: ReleaseApp; channel: ReleaseChannel; manifestUrl: string | null }
 
 /**
  * Where this build looks for a newer APK. Both values are inlined at build time by the release
@@ -26,9 +27,27 @@ interface ReleaseInfo { app: ReleaseApp; channel: ReleaseChannel; manifestUrl: s
 function releaseInfo(role: AppRole): ReleaseInfo | null {
   const channel = process.env.EXPO_PUBLIC_RELEASE_CHANNEL;
   const base = (process.env.EXPO_PUBLIC_DOWNLOAD_BASE_URL ?? '').replace(/\/+$/, '');
-  if ((channel !== 'beta' && channel !== 'production') || !/^https:\/\//.test(base)) return null;
+  if (channel !== 'beta' && channel !== 'production') return null;
   const app: ReleaseApp = role === 'a' ? 'guest' : 'listener';
-  return { app, channel, manifestUrl: `${base}/${updateManifestPath(app, channel)}` };
+  return { app, channel, manifestUrl: /^https:\/\//.test(base) ? `${base}/${updateManifestPath(app, channel)}` : null };
+}
+
+/** Production currently publishes to GitHub Releases without a separate download base URL.
+ * Discover each app independently; GitHub's single /latest release may belong to the other app. */
+async function manifestUrlFor(info: ReleaseInfo): Promise<string | null> {
+  if (info.manifestUrl) return info.manifestUrl;
+  const res = await fetch('https://api.github.com/repos/gkpagla/opurnota-native-ecosystem/releases?per_page=30', { headers: { Accept: 'application/vnd.github+json' } });
+  if (!res.ok) return null;
+  const rows = await res.json() as Array<{ draft?: boolean; tag_name: string; assets: Array<{ name: string; browser_download_url: string }> }>;
+  const candidates = rows.flatMap(row => {
+    try {
+      const release = parseReleaseTag(row.tag_name);
+      const asset = row.assets.find(a => a.name === 'latest.json');
+      return !row.draft && release.app === info.app && release.channel === info.channel && asset && /^https:\/\//.test(asset.browser_download_url)
+        ? [{ version: release.versionCode, url: asset.browser_download_url }] : [];
+    } catch { return []; }
+  });
+  return candidates.sort((a, b) => b.version - a.version)[0]?.url ?? null;
 }
 
 function installedVersionCode(): number {
@@ -50,8 +69,11 @@ export function useAppUpdates(role: AppRole) {
     const info = releaseInfo(role);
     if (info) {
       try {
-        const res = await fetch(info.manifestUrl, { headers: { 'cache-control': 'no-cache' } });
-        if (res.ok) setApk(updateStatus(installedVersionCode(), readUpdateManifest(await res.json(), info)));
+        const url = await manifestUrlFor(info);
+        if (url) {
+          const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+          if (res.ok) setApk(updateStatus(installedVersionCode(), readUpdateManifest(await res.json(), info)));
+        }
       } catch {
         // Offline or the file is missing: try again next time. Never block the app for this.
       }

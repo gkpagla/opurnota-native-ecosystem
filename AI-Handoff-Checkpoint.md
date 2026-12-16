@@ -454,3 +454,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Android domain association and production approval — 2026-12-16
 - Isolated opurnota-android-links Worker and exact-path route serve /.well-known/assetlinks.json. Live JSON matches both production package IDs and the SHA-256 verified from successful Guest/Listener 1.0.1 release logs; existing site configuration untouched. Source in PR #96.
 - Owner explicitly approved direct production 1.0.2 release after the native audit. PR #95 is merged. Earlier pending-approval notes are historical; signed builds/OTA/Library delivery may now proceed. No further approval is needed for this release.
+
+## APK update discovery fallback — 2026-12-16
+- Production has no DOWNLOAD_BASE_URL and publishes APK/latest.json to GitHub Releases. Added JS-only fallback to discover the highest version for the correct app/channel instead of silently disabling in-app update checks (or using the other app's single GitHub latest release).
+- Native verified APK installer is already in the approved 1.0.2 builds. This compatible change will be published in the requested runtime-1.0.2 production OTA after signed builds pass. No native/signing/business-rule change; no rebuild needed for this JS fallback.
+- Existing typecheck/tests required before merge. Public GitHub API rate limiting/offline failures fail quietly; existing configured download-base installations retain their current path.
