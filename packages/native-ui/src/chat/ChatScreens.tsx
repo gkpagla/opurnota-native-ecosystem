@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { checkChatMessage, countWords } from '@opurnota/shared-core';
-import { useApp, useSignedIn } from '../auth';
+import { useSignedIn } from '../auth';
 import { count, formatDateTime, formatTime, taka } from '../format';
 import { useNav } from '../nav';
 import { randomId } from '../supabase';
@@ -14,9 +14,8 @@ import { CHAT_REPORT_CATEGORIES, chatApi, chatErrorText, type ChatMessage, type 
 
 /** Paid chat shows only on sandbox/staging builds and only when the server turns chat.paid_messages on. */
 export function useChatOn() {
-  const { config } = useApp();
   const v3 = useV3();
-  return config.environment !== 'production' && v3.flag('chat.paid_messages');
+  return v3.flag('chat.paid_messages');
 }
 
 function useChatStatus(on = true) {
@@ -168,7 +167,7 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
           {!loading && chats.length === 0 ? <ListState state="empty" title="এখনও কোনো চ্যাট নেই" detail="'অনুরোধ' ট্যাব থেকে কাউকে বার্তা পাঠান।" /> : null}
           {chats.map((r) => (
             <Pressable key={r.conversation_id} accessibilityRole="button" accessibilityLabel={'চ্যাট খুলুন: ' + r.other_nickname} onPress={() => open(r)}
-              style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', borderRadius: 16, padding: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, opacity: pressed ? 0.85 : 1 })}>
+              style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', borderRadius: 20, padding: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: r.unread > 0 ? '#0E8679' : colors.border, opacity: pressed ? 0.85 : 1 })}>
               <Initial name={r.other_nickname} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ color: colors.text, fontWeight: '800' }}>{r.other_nickname}</Text>
@@ -179,7 +178,7 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 {r.last_message_at ? <Text style={{ color: colors.muted, fontSize: 11 }}>{formatTime(r.last_message_at)}</Text> : null}
                 {r.unread > 0 ? (
-                  <View style={{ minWidth: 22, borderRadius: 11, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: colors.mint, alignItems: 'center' }}>
+                  <View style={{ minWidth: 22, borderRadius: 11, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: '#F97316', alignItems: 'center' }}>
                     <Text style={{ color: colors.white, fontSize: 11, fontWeight: '800' }}>{count(r.unread)}</Text>
                   </View>
                 ) : null}
@@ -234,7 +233,7 @@ export function MessagesScreen({ initialTab = 'chats' }: { initialTab?: 'chats' 
 
 function Initial({ name, online = false }: { name: string; online?: boolean }) {
   return (
-    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#D5ECE8', alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: colors.brandDark, fontWeight: '800', fontSize: 17 }}>{name.charAt(0) || 'অ'}</Text>
       {online ? <View style={{ position: 'absolute', right: 0, bottom: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.mint, borderWidth: 2, borderColor: colors.card }} /> : null}
     </View>
@@ -370,10 +369,10 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TextInput accessibilityLabel="বার্তা" value={draft} onChangeText={setDraft} multiline maxLength={1000} placeholder="বার্তা লিখুন"
                   placeholderTextColor={colors.muted}
-                  style={{ flex: 1, minHeight: 46, maxHeight: 120, borderWidth: 1, borderColor: check && !check.ok ? colors.red : colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.input, color: colors.text }} />
+                  style={{ flex: 1, minHeight: 46, maxHeight: 120, borderWidth: 1.5, borderColor: check && !check.ok ? colors.red : '#0E8679', borderRadius: 24, paddingHorizontal: 16, backgroundColor: colors.input, color: colors.text }} />
                 <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" onPress={() => void send()} disabled={!draft.trim() || !active}
-                  style={{ minWidth: 64, borderRadius: 14, backgroundColor: colors.brandDark, alignItems: 'center', justifyContent: 'center', opacity: !draft.trim() || !active ? 0.4 : 1 }}>
-                  <Text style={{ color: colors.white, fontWeight: '700' }}>পাঠান</Text>
+                  style={{ width: 48, height: 48, alignSelf: 'flex-end', borderRadius: 24, backgroundColor: '#F97316', alignItems: 'center', justifyContent: 'center', opacity: !draft.trim() || !active ? 0.4 : 1 }}>
+                  <Text style={{ color: colors.white, fontWeight: '800', fontSize: 20 }}>➤</Text>
                 </Pressable>
               </View>
               <Text style={{ color: words > maxWords ? colors.red : colors.muted, fontSize: 11 }}>
@@ -410,8 +409,9 @@ function merge(cur: ChatMessage[], incoming: ChatMessage[]) {
 
 function Bubble({ mine, body, meta, faded = false }: { mine: boolean; body: string; meta: string; faded?: boolean }) {
   return (
-    <View style={{ maxWidth: '86%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, opacity: faded ? 0.7 : 1,
-      backgroundColor: mine ? colors.brand : colors.card, borderWidth: mine ? 0 : 1, borderColor: colors.border }}>
+    <View style={{ maxWidth: '82%', borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6,
+      paddingHorizontal: 14, paddingVertical: 9, opacity: faded ? 0.7 : 1,
+      backgroundColor: mine ? '#0E8679' : colors.card, borderWidth: mine ? 0 : 1, borderColor: colors.border }}>
       <Text style={{ color: mine ? colors.white : colors.text, fontSize: 15 }}>{body}</Text>
       <Text style={{ color: mine ? '#CCFBF1' : colors.muted, fontSize: 11, marginTop: 2 }}>{meta}</Text>
     </View>
