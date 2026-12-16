@@ -467,3 +467,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Install-failure count is not recorded by current telemetry. Owner reports Android 'App not installed'; no model/Android version yet. Repo is private again, so unauthenticated GitHub download/discovery is unsuitable for public distribution. Installation compatibility/download/signing verification remains pending; no install-count claim.
 
 - Native ongoing calls: send the end RPC independently of peer signaling, close on an explicit Agora peer quit, and surface join failures. The silent audio report still needs a two-device reproduction and audio diagnostics.
+
+- Check Expo OTA before GitHub APK metadata so slow APK lookup cannot delay JS fixes. Native UI typecheck passed. Device update delivery still needs verification.

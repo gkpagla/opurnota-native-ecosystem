@@ -66,18 +66,7 @@ export function useAppUpdates(role: AppRole) {
   const check = useCallback(async () => {
     if (Date.now() - lastCheck.current < CHECK_EVERY_MS) return;
     lastCheck.current = Date.now();
-    const info = releaseInfo(role);
-    if (info) {
-      try {
-        const url = await manifestUrlFor(info);
-        if (url) {
-          const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
-          if (res.ok) setApk(updateStatus(installedVersionCode(), readUpdateManifest(await res.json(), info)));
-        }
-      } catch {
-        // Offline or the file is missing: try again next time. Never block the app for this.
-      }
-    }
+    // Deliver call fixes even if the GitHub APK metadata lookup is slow.
     if (Updates.isEnabled && !__DEV__) {
       try {
         const found = await Updates.checkForUpdateAsync();
@@ -88,6 +77,18 @@ export function useAppUpdates(role: AppRole) {
         }
       } catch {
         // OTA server unreachable: the installed code keeps running.
+      }
+    }
+    const info = releaseInfo(role);
+    if (info) {
+      try {
+        const url = await manifestUrlFor(info);
+        if (url) {
+          const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+          if (res.ok) setApk(updateStatus(installedVersionCode(), readUpdateManifest(await res.json(), info)));
+        }
+      } catch {
+        // Offline or the file is missing: try again next time. Never block the app for this.
       }
     }
   }, [role]);
