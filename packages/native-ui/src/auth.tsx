@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { ClientRuntimeConfig } from '@opurnota/shared-core';
 import type { AppRole } from './config';
@@ -82,10 +83,21 @@ export function AppProvider({ role, config, supabase, children }: {
         .update({ is_online: false, is_busy: false, last_seen: new Date().toISOString() })
         .eq('user_id', profile.id);
     }
+    if (profile?.role === 'a') await Promise.resolve(supabase.rpc('chat_guest_offline')).catch(() => undefined);
     await supabase.auth.signOut();
     setProfile(null);
     setSession(null);
   }, [supabase, profile]);
+
+  // Guest app open = "online" for Listeners' chat list: ping every 15 s while in the foreground.
+  useEffect(() => {
+    if (profile?.role !== 'a') return;
+    const ping = () => { void Promise.resolve(supabase.rpc('chat_guest_ping')).catch(() => undefined); };
+    ping();
+    const t = setInterval(ping, 15000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') ping(); });
+    return () => { clearInterval(t); sub.remove(); };
+  }, [supabase, profile?.id, profile?.role]);
 
   return (
     <AppContext.Provider value={{ role, config, supabase, session, profile, loading: loading || profileLoading, refreshProfile, signOut }}>
