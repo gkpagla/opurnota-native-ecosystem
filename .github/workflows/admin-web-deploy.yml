@@ -1,0 +1,33 @@
+# Deploys the NEW admin panel (apps/admin-web) to Cloudflare Workers as `opurnota-admin-native`.
+# Never touches the old live admin (opurnota-admin on Vercel / admin.opurnota.app).
+# Needs environment `production`: secret CLOUDFLARE_API_TOKEN (Workers Scripts Edit), var CLOUDFLARE_ACCOUNT_ID.
+name: Admin web deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://vjtiidrjhlscirhwcufa.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_gz4bCajzkBw8QlYd_4zf_A_cG8oUoIK
+      NEXT_PUBLIC_OPURNOTA_ENV: production
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Add OpenNext Cloudflare adapter (deploy-only, not saved in repo)
+        run: npm install --no-save --workspace=apps/admin-web @opennextjs/cloudflare wrangler
+      - name: Build
+        working-directory: apps/admin-web
+        run: npx opennextjs-cloudflare build
+      - name: Deploy
+        working-directory: apps/admin-web
+        run: npx wrangler deploy
