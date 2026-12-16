@@ -25,15 +25,18 @@ type Modes = { audio: boolean; video: boolean };
  * Going online is only allowed when the app can actually answer calls (`canTakeCalls`, added with native
  * calling, now on by default). Incoming requests are handled by CallProvider on every tab.
  */
+/** Last status the server told us. Home is re-created when another page opens; without this it would flash "offline" until reloaded. */
+const presenceCache: { value: { online: boolean; busy: boolean; modes: Modes } | null } = { value: null };
+
 export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeCalls?: boolean; callSlot?: ReactNode }) {
   const { supabase, profile, config } = useSignedIn();
   const nav = useNav();
   const id = profile.id;
   const [balance, setBalance] = useState<number | null>(null);
   const [rates, setRates] = useState<{ audio: number; video: number } | null>(null);
-  const [isOnline, setIsOnline] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
-  const [modes, setModes] = useState<Modes>({ audio: true, video: true });
+  const [isOnline, setIsOnline] = useState(presenceCache.value?.online ?? false);
+  const [isBusy, setIsBusy] = useState(presenceCache.value?.busy ?? false);
+  const [modes, setModes] = useState<Modes>(presenceCache.value?.modes ?? { audio: true, video: true });
   const [presenceFresh, setPresenceFresh] = useState(false);
   const [onBreak, setOnBreak] = useState(false);
   const [nextBooking, setNextBooking] = useState<{ startsAt: number; endsAt: number; media: string } | null>(null);
@@ -60,6 +63,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
       setIsOnline(row.is_online);
       setIsBusy(row.is_busy);
       setModes({ audio: row.accepts_audio, video: row.accepts_video });
+      presenceCache.value = { online: row.is_online, busy: row.is_busy, modes: { audio: row.accepts_audio, video: row.accepts_video } };
     } else setStatusError('Presence তথ্য পাওয়া যায়নি।');
     setStatusLoading(false);
   }, [supabase, id]);
@@ -82,7 +86,10 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     }, ({ new: row }) => {
       const r = row as { is_busy?: boolean; is_online?: boolean; accepts_audio?: boolean; accepts_video?: boolean };
       if (typeof r.is_busy === 'boolean') setIsBusy(r.is_busy);
-      if (typeof r.is_online === 'boolean') setIsOnline(r.is_online);
+      if (typeof r.is_online === 'boolean') {
+        setIsOnline(r.is_online);
+        presenceCache.value = { online: r.is_online, busy: Boolean(r.is_busy), modes: { audio: r.accepts_audio ?? true, video: r.accepts_video ?? true } };
+      }
       if (typeof r.accepts_audio === 'boolean' && typeof r.accepts_video === 'boolean') setModes({ audio: r.accepts_audio, video: r.accepts_video });
     }).subscribe((status) => {
       // Re-joined after the internet came back: reload so the screen shows the real status again.
