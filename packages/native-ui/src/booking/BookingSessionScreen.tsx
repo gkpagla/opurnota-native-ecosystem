@@ -3,6 +3,7 @@ import {
   BOOKING_RULES, connectedSecondsInWindow, extensionOffer, sessionPhase,
   type AvailabilitySlot, type Booking, type BookingSettlement, type SessionEndCause,
 } from '@opurnota/shared-core';
+import { AgoraSession, ensureCallPermissions } from '../call/agora';
 import { useSignedIn } from '../auth';
 import { count, formatDuration, taka } from '../format';
 import { useNav } from '../nav';
@@ -20,7 +21,7 @@ import { DemoBanner, at, clock, countdown, mediaLabel, useNow } from './common';
  * as joined once the server measures connected time, and the end/no-show settlement comes from tick.
  */
 export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
-  const { profile, role } = useSignedIn();
+  const { profile, role, supabase, config } = useSignedIn();
   const nav = useNav();
   const adapter = getBookingAdapter();
   const deviceNow = useNow(500);
@@ -34,6 +35,18 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const finishing = useRef(false);
+  const rtc = useRef<AgoraSession | null>(null);
+  const rtcConnected = useRef(false);
+  const rtcAudio = useRef(false);
+  const starting = useRef(false);
+  const disposed = useRef(false);
+  useEffect(() => {
+    disposed.current = false;
+    return () => { disposed.current = true; rtc.current?.leave(); rtc.current = null; };
+  }, []);
+  useEffect(() => {
+    if (result) { rtc.current?.leave(); rtc.current = null; }
+  }, [result]);
   const server = Boolean(adapter.heartbeat && adapter.tick);
   const [offset, setOffset] = useState(0);
   const [serverConnected, setServerConnected] = useState(0);
@@ -63,6 +76,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
     if (!server || !booking || result || joined.me === null) return;
     let stop = false;
     const beat = async () => {
+      if (!rtcConnected.current || !rtcAudio.current) return;
       try {
         const sent = Date.now();
         const h = await adapter.heartbeat!(booking.id);
@@ -100,6 +114,56 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
   const join = async () => {
     setError('');
     const t = Date.now();
+    if (server) {
+      if (starting.current || rtc.current) return;
+      starting.current = true;
+      try {
+        if (booking.media !== 'audio') throw new Error('এই আপডেটে বুকিংয়ের অডিও সেশন চালু আছে।');
+        if (!await ensureCallPermissions('audio')) throw new Error('মাইক্রোফোনের অনুমতি দিন।');
+        const fetchToken = async () => {
+          const session = await supabase.auth.getSession();
+          const request = (token: string) => fetch(`${config.apiBaseUrl}/api/agora`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: 'token', callId: booking.id }),
+          });
+          const access = session.data.session?.access_token;
+          if (!access) throw new Error('আবার লগইন করুন।');
+          let response = await request(access);
+          if (response.status === 401 || response.status === 403) {
+            const refresh = await supabase.auth.refreshSession();
+            if (refresh.data.session) response = await request(refresh.data.session.access_token);
+          }
+          if (!response.ok) throw new Error('বুকিংয়ের অডিও সংযোগ পাওয়া যায়নি।');
+          const data = await response.json();
+          if (data.provider !== 'agora' || !data.token) throw new Error('অডিও সংযোগ প্রস্তুত নেই।');
+          return data as { appId: string; token: string; uid: number };
+        };
+        const token = await fetchToken();
+        if (disposed.current) return;
+        rtc.current = new AgoraSession({ ...token, channel: booking.id, media: 'audio' }, {
+          onConnected: (connected) => {
+            rtcConnected.current = connected;
+            if (connected) void supabase.rpc('native_booking_attend', { p_booking: booking.id }).then(({ error }) => {
+              if (!disposed.current && !error) setJoined(j => ({ ...j, me: j.me ?? Date.now() }));
+              if (!disposed.current && error) {
+                rtc.current?.leave(); rtc.current = null;
+                setError('বুকিংয়ে যোগ দেওয়া যায়নি।');
+              }
+            });
+          },
+          onRemoteAudio: (live) => { rtcAudio.current = live; },
+          onRemoteVideo: () => undefined,
+          onRemoteLeft: () => { rtcAudio.current = false; },
+          onTokenWillExpire: () => { void fetchToken().then(next => rtc.current?.renewToken(next.token)).catch(() => undefined); },
+        });
+        rtc.current.join();
+      } catch (e) {
+        rtc.current?.leave(); rtc.current = null;
+        if (!disposed.current) setError(e instanceof Error ? e.message : 'যোগ দেওয়া যায়নি।');
+      } finally { starting.current = false; }
+      return;
+    }
     try { await adapter.markJoined(booking.id, guest ? 'guest' : 'listener', t); }
     catch (e) { setError(e instanceof Error ? e.message : 'যোগ দেওয়া যায়নি।'); return; }
     setJoined((j) => ({ ...j, me: j.me ?? t }));
@@ -141,7 +205,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
 
   return (
     <Screen title={mediaLabel[booking.media]} subtitle={`${at(booking.startsAt)} – ${clock(booking.endsAt)}`} onBack={() => nav.back()}>
-      <DemoBanner />
+      {!server && <DemoBanner />}
       <Card dark>
         <P light bold>{phase === 'upcoming' || phase === 'joinable' ? 'শুরু হতে বাকি' : 'শেষ হতে বাকি'}</P>
         <H2 light>{countdown(((phase === 'upcoming' || phase === 'joinable' ? booking.startsAt : booking.endsAt) - now) / 1000)}</H2>
@@ -162,9 +226,9 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
           <Button label={`${taka(offer.pricePaisa)} দিয়ে সময় বাড়ান`} onPress={() => void extend()} />
         </Card>
       )}
-      {phase !== 'upcoming' && !joined.me && !listenerMissing && <Button label="সেশনে যোগ দিন" onPress={() => void join()} />}
+      {(server ? now >= booking.startsAt && now < booking.endsAt : phase !== 'upcoming') && !joined.me && !listenerMissing && <Button label="সেশনে যোগ দিন" onPress={() => void join()} />}
       {phase === 'upcoming' && <P soft small>{`শুরুর ${count(BOOKING_RULES.joinEarlySeconds / 60)} মিনিট আগে থেকে যোগ দেওয়া যাবে।`}</P>}
-      <P soft small>আসল অডিও/ভিডিও সংযোগ পরের আপডেটে (নেটিভ সেশন) আসবে। এখন নিচের ডেমো বোতাম দিয়ে অন্য পক্ষের যোগ দেওয়া পরীক্ষা করা যায়।</P>
+      {server && <P soft small>কথা বলতে বুকিংয়ের সময় দুজনেই সেশনে যোগ দিন।</P>}
       {!server && phase !== 'upcoming' && !joined.other && <Button variant="outline" label={guest ? 'ডেমো: শ্রোতা যোগ দিলেন' : 'ডেমো: অতিথি যোগ দিলেন'} onPress={() => void demoOtherJoins()} />}
       {joined.me && (phase === 'live' || phase === 'ending_soon') && (
         <Button variant="outline" label="সেশন ছেড়ে দিন" onPress={() => void finish(guest ? 'time_up_or_guest' : 'listener_or_system', Date.now())} />
