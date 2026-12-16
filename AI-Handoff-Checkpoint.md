@@ -459,3 +459,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Production has no DOWNLOAD_BASE_URL and publishes APK/latest.json to GitHub Releases. Added JS-only fallback to discover the highest version for the correct app/channel instead of silently disabling in-app update checks (or using the other app's single GitHub latest release).
 - Native verified APK installer is already in the approved 1.0.2 builds. This compatible change will be published in the requested runtime-1.0.2 production OTA after signed builds pass. No native/signing/business-rule change; no rebuild needed for this JS fallback.
 - Existing typecheck/tests required before merge. Public GitHub API rate limiting/offline failures fail quietly; existing configured download-base installations retain their current path.
+
+
+## 2026-12-16 — native call auth + legacy signaling guard
+- Changed `packages/native-ui/src/call/CallProvider.tsx`: Agora token requests now read the persisted Supabase session, refresh proactively when near expiry, and retry once after HTTP 401. HTTP 403 is reported separately as a call authorization/state issue.
+- Removed client INSERT and read/subscription dependencies on legacy `call_signals` for hangup. Call termination is now observed through authoritative `cash_dispatches.state` and `cash_end_call`, avoiding the known RLS-denied write/read path.
+- Tests: not run in this connector session. Typecheck and test CI pending on draft PR; no APK build requested or started.
+- Pending: verify the 403 against the deployed `call_agora_context` preconditions and confirm behavior with two synthetic staging accounts. No Supabase policy/function or production data changed.

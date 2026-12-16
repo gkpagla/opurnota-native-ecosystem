@@ -69,7 +69,16 @@ export async function POST(request: NextRequest) {
     }
     const { data, error } = await db.rpc('call_agora_context', { p_call: body.callId }).single()
       .overrideTypes<{ app_id: string | null; encrypted_certificate: string | null; participant: number }>();
-    if (error || !data) return respond({ error: 'Call unavailable' }, 403);
+    if (error) {
+      // Preserve expired/invalid bearer-token failures so native clients can refresh and retry.
+      // Mapping every PostgREST auth failure to 403 prevents the client's 401 recovery path.
+      const code = typeof error.code === 'string' ? error.code : '';
+      const message = typeof error.message === 'string' ? error.message : '';
+      const authExpired = code === 'PGRST301' || code === '401'
+        || /jwt.*(expired|invalid)|token.*(expired|invalid)/i.test(message);
+      return respond({ error: authExpired ? 'Authentication required' : 'Call unavailable' }, authExpired ? 401 : 403);
+    }
+    if (!data) return respond({ error: 'Call unavailable' }, 403);
     if (!data.app_id) return respond({ provider: 'webrtc' });
     if (!data.encrypted_certificate) return respond({ error: 'Provider setup unavailable' }, 503);
     let certificate: string;
