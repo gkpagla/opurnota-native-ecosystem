@@ -4,6 +4,7 @@ import createAgoraRtcEngine, {
   ClientRoleType,
   ConnectionStateType,
   RemoteAudioState,
+  UserOfflineReasonType,
   RemoteVideoState,
   type IRtcEngine,
   AudioRoute,
@@ -47,7 +48,7 @@ export interface AgoraSessionEvents {
   onConnected: (connected: boolean) => void;
   onRemoteAudio: (live: boolean) => void;
   onRemoteVideo: (live: boolean) => void;
-  onRemoteLeft: () => void;
+  onRemoteLeft: (quit: boolean) => void;
   onTokenWillExpire: () => void;
 }
 
@@ -86,7 +87,9 @@ export class AgoraSession {
         if (state === RemoteVideoState.RemoteVideoStateDecoding || state === RemoteVideoState.RemoteVideoStateStarting) this.events.onRemoteVideo(true);
         else if (state === RemoteVideoState.RemoteVideoStateStopped || state === RemoteVideoState.RemoteVideoStateFailed) this.events.onRemoteVideo(false);
       },
-      onUserOffline: (_c, uid) => { if (uid === this.remoteUid) this.events.onRemoteLeft(); },
+      onUserOffline: (_c, uid, reason) => {
+        if (uid === this.remoteUid) this.events.onRemoteLeft(reason === UserOfflineReasonType.UserOfflineQuit);
+      },
       onTokenPrivilegeWillExpire: () => this.events.onTokenWillExpire(),
     });
     engine.enableAudio();
@@ -98,7 +101,7 @@ export class AgoraSession {
     callNative?.setCallMediaActive(true, video);
     // Voice calls start on the earpiece like a phone call; video calls on the speaker.
     engine.setDefaultAudioRouteToSpeakerphone(video);
-    engine.joinChannel(this.params.token, this.params.channel, this.params.uid, {
+    const result = engine.joinChannel(this.params.token, this.params.channel, this.params.uid, {
       clientRoleType: ClientRoleType.ClientRoleBroadcaster,
       channelProfile: ChannelProfileType.ChannelProfileCommunication,
       publishMicrophoneTrack: true,
@@ -106,6 +109,7 @@ export class AgoraSession {
       autoSubscribeAudio: true,
       autoSubscribeVideo: video,
     });
+    if (result < 0) throw new Error('সেশনে যোগ দেওয়া যায়নি। আবার চেষ্টা করুন।');
   }
 
   renewToken(token: string) { this.engine?.renewToken(token); }
