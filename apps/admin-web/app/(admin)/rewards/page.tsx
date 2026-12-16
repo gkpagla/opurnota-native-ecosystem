@@ -39,7 +39,7 @@ function Rewards() {
       />
       <div className="grid gap-4">
         <Notice tone="primary">
-          The Cash reward and Referral reward feature settings are still locked off. Release will not send any money unless the feature setting is on. GK will test before enabling on live.
+          Release sends money only when the Cash reward or Referral reward feature setting is turned on in Feature settings.
         </Notice>
         {!canManage && <Notice>You have view-only access. Release, reverse and settle are for the Owner or Finance role.</Notice>}
         <div role="tablist" className="inline-flex w-fit flex-wrap rounded-xl border border-line bg-surface p-1">

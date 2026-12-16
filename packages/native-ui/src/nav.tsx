@@ -15,6 +15,7 @@ export type Route =
   | { name: 'safety' }
   | { name: 'policy'; doc: 'terms' | 'privacy' | 'refund' }
   | { name: 'safety-center' }
+  | { name: 'rewards' }
   | { name: 'report-user'; userId: string; nickname: string }
   | { name: 'messages'; tab?: 'chats' | 'requests' }
   | { name: 'chat-thread'; conversationId: string; otherId: string; nickname: string }
