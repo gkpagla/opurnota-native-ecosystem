@@ -1,3 +1,6 @@
+import { View } from 'react-native';
+import { RtcSurfaceView } from 'react-native-agora';
+import { useCaptureProtection } from '../call/screen-protection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BOOKING_RULES, connectedSecondsInWindow, extensionOffer, sessionPhase,
@@ -38,6 +41,10 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
   const rtc = useRef<AgoraSession | null>(null);
   const rtcConnected = useRef(false);
   const rtcAudio = useRef(false);
+  const rtcVideo = useRef(false);
+  const [remoteUid, setRemoteUid] = useState<number | null>(null);
+  const [remoteVideo, setRemoteVideo] = useState(false);
+  const captureReady = useCaptureProtection('call', remoteUid !== null && !result);
   const starting = useRef(false);
   const disposed = useRef(false);
   useEffect(() => {
@@ -76,7 +83,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
     if (!server || !booking || result || joined.me === null) return;
     let stop = false;
     const beat = async () => {
-      if (!rtcConnected.current || !rtcAudio.current) return;
+      if (!rtcConnected.current || !rtcAudio.current || (booking.media === 'video' && !rtcVideo.current)) return;
       try {
         const sent = Date.now();
         const h = await adapter.heartbeat!(booking.id);
@@ -118,8 +125,9 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
       if (starting.current || rtc.current) return;
       starting.current = true;
       try {
-        if (booking.media !== 'audio') throw new Error('এই আপডেটে বুকিংয়ের অডিও সেশন চালু আছে।');
-        if (!await ensureCallPermissions('audio')) throw new Error('মাইক্রোফোনের অনুমতি দিন।');
+        if (!await ensureCallPermissions(booking.media)) {
+          throw new Error(booking.media === 'video' ? 'ক্যামেরা ও মাইক্রোফোনের অনুমতি দিন।' : 'মাইক্রোফোনের অনুমতি দিন।');
+        }
         const fetchToken = async () => {
           const session = await supabase.auth.getSession();
           const request = (token: string) => fetch(`${config.apiBaseUrl}/api/agora`, {
@@ -141,7 +149,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
         };
         const token = await fetchToken();
         if (disposed.current) return;
-        rtc.current = new AgoraSession({ ...token, channel: booking.id, media: 'audio' }, {
+        rtc.current = new AgoraSession({ ...token, channel: booking.id, media: booking.media }, {
           onConnected: (connected) => {
             rtcConnected.current = connected;
             if (connected) void supabase.rpc('native_booking_attend', { p_booking: booking.id }).then(({ error }) => {
@@ -153,11 +161,12 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
             });
           },
           onRemoteAudio: (live) => { rtcAudio.current = live; },
-          onRemoteVideo: () => undefined,
-          onRemoteLeft: () => { rtcAudio.current = false; },
+          onRemoteVideo: (live) => { rtcVideo.current = live; if (!disposed.current) setRemoteVideo(live); },
+          onRemoteLeft: () => { rtcAudio.current = false; rtcVideo.current = false; if (!disposed.current) setRemoteVideo(false); },
           onTokenWillExpire: () => { void fetchToken().then(next => rtc.current?.renewToken(next.token)).catch(() => undefined); },
         });
         rtc.current.join();
+        setRemoteUid(rtc.current.remoteUid);
       } catch (e) {
         rtc.current?.leave(); rtc.current = null;
         if (!disposed.current) setError(e instanceof Error ? e.message : 'যোগ দেওয়া যায়নি।');
@@ -206,6 +215,15 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
   return (
     <Screen title={mediaLabel[booking.media]} subtitle={`${at(booking.startsAt)} – ${clock(booking.endsAt)}`} onBack={() => nav.back()}>
       {!server && <DemoBanner />}
+      {booking.media === 'video' && remoteUid !== null && captureReady ? (
+        <View style={{ height: 300, backgroundColor: '#0B1926', borderRadius: 16, overflow: 'hidden' }}>
+          {remoteVideo ? <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: remoteUid }} />
+            : <P light>অপর পক্ষের ভিডিওর অপেক্ষায়…</P>}
+          <View style={{ position: 'absolute', right: 8, bottom: 8, width: 90, height: 120 }}>
+            <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: 0 }} zOrderMediaOverlay />
+          </View>
+        </View>
+      ) : null}
       <Card dark>
         <P light bold>{phase === 'upcoming' || phase === 'joinable' ? 'শুরু হতে বাকি' : 'শেষ হতে বাকি'}</P>
         <H2 light>{countdown(((phase === 'upcoming' || phase === 'joinable' ? booking.startsAt : booking.endsAt) - now) / 1000)}</H2>

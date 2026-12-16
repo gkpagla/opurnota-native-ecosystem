@@ -471,3 +471,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Check Expo OTA before GitHub APK metadata so slow APK lookup cannot delay JS fixes. Native UI typecheck passed. Device update delivery still needs verification.
 
 - Draft booked audio Join: separate attendance from media heartbeat and use authenticated booking-scoped Agora tokens. Native UI typecheck passed. Sandbox two-device audio and settlement verification pending before production.
+
+- Booked video uses the existing Agora SDK with permission checks, protected video surfaces, and media-ready heartbeats. Native UI typecheck passed. Sandbox device and settlement checks pending.
