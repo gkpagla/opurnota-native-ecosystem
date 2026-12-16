@@ -118,14 +118,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside
         className={cx(
-          'fixed inset-y-0 left-0 z-40 w-64 flex-col bg-gradient-to-b from-brand-ocean to-[#0A3F44] p-4 text-white lg:sticky lg:top-0 lg:flex lg:h-screen',
+          'fixed inset-y-0 left-0 z-40 w-64 flex-col bg-gradient-to-b from-[#0B1926] to-[#103542] p-4 text-white lg:sticky lg:top-0 lg:flex lg:h-screen',
           menuOpen ? 'flex' : 'hidden',
         )}
       >
         <div className="mb-6 flex items-center justify-between gap-2 px-2">
           <Link href="/" className="flex items-center gap-2">
-            <img src="/opurnota-app-192.png" alt="" className="size-8 rounded-lg" />
-            <span className="text-base font-bold">Opurnota Admin</span>
+            <img src="/opurnota-logo.webp" alt="Opurnota" className="h-9 w-auto rounded-lg bg-white/95 p-0.5" />
+            <span className="text-sm font-bold text-[#F2C96B]">Admin</span>
           </Link>
           <button type="button" className="lg:hidden" aria-label="Menu bondho" onClick={() => setMenuOpen(false)}>
             <X size={20} />
