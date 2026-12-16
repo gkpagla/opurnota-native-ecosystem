@@ -93,14 +93,12 @@ export function KnockButton({ userId, onDone, compact = false }: { userId: strin
   }
   return (
     <View style={{ gap: 6 }}>
-      {compact
-        ? <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" disabled={busy} onPress={() => void knock()}
-            style={({ pressed }) => ({ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 999,
-              backgroundColor: '#0E8679', paddingVertical: 9, paddingHorizontal: 8, minHeight: 38, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
-            <Text style={{ color: '#FFFFFF', fontSize: 13 }}>✉</Text>
-            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12.5, flexShrink: 1 }}>বার্তা পাঠান</Text>
-          </Pressable>
-        : <Button variant="outline" label="✉ বার্তা পাঠান" busy={busy} onPress={() => void knock()} />}
+      <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" disabled={busy} onPress={() => void knock()}
+        style={({ pressed }) => ({ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999,
+          backgroundColor: '#0E8679', paddingVertical: compact ? 9 : 14, paddingHorizontal: compact ? 8 : 16, minHeight: compact ? 38 : 50, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
+        <Text style={{ color: '#FFFFFF', fontSize: compact ? 13 : 16 }}>✉</Text>
+        <Text numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: compact ? 12.5 : 15, flexShrink: 1 }}>{busy ? 'খুলছে…' : 'বার্তা পাঠান'}</Text>
+      </Pressable>
       {error ? <Banner text={error} /> : null}
     </View>
   );
