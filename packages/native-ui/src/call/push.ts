@@ -11,18 +11,19 @@ import { useApp, useSignedIn } from '../auth';
  */
 export function usePushRegistration(enabled: boolean) {
   const { supabase } = useSignedIn();
+  const { role } = useApp();
   useEffect(() => {
     if (!enabled || !callNative || Platform.OS !== 'android') return;
     const native = callNative;
     native.setSignedIn(true);
     const register = async (token: string | null) => {
       if (!token) return;
-      await supabase.rpc('native_push_register', { p_token: token, p_app: 'listener', p_platform: 'android' });
+      await supabase.rpc('native_push_register', { p_token: token, p_app: role === 'b' ? 'listener' : 'guest', p_platform: 'android' });
     };
     void native.getPushToken().then(register);
     const sub = native.onPushToken((t) => void register(t));
     return () => sub.remove();
-  }, [enabled, supabase]);
+  }, [enabled, supabase, role]);
 }
 
 /** Stop ringing on this phone and forget its token (called before sign-out). */
