@@ -296,3 +296,23 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   );
 }
 
+
+/**
+ * Keeps an online Listener's presence fresh on every screen (booking slots, messages, profile…), not only on
+ * Home. The Home screen unmounts when another page opens, which used to stop the 25 s ping and show the Listener offline.
+ */
+export function ListenerPresenceKeeper() {
+  const { supabase, profile } = useSignedIn();
+  useEffect(() => {
+    let alive = true;
+    const ping = async () => {
+      if (!alive || AppState.currentState !== 'active') return;
+      await supabase.from('presence').update({ last_seen: new Date().toISOString() })
+        .eq('user_id', profile.id).eq('is_online', true);
+    };
+    const timer = setInterval(() => void ping(), LIVE_CALL_TIMINGS.listenerPresencePingMs);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void ping(); });
+    return () => { alive = false; clearInterval(timer); sub.remove(); };
+  }, [supabase, profile.id]);
+  return null;
+}
