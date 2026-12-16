@@ -474,4 +474,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 - Direct call offers both supported media options when a listener accepts both. Native UI typecheck passed. Device verification pending.
 
-- Added a home card for the next confirmed booking on Guest and Listener. Native UI typecheck passed. Hold publication until the booked audio flow is verified.
+- Booked audio/video uses the existing Agora provider with participant and time checks. Attendance is separate from media heartbeats. Native UI typecheck passed; device and settlement verification pending.
+
+- Show the next booking on Guest and Listener home, with a shortcut once the booking starts. Native UI typecheck passed.
