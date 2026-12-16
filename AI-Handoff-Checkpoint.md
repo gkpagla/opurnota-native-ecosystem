@@ -449,3 +449,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Added: verified HTTPS intent filters and auth-gated link routing. Domain association is deployed and documented separately in web PR #96; role-specific /guest and /listener paths, /home/a and /home/b; shared links use Android's chosen default. Certificate verified from both successful 1.0.1 release logs. No Supabase native passkey flag or RP/origin settings enabled.
 - Security advisor notices for presence_acks no policies and the authenticated SECURITY DEFINER ack RPC are intentional: direct access is revoked; only the RPC writes after active-session, actor/role/block and optional device-token checks. No new avatar-policy advisory was reported.
 - APK build remains NOT authorized until owner answers the pre-build question. PR stays draft; no release tag/APK/OTA started. Source checks and final review follow, physical-device behavior remains unverified.
+
+
+## Android domain association and production approval — 2026-12-16
+- Isolated opurnota-android-links Worker and exact-path route serve /.well-known/assetlinks.json. Live JSON matches both production package IDs and the SHA-256 verified from successful Guest/Listener 1.0.1 release logs; existing site configuration untouched. Source in PR #96.
+- Owner explicitly approved direct production 1.0.2 release after the native audit. PR #95 is merged. Earlier pending-approval notes are historical; signed builds/OTA/Library delivery may now proceed. No further approval is needed for this release.
