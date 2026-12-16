@@ -33,100 +33,100 @@ function Broadcast() {
   function scheduledIso(): string | null | 'danger' {
     if (!scheduled) return null;
     if (!date) return 'danger';
-    const bn = (v: string) => v.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+    const bn = (v: string) => v;
     let h = Number(bn(hour)) % 12; if (period === 'PM') h += 12;
     return new Date(`${date}T${String(h).padStart(2, '0')}:${bn(minute)}:00+06:00`).toISOString();
   }
   async function send() {
     const at = scheduledIso();
-    if (at === 'danger') { setNote({ tone: 'danger', text: 'তারিখ দিন।' }); return; }
+    if (at === 'danger') { setNote({ tone: 'danger', text: 'Enter a date.' }); return; }
     setBusy(true); setNote(null);
     const r = await createBroadcast({ audience, title, body: message, imageUrl: '', scheduledAt: at, reason });
     setBusy(false);
-    if (r.state === 'ok') { setNote({ tone: 'ok', text: at ? 'সময়সূচি করা হয়েছে।' : 'পাঠানো হয়েছে।' }); setMessage(''); setTitle(''); setReason(''); void refresh(); }
-    else setNote({ tone: 'danger', text: r.state === 'missing' ? 'সার্ভারে ব্রডকাস্ট এখনো নেই।' : r.message });
+    if (r.state === 'ok') { setNote({ tone: 'ok', text: at ? 'Scheduled.' : 'Sent.' }); setMessage(''); setTitle(''); setReason(''); void refresh(); }
+    else setNote({ tone: 'danger', text: r.state === 'missing' ? 'The broadcast is not on the server yet.' : r.message });
   }
   async function saveSettings(enabled: boolean) {
-    if (!reason.trim()) { setNote({ tone: 'danger', text: 'কারণ লিখুন।' }); return; }
+    if (!reason.trim()) { setNote({ tone: 'danger', text: 'Enter a reason.' }); return; }
     const r = await setBroadcastSettings(enabled, Number(gap) || 0, reason);
-    setNote(r.state === 'ok' ? { tone: 'ok', text: 'সেটিং সংরক্ষিত।' } : { tone: 'danger', text: r.state === 'error' ? r.message : 'পাওয়া যায়নি' });
+    setNote(r.state === 'ok' ? { tone: 'ok', text: 'Setting saved.' } : { tone: 'danger', text: r.state === 'error' ? r.message : 'Not found' });
     void refresh();
   }
   async function cancel(id: string) {
-    if (!reason.trim()) { setNote({ tone: 'danger', text: 'বাতিলের কারণ লিখুন।' }); return; }
+    if (!reason.trim()) { setNote({ tone: 'danger', text: 'Enter a cancellation reason.' }); return; }
     const r = await cancelBroadcast(id, reason);
-    setNote(r.state === 'ok' ? { tone: 'ok', text: 'বাতিল হয়েছে।' } : { tone: 'danger', text: r.state === 'error' ? r.message : 'পাওয়া যায়নি' });
+    setNote(r.state === 'ok' ? { tone: 'ok', text: 'Cancelled.' } : { tone: 'danger', text: r.state === 'error' ? r.message : 'Not found' });
     void refresh();
   }
   const [scheduled, setScheduled] = useState(false);
   const [date, setDate] = useState('');
-  const [hour, setHour] = useState('১২');
-  const [minute, setMinute] = useState('০০');
+  const [hour, setHour] = useState('12');
+  const [minute, setMinute] = useState('00');
   const [period, setPeriod] = useState('AM');
 
   useEffect(() => () => { if (image) URL.revokeObjectURL(image); }, [image]);
 
   return <>
-    <PageHeader title="ব্রডকাস্ট" description="সব অতিথি বা সব শ্রোতাকে নোটিফিকেশন পাঠান। বন্ধ থাকা অ্যাপেও পৌঁছায়।" />
+    <PageHeader title="Broadcast" description="Send a notification to all Guests or all Listeners. It reaches apps that are closed too." />
     <div className="grid gap-5 lg:grid-cols-2">
       <Card className="grid content-start gap-4">
-        <Field label="প্রাপক">
+        <Field label="Recipient">
           <Select value={audience} onChange={e => setAudience(e.target.value as 'guest' | 'listener')}>
-            <option value="guest">সব অতিথি</option>
-            <option value="listener">সব শ্রোতা</option>
+            <option value="guest">All Guests</option>
+            <option value="listener">All Listeners</option>
           </Select>
         </Field>
-        <Field label="শিরোনাম"><Input maxLength={60} value={title} onChange={e => setTitle(e.target.value)} /></Field>
-        <Field label="বার্তা"><Textarea rows={5} maxLength={300} value={message} onChange={e => setMessage(e.target.value)} placeholder="বার্তা লিখুন" /></Field>
-        <Field label="সময়সূচি">
+        <Field label="Title"><Input maxLength={60} value={title} onChange={e => setTitle(e.target.value)} /></Field>
+        <Field label="Message"><Textarea rows={5} maxLength={300} value={message} onChange={e => setMessage(e.target.value)} placeholder="Write a message" /></Field>
+        <Field label="Schedule">
           <Select value={scheduled ? 'later' : 'now'} onChange={e => setScheduled(e.target.value === 'later')}>
-            <option value="now">এখন</option><option value="later">পরে</option>
+            <option value="now">Now</option><option value="later">Later</option>
           </Select>
         </Field>
         {scheduled && <div className="grid gap-3">
-          <Field label="তারিখ"><Input type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
+          <Field label="Date"><Input type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
           <div className="grid grid-cols-3 gap-2">
-            <Field label="ঘণ্টা"><Select value={hour} onChange={e => setHour(e.target.value)}>
-              {Array.from({ length: 12 }, (_, i) => String(i + 1).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'.charAt(Number(d)))).map(n => <option key={n}>{n}</option>)}
+            <Field label="Hour"><Select value={hour} onChange={e => setHour(e.target.value)}>
+              {Array.from({ length: 12 }, (_, i) => String(i + 1)).map(n => <option key={n}>{n}</option>)}
             </Select></Field>
-            <Field label="মিনিট"><Select value={minute} onChange={e => setMinute(e.target.value)}>
-              {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0').replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'.charAt(Number(d)))).map(n => <option key={n}>{n}</option>)}
+            <Field label="Minute"><Select value={minute} onChange={e => setMinute(e.target.value)}>
+              {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map(n => <option key={n}>{n}</option>)}
             </Select></Field>
-            <Field label="পর্ব"><Select value={period} onChange={e => setPeriod(e.target.value)}><option>AM</option><option>PM</option></Select></Field>
+            <Field label="AM/PM"><Select value={period} onChange={e => setPeriod(e.target.value)}><option>AM</option><option>PM</option></Select></Field>
           </div>
-          <p className="text-sm text-ink-soft">ঢাকার সময়</p>
+          <p className="text-sm text-ink-soft">Dhaka time</p>
         </div>}
-        <Field label="কারণ (অডিট লগে যাবে)"><Input value={reason} onChange={e => setReason(e.target.value)} /></Field>
-        <Button disabled={busy || !title.trim() || !message.trim() || !reason.trim() || !settings?.enabled} onClick={() => void send()}>{scheduled ? 'সময়সূচি করুন' : 'এখনই পাঠান'}</Button>
-        {settings && !settings.enabled && <p className="text-sm text-ink-soft">ব্রডকাস্ট বন্ধ আছে। নিচের সেটিং থেকে চালু করুন।</p>}
+        <Field label="Reason (goes to the audit log)"><Input value={reason} onChange={e => setReason(e.target.value)} /></Field>
+        <Button disabled={busy || !title.trim() || !message.trim() || !reason.trim() || !settings?.enabled} onClick={() => void send()}>{scheduled ? 'Schedule' : 'Send now'}</Button>
+        {settings && !settings.enabled && <p className="text-sm text-ink-soft">Broadcast is off. Turn it on from the setting below.</p>}
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
       </Card>
       <Card className="grid content-start gap-3">
-        <h2 className="text-lg font-bold">প্রিভিউ</h2>
-        <p className="text-sm text-ink-soft">{audience === 'guest' ? 'সব অতিথি' : 'সব শ্রোতা'} · {scheduled ? [date || 'তারিখ বাকি', hour + ':' + minute, period].join(' ') : 'এখন'}</p>
-        <p className="font-bold">{title || 'শিরোনাম'}</p>
-        <p className="whitespace-pre-wrap break-words">{message || 'এখানে বার্তা দেখা যাবে।'}</p>
+        <h2 className="text-lg font-bold">Preview</h2>
+        <p className="text-sm text-ink-soft">{audience === 'guest' ? 'All Guests' : 'All Listeners'} · {scheduled ? [date || 'Date pending', hour + ':' + minute, period].join(' ') : 'Now'}</p>
+        <p className="font-bold">{title || 'Title'}</p>
+        <p className="whitespace-pre-wrap break-words">{message || 'Messages will appear here.'}</p>
       </Card>
       <Card className="grid content-start gap-3">
-        <h2 className="text-lg font-bold">সেটিং</h2>
-        {missing && <Notice tone="danger">সার্ভারে ব্রডকাস্ট মাইগ্রেশন এখনো নেই।</Notice>}
+        <h2 className="text-lg font-bold">Setting</h2>
+        {missing && <Notice tone="danger">The broadcast migration is not on the server yet.</Notice>}
         {settings && <div className="grid grid-cols-2 gap-3">
-          <Stat label="গেস্ট ডিভাইস" value={settings.guestDevices} /><Stat label="শ্রোতা ডিভাইস" value={settings.listenerDevices} />
+          <Stat label="Guest device" value={settings.guestDevices} /><Stat label="Listener device" value={settings.listenerDevices} />
         </div>}
-        <Field label="দুই ব্রডকাস্টের মধ্যে ন্যূনতম বিরতি (মিনিট)"><Input inputMode="numeric" value={gap} onChange={e => setGap(e.target.value.replace(/\D/g, ''))} /></Field>
+        <Field label="Minimum gap between two broadcasts (minutes)"><Input inputMode="numeric" value={gap} onChange={e => setGap(e.target.value.replace(/\D/g, ''))} /></Field>
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => void saveSettings(true)}>চালু করুন</Button>
-          <Button variant="secondary" onClick={() => void saveSettings(false)}>বন্ধ করুন</Button>
+          <Button variant="secondary" onClick={() => void saveSettings(true)}>Turn on</Button>
+          <Button variant="secondary" onClick={() => void saveSettings(false)}>Turn off</Button>
         </div>
-        <p className="text-sm text-ink-soft">সেটিং বদলাতে বাঁ দিকের "কারণ" ঘর পূরণ করুন।</p>
+        <p className="text-sm text-ink-soft">To change settings use the left "Reason" Fill in the field.</p>
       </Card>
       <Card className="grid content-start gap-3">
-        <h2 className="text-lg font-bold">পাঠানো ও সময়সূচি</h2>
-        {rows.length === 0 && <p className="text-sm text-ink-soft">এখনো কিছু নেই।</p>}
+        <h2 className="text-lg font-bold">Send and schedule</h2>
+        {rows.length === 0 && <p className="text-sm text-ink-soft">Nothing yet.</p>}
         {rows.map(r => <div key={r.id} className="grid gap-1 rounded-xl border border-line p-3">
           <div className="flex items-center justify-between gap-2"><b>{r.title}</b><Badge>{r.status}</Badge></div>
-          <p className="text-sm text-ink-soft">{r.audience === 'guest' ? 'সব অতিথি' : 'সব শ্রোতা'} · {new Date(r.scheduled_at).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka' })} · সফল {r.sent_count} · ব্যর্থ {r.failed_count}</p>
-          {r.status === 'scheduled' && <Button variant="secondary" onClick={() => void cancel(r.id)}>বাতিল</Button>}
+          <p className="text-sm text-ink-soft">{r.audience === 'guest' ? 'All Guests' : 'All Listeners'} · {new Date(r.scheduled_at).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka' })} · succeeded {r.sent_count} · failed {r.failed_count}</p>
+          {r.status === 'scheduled' && <Button variant="secondary" onClick={() => void cancel(r.id)}>Cancel</Button>}
         </div>)}
       </Card>
     </div>

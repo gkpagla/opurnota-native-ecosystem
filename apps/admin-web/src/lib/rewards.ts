@@ -130,15 +130,15 @@ export const settleReferral = (guestId: string, reason: string) =>
 
 /** Maps V3 error codes (raised as text) to short Banglish messages. */
 export function rewardErrorText(message: string): string {
-  if (message.includes('reason_required')) return 'Karon lagbe (min 5 character).';
-  if (message.includes('not_held')) return 'Shudhu held reward reverse kora jay.';
-  if (message.includes('window_not_over')) return 'Referral window ekhono shesh hoyni.';
-  if (message.includes('already_settled')) return 'Ei referral age-i settle hoyeche.';
-  if (message.includes('not_referred')) return 'Ei guest kono referral-e nei.';
-  if (message.includes('task_not_found')) return 'Task paoa jayni.';
-  if (message.includes('invalid_transition')) return 'Ei task ekhon review kora jay na.';
-  if (message.includes('admin_required')) return 'MFA admin lagbe.';
-  return 'Save hoyni. Abar try korun.';
+  if (message.includes('reason_required')) return 'A reason is required (min 5 characters).';
+  if (message.includes('not_held')) return 'Only held rewards can be reversed.';
+  if (message.includes('window_not_over')) return 'The referral window has not ended yet.';
+  if (message.includes('already_settled')) return 'This referral is already settled.';
+  if (message.includes('not_referred')) return 'This Guest is not part of any referral.';
+  if (message.includes('task_not_found')) return 'Task not found.';
+  if (message.includes('invalid_transition')) return 'This task cannot be reviewed right now.';
+  if (message.includes('admin_required')) return 'An MFA-verified admin is required.';
+  return 'Not saved. Please try again.';
 }
 
 export const BLOCK_TEXT: Record<Exclude<ReleaseBlock, null>, string> = {

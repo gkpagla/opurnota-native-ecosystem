@@ -62,11 +62,11 @@ function UsersList() {
 
   return (
     <>
-      <PageHeader title="Users & Listeners" description="Live directory (admin_cash_users). Balance taka-y, shudhu dekhar jonno." />
+      <PageHeader title="Users & Listeners" description="Live directory (admin_cash_users). Balances in taka, view only." />
       <Card className="p-0">
         <div className="flex flex-wrap items-end gap-3 border-b border-line bg-surface-2 p-4">
           <form onSubmit={submit} className="flex min-w-[16rem] flex-1 gap-2">
-            <Input aria-label="Nam ba ID" placeholder="Nam ba ID diye khujun" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <Input aria-label="Name or ID" placeholder="Search by name or ID" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} />
             <Button type="submit" aria-label="Khujun"><Search size={16} /></Button>
           </form>
           <Select aria-label="Group" className="w-auto" value={group} onChange={(e) => { setGroup(e.target.value); setOffset(0); }}>
@@ -77,16 +77,16 @@ function UsersList() {
           </Select>
         </div>
         {rows === null ? (
-          <p role="status" className="p-5 text-sm text-ink-soft">Load hocche…</p>
+          <p role="status" className="p-5 text-sm text-ink-soft">Loading…</p>
         ) : failed ? (
-          <p role="alert" className="p-5 text-sm text-danger-ink">User list load kora jayni.</p>
+          <p role="alert" className="p-5 text-sm text-danger-ink">Could not load the user list.</p>
         ) : rows.length === 0 ? (
-          <div className="p-5"><EmptyState>Kono user paoa jayni.</EmptyState></div>
+          <div className="p-5"><EmptyState>No users found.</EmptyState></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[24rem] text-left text-sm">
               <thead className="bg-surface-2 text-xs text-ink-soft">
-                <tr><th scope="col" className="px-4 py-3">ব্যবহারকারী</th><th scope="col" className="px-4 py-3">দল</th><th scope="col" className="px-4 py-3 text-right">ব্যালেন্স</th></tr>
+                <tr><th scope="col" className="px-4 py-3">Users</th><th scope="col" className="px-4 py-3">Team</th><th scope="col" className="px-4 py-3 text-right">Balance</th></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((user) => (

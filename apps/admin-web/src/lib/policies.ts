@@ -9,10 +9,10 @@ import { getSupabase, isMissingFunction } from './supabase';
  */
 
 export const POLICY_DOCS = [
-  { doc: 'terms', label: 'Terms (শর্তাবলী)', path: '/terms' },
-  { doc: 'privacy', label: 'Privacy (গোপনীয়তা নীতি)', path: '/privacy' },
-  { doc: 'refund', label: 'Refund (টাকা ফেরত নীতি)', path: '/refund' },
-  { doc: 'community', label: 'Community policy (শালীনতা নীতি)', path: '/safety' },
+  { doc: 'terms', label: 'Terms', path: '/terms' },
+  { doc: 'privacy', label: 'Privacy policy', path: '/privacy' },
+  { doc: 'refund', label: 'Refund policy', path: '/refund' },
+  { doc: 'community', label: 'Community policy', path: '/safety' },
 ] as const;
 
 export type PolicyDoc = (typeof POLICY_DOCS)[number]['doc'];
@@ -65,10 +65,10 @@ export const publishVersion = (doc: string, version: number, reason: string) =>
 
 /** Server error codes shown in Banglish. */
 export function policyError(message: string): string {
-  if (message.includes('demo_cannot_publish')) return 'Demo text publish kora jay na. Lawyer-er text bosiye notun draft save korun, tarpor seta publish korun.';
-  if (message.includes('not_a_draft')) return 'Ei version age-i publish hoyeche.';
-  if (message.includes('Permission')) return 'Apnar ei kajer permission nei (settings.manage lage).';
-  if (message.includes('reason_required')) return 'Karon likhun (kompokkhe 5 okkhor).';
-  if (message.includes('policy_body_size') || message.includes('check constraint')) return 'Title khali rakha jabe na, ar lekha 100,000 okkhorer beshi hote parbe na.';
-  return 'Save hoyni. Abar chesta korun.';
+  if (message.includes('demo_cannot_publish')) return 'Demo text cannot be published. Paste the lawyer text, save a new draft, then publish it.';
+  if (message.includes('not_a_draft')) return 'This version is already published.';
+  if (message.includes('Permission')) return 'You do not have permission for this action (settings.manage needed).';
+  if (message.includes('reason_required')) return 'Enter a reason (at least 5 characters).';
+  if (message.includes('policy_body_size') || message.includes('check constraint')) return 'Title cannot be empty and text cannot exceed 100,000 characters.';
+  return 'Not saved. Please try again.';
 }

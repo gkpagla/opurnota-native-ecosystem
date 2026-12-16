@@ -44,7 +44,7 @@ const NAV: NavItem[] = [
   { href: '/', label: 'Dashboard', Icon: LayoutDashboard },
   { href: '/users', label: 'Users & Listeners', Icon: Users, permission: 'users.read' },
   { href: '/rates', label: 'Rates', Icon: Tags, permission: 'rates.read' },
-  { href: '/broadcast', label: 'ব্রডকাস্ট', Icon: Megaphone, permission: 'notices.manage' },
+  { href: '/broadcast', label: 'Broadcast', Icon: Megaphone, permission: 'notices.manage' },
   { href: '/notices', label: 'Notice board', Icon: Bell, permission: 'notices.manage' },
   { href: '/bookings', label: 'Bookings', Icon: CalendarClock, permission: 'bookings.read' },
   { href: '/kyc', label: 'KYC', Icon: IdCard, permission: 'kyc.read' },
@@ -85,7 +85,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   if (status !== 'ready') {
     return (
       <main className="grid min-h-screen place-items-center">
-        <p role="status" className="text-sm text-ink-soft">Account check hocche…</p>
+        <p role="status" className="text-sm text-ink-soft">Checking account…</p>
       </main>
     );
   }
@@ -127,7 +127,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <img src="/opurnota-logo.webp" alt="Opurnota" className="h-9 w-auto rounded-lg bg-white/95 p-0.5" />
             <span className="text-sm font-bold text-[#F2C96B]">Admin</span>
           </Link>
-          <button type="button" className="lg:hidden" aria-label="Menu bondho" onClick={() => setMenuOpen(false)}>
+          <button type="button" className="lg:hidden" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
             <X size={20} />
           </button>
         </div>
@@ -144,7 +144,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="inline-flex size-10 items-center justify-center rounded-xl border border-line lg:hidden"
-            aria-label="মেনু খুলুন" aria-expanded={menuOpen}
+            aria-label="Open menu" aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
             <Menu size={18} />
@@ -172,7 +172,7 @@ export function RequirePermission({ permission, children }: { permission: AdminP
   if (!can(permission)) {
     return (
       <p role="alert" className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-ink">
-        Ei page-er permission ({permission}) apnar nei. Owner-ke bolun.
+        You do not have permission ({permission}) for this page. Ask an Owner.
       </p>
     );
   }

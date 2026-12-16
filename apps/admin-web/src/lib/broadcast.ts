@@ -37,7 +37,7 @@ export async function createBroadcast(a: {
   if (r.state !== 'ok') return r;
   if (!a.scheduledAt) {
     const { error } = await getSupabase().functions.invoke('native-broadcast', { body: { id } });
-    if (error) return { state: 'error', message: 'সংরক্ষিত হয়েছে, কিন্তু এখনই পাঠানো যায়নি: ' + error.message };
+    if (error) return { state: 'error', message: 'Saved, but could not be sent right now: ' + error.message };
   }
   return { state: 'ok', data: { id } };
 }

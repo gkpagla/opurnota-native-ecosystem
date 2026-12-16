@@ -14,9 +14,9 @@ import { Badge, Button, Card, cx, EmptyState, Notice } from '../../ui/primitives
 import { ReasonDialog } from '../../ui/ReasonDialog';
 
 const FILTERS: Array<{ id: boolean | null; label: string }> = [
-  { id: false, label: "নিষ্পত্তি করুন বাকি" },
-  { id: true, label: "নিষ্পত্তি হয়েছে" },
-  { id: null, label: "সব" },
+  { id: false, label: "Settle pending" },
+  { id: true, label: "Settled" },
+  { id: null, label: "All" },
 ];
 
 /** D5 window + profit formula, D7 referrer's own sessions excluded, D11 referral cash waits for KYC. */
@@ -38,7 +38,7 @@ export function Referrals({ canManage }: { canManage: boolean }) {
       setRows([]);
       return;
     }
-    if (result.state === 'error') setMessage({ tone: 'danger', text: "রেফারেল তালিকা লোড করা যায়নি." });
+    if (result.state === 'error') setMessage({ tone: 'danger', text: "Could not load the referral list." });
     setRows(result.state === 'ok' ? result.data ?? [] : []);
   }, [filter]);
 
@@ -58,20 +58,20 @@ export function Referrals({ canManage }: { canManage: boolean }) {
     const result = await settleReferral(pending.referred_guest_id, reason);
     setBusy(false);
     if (result.state !== 'ok') {
-      setError(result.state === 'error' ? rewardErrorText(result.message) : 'RPC পাওয়া যায়নি।');
+      setError(result.state === 'error' ? rewardErrorText(result.message) : 'RPC not found.');
       return;
     }
     const amount = Number(result.data ?? 0);
     setMessage({
       tone: 'ok',
-      text: amount > 0 ? `নিষ্পত্তি করুন হয়েছে: ${taka(amount)} আটক রাখা পুরস্কার toiri হয়েছে.` : 'নিষ্পত্তি হয়েছে। অবদান ধনাত্মক নয়, তাই পুরস্কার নেই।',
+      text: amount > 0 ? `Settled: ${taka(amount)} Held reward created.` : 'Settled. Contribution is not positive, so there is no reward.',
     });
     setPending(null);
     await load();
   }
 
   if (missing) {
-    return <Notice tone="warn">v3_admin_referrals এই project-এ নেই. PR 8-er V3 মাইগ্রেশন (003, 005) প্রয়োগ করুন.</Notice>;
+    return <Notice tone="warn">v3_admin_referrals is missing in this project. Apply the PR 8 V3 migrations (003, 005).</Notice>;
   }
 
   const now = Date.now();
@@ -94,9 +94,9 @@ export function Referrals({ canManage }: { canManage: boolean }) {
           ))}
         </div>
         {rows === null ? (
-          <p role="status" className="p-5 text-sm text-ink-soft">লোড হচ্ছে…</p>
+          <p role="status" className="p-5 text-sm text-ink-soft">Loading…</p>
         ) : rows.length === 0 ? (
-          <div className="p-5"><EmptyState>কোনো রেফারেল নেই.</EmptyState></div>
+          <div className="p-5"><EmptyState>No referrals.</EmptyState></div>
         ) : (
           <ul className="divide-y divide-line">
             {rows.map((row) => {
@@ -111,21 +111,21 @@ export function Referrals({ canManage }: { canManage: boolean }) {
                         <span className="font-normal text-ink-soft"> ← {row.referrer_nickname ?? row.referrer_listener_id.slice(0, 8)} ({row.code})</span>
                       </p>
                       <p className="text-xs text-ink-soft">
-                        নিবন্ধন {dhakaTime(row.registered_at)} · সময়সীমা শেষ {dhakaTime(row.window_end)}
+                        Registration {dhakaTime(row.registered_at)} · window ended {dhakaTime(row.window_end)}
                       </p>
                       <div className="mt-1 flex flex-wrap gap-1">
-                        {row.settled_at ? <Badge tone="ok">নিষ্পত্তি হয়েছে {dhakaTime(row.settled_at)}</Badge> : windowOver ? <Badge tone="primary">নিষ্পত্তি করুন ready</Badge> : <Badge>সময়সীমা চলছে</Badge>}
-                        <Badge tone={row.referrer_kyc_verified ? 'ok' : 'warn'}>{row.referrer_kyc_verified ? "রেফারকারী পরিচয় যাচাই সম্পন্ন" : "রেফারকারী পরিচয় যাচাই বাকি"}</Badge>
+                        {row.settled_at ? <Badge tone="ok">Settled {dhakaTime(row.settled_at)}</Badge> : windowOver ? <Badge tone="primary">Settle ready</Badge> : <Badge>Window running</Badge>}
+                        <Badge tone={row.referrer_kyc_verified ? 'ok' : 'warn'}>{row.referrer_kyc_verified ? "Referrer identity verified" : "Referrer identity verification pending"}</Badge>
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="secondary" className="min-h-8 px-3 text-xs" onClick={() => void preview(row)}>হিসাব দেখুন</Button>
+                      <Button variant="secondary" className="min-h-8 px-3 text-xs" onClick={() => void preview(row)}>View figures</Button>
                       {canManage && !row.settled_at && (
-                        <Button className="min-h-8 px-3 text-xs" disabled={!windowOver} onClick={() => setPending(row)}>নিষ্পত্তি করুন</Button>
+                        <Button className="min-h-8 px-3 text-xs" disabled={!windowOver} onClick={() => setPending(row)}>Settle</Button>
                       )}
                     </div>
                   </div>
-                  {p === 'error' && <p className="text-xs text-danger-ink">হিসাব লোড করা যায়নি.</p>}
+                  {p === 'error' && <p className="text-xs text-danger-ink">Could not load figures.</p>}
                   {p && p !== 'error' && (
                     <dl className="grid grid-cols-2 gap-2 rounded-xl bg-surface-2 p-3 text-xs sm:grid-cols-6">
                       {[
@@ -150,19 +150,19 @@ export function Referrals({ canManage }: { canManage: boolean }) {
         )}
       </Card>
       <p className="text-xs text-ink-soft">
-        হিসাব: referred অতিথির নিবন্ধন থেকে সময়সীমা-er মধ্যে পরিশোধিত usage, রেফারকারী শ্রোতার নিজের সঙ্গে সেশন বাদ (D7). নিষ্পত্তি করুন হলে positive
-        হলে আটক রাখা পুরস্কার হয়. রেফারেল পুরস্কার ওয়ালেটে যায় শুধু রেফারকারী পরিচয় যাচাই সম্পন্ন হলে (D11).
+        Calculation: paid usage within the time window from the referred Guest’s registration, excluding sessions with the referring Listener (D7). Settle gives positive
+        If so, the held reward is released. Referral rewards go to the wallet only when the referrer’s identity verification is complete (D11).
       </p>
       <ReasonDialog
         open={pending !== null}
-        title="রেফারেল নিষ্পত্তি করুন করবেন?"
+        title="Settle the referral?"
         summary={pending && (
           <p>
-            {pending.guest_nickname ?? pending.referred_guest_id.slice(0, 8)} ← {pending.referrer_nickname ?? pending.referrer_listener_id.slice(0, 8)}. একবারই নিষ্পত্তি করুন
-            হয়. পুরস্কার থাকলে আটক রাখা হবে.
+            {pending.guest_nickname ?? pending.referred_guest_id.slice(0, 8)} ← {pending.referrer_nickname ?? pending.referrer_listener_id.slice(0, 8)}. Settle only once
+            . If there is a reward, it will be held.
           </p>
         )}
-        confirmLabel="নিষ্পত্তি করুন"
+        confirmLabel="Settle"
         busy={busy}
         error={error}
         onConfirm={(reason) => void confirm(reason)}

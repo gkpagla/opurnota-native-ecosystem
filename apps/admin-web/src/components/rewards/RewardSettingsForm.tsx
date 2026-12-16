@@ -22,7 +22,7 @@ export function RewardSettingsForm({ canManage }: { canManage: boolean }) {
   const load = useCallback(async () => {
     const result = await loadRewardSettings();
     if (result.state === 'missing') return setMissing(true);
-    if (result.state === 'error' || !result.data?.[0]) return setMessage({ tone: 'danger', text: "সেটিংস লোড করা যায়নি." });
+    if (result.state === 'error' || !result.data?.[0]) return setMessage({ tone: 'danger', text: "Could not load settings." });
     const s = result.data[0];
     setSaved(s);
     setDraft({
@@ -43,11 +43,11 @@ export function RewardSettingsForm({ canManage }: { canManage: boolean }) {
     const window = Number(draft.window);
     const expense = parseTaka(draft.expense);
     const sharePercent = Number(draft.share);
-    if (!Number.isInteger(hold) || hold < 0 || hold > 90) return setMessage({ tone: 'danger', text: "অপেক্ষা 0 থেকে 90 দিন." });
-    if (!Number.isInteger(window) || window < 1 || window > 365) return setMessage({ tone: 'danger', text: "রেফারেল সময়সীমা 1 থেকে 365 দিন." });
-    if (expense === null) return setMessage({ tone: 'danger', text: "খরচ টাকায় লিখুন (যেমন 0.50)." });
+    if (!Number.isInteger(hold) || hold < 0 || hold > 90) return setMessage({ tone: 'danger', text: "Wait 0 to 90 days." });
+    if (!Number.isInteger(window) || window < 1 || window > 365) return setMessage({ tone: 'danger', text: "Referral window must be 1 to 365 days." });
+    if (expense === null) return setMessage({ tone: 'danger', text: "Enter cost in taka (e.g. 0.50)." });
     if (!Number.isFinite(sharePercent) || sharePercent < 0 || sharePercent > 100 || Math.round(sharePercent * 100) !== sharePercent * 100) {
-      return setMessage({ tone: 'danger', text: "অংশ 0 থেকে 100%, max 2 decimal." });
+      return setMessage({ tone: 'danger', text: "Share 0 to 100%, max 2 decimals." });
     }
     setPending({ hold_days: hold, referral_window_days: window, direct_expense_per_minute_paisa: expense, referral_share_bps: Math.round(sharePercent * 100) });
   }
@@ -59,16 +59,16 @@ export function RewardSettingsForm({ canManage }: { canManage: boolean }) {
     const result = await saveRewardSettings(pending, reason);
     setBusy(false);
     if (result.state !== 'ok') {
-      setError(result.state === 'error' ? rewardErrorText(result.message) : 'RPC পাওয়া যায়নি।');
+      setError(result.state === 'error' ? rewardErrorText(result.message) : 'RPC not found.');
       return;
     }
     setPending(null);
-    setMessage({ tone: 'ok', text: "পুরস্কারের সেটিংস সংরক্ষণ হয়েছে. নতুন reward/referral থেকে চলবে." });
+    setMessage({ tone: 'ok', text: "Reward settings saved. New rewards/referrals will use them." });
     await load();
   }
 
   if (missing) {
-    return <Notice tone="warn">V3 পুরস্কার মাইগ্রেশন (PR 8, 003) প্রয়োগ করা নেই.</Notice>;
+    return <Notice tone="warn">The V3 rewards migration (PR 8, 003) is not applied.</Notice>;
   }
 
   const disabled = !canManage || !saved;
@@ -76,38 +76,38 @@ export function RewardSettingsForm({ canManage }: { canManage: boolean }) {
   return (
     <Card className="grid gap-5">
       <div>
-        <h2 className="text-base font-bold">পুরস্কারের সেটিংস</h2>
+        <h2 className="text-base font-bold">Reward settings</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          রেফারেল পুরস্কার = (অতিথির পরিশোধিত usage − শ্রোতা আয় − direct খরচ − টাকা ফেরত) × অংশ. রেফারকারী শ্রোতার নিজের সঙ্গে সেশন ধরা
-          হয় না (D7). সব টাকা-paisa-y.
+          Referral reward = (Guest’s paid usage − Listener earnings − direct cost − refunds) × share. Sessions with the referring Listener are excluded
+          does not apply (D7). All money in paisa.
         </p>
-        {saved && <p className="mt-1 text-xs text-ink-soft">শেষ পরিবর্তন: {dhakaTime(saved.updated_at)}</p>}
+        {saved && <p className="mt-1 text-xs text-ink-soft">Last change: {dhakaTime(saved.updated_at)}</p>}
       </div>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="অপেক্ষার সময় (দিন)" hint="পুরস্কার কত দিন আটক রাখা থাকবে, তারপর ছেড়ে দিন (D1).">
+        <Field label="Waiting period (days)" hint="How many days rewards are held, then release (D1).">
           <Input inputMode="numeric" disabled={disabled} value={draft.hold} onChange={(e) => setDraft((d) => ({ ...d, hold: e.target.value }))} />
         </Field>
-        <Field label="রেফারেলের সময়সীমা (দিন)" hint="অতিথি নিবন্ধন থেকে কত দিনের usage ধরা হবে (D5).">
+        <Field label="Referral window (days)" hint="How many days of usage after Guest registration are counted (D5).">
           <Input inputMode="numeric" disabled={disabled} value={draft.window} onChange={(e) => setDraft((d) => ({ ...d, window: e.target.value }))} />
         </Field>
-        <Field label="সরাসরি খরচ (৳ / মিনিট)" hint="Agora, এসএমএস, gateway: প্রতি পরিশোধিত মিনিটে (D5).">
+        <Field label="Direct cost (৳ / minute)" hint="Agora, SMS, gateway: per paid minute (D5).">
           <Input inputMode="decimal" disabled={disabled} value={draft.expense} onChange={(e) => setDraft((d) => ({ ...d, expense: e.target.value }))} />
         </Field>
-        <Field label="রেফারেলের অংশ (%)" hint="Positive অবদান-er কত % পুরস্কার. প্রাথমিকভাবে 20%.">
+        <Field label="Referral share (%)" hint="Reward % of positive contribution. 20% by default.">
           <Input inputMode="decimal" disabled={disabled} value={draft.share} onChange={(e) => setDraft((d) => ({ ...d, share: e.target.value }))} />
         </Field>
       </div>
-      {canManage && <Button className="justify-self-start" disabled={disabled} onClick={propose}>সেটিংস সংরক্ষণ করুন</Button>}
+      {canManage && <Button className="justify-self-start" disabled={disabled} onClick={propose}>Save settings</Button>}
       <ReasonDialog
         open={pending !== null}
-        title="পুরস্কারের সেটিংস পরিবর্তন নিশ্চিত করুন"
+        title="Confirm reward settings change"
         summary={pending && saved && (
           <ul className="grid gap-1">
-            <li>অপেক্ষা: {saved.hold_days} → <strong>{pending.hold_days}</strong> দিন</li>
-            <li>সময়সীমা: {saved.referral_window_days} → <strong>{pending.referral_window_days}</strong> দিন</li>
-            <li>খরচ: {taka(saved.direct_expense_per_minute_paisa)} → <strong>{taka(pending.direct_expense_per_minute_paisa)}</strong> / মিনিট</li>
-            <li>অংশ: {saved.referral_share_bps / 100}% → <strong>{pending.referral_share_bps / 100}%</strong></li>
+            <li>Wait: {saved.hold_days} → <strong>{pending.hold_days}</strong> days</li>
+            <li>Window: {saved.referral_window_days} → <strong>{pending.referral_window_days}</strong> days</li>
+            <li>Cost: {taka(saved.direct_expense_per_minute_paisa)} → <strong>{taka(pending.direct_expense_per_minute_paisa)}</strong> / minute</li>
+            <li>Share: {saved.referral_share_bps / 100}% → <strong>{pending.referral_share_bps / 100}%</strong></li>
           </ul>
         )}
         busy={busy}

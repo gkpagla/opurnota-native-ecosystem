@@ -58,7 +58,7 @@ export function ReasonDialog({
       >
         <h2 className="text-lg font-bold">{title}</h2>
         <div className="rounded-xl bg-surface-2 p-3 text-sm">{summary}</div>
-        <Field label="কারণ" hint="নিরীক্ষা লগে থাকবে. সর্বোচ্চ ৫০০ অক্ষর.">
+        <Field label="Reason" hint="will stay in the audit log. Max 500 characters.">
           <Textarea
             required
             rows={3}
@@ -71,10 +71,10 @@ export function ReasonDialog({
         {error && <p role="alert" className="text-sm font-semibold text-danger-ink">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" disabled={busy} onClick={onClose}>
-            বাতিল
+            Cancel
           </Button>
           <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={busy || !reason.trim()}>
-            {busy ? "সংরক্ষণ হচ্ছে…" : confirmLabel}
+            {busy ? "Saving…" : confirmLabel}
           </Button>
         </div>
       </form>

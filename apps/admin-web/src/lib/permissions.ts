@@ -42,11 +42,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly AdminPermission[]> = {
 };
 
 export const ROLE_LABELS: Record<StaffRole, { name: string; hint: string }> = {
-  owner: { name: 'মালিক', hint: 'কর্মীদের ভূমিকা দেওয়াসহ সব কাজ' },
-  operations: { name: 'পরিচালনা বিভাগ', hint: 'ব্যবহারকারী, নোটিশ, ফিচার সেটিংস, রক্ষণাবেক্ষণ, বুকিং ও পরিচয় যাচাই' },
-  finance: { name: 'অর্থ বিভাগ', hint: 'রেট, পুরস্কার, উত্তোলন, ওয়ালেটে জমা, প্রতিবেদন ও নিরীক্ষা' },
-  support: { name: 'সহায়তা', hint: 'ব্যবহারকারী, রেট ও বুকিং শুধু দেখতে পারবেন' },
-  viewer: { name: 'দর্শক', hint: 'নিরীক্ষা ও প্রতিবেদনসহ শুধু দেখার অনুমতি' },
+  owner: { name: 'Owner', hint: 'All actions including assigning staff roles' },
+  operations: { name: 'Operations', hint: 'Users, notices, feature settings, maintenance, bookings and identity verification' },
+  finance: { name: 'Finance', hint: 'Rates, rewards, withdrawals, wallet credits, reports and audit' },
+  support: { name: 'Support', hint: 'Can only view users, rates and bookings' },
+  viewer: { name: 'Viewer', hint: 'View-only access, including audit and reports' },
 };
 
 export function isAdminPermission(value: unknown): value is AdminPermission {

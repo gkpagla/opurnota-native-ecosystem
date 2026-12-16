@@ -46,7 +46,7 @@ function Rates() {
       .select('media,customer_paisa,listener_paisa')
       .order('media');
     if (loadError) {
-      setMessage({ tone: 'danger', text: "রেট লোড করা যায়নি." });
+      setMessage({ tone: 'danger', text: "Could not load rates." });
       return;
     }
     const rows = (data as RateRow[] | null) ?? [];
@@ -67,16 +67,16 @@ function Rates() {
     setMessage(null);
     const value = parseTaka(drafts[`${rate.media}:${side}`] ?? '');
     if (side === 'customer' && (value === null || value < rate.listener_paisa || value > MAX_PAISA)) {
-      setMessage({ tone: 'danger', text: "অতিথির রেট শ্রোতার রেটের সমান বা বেশি হতে হবে." });
+      setMessage({ tone: 'danger', text: "The Guest rate must be equal to or higher than the Listener rate." });
       return;
     }
     if (side === 'listener' && (value === null || value <= 0 || value > rate.customer_paisa)) {
-      setMessage({ tone: 'danger', text: "শ্রোতার রেট শূন্যের বেশি এবং অতিথির রেটের সমান বা কম হতে হবে." });
+      setMessage({ tone: 'danger', text: "Listener rate must be above zero and equal to or less than the Guest rate." });
       return;
     }
     const from = side === 'customer' ? rate.customer_paisa : rate.listener_paisa;
     if (value === from) {
-      setMessage({ tone: 'warn', text: "কোনো পরিবর্তন নেই." });
+      setMessage({ tone: 'warn', text: "No changes." });
       return;
     }
     setPending({ media: rate.media, side, from, to: value as number });
@@ -92,11 +92,11 @@ function Rates() {
     });
     setBusy(false);
     if (saveError) {
-      setError(/Permission/.test(saveError.message) ? 'রেট পরিবর্তনের অনুমতি আপনার নেই।' : 'রেট সংরক্ষণ হয়নি। আবার লোড করে চেষ্টা করুন।');
+      setError(/Permission/.test(saveError.message) ? 'You do not have permission to change rates.' : 'Rate not saved. Reload and try again.');
       return;
     }
     setPending(null);
-    setMessage({ tone: 'ok', text: "নতুন রেট পরের কল থেকে কার্যকর হবে. নিরীক্ষা লগে লেখা হয়েছে." });
+    setMessage({ tone: 'ok', text: "The new rate takes effect from the next call. Written to the audit log." });
     await load();
   }
 
@@ -106,13 +106,13 @@ function Rates() {
     <>
       <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
         <PageHeader
-        title="কলের রেট"
-        description="প্রতি মিনিটের রেট টাকায় দেখানো হয়। admin_set_rate_checked দিয়ে অনুমতি ও কারণ যাচাই করে সংরক্ষণ করা হয়। নতুন রেট পরের কল থেকে কার্যকর হয়।"
+        title="Call rate"
+        description="The per-minute rate is shown in taka. It is saved after checking permission and reason via admin_set_rate_checked. The new rate applies from the next call."
       />
       </div>
       <div className="grid gap-4">
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
-        {!manage && <Notice>আপনার শুধু দেখার অনুমতি আছে.</Notice>}
+        {!manage && <Notice>You have view-only access.</Notice>}
         <div className="grid gap-4 md:grid-cols-2">
           {(rates ?? []).map((rate) => {
             const margin = rate.customer_paisa - rate.listener_paisa;
@@ -120,13 +120,13 @@ function Rates() {
             return (
               <Card key={rate.media} className="grid gap-4">
                 <div className="flex items-baseline justify-between">
-                  <h2 className="text-lg font-bold">{rate.media === 'audio' ? "অডিও কল" : "ভিডিও কল"}</h2>
-                  <span className="text-xs text-ink-soft">Platform মুনাফার ব্যবধান {taka(margin)} / মিনিট ({marginPercent}%)</span>
+                  <h2 className="text-lg font-bold">{rate.media === 'audio' ? "Audio call" : "Video call"}</h2>
+                  <span className="text-xs text-ink-soft">Platform profit margin {taka(margin)} / minute ({marginPercent}%)</span>
                 </div>
                 {(['customer', 'listener'] as const).map((side) => (
                   <form key={side} onSubmit={(e) => propose(e, rate, side)} className="flex items-end gap-2">
                     <div className="flex-1">
-                      <Field label={side === 'customer' ? "অতিথি পায় (৳ / মিনিট)" : "শ্রোতা আয় (৳ / মিনিট)"}>
+                      <Field label={side === 'customer' ? "Guest pays (৳ / minute)" : "Listener earns (৳ / minute)"}>
                         <Input
                           inputMode="decimal"
                           disabled={!manage}
@@ -135,27 +135,27 @@ function Rates() {
                         />
                       </Field>
                     </div>
-                    {manage && <Button type="submit" variant="secondary">পরিবর্তন</Button>}
+                    {manage && <Button type="submit" variant="secondary">Change</Button>}
                   </form>
                 ))}
               </Card>
             );
           })}
         </div>
-        <Notice tone="primary" title="20% মুনাফা guard">
-          এখন শুধু মুনাফার ব্যবধান % দেখানো হচ্ছে. লাইভ রেটে 20% guard boshano হবে কি না জিকের decision বাকি (নিরীক্ষা doc, point 3), তাই কোনো ব্লক নেই.
+        <Notice tone="primary" title="20% profit guard">
+          Currently only the profit margin % is shown. Whether a 20% guard will be applied to live rates is pending GK’s decision (audit doc, point 3), so nothing is blocked.
         </Notice>
       </div>
       <ReasonDialog
         open={pending !== null}
-        title="রেট পরিবর্তন নিশ্চিত করুন"
+        title="Confirm rate change"
         summary={pending && (
           <p>
-            {pending.media === 'audio' ? "অডিও" : "ভিডিও"} · {pending.side === 'customer' ? "অতিথি পায়" : "শ্রোতা আয়"}:{' '}
-            <strong>{taka(pending.from)}</strong> → <strong>{taka(pending.to)}</strong> / মিনিট
+            {pending.media === 'audio' ? "Audio" : "Video"} · {pending.side === 'customer' ? "Guest gets" : "Listener earns"}:{' '}
+            <strong>{taka(pending.from)}</strong> → <strong>{taka(pending.to)}</strong> / minute
           </p>
         )}
-        confirmLabel="রেট সংরক্ষণ করুন"
+        confirmLabel="Save rate"
         busy={busy}
         error={error}
         onConfirm={(reason) => void confirm(reason)}
