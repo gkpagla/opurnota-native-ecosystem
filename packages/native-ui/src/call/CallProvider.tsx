@@ -75,7 +75,7 @@ export function useCall(): CallContextValue {
 const RING_PATTERN = [0, 900, 700];
 
 export function CallProvider({ children }: { children: ReactNode }) {
-  const { supabase, profile, session, config } = useSignedIn();
+  const { supabase, profile, config } = useSignedIn();
   const userId = profile.id;
   const role = profile.role === 'b' ? 'listener' : 'caller';
   const [state, setStateRaw] = useState<CallState>(initial);
@@ -89,8 +89,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, []);
   const [rates, setRates] = useState<Partial<Record<MediaKind, number>>>({});
   const [listening, setListening] = useState(false);
-  const tokenRef = useRef(session?.access_token);
-  tokenRef.current = session?.access_token;
   const peerRef = useRef<string | null>(null);
   const finishing = useRef(false);
   const preparing = useRef(false);
@@ -344,12 +342,26 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const seen = new Set<string>();
 
     const getProvider = async (): Promise<ProviderResponse> => {
-      const response = await fetch(`${config.apiBaseUrl}/api/agora`, {
+      // Native background refresh rotates the encrypted session without a React auth event.
+      // Read Supabase storage at request time, never the stale session captured by the UI.
+      const current = await supabase.auth.getSession();
+      let access = current.data.session?.access_token;
+      if (current.error || !access) throw new Error('লগইনের মেয়াদ শেষ হয়েছে। আবার লগইন করুন।');
+      const request = (token: string) => fetch(`${config.apiBaseUrl}/api/agora`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (tokenRef.current ?? '') },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ action: 'token', callId: call }),
       });
-      if (!response.ok) throw new Error('সেশনের সংযোগ সেটিংস পাওয়া যায়নি।');
+      let response = await request(access);
+      // The existing provider wraps an upstream expired-JWT 401 as 403. Retry once with
+      // a refreshed session for either status; the server still checks call membership.
+      if (response.status === 401 || response.status === 403) {
+        const refreshed = await supabase.auth.refreshSession();
+        access = refreshed.data.session?.access_token;
+        if (refreshed.error || !access || isStopped()) throw new Error('লগইন যাচাই করা যায়নি। আবার চেষ্টা করুন।');
+        response = await request(access);
+      }
+      if (!response.ok) throw new Error('কলের সংযোগ পাওয়া যায়নি। আবার চেষ্টা করুন।');
       return (await response.json()) as ProviderResponse;
     };
 
