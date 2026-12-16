@@ -1,4 +1,5 @@
 import { OnboardingGate } from './screens/OnboardingGate';
+import { RewardsScreen } from './screens/RewardsScreen';
 import { HelpScreen } from './screens/HelpScreen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -136,6 +137,8 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
   const bookingOn = true;
   const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
   const chatOn = useChatOn();
+  const v3 = useV3();
+  const rewardsOn = role === 'b' ? v3.flag('opportunity.centre_enabled') : v3.flag('opportunity.referral_rewards_enabled');
   const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));
 
   return (
@@ -148,7 +151,7 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
         envLabel={bookingOn ? 'পরীক্ষামূলক সংস্করণ (স্যান্ডবক্স)' : undefined}
         footer={`Opurnota © 2026 · v${appVersion}`}
         onSignOut={() => void signOut()}
-        sections={menuSections({ role, route, tab, available, bookingOn, chatOn, nav })}
+        sections={menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsOn, nav })}
       />
     </View>
   );
@@ -161,6 +164,7 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
   if (route.name === 'help') return <HelpScreen />;
+  if (route.name === 'rewards') return <RewardsScreen />;
   if (route.name === 'history') return <HistoryScreen />;
   if (route.name === 'login-options') return <LoginOptionsScreen />;
   if (route.name === 'booking-session' && bookingOn) return <BookingSessionScreen bookingId={route.bookingId} />;
@@ -179,15 +183,15 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
 
 const tabGlyph: Record<TabKey, string> = { home: '⌂', booking: '◷', wallet: '৳', support: '✉', profile: '◉' };
 
-function menuSections({ role, route, tab, available, bookingOn, chatOn, nav }: {
-  role: AppRole; route: SignedInRoute; tab: TabKey; available: TabKey[]; bookingOn: boolean; chatOn: boolean; nav: ReturnType<typeof useNav>;
+function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsOn, nav }: {
+  rewardsOn: boolean; role: AppRole; route: SignedInRoute; tab: TabKey; available: TabKey[]; bookingOn: boolean; chatOn: boolean; nav: ReturnType<typeof useNav>;
 }): DrawerSection[] {
   const onTab = route.name === 'tab';
   const tabItem = (key: TabKey, label = tabLabels[key]): DrawerItem => ({
     key, label, glyph: tabGlyph[key], active: onTab && tab === key, onPress: () => nav.setTab(key),
     badge: key === 'booking' ? 'পরীক্ষামূলক' : undefined,
   });
-  const page = (name: 'history' | 'announcements' | 'safety' | 'about' | 'kyc' | 'payout' | 'listener-profile' | 'safety-center', label: string, glyph: string, badge?: string): DrawerItem => ({
+  const page = (name: 'history' | 'announcements' | 'safety' | 'about' | 'kyc' | 'payout' | 'listener-profile' | 'safety-center' | 'rewards', label: string, glyph: string, badge?: string): DrawerItem => ({
     key: name, label, glyph, badge, active: route.name === name,
     // Home stays underneath, so Android back returns to Home instead of closing the app.
     onPress: () => { nav.setTab('home'); nav.push({ name } as SignedInRoute); },
@@ -200,6 +204,7 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, nav }: {
     main.push({ key: 'messages', label: "বার্তা", glyph: '✉', badge: 'পরীক্ষামূলক', active: route.name === 'messages' || route.name === 'chat-thread',
       onPress: () => { nav.setTab('home'); nav.push({ name: 'messages' }); } });
   }
+  if (rewardsOn) main.push(page('rewards', 'রিওয়ার্ড ও টাস্ক', '★'));
   main.push(page('history', 'সেশন ও ওয়ালেটের ইতিহাস', '↻'));
   main.push(page('announcements', 'নোটিশ বোর্ড', '✦'));
 
