@@ -51,7 +51,7 @@ const initial: CallState = {
 interface CallContextValue {
   state: CallState;
   rates: Partial<Record<MediaKind, number>>;
-  startCall: (media: MediaKind) => Promise<void>;
+  startCall: (media: MediaKind, listenerId?: string) => Promise<void>;
   cancelRequest: () => Promise<void>;
   respond: (accept: boolean) => Promise<void>;
   finish: (notify?: boolean, message?: string) => Promise<void>;
@@ -252,7 +252,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; clearInterval(timer); void supabase.removeChannel(channel); };
   }, [supabase, role, state.requestId, state.callId, finish, setState]);
 
-  const startCall = useCallback(async (kind: MediaKind) => {
+  const startCall = useCallback(async (kind: MediaKind, listenerId?: string) => {
     const expected = rates[kind];
     if (stateRef.current.busy || preparing.current || !expected) return;
     preparing.current = true;
@@ -260,16 +260,20 @@ export function CallProvider({ children }: { children: ReactNode }) {
     try {
       if (!(await ensureCallPermissions(kind))) throw new Error(kind === 'video' ? 'ভিডিও সেশনের জন্য ক্যামেরা ও মাইকের অনুমতি দিন।' : 'সেশনের জন্য মাইকের অনুমতি দিন।');
       setState({ status: 'সেশন রিকোয়েস্ট পাঠানো হচ্ছে…' });
-      const { data, error } = await supabase.rpc('cash_start_call', { p_media: kind, p_expected_paisa: expected });
+      const args = { p_media: kind, p_expected_paisa: expected };
+      const { data, error } = await (listenerId
+        ? supabase.rpc('native_start_direct_call', { ...args, p_listener: listenerId })
+        : supabase.rpc('cash_start_call', args));
       if (error || typeof data !== 'string') {
         if (error?.message.includes('rate changed')) {
           const { data: fresh } = await supabase.from('cash_rates').select('media,customer_paisa');
           if (fresh) setRates(Object.fromEntries((fresh as { media: MediaKind; customer_paisa: number }[]).map((r) => [r.media, Number(r.customer_paisa)])));
           throw new Error('সেশন ফি বদলেছে। নতুন ফি দেখে আবার চাপুন।');
         }
+        if (listenerId && error?.message.includes('No listener available')) throw new Error('শ্রোতা এখন কল নিতে পারবেন না।');
         throw new Error(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'সেশন পাঠানো যায়নি। আবার চেষ্টা করুন।');
       }
-      setState({ requestId: data, status: 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…' });
+      setState({ requestId: data, status: listenerId ? 'শ্রোতার কাছে কল পাঠানো হয়েছে…' : 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…' });
     } catch (err) {
       setState({ busy: false, media: null, status: err instanceof Error ? err.message : 'সেশন শুরু হয়নি।' });
     } finally {

@@ -1,7 +1,7 @@
 import { BellIcon } from '../icons';
 import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DAILY_FREE_SECONDS, canStartCall } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
@@ -75,7 +75,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
     return () => { clearInterval(timer); sub.remove(); void supabase.removeChannel(channel); };
   }, [supabase, refreshAll, loadListeners, loadFree, loadRates]);
 
-  const { onSettled } = useCall();
+  const { onSettled, startCall, state: callState, rates: callRates } = useCall();
   useEffect(() => onSettled(() => void refreshAll()), [onSettled, refreshAll]);
 
   const freeLeft = freeUsed === null ? null : Math.max(0, DAILY_FREE_SECONDS - freeUsed);
@@ -135,6 +135,19 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
             const onBreak = extras.onBreak.has(l.id);
             const ring = [colors.mint, colors.coral, colors.gold][i % 3]!;
             const media = [l.accepts_audio ? 'অডিও' : '', l.accepts_video ? 'ভিডিও' : ''].filter(Boolean).join(' + ');
+            const directOptions = (['audio', 'video'] as const).flatMap(media => {
+              const rate = callRates[media];
+              const accepts = media === 'audio' ? l.accepts_audio : l.accepts_video;
+              if (!accepts || !rate) return [];
+              const label = media === 'audio' ? 'অডিও কল' : 'ভিডিও কল';
+              return [{
+                text: label,
+                onPress: () => Alert.alert(label, `নিয়মিত ফি ${taka(rate)}/মিনিট`, [
+                  { text: 'বাতিল', style: 'cancel' },
+                  { text: 'কল করুন', onPress: () => void startCall(media, l.id) },
+                ]),
+              }];
+            });
             return (
               <View key={l.id} style={{ width: cardW, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: 14, paddingHorizontal: 8, gap: 6, alignItems: 'center' }}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${l.nickname || 'Listener'} এর পরিচিতি`} onPress={() => setPicked(l)} style={{ alignItems: 'center', gap: 6 }}>
@@ -148,7 +161,21 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
                   <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>{l.nickname || 'Listener'}</Text>
                   <Text numberOfLines={1} style={{ color: colors.textSoft, fontSize: 11.5 }}>{onBreak ? 'বিরতিতে' : l.is_busy ? 'সেশনে ব্যস্ত' : media}</Text>
                 </Pressable>
-                <KnockButton userId={l.id} compact />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <KnockButton userId={l.id} compact />
+                  {directOptions.length > 0 && !l.is_busy && !onBreak ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel="কল করুন" disabled={callState.busy}
+                      onPress={() => {
+                        if (directOptions.length === 1) directOptions[0]?.onPress();
+                        else Alert.alert('কলের ধরন বেছে নিন', undefined, [
+                          { text: 'বাতিল', style: 'cancel' }, ...directOptions,
+                        ]);
+                      }}
+                      style={{ minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center', opacity: callState.busy ? 0.5 : 1 }}>
+                      <Text style={{ color: colors.mint, fontSize: 20 }}>✆</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             );
           })}
