@@ -1,4 +1,5 @@
 import { ListState } from '../ListState';
+import { useCaptureProtection } from '../call/screen-protection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -109,6 +110,7 @@ export function KnockButton({ userId, onDone, compact = false }: { userId: strin
 // Messages page --------------------------------------------------------------------------------------
 
 export function MessagesScreen() {
+  const captureReady = useCaptureProtection('chat-list');
   const { supabase, profile, role } = useSignedIn();
   const nav = useNav();
   const [rows, setRows] = useState<ConversationRow[]>([]);
@@ -146,6 +148,7 @@ export function MessagesScreen() {
   }
   const open = (r: ConversationRow) => nav.push({ name: 'chat-thread', conversationId: r.conversation_id, otherId: r.other_id, nickname: r.other_nickname });
 
+  if (!captureReady) return null;
   return (
     <Screen title="বার্তা" subtitle={status ? priceLine(status) : undefined}
       onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} refreshing={refreshing}>
@@ -213,6 +216,7 @@ function Initial({ name, online = false }: { name: string; online?: boolean }) {
 type Pending = { id: string; body: string; state: 'sending' | 'failed' };
 
 export function ChatThreadScreen({ conversationId, otherId, nickname }: { conversationId: string; otherId: string; nickname: string }) {
+  const captureReady = useCaptureProtection('chat-thread');
   const { supabase, profile, role } = useSignedIn();
   const nav = useNav();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -366,6 +370,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
         onClose={(text) => { setReportFor(undefined); if (text) setNotice({ tone: 'info', text }); }} />
     </Screen>
   );
+  if (!captureReady) return null;
   return Platform.OS === 'ios' ? <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">{body}</KeyboardAvoidingView> : body;
 }
 

@@ -67,9 +67,16 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           PREVIEW: ${{ inputs.preview_version }}
+          ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail
           node scripts/release/release-info.mjs "$TAG" > info.txt
+          if [ "$ACTION" = "publish" ] && grep -qx 'channel=production' info.txt; then
+            app=$(sed -n 's/^app=//p' info.txt)
+            version=$(sed -n 's/^version=//p' info.txt)
+            current=$(node -p "require('./apps/' + process.argv[1] + '-app/app.json').expo.version" "$app")
+            [ "$version" = "$current" ] || { echo "::error::Production OTA must target current APK $current. Build a new APK for native changes."; exit 1; }
+          fi
           if [ -n "$PREVIEW" ]; then
             # Preview APKs are beta builds whose runtime is just their version (e.g. 0.9.2).
             grep -qx 'channel=beta' info.txt || { echo "::error::preview_version needs a beta tag."; exit 1; }

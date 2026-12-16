@@ -22,6 +22,8 @@ import { AnnouncementsScreen } from './screens/Announcements';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { BookingSessionScreen } from './booking/BookingSessionScreen';
 import { CallProvider } from './call/CallProvider';
+import { LoginPermissions } from './call/LoginPermissions';
+import { NotificationRouting } from './call/NotificationRouting';
 import { useBroadcastRegistration } from './call/push';
 import { CallOverlay } from './call/CallScreens';
 import { AppUpdateGate } from './app-update';
@@ -87,6 +89,8 @@ function Root(props: OpurnotaAppProps) {
         <V3Provider>
           <ConsentGate>
             <CallProvider>
+              <LoginPermissions />
+              <NotificationRouting />
               <StagingBackends>
                 <SignedIn tabs={props.tabs} logo={props.logo} appVersion={props.appVersion} />
               </StagingBackends>

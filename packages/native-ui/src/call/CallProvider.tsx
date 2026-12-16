@@ -443,6 +443,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                 setState({ status: 'সংযোগ পুনরুদ্ধারের চেষ্টা হচ্ছে…' });
               }
             },
+            onAudioRoute: route => { setState({ speakerOn: route === 3 || route === 4 }); },
             onRemoteAudio: (live) => { audioLive = live; if (live) { setState({ status: 'অডিও ও ভিডিও সংযোগ যাচাই হচ্ছে…' }); void meter(); } },
             onRemoteVideo: (live) => { videoLive = live || media !== 'video'; setState({ remoteVideoReady: live }); if (live) void meter(); },
             onRemoteLeft: () => { audioLive = false; if (media === 'video') videoLive = false; },
