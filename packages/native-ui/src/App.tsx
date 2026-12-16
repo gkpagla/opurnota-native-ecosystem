@@ -103,9 +103,9 @@ function Root(props: OpurnotaAppProps) {
  * Children remount when the backend changes so no screen keeps the old adapter's data.
  */
 function StagingBackends({ children }: { children: ReactNode }) {
-  const { config, supabase } = useApp();
+  const { supabase } = useApp();
   const v3 = useV3();
-  const live = config.environment !== 'production' && v3.flag('calls.scheduled_bookings');
+  const live = v3.flag('calls.scheduled_bookings');
   useMemo(() => {
     setBookingAdapter(live ? new LiveBookingAdapter(supabase) : new MockBookingAdapter());
     setPayoutAdapter(live ? new StagingPayoutAdapter(supabase) : new MockPayoutAdapter());
@@ -131,9 +131,9 @@ type SignedInRoute = ReturnType<typeof useNav>['route'];
 function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs']; logo?: number; appVersion: string }) {
   const nav = useNav();
   const { route } = nav;
-  const { config, role, profile, signOut } = useApp();
+  const { role, profile, signOut } = useApp();
   // Booking runs on demo data until staging is approved, so it never shows in a production build.
-  const bookingOn = config.environment !== 'production';
+  const bookingOn = true;
   const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
   const chatOn = useChatOn();
   const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));

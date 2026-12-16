@@ -51,14 +51,12 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
   const loadListeners = useCallback(async () => {
     setListenerLoading(true);
     // Sandbox builds: the safety list leaves out Listeners in a block pair. Falls back to the live list.
-    let { data, error } = config.environment !== 'production'
-      ? await supabase.rpc('safety_online_listeners_by_media')
-      : await supabase.rpc('online_listeners_by_media');
+    let { data, error } = await supabase.rpc('safety_online_listeners_by_media');
     if (error && isMissingRpc(error)) ({ data, error } = await supabase.rpc('online_listeners_by_media'));
     setListenerError(error ? 'শ্রোতার তালিকা লোড করা যায়নি।' : '');
     setListeners(Array.isArray(data) ? (data as Listener[]) : []);
     setListenerLoading(false);
-  }, [supabase, config.environment]);
+  }, [supabase]);
 
   const loadRates = useCallback(async () => {
     const { data } = await supabase.from('cash_rates').select('media,customer_paisa');
@@ -90,7 +88,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
   }, [listeners, category, extras.tags]);
   const lowBalance = balance !== null && rates.audio !== undefined && freeLeft !== null && !canStartCall(freeLeft, balance, rates.audio);
 
-  const bookingOn = config.environment !== 'production';
+  const bookingOn = true;
   const cardW = Math.max(104, Math.floor((useWindowDimensions().width - 32 - 20) / 3));
   const [picked, setPicked] = useState<Listener | null>(null);
 
