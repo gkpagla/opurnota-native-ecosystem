@@ -91,7 +91,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [listening, setListening] = useState(false);
   const tokenRef = useRef(session?.access_token);
   tokenRef.current = session?.access_token;
-  const peerRef = useRef<string | null>(null);
   const finishing = useRef(false);
   const preparing = useRef(false);
   const agoraRef = useRef<AgoraSession | null>(null);
@@ -107,20 +106,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if (finishing.current) return;
     finishing.current = true;
     const { callId, requestId } = stateRef.current;
-    const peerId = peerRef.current;
     stopMedia();
-    peerRef.current = null;
     setState({
       active: false, callId: null, requestId: null, incoming: null, muted: false, cameraOff: false, soundOff: false,
       speakerOn: false, remoteVideoReady: false, freeRemaining: null, agoraUid: null, remoteUid: null,
       status: message || 'সেশন শেষ হচ্ছে…',
     });
     try {
-      if (callId && notify && peerId) {
-        await supabase.from('call_signals').insert({
-          call_id: callId, sender_id: userId, recipient_id: peerId, signal_type: 'hangup', payload: {},
-        });
-      }
+      // cash_end_call closes the authoritative dispatch; no legacy signal write is needed.
       const id = callId ?? (role === 'caller' ? requestId : null);
       if (id) {
         const args = { p_id: id, p_connected: Boolean(callId) };
@@ -236,7 +229,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (!alive || !data) return;
       const row = data as { state: string; expires_at: string; call_id: string | null; listener_id: string | null };
       if (row.state === 'connected' && row.call_id && row.listener_id) {
-        peerRef.current = row.listener_id;
         setState({ callId: row.call_id, active: true, status: 'সেশন সংযোগ হচ্ছে…' });
       } else if (row.state === 'closed' || Date.parse(row.expires_at) <= Date.now()) {
         void finish(false, 'কেউ সেশন গ্রহণ করেননি। আবার চেষ্টা করুন।');
@@ -309,7 +301,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
         ? await supabase.rpc('cash_confirm_call_answer', { p_dispatch: offer.dispatch_id, p_token: token })
         : await supabase.rpc('cash_answer_call', { p_dispatch: offer.dispatch_id, p_accept: false });
       if (accept && !error && typeof data === 'string') {
-        peerRef.current = offer.caller_id;
         setState({ incoming: null, media: offer.media, callId: data, active: true, status: 'সেশন সংযোগ হচ্ছে…' });
       } else {
         setState({ incoming: null, busy: false, status: accept ? 'রিকোয়েস্টটি আর উপলব্ধ নেই।' : 'রিকোয়েস্ট বন্ধ করা হয়েছে।' });
@@ -344,12 +335,29 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const seen = new Set<string>();
 
     const getProvider = async (): Promise<ProviderResponse> => {
-      const response = await fetch(`${config.apiBaseUrl}/api/agora`, {
+      const request = (accessToken: string) => fetch(`${config.apiBaseUrl}/api/agora`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (tokenRef.current ?? '') },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ action: 'token', callId: call }),
       });
-      if (!response.ok) throw new Error('সেশনের সংযোগ সেটিংস পাওয়া যায়নি।');
+      const current = await supabase.auth.getSession();
+      if (current.error) throw new Error('লগইন যাচাই করা যায়নি। আবার লগইন করুন।');
+      let accessToken = current.data.session?.access_token;
+      const expiresAt = current.data.session?.expires_at ?? 0;
+      if (!accessToken || expiresAt * 1000 <= Date.now() + 60_000) {
+        const refreshed = await supabase.auth.refreshSession();
+        if (refreshed.error || !refreshed.data.session?.access_token) throw new Error('লগইন সেশনের মেয়াদ শেষ। আবার লগইন করুন।');
+        accessToken = refreshed.data.session.access_token;
+      }
+      let response = await request(accessToken);
+      if (response.status === 401) {
+        const refreshed = await supabase.auth.refreshSession();
+        if (refreshed.error || !refreshed.data.session?.access_token) throw new Error('লগইন সেশনের মেয়াদ শেষ। আবার লগইন করুন।');
+        response = await request(refreshed.data.session.access_token);
+      }
+      if (!response.ok) throw new Error(response.status === 403
+        ? 'এই কলের Agora token নেওয়ার অনুমতি নেই। কলটি connected কি না যাচাই করুন।'
+        : `Agora token request failed (${response.status}).`);
       return (await response.json()) as ProviderResponse;
     };
 
@@ -383,23 +391,15 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (isStopped() || pulling) return;
       pulling = true;
       try {
-        const [signals, dispatch] = await Promise.all([
-          supabase.from('call_signals').select('id,signal_type').eq('call_id', call).eq('recipient_id', userId)
-            .eq('signal_type', 'hangup').limit(20),
-          supabase.from('cash_dispatches').select('state,media_at,free_seconds').eq('call_id', call).maybeSingle(),
-        ]);
+        const { data, error } = await supabase.from('cash_dispatches')
+          .select('state,media_at,free_seconds').eq('call_id', call).maybeSingle();
         if (isStopped()) return;
-        const d = dispatch.data as { state: string; media_at: string | null; free_seconds: number } | null;
+        if (error) throw error;
+        const d = data as { state: string; media_at: string | null; free_seconds: number } | null;
         if (d?.state === 'closed') { await finish(false, 'সেশন শেষ হয়েছে।'); return; }
         if (d?.media_at && freeEnd === null) {
           freeEnd = Date.parse(d.media_at) + d.free_seconds * 1000;
           setState({ freeRemaining: Math.max(0, Math.ceil((freeEnd - Date.now()) / 1000)) });
-        }
-        for (const row of (signals.data ?? []) as { id: string }[]) {
-          if (seen.has(row.id)) continue;
-          seen.add(row.id);
-          await finish(false, 'অপর পক্ষ সেশন শেষ করেছেন।');
-          return;
         }
       } catch {
         if (!isStopped()) setState({ status: 'সংযোগ ধীর। আবার চেষ্টা করা হচ্ছে…' });
@@ -408,19 +408,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const channel = supabase.channel('call-signals-' + call)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'call_signals', filter: 'call_id=eq.' + call }, (payload) => {
-        const row = payload.new as { id: string; recipient_id: string; signal_type: string };
-        if (row.recipient_id === userId && row.signal_type === 'hangup' && !seen.has(row.id) && !isStopped()) {
-          seen.add(row.id);
-          void finish(false, 'অপর পক্ষ সেশন শেষ করেছেন।');
-        }
-      })
+    const channel = supabase.channel('call-dispatch-' + call)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'cash_dispatches', filter: 'call_id=eq.' + call }, (payload) => {
         if ((payload.new as { state?: string }).state === 'closed' && !isStopped()) void finish(false, 'সেশন শেষ হয়েছে।');
       })
       .subscribe((s) => { if (s === 'SUBSCRIBED') void pull(); });
-    const signalTimer = setInterval(() => void pull(), 1800);
+    const dispatchTimer = setInterval(() => void pull(), 1800);
     const meterTimer = setInterval(() => void meter(), 800);
     void pull();
     void activateKeepAwakeAsync('opurnota-call').catch(() => undefined);
@@ -462,7 +455,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
     return () => {
       stopped = true;
-      clearInterval(signalTimer);
+      clearInterval(dispatchTimer);
       clearInterval(meterTimer);
       void supabase.removeChannel(channel);
       stopMedia();
