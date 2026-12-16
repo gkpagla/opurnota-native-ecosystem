@@ -31,6 +31,7 @@
   ],
   "exclude": [
     "node_modules",
-    ".next"
+    ".next",
+    "open-next.config.ts"
   ]
 }
