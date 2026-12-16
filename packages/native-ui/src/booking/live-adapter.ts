@@ -25,9 +25,13 @@ export class LiveBookingAdapter implements BookingAdapter {
   constructor(private readonly db: SupabaseClient) {}
 
   private async rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
-    const { data, error } = await this.db.rpc(fn, args);
-    if (error) throw new Error(bookingErrorText(error.message));
-    return data as T;
+    // The live database keeps the website's own booking_* functions, so the native ones are named native_booking_*.
+    // Sandbox/staging still use the plain names: try the native name first, fall back when it does not exist.
+    const nativeName = fn.startsWith('booking_') ? `native_${fn}` : null;
+    let res = await this.db.rpc(nativeName ?? fn, args);
+    if (nativeName && res.error && (res.error.code === 'PGRST202' || res.error.code === '42883')) res = await this.db.rpc(fn, args);
+    if (res.error) throw new Error(bookingErrorText(res.error.message));
+    return res.data as T;
   }
 
   getRates() { return this.rpc<BookingRate[]>('booking_rates'); }
