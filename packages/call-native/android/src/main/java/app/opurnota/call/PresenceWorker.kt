@@ -92,14 +92,18 @@ object PresenceAuth {
       put(c, name, session.toString())
       return true
     }
-    if (session.optLong("expires_at") < System.currentTimeMillis() / 1000 + 60 && !refresh()) return false
+    val needsRefresh = session.optLong("expires_at") < System.currentTimeMillis() / 1000 + 60
+    // While JS is active it owns refresh. Avoid a second native refresh racing Supabase's
+    // foreground auto-refresh. JS's foreground ack also reads this same encrypted storage.
+    if (needsRefresh && foreground) return false
+    if (needsRefresh && !refresh()) return false
     val token = CallStore.pendingToken(c) ?: return true
     val rpc = if (declineDispatch == null) "native_presence_ack" else "cash_answer_call"
     val body = if (declineDispatch == null) JSONObject().put("p_token", token).toString()
       else JSONObject().put("p_dispatch", declineDispatch).put("p_accept", false).toString()
     if (!CallStore.isSignedIn(c)) return true
     var code = post("$url/rest/v1/rpc/$rpc", apiKey, session.getString("access_token"), body).first
-    if (code == 401 && CallStore.isSignedIn(c) && refresh()) code = post("$url/rest/v1/rpc/$rpc", apiKey, session.getString("access_token"), body).first
+    if (code == 401 && !foreground && CallStore.isSignedIn(c) && refresh()) code = post("$url/rest/v1/rpc/$rpc", apiKey, session.getString("access_token"), body).first
     return code in 200..299
   }
 }

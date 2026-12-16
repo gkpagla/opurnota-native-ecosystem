@@ -19,6 +19,7 @@ begin
       and (s.not_after is null or s.not_after > now())) then
     raise exception 'Active session required' using errcode = '42501';
   end if;
+  perform pg_advisory_xact_lock(hashtextextended(actor::text || ':' || sid::text, 0));
   if p_token is not null and not exists(select 1 from native_push.devices d
     where d.token=p_token and d.user_id=actor and d.session_id=sid) then
     raise exception 'Registered device required' using errcode = '42501';
@@ -55,6 +56,7 @@ language plpgsql security definer set search_path = '' as $$
 declare d record;
 begin
   for d in delete from native_push.devices where token = any(p_tokens) returning user_id, session_id loop
+    perform pg_advisory_xact_lock(hashtextextended(d.user_id::text || ':' || d.session_id::text, 0));
     if not exists (select 1 from native_push.devices x where x.user_id=d.user_id and x.session_id=d.session_id) then
       insert into native_push.presence_acks(user_id,session_id,seen_at) values(d.user_id,d.session_id,null)
         on conflict(user_id,session_id) do update set seen_at=null;
@@ -76,6 +78,7 @@ end $$;
 create or replace function public.chat_guest_offline() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text || ':' || (auth.jwt()->>'session_id'), 0));
   update native_push.presence_acks set seen_at=null where user_id=auth.uid()
     and session_id=(auth.jwt()->>'session_id')::uuid;
   if not native_push.presence_online(auth.uid()) then delete from chat.guest_seen where user_id=auth.uid(); end if;
