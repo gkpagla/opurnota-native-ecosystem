@@ -25,6 +25,7 @@ import { CallProvider } from './call/CallProvider';
 import { useBroadcastRegistration } from './call/push';
 import { CallOverlay } from './call/CallScreens';
 import { AppUpdateGate } from './app-update';
+import { ListenerPresenceKeeper } from './screens/ListenerHomeScreen';
 import { V3Provider, useV3 } from './v3';
 import { LiveBookingAdapter } from './booking/live-adapter';
 import { MockBookingAdapter, setBookingAdapter } from './booking/adapter';
@@ -144,6 +145,7 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1 }}><Page route={route} tab={tab} tabs={tabs} bookingOn={bookingOn} /></View>
+      {role === 'b' ? <ListenerPresenceKeeper /> : null}
       <SideDrawer
         logo={logo}
         name={profile?.nickname || 'বন্ধু'}
