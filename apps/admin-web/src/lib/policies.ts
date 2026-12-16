@@ -68,7 +68,7 @@ export function policyError(message: string): string {
   if (message.includes('demo_cannot_publish')) return 'Demo text cannot be published. Paste the lawyer text, save a new draft, then publish it.';
   if (message.includes('not_a_draft')) return 'This version is already published.';
   if (message.includes('Permission')) return 'You do not have permission for this action (settings.manage needed).';
-  if (message.includes('reason_required')) return 'Karon likhun (kompokkhe 5 okkhor).';
+  if (message.includes('reason_required')) return 'Enter a reason (at least 5 characters).';
   if (message.includes('policy_body_size') || message.includes('check constraint')) return 'Title cannot be empty and text cannot exceed 100,000 characters.';
   return 'Not saved. Please try again.';
 }

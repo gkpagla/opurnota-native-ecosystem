@@ -102,7 +102,7 @@ export const CHAT_CATEGORY_LABELS: Record<string, string> = {
 export const CHAT_KIND_LABELS: Record<ChatViolationRow['kind'], string> = { number: 'Number/digit', email: 'Email', link: 'Link', app: 'Baire app' };
 
 export function chatAdminErrorText(message: string): string {
-  if (message.includes('Reason required')) return 'Karon likhun (kompokkhe 5 okkhor).';
+  if (message.includes('Reason required')) return 'Enter a reason (at least 5 characters).';
   if (message.includes('Permission')) return 'You do not have permission for this action.';
   if (message.includes('No active chat suspension')) return 'This user has no active chat suspension.';
   if (message.includes('Days 1-365')) return 'Days must be 1 to 365.';
