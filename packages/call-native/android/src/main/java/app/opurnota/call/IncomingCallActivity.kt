@@ -65,12 +65,14 @@ class IncomingCallActivity : Activity() {
   }
 
   private fun handle(intent: Intent) {
+    if (!CallStore.isSignedIn(this)) return finish()
     val dispatchId = intent.getStringExtra(IncomingCallService.EXTRA_DISPATCH) ?: return finish()
     val media = intent.getStringExtra(IncomingCallService.EXTRA_MEDIA) ?: "audio"
     val topic = intent.getStringExtra(IncomingCallService.EXTRA_TOPIC)
     val expiresAt = intent.getLongExtra(IncomingCallService.EXTRA_EXPIRES, 0L)
-    if (intent.getStringExtra(EXTRA_ACTION) == "answer") return answer(dispatchId)
     if (expiresAt in 1..System.currentTimeMillis()) return finish()
+    if (intent.getStringExtra(EXTRA_ACTION) == "answer") return answer(dispatchId)
+    if (intent.getStringExtra(EXTRA_ACTION) == "decline") return decline(dispatchId)
     render(dispatchId, media, topic)
     handler.removeCallbacksAndMessages(null)
     if (expiresAt > 0) handler.postDelayed({ if (!isFinishing) finish() }, expiresAt - System.currentTimeMillis())
@@ -134,6 +136,7 @@ class IncomingCallActivity : Activity() {
 
   private fun decline(dispatchId: String) {
     CallStore.setPendingAction(this, dispatchId, "decline")
+    PresenceWorker.enqueue(this, true, dispatchId)
     IncomingCallService.stop(this)
     finish()
   }

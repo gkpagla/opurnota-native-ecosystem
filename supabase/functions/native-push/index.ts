@@ -4,7 +4,7 @@
 // plus the built-in SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
 // Data-only, high priority, short TTL: the app's CallMessagingService rings like a phone call.
 
-type Payload = { type: 'incoming_session' | 'session_closed' | 'chat_message'; dispatch_id?: string; media?: string; expires_at_ms?: number; tokens: string[]; sender?: string; conversation_id?: string };
+type Payload = { type: 'incoming_session' | 'session_closed' | 'chat_message' | 'presence_ping'; dispatch_id?: string; media?: string; expires_at_ms?: number; tokens: string[]; sender?: string; conversation_id?: string };
 type ServiceAccount = { client_email: string; private_key: string; project_id: string };
 
 let cached: { token: string; exp: number } | null = null;
@@ -50,8 +50,9 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST' || !secret || !sameSecret(auth, `Bearer ${secret}`)) return new Response('forbidden', { status: 403 });
 
   const body = await req.json() as Payload;
-  const tokens = Array.isArray(body.tokens) ? body.tokens.filter((t) => typeof t === 'string').slice(0, 5) : [];
-  if (!tokens.length || (body.type !== 'chat_message' && !body.dispatch_id)) return new Response('ok');
+  const presence = body.type === 'presence_ping';
+  const tokens = Array.isArray(body.tokens) ? body.tokens.filter((t) => typeof t === 'string').slice(0, presence ? 50 : 5) : [];
+  if (!tokens.length || (!presence && body.type !== 'chat_message' && !body.dispatch_id)) return new Response('ok');
 
   const sa = JSON.parse(Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') ?? '{}') as ServiceAccount;
   const bearer = await accessToken(sa);
@@ -64,7 +65,11 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
       body: JSON.stringify({
-        message: chat ? {
+        message: presence ? {
+          token,
+          data: { type: 'presence_ping' },
+          android: { priority: 'HIGH', ttl: '60s', collapse_key: 'presence_ping' },
+        } : chat ? {
           token,
           notification: { title: 'নতুন বার্তা', body: `${String(body.sender ?? 'কেউ').slice(0, 40)} আপনাকে বার্তা পাঠিয়েছেন` },
           data: { type: 'chat_message', conversation_id: String(body.conversation_id ?? '') },
@@ -79,19 +84,23 @@ Deno.serve(async (req) => {
     if (!res.ok) {
       const text = await res.text();
       console.error('FCM', res.status, text.slice(0, 300));
-      if ((res.status === 404 || res.status === 400) && /UNREGISTERED|INVALID_ARGUMENT/.test(text)) gone.push(token);
+      // Do not delete tokens on INVALID_ARGUMENT: a malformed payload is not an uninstall.
+      let error: { status?: string; details?: { errorCode?: string }[] } = {};
+      try { error = JSON.parse(text).error ?? {}; } catch { /* retain token on unknown errors */ }
+      if (error.status === 'NOT_FOUND' || error.details?.some((d) => d.errorCode === 'UNREGISTERED')) gone.push(token);
     } else console.log('FCM ok', body.type);
   }));
 
   if (gone.length) {
-    await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/native_push_forget_tokens`, {
+    const cleanup = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/native_push_forget_tokens`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         apikey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''}`,
       },
       body: JSON.stringify({ p_tokens: gone }),
-    }).catch(() => undefined);
+    });
+    if (!cleanup.ok) return new Response('token cleanup failed', { status: 502 });
   }
   return new Response('ok');
 });

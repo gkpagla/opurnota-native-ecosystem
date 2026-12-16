@@ -4,6 +4,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { ClientRuntimeConfig } from '@opurnota/shared-core';
 import type { AppRole } from './config';
 import { unregisterPush } from './call/push';
+import { callNative } from '@opurnota/call-native';
 
 export interface Profile {
   id: string;
@@ -65,6 +66,7 @@ export function AppProvider({ role, config, supabase, children }: {
         setTimeout(() => { void loadProfile(next.user.id).finally(() => setProfileLoading(false)); }, 0);
       }
       else setProfile(null);
+      if (!next) callNative?.setSignedIn(false);
     });
     return () => { mounted = false; subscription.unsubscribe(); };
   }, [supabase, loadProfile]);
@@ -75,9 +77,11 @@ export function AppProvider({ role, config, supabase, children }: {
   }, [supabase, loadProfile]);
 
   const signOut = useCallback(async () => {
+    // Clear the local native gate first; a queued worker must never revive presence.
+    callNative?.setSignedIn(false);
+    await unregisterPush(supabase).catch(() => undefined);
     if (profile?.role === 'b') {
       // No more ringing on this phone once signed out.
-      await unregisterPush(supabase).catch(() => undefined);
       // Live parity: a listener goes offline before signing out.
       await supabase.from('presence')
         .update({ is_online: false, is_busy: false, last_seen: new Date().toISOString() })
@@ -89,15 +93,18 @@ export function AppProvider({ role, config, supabase, children }: {
     setSession(null);
   }, [supabase, profile]);
 
-  // Guest app open = "online" for Listeners' chat list: ping every 15 s while in the foreground.
+  // Foreground + silent native FCM acks share the server's 12-minute window.
   useEffect(() => {
-    if (profile?.role !== 'a') return;
-    const ping = () => { void Promise.resolve(supabase.rpc('chat_guest_ping')).catch(() => undefined); };
+    if (!profile || !session) return;
+    callNative?.setSignedIn(true);
+    const ping = () => {
+      if (AppState.currentState === 'active') void Promise.resolve(supabase.rpc('native_presence_ack')).catch(() => undefined);
+    };
     ping();
     const t = setInterval(ping, 15000);
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') ping(); });
     return () => { clearInterval(t); sub.remove(); };
-  }, [supabase, profile?.id, profile?.role]);
+  }, [supabase, profile?.id, profile?.role, !!session]);
 
   return (
     <AppContext.Provider value={{ role, config, supabase, session, profile, loading: loading || profileLoading, refreshProfile, signOut }}>

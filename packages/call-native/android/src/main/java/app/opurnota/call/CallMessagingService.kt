@@ -20,6 +20,11 @@ class CallMessagingService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
     val data = message.data
     when (data["type"]) {
+      "chat_message" -> ChatNotifications.show(this, message)
+      "presence_ping" -> {
+        if (message.priority == RemoteMessage.PRIORITY_HIGH) PresenceService.start(this)
+        if (CallStore.isSignedIn(this)) PresenceWorker.enqueue(this, message.priority == RemoteMessage.PRIORITY_HIGH)
+      }
       "incoming_session" -> {
         if (!CallStore.isSignedIn(this)) return
         val dispatchId = data["dispatch_id"] ?: return
@@ -32,7 +37,8 @@ class CallMessagingService : FirebaseMessagingService() {
           .putExtra(IncomingCallService.EXTRA_MEDIA, data["media"] ?: "audio")
           .putExtra(IncomingCallService.EXTRA_EXPIRES, expiresAt)
           .putExtra(IncomingCallService.EXTRA_TOPIC, data["topic"])
-        ContextCompat.startForegroundService(this, intent)
+        try { ContextCompat.startForegroundService(this, intent) }
+        catch (_: Exception) { IncomingCallService.showFallback(this, intent) }
       }
       "session_closed" -> {
         val dispatchId = data["dispatch_id"] ?: return

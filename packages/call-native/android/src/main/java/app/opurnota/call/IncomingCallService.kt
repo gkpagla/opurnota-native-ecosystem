@@ -63,6 +63,30 @@ class IncomingCallService : Service() {
     }
 
     fun mediaLabel(media: String?) = if (media == "video") "ভিডিও সেশন" else "অডিও সেশন"
+
+    /** FCM can be downgraded/OEM-restricted: don't crash if Android refuses a service start. */
+    fun showFallback(context: Context, intent: Intent) {
+      if (!CallStore.isSignedIn(context)) return
+      val id = intent.getStringExtra(EXTRA_DISPATCH) ?: return
+      val media = intent.getStringExtra(EXTRA_MEDIA) ?: "audio"
+      val expires = intent.getLongExtra(EXTRA_EXPIRES, 0L)
+      if (expires <= System.currentTimeMillis()) return
+      ensureChannels(context)
+      currentDispatch = id
+      val immutable = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      val screen = PendingIntent.getActivity(context, 1, IncomingCallActivity.intent(context,id,media,expires,null,null),immutable)
+      val answer = PendingIntent.getActivity(context, 2, IncomingCallActivity.intent(context,id,media,expires,null,"answer"),immutable)
+      val decline = PendingIntent.getActivity(context, 3, IncomingCallActivity.intent(context,id,media,expires,null,"decline"),immutable)
+      val n = NotificationCompat.Builder(context, CHANNEL_RING).setSmallIcon(context.applicationInfo.icon)
+        .setContentTitle("ইনকামিং ${mediaLabel(media)}").setContentText("অপূর্নতা অতিথি কথা বলতে চান")
+        .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
+        .setContentIntent(screen).setFullScreenIntent(screen,true).setOngoing(true)
+        .setTimeoutAfter(expires-System.currentTimeMillis())
+        .setStyle(NotificationCompat.CallStyle.forIncomingCall(Person.Builder().setName("অপূর্নতা অতিথি").build(),decline,answer)).build()
+      (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID,n)
+      Ringer.start(context)
+      Handler(Looper.getMainLooper()).postDelayed({ if (currentDispatch == id) stop(context) },expires-System.currentTimeMillis())
+    }
   }
 
   private val handler = Handler(Looper.getMainLooper())
@@ -74,7 +98,10 @@ class IncomingCallService : Service() {
     when (intent?.action) {
       ACTION_SHOW -> show(intent)
       ACTION_DECLINE -> {
-        intent.getStringExtra(EXTRA_DISPATCH)?.let { CallStore.setPendingAction(this, it, "decline") }
+        intent.getStringExtra(EXTRA_DISPATCH)?.let {
+          CallStore.setPendingAction(this, it, "decline")
+          PresenceWorker.enqueue(this, true, it)
+        }
         finish()
       }
       ACTION_CANCEL -> {
@@ -130,8 +157,10 @@ class IncomingCallService : Service() {
   }
 
   private fun missed(media: String) {
+    val dispatchId = currentDispatch
     finish()
     val open = packageManager.getLaunchIntentForPackage(packageName)
+      ?.putExtra("type", "missed_session")?.putExtra("dispatch_id", dispatchId)
     val pi = open?.let { PendingIntent.getActivity(this, 4, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
     val n = NotificationCompat.Builder(this, CHANNEL_MISSED)
       .setSmallIcon(applicationInfo.icon)

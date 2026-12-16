@@ -3,6 +3,7 @@ import { AppState, Linking, PermissionsAndroid, Platform, Switch, View } from 'r
 import { saveAppearance, type AppearanceChoice } from '../appearance-preference';
 import { colors, currentScheme } from '../theme';
 import { Button, Card, Chip, H2, P } from '../ui';
+import { callNative } from '@opurnota/call-native';
 
 /** Device settings only. Notification permission is controlled by Android settings. */
 export function DeviceSettings() {
@@ -42,6 +43,10 @@ export function DeviceSettings() {
     </View>}
     <P soft small>নোটিফিকেশনের অনুমতি ফোনের অ্যাপ সেটিংস থেকে বদলান।</P>
     <Button label="ফোনের অ্যাপ সেটিংস খুলুন" variant="outline" onPress={() => void openNotifications()} />
+    {callNative && <>
+      <P soft small>ফোন লক থাকলে অনলাইন অবস্থা ও কল পেতে ব্যাটারি ব্যবহারের সীমা তুলে দিন এবং স্বয়ংক্রিয়ভাবে চালু হওয়ার অনুমতি দিন। জোর করে বন্ধ করলে অ্যাপ আবার খুলতে হবে।</P>
+      <Button label="ব্যাকগ্রাউন্ডের ব্যাটারি সীমা তুলে দিন" variant="outline" onPress={() => callNative.openSettings('battery')} />
+    </>}
     {feedback ? <P soft small>{feedback}</P> : null}
   </Card>;
 }

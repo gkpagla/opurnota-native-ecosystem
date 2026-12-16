@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { identityFromEmail, identityPinToPassword, identityToEmail } from '@opurnota/shared-core';
 import type { ClientRuntimeConfig } from '@opurnota/shared-core';
 import { secureAuthStorage } from './secureStorage';
+import { callNative } from '@opurnota/call-native';
 
 let client: SupabaseClient | null = null;
 let clientKey = '';
@@ -12,6 +13,7 @@ let clientKey = '';
 export function getSupabase(config: ClientRuntimeConfig): SupabaseClient {
   const key = `${config.supabaseUrl}|${config.supabaseAnonKey}`;
   if (client && clientKey === key) return client;
+  void callNative?.configurePresence(config.supabaseUrl, config.supabaseAnonKey)?.catch(() => undefined);
   client = createClient(config.supabaseUrl, config.supabaseAnonKey, {
     auth: {
       storage: secureAuthStorage,

@@ -3,6 +3,7 @@ import { requireOptionalNativeModule, type EventSubscription } from 'expo-module
 export interface PendingCallAction { dispatchId: string; action: 'answer' | 'decline'; at: number }
 export interface CallReadiness {
   notifications: boolean;
+  chatAlerts?: boolean;
   fullScreen: boolean;
   batteryUnrestricted: boolean;
   firebase: boolean;
@@ -11,6 +12,11 @@ export interface CallReadiness {
 }
 
 interface NativeModule {
+  takeNotificationTarget?(): { type: string; conversation_id?: string; dispatch_id?: string } | null;
+  authGetItem?(key: string): Promise<string | null>;
+  authSetItem?(key: string, value: string): Promise<void>;
+  authRemoveItem?(key: string): Promise<void>;
+  configurePresence?(url: string, apiKey: string): Promise<void>;
   getPushToken(): Promise<string | null>;
   deletePushToken(): Promise<null>;
   setSignedIn(signedIn: boolean): void;
@@ -21,15 +27,24 @@ interface NativeModule {
   isDeviceLocked(): boolean;
   getReadiness(): CallReadiness;
   openSettings(which: 'fullScreen' | 'battery' | 'notifications' | 'app'): void;
-  addListener(event: 'onPushToken', listener: (e: { token: string }) => void): EventSubscription;
+  addListener(event: string, listener: (e: any) => void): EventSubscription;
 }
 
 /** Null on platforms/builds without the module (iOS, web, the guest app). Every caller must handle null. */
 const native = requireOptionalNativeModule<NativeModule>('OpurnotaCall');
 
+export const presenceStorage = native?.authGetItem && native.authSetItem && native.authRemoveItem ? {
+  getItem: (key: string) => native.authGetItem!(key),
+  setItem: (key: string, value: string) => native.authSetItem!(key, value),
+  removeItem: (key: string) => native.authRemoveItem!(key),
+} : null;
+
 export const callNative = native
   ? {
       available: true as const,
+      takeNotificationTarget: () => native.takeNotificationTarget?.() ?? null,
+      onNotificationOpen: (fn: () => void) => native.addListener('onNotificationOpen', fn),
+      configurePresence: (url: string, apiKey: string) => native.configurePresence?.(url, apiKey),
       getPushToken: () => native.getPushToken(),
       deletePushToken: () => native.deletePushToken(),
       setSignedIn: (v: boolean) => native.setSignedIn(v),
