@@ -417,3 +417,11 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Android release Java toolchain
 
 - Use CI's installed JDK 17 without downloading the Foojay resolver. Verified the edit against React Native's installed Gradle settings. Signed build verification pending.
+
+## Production APK 1.0.1 — 2026-12-16
+
+- Guest and Listener app.json version: 1.0.1; base Android versionCode: 1 → 2. Signed release workflow retains its tag-derived versionCode (1.0.1 = 1000199, above 1.0.0 = 1000099).
+- Verified PR #93 native channel opurnota_chat_v1 (বার্তা, HIGH, default Android notification sound, vibration) in @opurnota/call-native, an autolinked Expo module dependency of both apps. No expo-notifications dependency is required for this native implementation.
+- Validation: source review; no additional local tests per owner. Existing CI/release workflows run typecheck and tests. Signed builds and device heads-up delivery pending.
+- Release tags: guest-v1.0.1 and listener-v1.0.1. Future production OTA must use those tags (runtimeVersion 1.0.1); leave preview_version empty because that override is beta-only. For preview APKs of version 1.0.1 only, use preview_version=1.0.1 with a beta tag.
+- Package ids, signing, OTA_UPDATES_URL, database and money/chat rules unchanged.
