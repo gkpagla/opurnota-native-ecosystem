@@ -75,7 +75,7 @@ export function useCall(): CallContextValue {
 const RING_PATTERN = [0, 900, 700];
 
 export function CallProvider({ children }: { children: ReactNode }) {
-  const { supabase, profile, session, config } = useSignedIn();
+  const { supabase, profile, config } = useSignedIn();
   const userId = profile.id;
   const role = profile.role === 'b' ? 'listener' : 'caller';
   const [state, setStateRaw] = useState<CallState>(initial);
@@ -89,8 +89,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, []);
   const [rates, setRates] = useState<Partial<Record<MediaKind, number>>>({});
   const [listening, setListening] = useState(false);
-  const tokenRef = useRef(session?.access_token);
-  tokenRef.current = session?.access_token;
   const finishing = useRef(false);
   const preparing = useRef(false);
   const agoraRef = useRef<AgoraSession | null>(null);
