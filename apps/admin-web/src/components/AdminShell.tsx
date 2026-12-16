@@ -102,8 +102,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             href={href}
             aria-current={active ? 'page' : undefined}
             className={cx(
-              'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition',
-              active ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white',
+              'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition',
+              active ? 'bg-[#2DD4BF] text-[#0B1926] shadow-lg shadow-[#2DD4BF]/20' : 'text-white/75 hover:bg-white/10 hover:text-white',
             )}
           >
             <Icon size={18} aria-hidden />
@@ -140,7 +140,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {menuOpen && <div className="fixed inset-0 z-30 bg-brand-ocean/50 lg:hidden" onClick={() => setMenuOpen(false)} />}
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex items-center gap-3 m-3 rounded-3xl border border-line bg-surface/80 px-4 py-2.5 shadow-card backdrop-blur sm:mx-6">
           <button
             type="button"
             className="inline-flex size-10 items-center justify-center rounded-xl border border-line lg:hidden"

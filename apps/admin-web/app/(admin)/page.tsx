@@ -46,27 +46,34 @@ export default function DashboardPage() {
 
   return (
     <div className="grid gap-6">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1926] via-[#103542] to-[#174859] p-6 text-white shadow-card sm:p-8">
-        <div aria-hidden className="absolute -right-16 -top-16 size-64 rounded-full bg-[#2DD4BF]/20 blur-2xl" />
-        <p className="text-sm text-[#F2C96B]">আসসালামু আলাইকুম,</p>
-        <img src="/opurnota-logo.webp" alt="" className="mb-3 h-12 w-auto rounded-xl bg-white/95 p-1" />
-        <h1 className="mt-1 text-3xl font-bold">{profile?.nickname ?? 'অ্যাডমিন'}</h1>
-        <p className="mt-2 max-w-xl text-sm text-white/80">
+      <section className="relative overflow-hidden rounded-[2rem] border border-[#2DD4BF]/30 bg-gradient-to-br from-[#0B1926] via-[#103542] to-[#174859] p-6 text-white shadow-card sm:p-8">
+        <div aria-hidden className="absolute -right-16 -top-16 size-64 rounded-full bg-[#2DD4BF]/20 blur-3xl" />
+        <div aria-hidden className="absolute -bottom-20 left-10 size-56 rounded-full bg-[#F2C96B]/10 blur-3xl" />
+        <div className="relative flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs">
+            <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-[#2DD4BF] opacity-70" /><span className="relative inline-flex size-2.5 rounded-full bg-[#2DD4BF]" /></span>
+            {runtime ? (runtime.maintenance.enabled ? 'রক্ষণাবেক্ষণ চলছে' : 'সিস্টেম সচল') : 'চেক হচ্ছে…'}
+          </span>
+          <img src="/opurnota-logo.webp" alt="Opurnota" className="h-12 w-auto rounded-xl bg-white/95 p-1" />
+        </div>
+        <p className="relative mt-5 text-sm text-white/70">আসসালামু আলাইকুম,</p>
+        <h1 className="relative mt-1 text-3xl font-bold text-[#F2C96B] sm:text-4xl">{profile?.nickname ?? 'অ্যাডমিন'}</h1>
+        <p className="relative mt-2 max-w-xl text-sm text-white/80">
           লাইভ নিয়ম, রেট ও ওয়ালেট বিদ্যমান Supabase ফাংশনে চলে। সংরক্ষিত সেটিংস ও সাম্প্রতিক অডিট এখানে দেখুন।
         </p>
+        <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
+          {(rates ?? []).map((rate) => (
+            <div key={rate.media} className={`rounded-2xl border-2 bg-[#0B1926]/60 p-4 ${rate.media === 'audio' ? 'border-[#2DD4BF]/70' : 'border-[#F4937A]/70'}`}>
+              <p className="font-bold">{rate.media === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</p>
+              <p className={`text-sm ${rate.media === 'audio' ? 'text-[#2DD4BF]' : 'text-[#F4937A]'}`}>{taka(rate.customer_paisa)} / মিনিট · শ্রোতা {taka(rate.listener_paisa)}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <FoundationNotice />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {(rates ?? []).map((rate) => (
-          <Stat
-            key={rate.media}
-            label={rate.media === 'audio' ? 'অডিও রেট / মিনিট' : 'ভিডিও রেট / মিনিট'}
-            value={taka(rate.customer_paisa)}
-            hint={`শ্রোতার আয় ${taka(rate.listener_paisa)}`}
-          />
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2">
         <Stat
           label="রক্ষণাবেক্ষণ"
           value={runtime ? (runtime.maintenance.enabled ? 'ON' : 'OFF') : '—'}
