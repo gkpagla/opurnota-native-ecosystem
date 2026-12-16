@@ -40,6 +40,8 @@ export function useAppUpdates(role: AppRole) {
   const [apk, setApk] = useState<UpdateStatus>({ kind: 'none' });
   const [otaReady, setOtaReady] = useState(false);
   const lastCheck = useRef(0);
+  const startedAt = useRef(Date.now());
+  const otaRef = useRef(false);
 
   const check = useCallback(async () => {
     if (Date.now() - lastCheck.current < CHECK_EVERY_MS) return;
@@ -56,7 +58,11 @@ export function useAppUpdates(role: AppRole) {
     if (Updates.isEnabled && !__DEV__) {
       try {
         const found = await Updates.checkForUpdateAsync();
-        if (found.isAvailable && (await Updates.fetchUpdateAsync()).isNew) setOtaReady(true);
+        if (found.isAvailable && (await Updates.fetchUpdateAsync()).isNew) {
+          setOtaReady(true);
+          // Just opened (user is still on the first screen): apply now, so nobody has to restart by hand.
+          if (Date.now() - startedAt.current < 30_000) void Updates.reloadAsync();
+        }
       } catch {
         // OTA server unreachable: the installed code keeps running.
       }
@@ -65,9 +71,18 @@ export function useAppUpdates(role: AppRole) {
 
   useEffect(() => {
     void check();
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void check(); });
+    let wasAway = false;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') {
+        void check();
+        // Coming back after the app was in the background: a downloaded update is applied now.
+        if (wasAway && otaRef.current) void Updates.reloadAsync();
+        wasAway = false;
+      } else if (s === 'background') wasAway = true;
+    });
     return () => sub.remove();
   }, [check]);
+  useEffect(() => { otaRef.current = otaReady; }, [otaReady]);
 
   return { apk, otaReady };
 }
