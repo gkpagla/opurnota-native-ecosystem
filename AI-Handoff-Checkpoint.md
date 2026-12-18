@@ -485,3 +485,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Admin individual support chat
 - Added support inbox and per-user chat to admin profiles for Guest and Listener. Uses existing support messages and send RPC. Pending deposits appear alongside the conversation and use the existing checked payment review flow, with transaction reference, verification and reason.
 - Validation passed: npm ci, npm run typecheck and npm test (37 tests). No database migration or financial rule changes. Production deployment and device verification remain pending.
+
+## Admin Cloudflare deploy dependency fix
+- Pin OpenNext Cloudflare 1.20.0 and Wrangler 4.86.0 for Next 16.5.1. Deployment 4 failed during npm peer resolution with adapter 1.21.1. The pinned install succeeded locally. Production redeploy pending.
