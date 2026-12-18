@@ -162,7 +162,10 @@ function UserDetail() {
                 </>
               )}
               {user.role === 'a' && can('wallet.adjust') && (
-                <WalletCredit userId={user.id} nickname={user.nickname} onDone={() => void load()} />
+                <>
+                  <p className="text-xs text-ink-soft">পেমেন্ট রিকুয়েস্ট থাকলে নিচের চ্যাট থেকে অনুমোদন দিন। একই পেমেন্ট আবার Add money দিয়ে যোগ করবেন না।</p>
+                  <WalletCredit userId={user.id} nickname={user.nickname} onDone={() => void load()} />
+                </>
               )}
             </Card>
           </div>
