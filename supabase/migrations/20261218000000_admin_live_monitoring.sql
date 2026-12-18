@@ -15,6 +15,7 @@ begin
       d.listener_id, d.media, d.media_at as started_at
     from public.cash_dispatches d join public.calls c on c.id = d.call_id
     where d.state = 'connected' and c.ended_at is null and d.media_at is not null
+      and d.caller_seen_at is not null and d.listener_seen_at is not null
       and least(d.caller_seen_at, d.listener_seen_at) > now() - interval '15 seconds'
     union all
     select 'booking:' || b.id::text, b.guest_id, b.listener_id, b.media,
@@ -22,6 +23,7 @@ begin
     from booking.bookings b
     where b.status = 'active' and b.guest_joined_at is not null and b.listener_joined_at is not null
       and b.connected_ms > 0 and b.ends_at > now()
+      and b.guest_seen_at is not null and b.listener_seen_at is not null
       and least(b.guest_seen_at, b.listener_seen_at) > now() - interval '30 seconds'
   )
   select jsonb_build_object(
