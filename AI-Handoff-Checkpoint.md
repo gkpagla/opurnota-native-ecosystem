@@ -488,3 +488,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin Cloudflare deploy dependency fix
 - Pin OpenNext Cloudflare 1.20.0 and Wrangler 4.86.0 for Next 16.5.1. Deployment 4 failed during npm peer resolution with adapter 1.21.1. The pinned install succeeded locally. Production redeploy pending.
+
+## Admin Worker runtime recovery
+- Restored previous Worker after HTTP 1101; verified live root returned 200. Pin OpenNext 1.20.20 and Wrangler 4.148.0 for Next 16.5.1. Upload a version preview and require a successful HTML response before promotion. Local OpenNext build passed. Exact production exception unavailable in observability logs.
