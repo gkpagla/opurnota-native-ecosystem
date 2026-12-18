@@ -504,3 +504,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Restore Guest and Listener WhatsApp profile links removed in #111. Production deployment pending.
 
 - Admin profile WhatsApp menu offers Personal and Business with Android package targeting. Phone verification pending.
+
+- Admin support inbox now lists message previews, unread counts, and reply status with search and filters. Added permission-checked inbox and resolve RPCs. Admin typecheck passed. Migration and deployment pending.
