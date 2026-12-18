@@ -506,3 +506,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Admin profile WhatsApp menu offers Personal and Business with Android package targeting. Phone verification pending.
 
 - Admin support inbox now lists message previews, unread counts, and reply status with search and filters. Added permission-checked inbox and resolve RPCs. Admin typecheck passed. Migration and deployment pending.
+
+- Open support inbox conversations on a standalone chat page with the name, payment requests, reply, resolution, and back to inbox. Admin typecheck and repository tests passed. Deployment pending.

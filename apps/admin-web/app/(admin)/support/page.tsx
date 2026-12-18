@@ -69,7 +69,7 @@ function SupportInbox() {
       {loading ? <p role="status">লোড হচ্ছে…</p> : !failed && !rows.length ? <EmptyState>এই ফিল্টারে কোনো চ্যাট নেই।</EmptyState> :
         <Card className="divide-y divide-line">
           {rows.slice(0, pageSize).map(row => (
-            <Link key={row.user_id} href={'/users/' + row.user_id + '#support-chat'} className="block py-3 first:pt-0 last:pb-0">
+            <Link key={row.user_id} href={'/support/' + row.user_id} className="block py-3 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={row.unread ? 'font-bold text-primary-ink' : 'font-semibold'}>{row.nickname}</span>
                 <Badge>{row.role === 'b' ? 'শ্রোতা' : 'গেস্ট'}</Badge>
