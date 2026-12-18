@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAdminSession } from '../lib/admin-session';
 import { getSupabase } from '../lib/supabase';
 import { dhakaTime, taka } from '../lib/format';
@@ -13,12 +13,15 @@ type Deposit = { id: string; paisa: number; status: string; created_at: string }
 
 export function UserSupportChat({ userId }: { userId: string }) {
   const { can } = useAdminSession();
+  const chatRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [resolvedMessage, setResolvedMessage] = useState('');
+  const [resolving, setResolving] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const [selected, setSelected] = useState<Deposit | null>(null);
   const [method, setMethod] = useState<keyof typeof METHODS>('bkash');
@@ -64,6 +67,40 @@ export function UserSupportChat({ userId }: { userId: string }) {
     return () => { void db.removeChannel(channel); };
   }, [userId, load]);
 
+  const latestMessage = messages.at(-1)?.id;
+  useEffect(() => {
+    const chat = chatRef.current;
+    if (!latestMessage || !chat) return;
+    let visible = false;
+    const markRead = () => {
+      if (visible && !document.hidden) void getSupabase().rpc('mark_support_read', { p_user: userId, p_message: latestMessage });
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      markRead();
+    });
+    observer.observe(chat);
+    document.addEventListener('visibilitychange', markRead);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', markRead);
+    };
+  }, [userId, latestMessage]);
+
+  async function resolve() {
+    if (!latestMessage || resolving) return;
+    setResolving(true);
+    try {
+      const { error } = await getSupabase().rpc('admin_support_resolve', { p_user: userId, p_message: latestMessage });
+      if (error) throw error;
+      setResolvedMessage(latestMessage);
+    } catch {
+      setError('সমাধান হিসেবে চিহ্নিত করা যায়নি।');
+    } finally {
+      setResolving(false);
+    }
+  }
+
   async function older() {
     const first = messages[0];
     if (!first) return;
@@ -100,9 +137,11 @@ export function UserSupportChat({ userId }: { userId: string }) {
   }
 
   return (
+    <section id="support-chat" className="scroll-mt-24">
     <Card className="mt-4 grid gap-3">
       <h2 className="font-bold">ব্যবহারকারীর সঙ্গে সাপোর্ট চ্যাট</h2>
       <p className="text-sm text-ink-soft">এই বার্তাগুলো ব্যবহারকারীর সাপোর্ট চ্যাটে যাবে।</p>
+      {can('users.manage') && latestMessage && <Button variant="secondary" disabled={resolving || resolvedMessage === latestMessage} onClick={() => void resolve()}>সমাধান হয়েছে</Button>}
       {error && <Notice tone="danger">{error}</Notice>}
       {canReadPayments && deposits.filter(d => d.status === 'pending').map(d => (
         <div key={d.id} className="grid gap-2 rounded-xl border border-line p-3">
@@ -124,7 +163,7 @@ export function UserSupportChat({ userId }: { userId: string }) {
         </div>
       ))}
       {hasOlder && <Button variant="ghost" onClick={() => void older()}>পুরোনো বার্তা</Button>}
-      <div className="grid max-h-96 gap-2 overflow-y-auto rounded-xl bg-surface-2 p-3" aria-live="polite">
+      <div ref={chatRef} className="grid max-h-96 gap-2 overflow-y-auto rounded-xl bg-surface-2 p-3" aria-live="polite">
         {loading && <p>লোড হচ্ছে…</p>}
         {!loading && !messages.length && <p className="text-sm text-ink-soft">এখনও কোনো বার্তা নেই।</p>}
         {messages.map(m => <div key={m.id} className={m.sender_id === userId ? 'justify-self-start' : 'justify-self-end'}>
@@ -143,5 +182,6 @@ export function UserSupportChat({ userId }: { userId: string }) {
         confirmLabel="অনুমোদন" busy={busy} error={reviewError} onConfirm={reason => void approve(reason)}
         onClose={() => { if (!busy) setConfirming(false); }} />
     </Card>
+    </section>
   );
 }
