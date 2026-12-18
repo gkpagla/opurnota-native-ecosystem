@@ -500,3 +500,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Live Users role filter
 - Added All, Guest and Listener filters to Live Users. Filtering uses the existing refreshed snapshot and preserves selection across updates.
+
+- Restore Guest and Listener WhatsApp profile links removed in #111. Production deployment pending.
