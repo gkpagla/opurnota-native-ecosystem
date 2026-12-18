@@ -494,3 +494,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin profile WhatsApp
 - Added a WhatsApp link beside the existing phone number on user profiles. Normalizes Bangladesh numbers and hides the link for invalid or missing numbers. No data or permission changes.
+
+## Admin live monitoring
+- Added Live Monitoring dashboard and detail pages with 10-second refresh and elapsed timers. Read-only permission-checked RPC; npm ci, typecheck and 37 tests passed.

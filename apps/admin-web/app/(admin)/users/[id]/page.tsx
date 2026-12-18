@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { whatsappNumber } from '@/src/lib/whatsapp';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { UserSupportChat } from '@/src/components/UserSupportChat';
 import { WalletCredit } from '@/src/components/WalletCredit';
@@ -114,6 +113,7 @@ function UserDetail() {
                   ['Group', ROLE_NAMES[user.role]],
                   ['Verified', user.is_verified ? 'Haan' : 'Na'],
                   ['Registration (Dhaka)', dhakaTime(user.registered_at)],
+                  ['Phone', user.phone],
                   ['Email', user.email],
                   ['Language', user.language],
                 ].map(([label, value]) => (
@@ -122,22 +122,6 @@ function UserDetail() {
                     <dd className="mt-0.5 break-words font-semibold">{value || '—'}</dd>
                   </div>
                 ))}
-                <div>
-                  <dt className="text-xs text-ink-soft">Phone</dt>
-                  <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-semibold">
-                    <span>{user.phone || '—'}</span>
-                    {whatsappNumber(user.phone) && (
-                      <a href={`https://wa.me/${whatsappNumber(user.phone)}`} target="_blank" rel="noopener noreferrer"
-                        aria-label={`Open WhatsApp chat with ${user.nickname}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-green-100 px-2 py-1 text-xs text-green-800 hover:bg-green-200">
-                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3 21l1.6-5A9 9 0 1 1 8 19.6L3 21z" />
-                          <path d="M9 8c.5 3.5 3 6 6.5 7l1-2-2-1-1 1c-1.5-.7-2.5-1.7-3-3l1-1-1-2z" />
-                        </svg> WhatsApp
-                      </a>
-                    )}
-                  </dd>
-                </div>
               </dl>
               <dl className="mt-5 grid grid-cols-3 gap-2 text-center">
                 {[

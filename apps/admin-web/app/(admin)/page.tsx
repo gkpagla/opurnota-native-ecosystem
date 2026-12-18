@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { LiveMonitoringCard } from '@/src/components/LiveMonitoring';
 import { FoundationNotice } from '@/src/components/FoundationNotice';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
@@ -70,6 +71,8 @@ export default function DashboardPage() {
           ))}
         </div>
       </section>
+
+      <LiveMonitoringCard />
 
       <FoundationNotice />
 
