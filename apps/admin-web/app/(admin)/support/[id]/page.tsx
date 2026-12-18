@@ -1,0 +1,41 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { RequirePermission } from '@/src/components/AdminShell';
+import { UserSupportChat } from '@/src/components/UserSupportChat';
+import { getSupabase } from '@/src/lib/supabase';
+import { Notice, PageHeader } from '@/src/ui/primitives';
+
+export default function SupportConversationPage() {
+  const { id } = useParams<{ id: string }>();
+  return <RequirePermission permission="users.read"><Conversation key={id} id={id} /></RequirePermission>;
+}
+
+function Conversation({ id }: { id: string }) {
+  const [thread, setThread] = useState<{ nickname: string } | null>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const { data, error } = await getSupabase().from('support_threads')
+        .select('nickname').eq('user_id', id).maybeSingle();
+      if (!active) return;
+      setFailed(Boolean(error));
+      setThread(data);
+    };
+    void load();
+    return () => { active = false; };
+  }, [id]);
+  return <>
+    <Link href="/support" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-ink">
+      ← সাপোর্ট ইনবক্সে ফিরুন
+    </Link>
+    <PageHeader title={thread?.nickname || 'সাপোর্ট চ্যাট'} />
+    {failed ? <Notice tone="danger">চ্যাট লোড হয়নি। আবার চেষ্টা করুন।</Notice>
+      : thread === undefined ? <p role="status">লোড হচ্ছে…</p>
+      : thread === null ? <Notice>চ্যাট পাওয়া যায়নি।</Notice>
+      : <UserSupportChat userId={id} expanded />}
+  </>;
+}

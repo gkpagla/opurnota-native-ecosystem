@@ -11,7 +11,7 @@ import { ReasonDialog } from '../ui/ReasonDialog';
 type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null };
 type Deposit = { id: string; paisa: number; status: string; created_at: string };
 
-export function UserSupportChat({ userId }: { userId: string }) {
+export function UserSupportChat({ userId, expanded = false }: { userId: string; expanded?: boolean }) {
   const { can } = useAdminSession();
   const chatRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -163,7 +163,7 @@ export function UserSupportChat({ userId }: { userId: string }) {
         </div>
       ))}
       {hasOlder && <Button variant="ghost" onClick={() => void older()}>পুরোনো বার্তা</Button>}
-      <div ref={chatRef} className="grid max-h-96 gap-2 overflow-y-auto rounded-xl bg-surface-2 p-3" aria-live="polite">
+      <div ref={chatRef} className={`grid gap-2 overflow-y-auto rounded-xl bg-surface-2 p-3 ${expanded ? 'min-h-[40dvh] max-h-[65dvh]' : 'max-h-96'}`} aria-live="polite">
         {loading && <p>লোড হচ্ছে…</p>}
         {!loading && !messages.length && <p className="text-sm text-ink-soft">এখনও কোনো বার্তা নেই।</p>}
         {messages.map(m => <div key={m.id} className={m.sender_id === userId ? 'justify-self-start' : 'justify-self-end'}>
