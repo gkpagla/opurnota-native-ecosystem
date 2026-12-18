@@ -65,10 +65,11 @@ export function UserSupportChat({ userId }: { userId: string }) {
   }, [userId, load]);
 
   async function older() {
-    if (!messages.length) return;
+    const first = messages[0];
+    if (!first) return;
     const { data, error: e } = await getSupabase().from('support_messages')
       .select('id,sender_id,kind,body,created_at,source_key').eq('user_id', userId)
-      .lt('created_at', messages[0].created_at).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
+      .lt('created_at', first.created_at).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
     if (e) { setError('পুরোনো বার্তা লোড হয়নি।'); return; }
     const rows = (data ?? []) as Message[];
     setMessages(prev => [...rows.reverse().filter(m => !prev.some(p => p.id === m.id)), ...prev]);
