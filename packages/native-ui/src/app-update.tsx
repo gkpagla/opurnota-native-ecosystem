@@ -179,11 +179,17 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
   };
 
   return (
-    <Card>
-      <P small>কিছু সময় পর পর এখানে ক্লিক করুন।</P>
-      <Button label="আপডেট নিন" busy={busy} disabled={callBusy} onPress={() => void refresh()} />
+    <View style={{ gap: 4, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ flex: 1, color: colors.textSoft, fontSize: 12 }}>কিছু সময় পর পর এখানে ক্লিক করুন।</Text>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || callBusy, busy }}
+          disabled={busy || callBusy} onPress={() => void refresh()}
+          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6, opacity: busy || callBusy ? 0.5 : 1 }}>
+          <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>{busy ? 'অপেক্ষা করুন…' : 'আপডেট নিন'}</Text>
+        </Pressable>
+      </View>
       {message ? <P small soft>{message}</P> : null}
-    </Card>
+    </View>
   );
 }
 

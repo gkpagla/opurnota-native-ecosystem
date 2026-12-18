@@ -103,9 +103,9 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
           <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.canopy, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>+</Text></View>
         </Pressable>
         <HeaderIcon glyph={<BellIcon color={colors.white} />} label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />
-      <HomeUpdateButton role="a" callBusy={callState.busy || callState.active || Boolean(callState.incoming)} />
       </View>}>
-      <View style={{ borderRadius: 26, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 8 }}>
+      <HomeUpdateButton role="a" callBusy={callState.busy || callState.active || Boolean(callState.incoming)} />
+      <View style={{ borderRadius: 26, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 15, overflow: 'hidden', gap: 8 }}>
         <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.14)' }} />
         <View style={{ position: 'absolute', left: -36, bottom: -44, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(244,147,122,0.14)' }} />
         <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, backgroundColor: 'rgba(11,25,38,0.65)', borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', paddingHorizontal: 12, paddingVertical: 4 }}>

@@ -220,7 +220,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
       right={<HeaderIcon glyph={<BellIcon color={colors.white} />} label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />}>
       {bookingOn ? <UpcomingBookingCard /> : null}
       <HomeUpdateButton role="b" callBusy={callState.busy || callState.active || Boolean(callState.incoming)} />
-      <View style={{ borderRadius: 28, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 18, overflow: 'hidden', gap: 14 }}>
+      <View style={{ borderRadius: 28, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 15, overflow: 'hidden', gap: 11 }}>
         <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.12)' }} />
         <View style={{ position: 'absolute', left: -36, bottom: -44, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(244,147,122,0.10)' }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
