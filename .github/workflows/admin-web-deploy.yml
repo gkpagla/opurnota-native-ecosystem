@@ -24,7 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Add OpenNext Cloudflare adapter (deploy-only, not saved in repo)
-        run: npm install --no-save --workspace=apps/admin-web @opennextjs/cloudflare wrangler
+        run: npm install --no-save --workspace=apps/admin-web @opennextjs/cloudflare@1.20.0 wrangler@4.86.0
       - name: Build
         working-directory: apps/admin-web
         run: npx opennextjs-cloudflare build
