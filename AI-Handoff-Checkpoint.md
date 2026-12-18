@@ -491,3 +491,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin Worker runtime recovery
 - Restored previous Worker after HTTP 1101; verified live root returned 200. Pin OpenNext 1.20.20 and Wrangler 4.148.0 for Next 16.5.1. Upload a version preview and require a successful HTML response before promotion. Local OpenNext build passed. Exact production exception unavailable in observability logs.
+
+## Admin live monitoring
+- Added one dashboard card with online user and active session counts, separate details pages and a live elapsed timer. Read-only permission-checked RPC uses existing presence and call/booking activity; refreshes every 10 seconds.
+- Validation: see PR checks. Production requires the new read-only RPC migration before the UI can show data. No billing or existing permission rules changed.
