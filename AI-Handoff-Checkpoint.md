@@ -491,3 +491,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin Worker runtime recovery
 - Restored previous Worker after HTTP 1101; verified live root returned 200. Pin OpenNext 1.20.20 and Wrangler 4.148.0 for Next 16.5.1. Upload a version preview and require a successful HTML response before promotion. Local OpenNext build passed. Exact production exception unavailable in observability logs.
+
+## Admin profile WhatsApp
+- Added a WhatsApp link beside the existing phone number on user profiles. Normalizes Bangladesh numbers and hides the link for invalid or missing numbers. No data or permission changes.
