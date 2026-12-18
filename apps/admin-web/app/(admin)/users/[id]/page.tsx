@@ -127,14 +127,24 @@ function UserDetail() {
                   <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-semibold">
                     <span>{user.phone || '—'}</span>
                     {whatsappNumber(user.phone) && (
-                      <a href={`https://wa.me/${whatsappNumber(user.phone)}`} target="_blank" rel="noopener noreferrer"
-                        aria-label={`Open WhatsApp chat with ${user.nickname}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-green-100 px-2 py-1 text-xs text-green-800 hover:bg-green-200">
-                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3 21l1.6-5A9 9 0 1 1 8 19.6L3 21z" />
-                          <path d="M9 8c.5 3.5 3 6 6.5 7l1-2-2-1-1 1c-1.5-.7-2.5-1.7-3-3l1-1-1-2z" />
-                        </svg> WhatsApp
-                      </a>
+                      <details className="rounded-lg bg-green-100 px-2 py-1 text-xs text-green-800">
+                        <summary className="cursor-pointer">WhatsApp</summary>
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          {([['Personal', 'com.whatsapp'], ['Business', 'com.whatsapp.w4b']] as const).map(([label, packageName]) => (
+                            <a key={packageName} href={`https://wa.me/${whatsappNumber(user.phone)}`}
+                              target="_blank" rel="noopener noreferrer"
+                              onClick={(event) => {
+                                if (!/Android/i.test(navigator.userAgent)) return;
+                                event.preventDefault();
+                                const phone = whatsappNumber(user.phone);
+                                if (phone) window.location.assign(`intent://wa.me/${phone}#Intent;scheme=https;package=${packageName};end`);
+                              }}
+                              className="rounded bg-white/70 px-2 py-1 hover:bg-white">
+                              {label}
+                            </a>
+                          ))}
+                        </div>
+                      </details>
                     )}
                   </dd>
                 </div>
