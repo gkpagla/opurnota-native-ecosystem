@@ -1,0 +1,146 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useAdminSession } from '../lib/admin-session';
+import { getSupabase } from '../lib/supabase';
+import { dhakaTime, taka } from '../lib/format';
+import { METHODS, reviewCash, TRX_PATTERN } from '../lib/operations';
+import { Badge, Button, Card, Field, Input, Notice, Select } from '../ui/primitives';
+import { ReasonDialog } from '../ui/ReasonDialog';
+
+type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null };
+type Deposit = { id: string; paisa: number; status: string; created_at: string };
+
+export function UserSupportChat({ userId }: { userId: string }) {
+  const { can } = useAdminSession();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [deposits, setDeposits] = useState<Deposit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [selected, setSelected] = useState<Deposit | null>(null);
+  const [method, setMethod] = useState<keyof typeof METHODS>('bkash');
+  const [reference, setReference] = useState('');
+  const [verified, setVerified] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const canReadPayments = can('payouts.read');
+  const canReview = can('payouts.manage');
+
+  const load = useCallback(async () => {
+    const db = getSupabase();
+    const [m, d] = await Promise.all([
+      db.from('support_messages').select('id,sender_id,kind,body,created_at,source_key')
+        .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
+      canReadPayments ? db.from('cash_requests').select('id,paisa,status,created_at')
+        .eq('user_id', userId).eq('kind', 'deposit').order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [], error: null }),
+    ]);
+    setLoading(false);
+    if (m.error) setError('চ্যাট লোড হয়নি। আবার চেষ্টা করুন।');
+    else {
+      const latest = (m.data ?? []) as Message[];
+      setMessages(prev => {
+        const merged = new Map(prev.map(item => [item.id, item]));
+        latest.forEach(item => merged.set(item.id, item));
+        return [...merged.values()].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+      });
+      if (latest.length < 100) setHasOlder(false);
+      else if (messages.length === 0) setHasOlder(true);
+    }
+    if (d.error) setError('পেমেন্ট রিকুয়েস্ট লোড হয়নি।');
+    else setDeposits((d.data ?? []) as Deposit[]);
+  }, [userId, canReadPayments]); // Keep the subscription stable while messages change.
+
+  useEffect(() => {
+    setMessages([]); setDeposits([]); setLoading(true); setError(''); setDraft(''); setHasOlder(false);
+    void load();
+    const db = getSupabase();
+    const channel = db.channel('admin-support-' + userId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'support_messages', filter: 'user_id=eq.' + userId }, () => { void load(); })
+      .subscribe(state => { if (state === 'SUBSCRIBED') void load(); });
+    return () => { void db.removeChannel(channel); };
+  }, [userId, load]);
+
+  async function older() {
+    if (!messages.length) return;
+    const { data, error: e } = await getSupabase().from('support_messages')
+      .select('id,sender_id,kind,body,created_at,source_key').eq('user_id', userId)
+      .lt('created_at', messages[0].created_at).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
+    if (e) { setError('পুরোনো বার্তা লোড হয়নি।'); return; }
+    const rows = (data ?? []) as Message[];
+    setMessages(prev => [...rows.reverse().filter(m => !prev.some(p => p.id === m.id)), ...prev]);
+    setHasOlder(rows.length === 100);
+  }
+
+  async function send() {
+    const body = draft.trim();
+    if (!body || sending) return;
+    setSending(true); setError('');
+    const { error: e } = await getSupabase().rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' });
+    setSending(false);
+    if (e) { setError('বার্তা পাঠানো যায়নি। অনুমতি ও সংযোগ দেখুন।'); return; }
+    setDraft(''); await load();
+  }
+
+  async function approve(reason: string) {
+    if (!selected || busy) return;
+    setBusy(true); setReviewError('');
+    const result = await reviewCash(selected.id, 'approved', method, reference.trim(), reason);
+    setBusy(false);
+    if (result.state !== 'ok') {
+      setReviewError(result.state === 'missing' ? 'পেমেন্ট রিভিউ ফাংশন প্রস্তুত নেই।' : 'অনুমোদন নিশ্চিত হয়নি। রিকুয়েস্টের অবস্থা যাচাই করুন।');
+      await load(); return;
+    }
+    setSelected(null); setConfirming(false); setReference(''); setVerified(false);
+    await load();
+  }
+
+  return (
+    <Card className="mt-4 grid gap-3">
+      <h2 className="font-bold">ব্যবহারকারীর সঙ্গে সাপোর্ট চ্যাট</h2>
+      <p className="text-sm text-ink-soft">এই বার্তাগুলো ব্যবহারকারীর সাপোর্ট চ্যাটে যাবে।</p>
+      {error && <Notice tone="danger">{error}</Notice>}
+      {canReadPayments && deposits.filter(d => d.status === 'pending').map(d => (
+        <div key={d.id} className="grid gap-2 rounded-xl border border-line p-3">
+          <p className="font-semibold">পেমেন্ট রিকুয়েস্ট · {taka(d.paisa)} <Badge tone="warn">অপেক্ষমাণ</Badge></p>
+          <p className="text-xs text-ink-soft">{dhakaTime(d.created_at)}</p>
+          {canReview && selected?.id !== d.id && <Button variant="secondary" onClick={() => {
+            setSelected(d); setMethod('bkash'); setReference(''); setVerified(false); setReviewError('');
+          }}>পেমেন্ট যাচাই করুন</Button>}
+          {canReview && selected?.id === d.id && (
+            <form className="grid gap-2" onSubmit={e => { e.preventDefault(); if (verified) setConfirming(true); }}>
+              <Field label="পেমেন্ট মাধ্যম"><Select value={method} onChange={e => setMethod(e.target.value as keyof typeof METHODS)}>
+                {Object.entries(METHODS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </Select></Field>
+              <Field label="Transaction ID"><Input required pattern={TRX_PATTERN} value={reference} onChange={e => setReference(e.target.value)} /></Field>
+              <label className="flex gap-2 text-sm"><input type="checkbox" required checked={verified} onChange={e => setVerified(e.target.checked)} /> সঠিক পরিমাণের পেমেন্ট পেয়েছি</label>
+              <div className="flex gap-2"><Button type="submit">অনুমোদনের পরবর্তী ধাপ</Button><Button variant="ghost" onClick={() => setSelected(null)}>বাতিল</Button></div>
+            </form>
+          )}
+        </div>
+      ))}
+      {hasOlder && <Button variant="ghost" onClick={() => void older()}>পুরোনো বার্তা</Button>}
+      <div className="grid max-h-96 gap-2 overflow-y-auto rounded-xl bg-surface-2 p-3" aria-live="polite">
+        {loading && <p>লোড হচ্ছে…</p>}
+        {!loading && !messages.length && <p className="text-sm text-ink-soft">এখনও কোনো বার্তা নেই।</p>}
+        {messages.map(m => <div key={m.id} className={m.sender_id === userId ? 'justify-self-start' : 'justify-self-end'}>
+          <div className="max-w-sm rounded-xl border border-line bg-surface p-3">
+            <p className="text-xs font-semibold text-ink-soft">{m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : 'অ্যাডমিন'}</p>
+            <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
+            <p className="mt-1 text-xs text-ink-soft">{dhakaTime(m.created_at)}</p>
+          </div>
+        </div>)}
+      </div>
+      {can('users.manage') && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); void send(); }}>
+        <Field label="অ্যাডমিনের বার্তা"><textarea className="min-h-20 rounded-xl border border-line bg-surface p-3 text-sm" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required /></Field>
+        <Button type="submit" disabled={sending || !draft.trim()}>{sending ? 'পাঠানো হচ্ছে…' : 'বার্তা পাঠান'}</Button>
+      </form>}
+      <ReasonDialog open={confirming} title="পেমেন্ট অনুমোদন করবেন?" summary={selected ? taka(selected.paisa) + ' · ' + reference : ''}
+        confirmLabel="অনুমোদন" busy={busy} error={reviewError} onConfirm={reason => void approve(reason)}
+        onClose={() => { if (!busy) setConfirming(false); }} />
+    </Card>
+  );
+}
