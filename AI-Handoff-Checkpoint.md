@@ -484,4 +484,4 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin individual support chat
 - Added support inbox and per-user chat to admin profiles for Guest and Listener. Uses existing support messages and send RPC. Pending deposits appear alongside the conversation and use the existing checked payment review flow, with transaction reference, verification and reason.
-- No database migration or financial rule changes. Production deployment and device verification remain pending.
+- Validation passed: npm ci, npm run typecheck and npm test (37 tests). No database migration or financial rule changes. Production deployment and device verification remain pending.
