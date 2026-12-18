@@ -481,3 +481,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Added an update button at the top of both home screens. It checks published APK metadata and uses the existing signed APK installer path, or downloads and applies an OTA. Native UI typecheck passed; rollout pending.
 
 - Compact the update card below both home headers and reduce the padding of the card beneath it. Native UI typecheck passed; device visual check pending.
+
+## Admin individual support chat
+- Added support inbox and per-user chat to admin profiles for Guest and Listener. Uses existing support messages and send RPC. Pending deposits appear alongside the conversation and use the existing checked payment review flow, with transaction reference, verification and reason.
+- Validation passed: npm ci, npm run typecheck and npm test (37 tests). No database migration or financial rule changes. Production deployment and device verification remain pending.
