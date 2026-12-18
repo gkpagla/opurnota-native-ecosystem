@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { useLiveMonitoring, elapsed } from '@/src/lib/live-monitoring';
 import { dhakaTime } from '@/src/lib/format';
@@ -41,6 +42,8 @@ export function LiveMonitoringCard() {
 export function LiveMonitoringDetails({ kind }: { kind: 'users' | 'sessions' }) {
   const { can } = useAdminSession();
   const { data, error, now } = useLiveMonitoring(can('users.read'));
+  const [role, setRole] = useState<'all' | 'a' | 'b'>('all');
+  const users = (data?.users ?? []).filter(user => role === 'all' || user.role === role);
   return (
     <>
       <PageHeader title={kind === 'users' ? 'Live Users' : 'Live Sessions'} description="Current activity · updates every 10 seconds" />
@@ -49,12 +52,22 @@ export function LiveMonitoringDetails({ kind }: { kind: 'users' | 'sessions' }) 
         <LiveLabel />
       </div>
       <Card>
+        {kind === 'users' && (
+          <div role="group" aria-label="Filter live users" className="mb-4 flex flex-wrap gap-2">
+            {([['all', 'All'], ['a', 'Guest'], ['b', 'Listener']] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={role === value} onClick={() => setRole(value)}
+                className={`rounded-xl border px-4 py-2 text-sm font-semibold ${role === value ? 'border-primary bg-primary/10 text-primary-ink' : 'border-line text-ink-soft'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {error ? <p role="alert" className="text-danger-ink">Could not load live data. Retrying automatically.</p>
           : !data ? <p role="status">Loading…</p>
           : kind === 'users' ? (
-            data.users.length === 0 ? <p className="text-ink-soft">No users online.</p> :
+            users.length === 0 ? <p className="text-ink-soft">No matching users online.</p> :
             <ul className="divide-y divide-line">
-              {data.users.map(user => (
+              {users.map(user => (
                 <li key={user.id} className="flex items-center justify-between gap-3 py-3">
                   <div><p className="font-semibold">{user.nickname}</p><p className="text-sm text-ink-soft">{user.role === 'a' ? 'Guest' : 'Listener'}</p></div>
                   <Link href={`/users/${user.id}`} className="text-sm font-semibold text-primary-ink">Profile →</Link>
