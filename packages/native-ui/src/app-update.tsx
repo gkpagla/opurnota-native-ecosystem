@@ -111,6 +111,82 @@ export function useAppUpdates(role: AppRole) {
   return { apk, otaReady };
 }
 
+export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const checking = useRef(false);
+  const callBusyRef = useRef(callBusy);
+  callBusyRef.current = callBusy;
+  const { isUpdatePending } = Updates.useUpdates();
+
+  const refresh = async () => {
+    if (checking.current || callBusyRef.current) return;
+    checking.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      const info = releaseInfo(role);
+      let apkCheckFailed = false;
+      const apk = await (async () => {
+        if (!info) return null;
+        const url = await manifestUrlFor(info);
+        if (!url) return null;
+        const response = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+        if (!response.ok) throw new Error('APK manifest unavailable');
+        return updateStatus(installedVersionCode(), readUpdateManifest(await response.json(), info));
+      })().catch(() => { apkCheckFailed = true; return null; });
+
+      if (callBusyRef.current) {
+        setMessage('কল শেষ হলে আবার চাপুন।');
+        return;
+      }
+      if (apk && apk.kind !== 'none') {
+        const m = apk.manifest;
+        if (!callNative?.canInstallApk) {
+          await Linking.openURL(m.apkUrl);
+        } else {
+          const result = await callNative.downloadAndInstallApk(m.apkUrl, m.sha256, m.sizeBytes, m.versionCode);
+          if (result === 'permission_required') {
+            setMessage('ইনস্টল করার অনুমতি দিয়ে আবার চাপুন।');
+            callNative.openSettings('install');
+          } else setMessage('ইনস্টল করতে ফোনের নির্দেশনা অনুসরণ করুন।');
+        }
+        return;
+      }
+      if (!Updates.isEnabled || __DEV__) {
+        setMessage(apkCheckFailed ? 'নতুন সংস্করণ যাচাই করা যায়নি।' : 'এই সংস্করণে সরাসরি আপডেট চালু নেই।');
+        return;
+      }
+      if (!isUpdatePending) {
+        const update = await Updates.checkForUpdateAsync();
+        if (!update.isAvailable) {
+          setMessage(apkCheckFailed ? 'নতুন সংস্করণ যাচাই করা যায়নি। আবার চেষ্টা করুন।' : 'আপনার অ্যাপ হালনাগাদ আছে।');
+          return;
+        }
+        await Updates.fetchUpdateAsync();
+      }
+      if (callBusyRef.current) {
+        setMessage('কল শেষ হলে আবার চাপুন।');
+        return;
+      }
+      await Updates.reloadAsync();
+    } catch {
+      setMessage('আপডেট নেওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।');
+    } finally {
+      checking.current = false;
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <P small>কিছু সময় পর পর এখানে ক্লিক করুন।</P>
+      <Button label="আপডেট নিন" busy={busy} disabled={callBusy} onPress={() => void refresh()} />
+      {message ? <P small soft>{message}</P> : null}
+    </Card>
+  );
+}
+
 /**
  * Wraps the whole app. A required APK update replaces every screen with a download page;
  * an optional APK update or a downloaded OTA update shows a small dismissible card.
