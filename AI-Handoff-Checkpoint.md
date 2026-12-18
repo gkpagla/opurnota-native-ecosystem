@@ -497,3 +497,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin live monitoring
 - Added Live Monitoring dashboard and detail pages with 10-second refresh and elapsed timers. Read-only permission-checked RPC; npm ci, typecheck and 37 tests passed.
+
+## Live Users role filter
+- Added All, Guest and Listener filters to Live Users. Filtering uses the existing refreshed snapshot and preserves selection across updates.
