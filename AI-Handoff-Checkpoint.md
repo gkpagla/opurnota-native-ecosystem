@@ -477,3 +477,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Booked audio/video uses the existing Agora provider with participant and time checks. Attendance is separate from media heartbeats. Native UI typecheck passed; device and settlement verification pending.
 
 - Show the next booking on Guest and Listener home, with a shortcut once the booking starts. Native UI typecheck passed.
+
+- Added an update button at the top of both home screens. It checks published APK metadata and uses the existing signed APK installer path, or downloads and applies an OTA. Native UI typecheck passed; rollout pending.
