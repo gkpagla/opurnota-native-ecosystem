@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { RequirePermission } from '@/src/components/AdminShell';
+import { UserSupportChat } from '@/src/components/UserSupportChat';
 import { WalletCredit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
@@ -157,9 +158,7 @@ function UserDetail() {
                   <Button variant="secondary" onClick={() => setPending(user.is_verified ? 'unverify' : 'verify')}>
                     {user.is_verified ? "Withdraw verification" : "Mark as verified"}
                   </Button>
-                  <p className="text-xs text-ink-soft">
-                    Chat and permanent close are still in the live admin (admin.opurnota.app).
-                  </p>
+                  <p className="text-xs text-ink-soft">Permanent close remains in the live admin.</p>
                 </>
               )}
               {user.role === 'a' && can('wallet.adjust') && (
@@ -167,6 +166,7 @@ function UserDetail() {
               )}
             </Card>
           </div>
+          {user.role !== 'admin' && <UserSupportChat key={user.id} userId={user.id} />}
           <ReasonDialog
             open={pending !== null}
             title={
