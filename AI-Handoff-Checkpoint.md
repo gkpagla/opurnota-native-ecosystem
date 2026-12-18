@@ -479,3 +479,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Show the next booking on Guest and Listener home, with a shortcut once the booking starts. Native UI typecheck passed.
 
 - Added an update button at the top of both home screens. It checks published APK metadata and uses the existing signed APK installer path, or downloads and applies an OTA. Native UI typecheck passed; rollout pending.
+
+- Compact the update card below both home headers and reduce the padding of the card beneath it. Native UI typecheck passed; device visual check pending.
