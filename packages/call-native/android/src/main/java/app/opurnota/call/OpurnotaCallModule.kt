@@ -52,6 +52,20 @@ class OpurnotaCallModule : Module() {
       NotificationTargets.take()
     }
 
+    AsyncFunction("copyText") { text: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) promise.reject("NO_ACTIVITY", "অ্যাপ খুলে আবার চেষ্টা করুন", null)
+      else activity.runOnUiThread {
+        try {
+          val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+          clipboard.setPrimaryClip(android.content.ClipData.newPlainText("রেফারেল লিংক", text))
+          promise.resolve(null)
+        } catch (error: Exception) {
+          promise.reject("COPY_FAILED", "লিংক কপি হয়নি", error)
+        }
+      }
+    }
+
     AsyncFunction("authGetItem") { key: String -> PresenceAuth.get(context, key) }
     AsyncFunction("authSetItem") { key: String, value: String -> PresenceAuth.put(context, key, value) }
     AsyncFunction("authRemoveItem") { key: String -> PresenceAuth.remove(context, key) }
