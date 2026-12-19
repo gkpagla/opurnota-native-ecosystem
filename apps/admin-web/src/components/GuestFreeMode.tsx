@@ -1,16 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 
-type Offer = { id: string; mode: string; starts_at: string; ends_at: string; stopped_at: string | null };
+type Offer = { id: string; mode: string; starts_at: string; ends_at: string; stopped_at: string | null; created_at?: string };
 type Call = { id: string; media: string; closed_at: string; media_at: string | null; guest_name: string | null; listener_name: string | null; free_offer_seconds: number | null; earning: number };
-type Report = { active: Offer | null; scheduled: Offer | null; offers: Offer[]; selected: string | null; rows: Call[]; guests: number; connected: number; seconds: number; cost: number };
+type Running = { id: string; media: string; media_at: string; guest_name: string | null; listener_name: string | null; elapsed_seconds: number };
+type Report = { running: Running[]; running_count: number; active: Offer | null; scheduled: Offer | null; offers: Offer[]; selected: string | null; rows: Call[]; guests: number; connected: number; seconds: number; cost: number };
 const labels: Record<string, string> = { audio: 'অডিও', video: 'ভিডিও', both: 'অডিও ও ভিডিও' };
 const duration = (s: number) => Math.floor(s / 60) + ' মিনিট ' + s % 60 + ' সেকেন্ড';
 
@@ -28,11 +29,14 @@ function FreeMode({ history }: { history: boolean }) {
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const request = useRef(0);
 
   const load = useCallback(async () => {
+    const currentRequest = ++request.current;
     const { data, error } = await getSupabase().rpc('admin_guest_free_mode', { p_offer: offer || null, p_offset: offset });
+    if (currentRequest !== request.current) return;
     if (error) setError('ফ্রি মোডের তথ্য লোড হয়নি।');
-    else setReport(data as Report);
+    else { setError(''); setReport(data as Report); }
   }, [offer, offset]);
   useEffect(() => {
     void load();
@@ -40,8 +44,9 @@ function FreeMode({ history }: { history: boolean }) {
     return () => clearInterval(timer);
   }, [load]);
   const current = report?.active ?? report?.scheduled;
-  const past = (report?.offers ?? []).filter(item => item.stopped_at || Date.parse(item.ends_at) <= Date.now());
-  const selected = past.find(item => item.id === offer) ?? past[0];
+  const offers = report?.offers ?? [];
+  const selected = offers.find(item => item.id === offer) ?? report?.active ?? report?.scheduled ?? offers[0];
+  const offerStatus = (item: Offer) => item.stopped_at ? 'বন্ধ করা হয়েছে' : Date.parse(item.ends_at) <= Date.now() ? 'বন্ধ · মেয়াদ শেষ' : Date.parse(item.starts_at) > Date.now() ? 'শুরু হবে' : '● চালু আছে';
   useEffect(() => {
     if (history && selected && offer !== selected.id) {
       setOffer(selected.id);
@@ -98,20 +103,32 @@ function FreeMode({ history }: { history: boolean }) {
     </Card> : report && <p className="text-sm text-ink-soft">কোনো অফার চালু বা নির্ধারিত নেই।</p>}
     </>}
     {history && <Card className="grid gap-3">
-      {report && !past.length && <p>বন্ধ বা মেয়াদ শেষ হওয়া কোনো অফার নেই।</p>}
+      <h2 className="font-bold">অফার চালু ও বন্ধ করার রেকর্ড</h2>
+      {report && !offers.length && <p>এখনো কোনো অফার তৈরি হয়নি।</p>}
+      <div className="grid gap-2">{offers.map(item => <Button key={item.id} variant={selected?.id === item.id ? 'primary' : 'secondary'} onClick={() => { setOffer(item.id); setOffset(0); }}>{labels[item.mode]} · {dhakaTime(item.created_at ?? item.starts_at)} · {offerStatus(item)}</Button>)}</div>
       {selected && <>
-        <Select aria-label="শেষ হওয়া অফার" value={selected.id} onChange={e => { setOffer(e.target.value); setOffset(0); }}>
-          {past.map(o => <option key={o.id} value={o.id}>{dhakaTime(o.starts_at)} · {labels[o.mode]} · {o.stopped_at ? 'বন্ধ করা হয়েছে' : 'মেয়াদ শেষ'}</option>)}
-        </Select>
-        <p className="text-sm">{selected.stopped_at ? 'বন্ধ করা হয়েছে' : 'মেয়াদ শেষ'}: {dhakaTime(selected.stopped_at ?? selected.ends_at)}</p>
+        <p className="font-bold">{offerStatus(selected)}</p>
+        {selected.created_at && <p className="text-sm">সেট করা হয়েছে · {dhakaTime(selected.created_at)}</p>}
+        <p className="text-sm">শুরু · {dhakaTime(selected.starts_at)}</p>
+        <p className="text-sm">নির্ধারিত শেষ · {dhakaTime(selected.ends_at)}</p>
+        {selected.stopped_at && <p className="text-sm">বন্ধ করা হয়েছে · {dhakaTime(selected.stopped_at)}</p>}
         {report?.selected === selected.id && <>
-        <p className="text-sm">গেস্ট {report.guests} · সংযুক্ত কল {report.connected} · {duration(report.seconds)} · খরচ {taka(report.cost)}</p>
+        <p className="text-sm">গেস্ট {report.guests} · চলমান {report.running_count ?? 0} · সম্পন্ন সংযুক্ত কল {report.connected}</p>
+        <p className="text-sm">সম্পন্ন ফ্রি সময় {duration(report.seconds)} · শ্রোতার আয় {taka(report.cost)}</p>
+        <h3 className="font-bold">চলমান সেশন</h3>
+        {(report.running ?? []).map(row => <div key={row.id} className="rounded-xl border border-line p-3">
+          <p className="font-semibold">{row.guest_name || 'গেস্ট'} → {row.listener_name || 'শ্রোতা'}</p>
+          <p className="text-sm">{labels[row.media]} · শুরু {dhakaTime(row.media_at)} · প্রায় {duration(Number(row.elapsed_seconds))}</p>
+          <p className="text-sm">চলমান · সময় ও আয় শেষ হলে চূড়ান্ত হবে</p>
+        </div>)}
+        {!report.running?.length && <p className="text-sm">এখন কোনো সেশন চলমান নেই।</p>}
+        <h3 className="font-bold">সম্পন্ন সেশনের রেকর্ড</h3>
         <div className="divide-y divide-line">
           {report.rows.slice(0,25).map(row => <div key={row.id} className="py-2">
             <p className="font-semibold">{row.guest_name || 'গেস্ট'} → {row.listener_name || 'শ্রোতা নেই'}</p>
             <p className="text-sm">{labels[row.media]} · {row.media_at ? duration(row.free_offer_seconds ?? 0) : 'সংযোগ হয়নি'} · {dhakaTime(row.closed_at)} · আয় {taka(row.earning)}</p>
           </div>)}
-          {!report.rows.length && <p>এই অফারে এখনো কোনো কল শেষ হয়নি।</p>}
+          {!report.rows.length && <p>এই অফারে এখনো কোনো কল শেষ হয়নি। চলমান সেশন উপরে দেখুন।</p>}
         </div>
         <div className="flex justify-between gap-2">
           <Button disabled={!offset} variant="secondary" onClick={() => setOffset(n => Math.max(0,n-25))}>আগের পৃষ্ঠা</Button>
