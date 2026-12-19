@@ -510,3 +510,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Open support inbox conversations on a standalone chat page with the name, payment requests, reply, resolution, and back to inbox. Admin typecheck and repository tests passed. Deployment pending.
 
 - Admin session history adds filters and read-only call and booking details. Admin typecheck passed. Production migration and deployment tracked separately.
+
+- Added admin Guest free mode with Dhaka expiry, audio/video selection, per-offer history, and call settlement that pays listener earnings from the platform. Admin typecheck and 37 tests passed; billing verification and rollout pending.
