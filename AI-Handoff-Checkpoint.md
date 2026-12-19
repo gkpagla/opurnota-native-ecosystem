@@ -530,3 +530,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Referral tree admin controls — 2026-12-19
 - Separate admin branch adds the referral menu/page, current status, bounded rates, budget, legal reference, mandatory reason, manual accrual and paginated commission approval/rejection. Depends on the referral-tree native/backend PR.
 - Validation: combined local monorepo typecheck and all 37 tests passed; backend's 32 synthetic checks passed. No admin browser/device or real sandbox rehearsal performed. No production SQL, deploy, OTA or APK build performed.
+
+- Owner menu correction: replace Rewards & Referrals in its existing position with রেফারেল ও আয়, keeping the gift icon and rewards.read permission. Removed the duplicate new menu entry. Verified exactly one referral navigation entry. Existing rewards page/data retained; production deployment remains pending.
