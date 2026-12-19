@@ -525,3 +525,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Validation: npm ci, full monorepo typecheck and all 37 existing tests passed. New isolated PGlite suite passed 32 checks for maths, access, cycles, KYC, refunds, budget retry, two-party pool splitting and duplicate credits.
 - Implementation decisions: retain a 30-day code claim window; start 12 months at claim; seven-day review delay; split the same net pool across the two participants if both are referred; manually accrue batches of 200. Only charged cash dispatches are eligible, booking-only settlements are excluded. No automatic recovery of rewards refunded after release.
 - Pending: paired admin control PR, real sandbox migration rehearsal, device review and rollout. No production SQL, OTA or APK build performed. Indirect commission needs the owner's stated legal clearance/licence before activation. See docs/referrals/tree-model.md.
+
+
+## Referral tree admin controls — 2026-12-19
+- Separate admin branch adds the referral menu/page, current status, bounded rates, budget, legal reference, mandatory reason, manual accrual and paginated commission approval/rejection. Depends on the referral-tree native/backend PR.
+- Validation: combined local monorepo typecheck and all 37 tests passed; backend's 32 synthetic checks passed. No admin browser/device or real sandbox rehearsal performed. No production SQL, deploy, OTA or APK build performed.
