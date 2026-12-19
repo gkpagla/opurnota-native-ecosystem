@@ -514,3 +514,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Added admin Guest free mode with Dhaka expiry, audio/video selection, per-offer history, and call settlement that pays listener earnings from the platform. Admin typecheck and 37 tests passed; billing verification and rollout pending.
 
 - Add Dhaka start and end times to Guest free mode. Both call entry points enforce the scheduled window. Admin typecheck and local SQL billing checks passed.
+
+- Free Mode shows current status below the form and moves stopped/expired offers to a separate history route. Admin typecheck passed.
