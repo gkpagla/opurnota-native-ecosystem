@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
-import { callNative } from '@opurnota/call-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
 import { useReferralLink } from '../referral-links';
 import { useSignedIn } from '../auth';
 import { count, taka } from '../format';
@@ -16,6 +15,8 @@ const date = (value: string) => new Date(value).toLocaleDateString('bn-BD', { ti
 export function ReferralScreen() {
   const { supabase, profile } = useSignedIn();
   const [data, setData] = useState<Dashboard>();
+  const [inviteRole, setInviteRole] = useState<'a' | 'b'>();
+  const linkInput = useRef<TextInput>(null);
   const [tab, setTab] = useState('overview');
   const referralLink = useReferralLink();
   const [code, setCode] = useState(referralLink.code);
@@ -36,19 +37,9 @@ export function ReferralScreen() {
     finally { setLoading(false); }
   }, [supabase]);
   useEffect(() => { void load(); }, [load]);
-  const copyLink = async (role: 'a' | 'b') => {
-    if (!data?.enabled || !data.code) return;
-    if (!callNative?.copyText) {
-      setError('লিংক কপি করতে অ্যাপের নতুন সংস্করণ ইনস্টল করুন।');
-      return;
-    }
-    try {
-      await callNative.copyText(`https://opurnota.app/login?ref=${encodeURIComponent(data.code)}&role=${role}`);
-      Alert.alert('লিংক কপি হয়েছে');
-    } catch {
-      setError('লিংক কপি হয়নি। আবার চেষ্টা করুন।');
-    }
-  };
+  const inviteUrl = data?.enabled && data.code && inviteRole
+    ? `https://opurnota.app/login?ref=${encodeURIComponent(data.code)}&role=${inviteRole}`
+    : '';
   const claim = async () => {
     setBusy(true); setError('');
     try {
@@ -74,7 +65,31 @@ export function ReferralScreen() {
       {!data.indirect_enabled ? <Banner tone="info" text="পরোক্ষ কমিশন এখন বন্ধ। অ্যাডমিন চালু করলে প্রযোজ্য হবে।" /> : null}
       {tab === 'overview' ? <>
         <Card><H2>আমার রেফারেল আয়</H2><Row left="যাচাইয়ের অপেক্ষায়" right={taka(data.held_paisa)} /><Row left="ওয়ালেটে যোগ হয়েছে" right={taka(data.released_paisa)} /><P soft small>ওয়ালেটে যোগ হওয়া কমিশন মূল ব্যালেন্সে দেখা যাবে।</P></Card>
-        <Card><H2>আমার আমন্ত্রণ</H2>{data.code ? <Row left="আমার কোড" right={data.code} /> : null}<Button label="গেস্ট আমন্ত্রণের লিংক কপি করুন" disabled={!data.enabled || !data.code} onPress={() => void copyLink('a')} /><Button label="শ্রোতা আমন্ত্রণের লিংক কপি করুন" variant="outline" disabled={!data.enabled || !data.code} onPress={() => void copyLink('b')} /></Card>
+        <Card>
+          <H2>আমার আমন্ত্রণ</H2>
+          {data.code ? <Row left="আমার কোড" right={data.code} /> : null}
+          <Button label="গেস্ট আমন্ত্রণ করুন" disabled={!data.enabled || !data.code} onPress={() => setInviteRole('a')} />
+          <Button label="শ্রোতা আমন্ত্রণ করুন" variant="outline" disabled={!data.enabled || !data.code} onPress={() => setInviteRole('b')} />
+          {inviteUrl ? <>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <TextInput
+                key={inviteUrl}
+                ref={linkInput}
+                accessibilityLabel="রেফারেল লিংক"
+                value={inviteUrl}
+                selectTextOnFocus
+                showSoftInputOnFocus={false}
+                style={{ flex: 1, color: colors.brand, paddingVertical: 10 }}
+              />
+              <Pressable accessibilityRole="button" accessibilityLabel="কপির জন্য লিংক সিলেক্ট করুন"
+                onPress={() => linkInput.current?.focus()}
+                style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <P bold>⧉</P>
+              </Pressable>
+            </View>
+            <P small soft>আইকনে চাপ দিয়ে লিংক সিলেক্ট করুন, তারপর Copy চাপুন।</P>
+          </> : null}
+        </Card>
         <Card><H2>কে আপনাকে আমন্ত্রণ জানিয়েছেন?</H2>{data.parent ? <P>{data.parent}</P> : <><Field label="রেফারেল কোড" value={code} onChangeText={setCode} maxLength={32} autoCapitalize="characters" /><Button label="কোড যোগ করুন" busy={busy} disabled={!data.enabled || !code.trim()} onPress={() => void claim()} /></>}</Card>
       </> : null}
       {tab === 'tree' ? <Card><H2>{profile.nickname || 'আমি'}</H2><P soft small>আপনার সম্পূর্ণ রেফারেল ট্রি। প্রথম দুই স্তরে কমিশন প্রযোজ্য।</P>{data.members.length === 0 ? <P soft>এখনো কোনো সদস্য যুক্ত হননি।</P> : data.members.map(m => <View key={m.id} style={{ gap: 4, marginLeft: Math.min(m.level-1,4)*12, paddingLeft: 12, borderLeftWidth: 2, borderColor: colors.brand }}><P bold>{m.nickname} · {m.role === 'a' ? 'গেস্ট' : 'শ্রোতা'}</P><P soft small>স্তর {count(m.level)} · {m.level === 1 ? 'প্রত্যক্ষ কমিশন' : m.level === 2 ? 'পরোক্ষ কমিশন' : 'কমিশনের দুই স্তরের বাইরে'} · আজীবন রেফারেল</P></View>)}</Card> : null}
