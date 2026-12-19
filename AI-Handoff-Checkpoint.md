@@ -551,3 +551,10 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - History now includes every saved offer, defaults to the active offer and shows set/start/end/stop timestamps. Existing controls and history route retained. Running sessions and finalized records are shown separately, with completed-only time/payment totals and unique Guest counting across both.
 - Reporting RPC only extended with running rows/count. Existing billing, scheduling, wallets, booking and native apps untouched. Current created_at ordering preserved. Stale async responses cannot overwrite a newer selection.
 - Validation: npm ci, full monorepo typecheck, 37 existing tests passed; isolated PGlite checks passed for offer separation, live/completed rows, duplicate earning aggregation, unique Guest, call-end transition and permission denial. Physical-device/signed-in admin UI not yet tested. Production reporting migration and Admin deployment follow merge.
+
+
+## Referral invitation links — 2026-12-20
+- Codex updated both existing invitation buttons to display the role-specific URL with its referral code. The adjacent icon selects the URL for Android's Copy action. JavaScript only, compatible with OTA. Device validation and rollout pending.
+
+## Previously omitted live withdrawal date change — recorded 2026-12-20
+- Codex applied owner-approved Supabase migration withdrawal_next_payment_day_exclusive to vjtiidrjhlscirhwcufa. Requests made on a payout day now use the following payout day, calculated in Asia/Dhaka. Pending Nusrat withdrawal dated December 20 was corrected to December 30. Live readback confirmed December 30. The earlier combined test response exposed only the final SELECT, so full boundary-test results were not captured.
