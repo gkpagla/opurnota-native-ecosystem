@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, Share, TextInput, View } from 'react-native';
 import { useReferralLink } from '../referral-links';
 import { useSignedIn } from '../auth';
@@ -16,7 +16,7 @@ export function ReferralScreen() {
   const { supabase, profile } = useSignedIn();
   const [data, setData] = useState<Dashboard>();
   const [inviteRole, setInviteRole] = useState<'a' | 'b'>();
-  const linkInput = useRef<TextInput>(null);
+  const linkInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [tab, setTab] = useState('overview');
   const referralLink = useReferralLink();
   const [code, setCode] = useState(referralLink.code);
