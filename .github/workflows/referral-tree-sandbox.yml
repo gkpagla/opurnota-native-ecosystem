@@ -1,0 +1,19 @@
+name: Referral tree sandbox
+on:
+  pull_request:
+    paths:
+      - 'supabase/sandbox/migrations/20261219160000_referral_tree.sql'
+      - 'tests/referral-tree/**'
+      - '.github/workflows/referral-tree-sandbox.yml'
+jobs:
+  referral:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: tests/referral-tree
+      - run: npm test
+        working-directory: tests/referral-tree

@@ -1,4 +1,5 @@
 import { OnboardingGate } from './screens/OnboardingGate';
+import { ReferralScreen } from './screens/ReferralScreen';
 import { RewardsScreen } from './screens/RewardsScreen';
 import { HelpScreen } from './screens/HelpScreen';
 import { StatusBar } from 'expo-status-bar';
@@ -174,6 +175,7 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
   if (route.name === 'help') return <HelpScreen />;
+  if (route.name === 'referral-tree') return <ReferralScreen />;
   if (route.name === 'rewards') return <RewardsScreen />;
   if (route.name === 'history') return <HistoryScreen />;
   if (route.name === 'login-options') return <LoginOptionsScreen />;
@@ -201,7 +203,7 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsO
     key, label, glyph: tabGlyph[key], active: onTab && tab === key, onPress: () => nav.setTab(key),
     badge: key === 'booking' ? 'পরীক্ষামূলক' : undefined,
   });
-  const page = (name: 'history' | 'announcements' | 'safety' | 'about' | 'kyc' | 'payout' | 'listener-profile' | 'safety-center' | 'rewards', label: string, glyph: string, badge?: string): DrawerItem => ({
+  const page = (name: 'history' | 'announcements' | 'safety' | 'about' | 'kyc' | 'payout' | 'listener-profile' | 'safety-center' | 'rewards' | 'referral-tree', label: string, glyph: string, badge?: string): DrawerItem => ({
     key: name, label, glyph, badge, active: route.name === name,
     // Home stays underneath, so Android back returns to Home instead of closing the app.
     onPress: () => { nav.setTab('home'); nav.push({ name } as SignedInRoute); },
@@ -214,6 +216,7 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsO
     main.push({ key: 'messages', label: "বার্তা", glyph: '✉', badge: 'পরীক্ষামূলক', active: route.name === 'messages' || route.name === 'chat-thread',
       onPress: () => { nav.setTab('home'); nav.push({ name: 'messages' }); } });
   }
+  main.push(page('referral-tree', 'রেফারেল ও আয়', '♧'));
   if (rewardsOn) main.push(page('rewards', 'রিওয়ার্ড ও টাস্ক', '★'));
   main.push(page('history', 'সেশন ও ওয়ালেটের ইতিহাস', '↻'));
   main.push(page('announcements', 'নোটিশ বোর্ড', '✦'));
@@ -278,4 +281,5 @@ function ProfileMissing({ onSignOut }: { onSignOut: () => void }) {
     </Screen>
   );
 }
+
 
