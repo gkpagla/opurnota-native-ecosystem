@@ -16,6 +16,7 @@ export type Route =
   | { name: 'policy'; doc: 'terms' | 'privacy' | 'refund' }
   | { name: 'safety-center' }
   | { name: 'rewards' }
+  | { name: 'referral-tree' }
   | { name: 'report-user'; userId: string; nickname: string }
   | { name: 'messages'; tab?: 'chats' | 'requests' }
   | { name: 'chat-thread'; conversationId: string; otherId: string; nickname: string }
@@ -81,4 +82,5 @@ export function useNav(): NavValue {
   if (!value) throw new Error('useNav must be used inside NavProvider');
   return value;
 }
+
 

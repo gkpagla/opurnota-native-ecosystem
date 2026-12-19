@@ -518,3 +518,23 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Free Mode shows current status below the form and moves stopped/expired offers to a separate history route. Admin typecheck passed.
 
 - Guest-only free offer popup on sign-in and cold open, with matching free call labels and a server guard against paid fallback at expiry. Native UI typecheck and 37 tests passed.
+
+
+## Referral tree account module — 2026-12-19
+- Added mixed Guest/Listener invitations, two-level tree, reward history and a clearly hypothetical monthly calculator to the signed-in menu. Separate additive sandbox schema defaults OFF with zero budget, 5%/1% caps and 12-month immutable referral windows. Admin approval uses the existing cash_post route and never edits billing functions.
+- Validation: npm ci, full monorepo typecheck and all 37 existing tests passed. New isolated PGlite suite passed 32 checks for maths, access, cycles, KYC, refunds, budget retry, two-party pool splitting and duplicate credits.
+- Implementation decisions: retain a 30-day code claim window; start 12 months at claim; seven-day review delay; split the same net pool across the two participants if both are referred; manually accrue batches of 200. Only charged cash dispatches are eligible, booking-only settlements are excluded. No automatic recovery of rewards refunded after release.
+- Pending: paired admin control PR, real sandbox migration rehearsal, device review and rollout. No production SQL, OTA or APK build performed. Indirect commission needs the owner's stated legal clearance/licence before activation. See docs/referrals/tree-model.md.
+
+
+## Referral tree admin controls — 2026-12-19
+- Separate admin branch adds the referral menu/page, current status, bounded rates, budget, legal reference, mandatory reason, manual accrual and paginated commission approval/rejection. Depends on the referral-tree native/backend PR.
+- Validation: combined local monorepo typecheck and all 37 tests passed; backend's 32 synthetic checks passed. No admin browser/device or real sandbox rehearsal performed. No production SQL, deploy, OTA or APK build performed.
+
+- Owner menu correction: replace Rewards & Referrals in its existing position with রেফারেল ও আয়, keeping the gift icon and rewards.read permission. Removed the duplicate new menu entry. Verified exactly one referral navigation entry. Existing rewards page/data retained; production deployment remains pending.
+
+
+## Lifetime referral rollout revision — 2026-12-19
+- Owner supersedes the initial 12-month and split-net model: lifetime direct 5% and indirect 1%, each participant path on the full platform net (maximum 12% per session). Owner explicitly removes the mandatory legal-reference software gate and authorises enabling the system. No claim of legal approval.
+- Full descendant tree, role-specific share links, stored link-code registration prefill and manual code fallback after a fresh install. Additive backend also covers settled bookings and automatic five-minute held accrual. Optional budget is uncapped by default; existing direct expense 0 retained. Wallet release remains audited admin approval with KYC, duplicate and refund checks.
+- Validation: monorepo typecheck, all 37 existing tests and 42 isolated PGlite referral checks passed. Device signup/media tests remain unperformed. Deployment results will be recorded after rollout.
