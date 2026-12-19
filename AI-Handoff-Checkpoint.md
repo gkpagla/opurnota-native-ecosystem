@@ -560,3 +560,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Codex applied owner-approved Supabase migration withdrawal_next_payment_day_exclusive to vjtiidrjhlscirhwcufa. Requests made on a payout day now use the following payout day, calculated in Asia/Dhaka. Pending Nusrat withdrawal dated December 20 was corrected to December 30. Live readback confirmed December 30. The earlier combined test response exposed only the final SELECT, so full boundary-test results were not captured.
 
 - Follow-up (Codex, 2026-12-20): the owner scoped the copy UI to Listener. Guest keeps its previous share action. Both initial OTA runs failed before a confirmed rollout.
+
+- Codex fixed the Listener referral input ref type using React’s component ref type after the production OTA typecheck failed. CI and Listener OTA verification pending.
