@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { taka } from '../format';
 import { colors } from '../theme';
 import { Banner, Button, P } from '../ui';
+import { useGuestFreeOffer } from '../guest-free-offer';
 import { useCall } from './CallProvider';
 import { TopicPicker, useSessionTopic } from '../v3-screens';
 import { useCaptureProtection } from './screen-protection';
@@ -15,20 +16,21 @@ const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও 
 /** Guest home: start an audio or video session at the live rate, and see the last session's receipt. */
 export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | null }) {
   const { state, rates, startCall } = useCall();
+  const isFree = useGuestFreeOffer();
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {(['audio', 'video'] as const).map((m) => {
           const rate = rates[m];
           return (
-            <Pressable key={m} accessibilityRole="button" accessibilityLabel={mediaName[m] + " শুরু করুন"} disabled={state.busy || !rate} onPress={() => void startCall(m)}
+            <Pressable key={m} accessibilityRole="button" accessibilityLabel={mediaName[m] + " শুরু করুন"} disabled={state.busy || !rate} onPress={() => void startCall(m, undefined, isFree(m))}
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.deep, borderColor: m === 'audio' ? colors.mint : colors.coral, borderWidth: 1.5, borderRadius: 18, padding: 12, opacity: state.busy || !rate ? 0.5 : 1 }}>
               <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: m === 'audio' ? 'rgba(45,212,191,0.16)' : 'rgba(244,147,122,0.2)', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 16 }}>{m === 'audio' ? '✆' : '▶'}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>{m === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</Text>
-                <Text numberOfLines={1} style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 11.5, fontWeight: '700' }}>{rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
+                <Text numberOfLines={1} style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 11.5, fontWeight: '700' }}>{isFree(m) ? 'ফ্রি' : rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
               </View>
             </Pressable>
           );
@@ -36,7 +38,7 @@ export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | nul
       </View>
       {!state.busy && state.status ? <P light small>{state.status}</P> : null}
       {state.receipt ? <P light small bold>{state.receipt}</P> : null}
-      {balancePaisa === 0 ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
+      {balancePaisa === 0 && !isFree('audio') && !isFree('video') ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
     </View>
   );
 }

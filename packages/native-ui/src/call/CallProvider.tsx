@@ -51,7 +51,7 @@ const initial: CallState = {
 interface CallContextValue {
   state: CallState;
   rates: Partial<Record<MediaKind, number>>;
-  startCall: (media: MediaKind, listenerId?: string) => Promise<void>;
+  startCall: (media: MediaKind, listenerId?: string, requireFree?: boolean) => Promise<void>;
   cancelRequest: () => Promise<void>;
   respond: (accept: boolean) => Promise<void>;
   finish: (notify?: boolean, message?: string) => Promise<void>;
@@ -252,7 +252,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; clearInterval(timer); void supabase.removeChannel(channel); };
   }, [supabase, role, state.requestId, state.callId, finish, setState]);
 
-  const startCall = useCallback(async (kind: MediaKind, listenerId?: string) => {
+  const startCall = useCallback(async (kind: MediaKind, listenerId?: string, requireFree = false) => {
     const expected = rates[kind];
     if (stateRef.current.busy || preparing.current || !expected) return;
     preparing.current = true;
@@ -261,7 +261,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (!(await ensureCallPermissions(kind))) throw new Error(kind === 'video' ? 'ভিডিও সেশনের জন্য ক্যামেরা ও মাইকের অনুমতি দিন।' : 'সেশনের জন্য মাইকের অনুমতি দিন।');
       setState({ status: 'সেশন রিকোয়েস্ট পাঠানো হচ্ছে…' });
       const args = { p_media: kind, p_expected_paisa: expected };
-      const { data, error } = await (listenerId
+      const { data, error } = await (requireFree ? supabase.rpc('guest_start_free_offer_call', { ...args, p_listener: listenerId ?? null }) : listenerId
         ? supabase.rpc('native_start_direct_call', { ...args, p_listener: listenerId })
         : supabase.rpc('cash_start_call', args));
       if (error || typeof data !== 'string') {
@@ -270,6 +270,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           if (fresh) setRates(Object.fromEntries((fresh as { media: MediaKind; customer_paisa: number }[]).map((r) => [r.media, Number(r.customer_paisa)])));
           throw new Error('সেশন ফি বদলেছে। নতুন ফি দেখে আবার চাপুন।');
         }
+        if (requireFree && /Free offer ended|Insufficient/.test(error?.message ?? '')) throw new Error('ফ্রি অফার শেষ হয়েছে। কল পাঠানো হয়নি।');
         if (listenerId && error?.message.includes('No listener available')) throw new Error('শ্রোতা এখন কল নিতে পারবেন না।');
         throw new Error(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'সেশন পাঠানো যায়নি। আবার চেষ্টা করুন।');
       }
