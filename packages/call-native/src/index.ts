@@ -12,7 +12,6 @@ export interface CallReadiness {
 }
 
 interface NativeModule {
-  copyText?(text: string): Promise<void>;
   downloadAndInstallApk?(url: string, sha256: string, size: number, version: number): Promise<'permission_required' | 'installer_opened'>;
   setCaptureBlocked?(owner: string, blocked: boolean): Promise<void>;
   setProximity?(enabled: boolean): void;
@@ -47,7 +46,6 @@ export const presenceStorage = native?.authGetItem && native.authSetItem && nati
 export const callNative = native
   ? {
       available: true as const,
-      copyText: native.copyText ? (text: string) => native.copyText!(text) : null,
       canInstallApk: Boolean(native.downloadAndInstallApk),
       downloadAndInstallApk: (url: string, sha256: string, size: number, version: number) => native.downloadAndInstallApk!(url, sha256, size, version),
       setCaptureBlocked: (owner: string, blocked: boolean) => native.setCaptureBlocked?.(owner, blocked) ?? Promise.resolve(),
