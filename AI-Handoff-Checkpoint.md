@@ -553,10 +553,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Validation: npm ci, full monorepo typecheck, 37 existing tests passed; isolated PGlite checks passed for offer separation, live/completed rows, duplicate earning aggregation, unique Guest, call-end transition and permission denial. Physical-device/signed-in admin UI not yet tested. Production reporting migration and Admin deployment follow merge.
 
 
-## Referral invitation copy buttons — 2026-12-20
-- Codex, owner requested correction of the two existing Guest/Listener invitation buttons. They now copy the existing HTTPS referral URL including ref and role, with success/failure feedback. Added Android clipboard support to the existing OpurnotaCall module.
-- Requires new signed native APKs for BOTH apps. Existing APKs show an update message because the new native method is unavailable; OTA alone cannot enable copying. No build or rollout performed.
-- Validation: reviewed changed source; full npm/typecheck/tests and Android build remain pending. Draft PR for review.
+## Referral invitation links — 2026-12-20
+- Codex updated both existing invitation buttons to display the role-specific URL with its referral code. The adjacent icon selects the URL for Android's Copy action. JavaScript only, compatible with OTA. Device validation and rollout pending.
 
 ## Previously omitted live withdrawal date change — recorded 2026-12-20
 - Codex applied owner-approved Supabase migration withdrawal_next_payment_day_exclusive to vjtiidrjhlscirhwcufa. Requests made on a payout day now use the following payout day, calculated in Asia/Dhaka. Pending Nusrat withdrawal dated December 20 was corrected to December 30. Live readback confirmed December 30. The earlier combined test response exposed only the final SELECT, so full boundary-test results were not captured.
