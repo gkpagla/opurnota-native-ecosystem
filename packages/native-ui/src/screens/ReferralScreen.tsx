@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, Share, TextInput, View } from 'react-native';
 import { useReferralLink } from '../referral-links';
 import { useSignedIn } from '../auth';
 import { count, taka } from '../format';
@@ -37,7 +37,16 @@ export function ReferralScreen() {
     finally { setLoading(false); }
   }, [supabase]);
   useEffect(() => { void load(); }, [load]);
-  const inviteUrl = data?.enabled && data.code && inviteRole
+  const share = async (role: 'a' | 'b') => {
+    if (!data?.enabled || !data.code) return;
+    try { await Share.share({ message: `অপূর্ণতায় ${role === 'a' ? 'গেস্ট' : 'শ্রোতা'} হিসেবে যোগ দিন। লিংক থেকে অ্যাপ খুলে নিবন্ধন করুন। অ্যাপ নতুন করে ইনস্টল করলে নিবন্ধনের সময় নিচের কোড দিন।\nরেফারেল কোড — ${data.code}\nhttps://opurnota.app/login?ref=${data.code}&role=${role}` }); }
+    catch { setError('আমন্ত্রণ পাঠানো যায়নি। আবার চেষ্টা করুন।'); }
+  };
+  const showInvite = (role: 'a' | 'b') => {
+    if (profile.role === 'b') setInviteRole(role);
+    else void share(role);
+  };
+  const inviteUrl = profile.role === 'b' && data?.enabled && data.code && inviteRole
     ? `https://opurnota.app/login?ref=${encodeURIComponent(data.code)}&role=${inviteRole}`
     : '';
   const claim = async () => {
@@ -68,8 +77,8 @@ export function ReferralScreen() {
         <Card>
           <H2>আমার আমন্ত্রণ</H2>
           {data.code ? <Row left="আমার কোড" right={data.code} /> : null}
-          <Button label="গেস্ট আমন্ত্রণ করুন" disabled={!data.enabled || !data.code} onPress={() => setInviteRole('a')} />
-          <Button label="শ্রোতা আমন্ত্রণ করুন" variant="outline" disabled={!data.enabled || !data.code} onPress={() => setInviteRole('b')} />
+          <Button label="গেস্ট আমন্ত্রণ করুন" disabled={!data.enabled || !data.code} onPress={() => showInvite('a')} />
+          <Button label="শ্রোতা আমন্ত্রণ করুন" variant="outline" disabled={!data.enabled || !data.code} onPress={() => showInvite('b')} />
           {inviteUrl ? <>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <TextInput
