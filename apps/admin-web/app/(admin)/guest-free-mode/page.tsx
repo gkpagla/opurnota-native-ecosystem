@@ -9,7 +9,7 @@ import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primit
 
 type Offer = { id: string; mode: string; starts_at: string; ends_at: string; stopped_at: string | null };
 type Call = { id: string; media: string; closed_at: string; media_at: string | null; guest_name: string | null; listener_name: string | null; free_offer_seconds: number | null; earning: number };
-type Report = { active: Offer | null; offers: Offer[]; selected: string | null; rows: Call[]; guests: number; connected: number; seconds: number; cost: number };
+type Report = { active: Offer | null; scheduled: Offer | null; offers: Offer[]; selected: string | null; rows: Call[]; guests: number; connected: number; seconds: number; cost: number };
 const labels: Record<string, string> = { audio: 'অডিও', video: 'ভিডিও', both: 'অডিও ও ভিডিও' };
 const duration = (s: number) => Math.floor(s / 60) + ' মিনিট ' + s % 60 + ' সেকেন্ড';
 
@@ -22,6 +22,7 @@ function FreeMode() {
   const [report, setReport] = useState<Report>();
   const [offer, setOffer] = useState('');
   const [mode, setMode] = useState('audio');
+  const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -36,15 +37,16 @@ function FreeMode() {
 
   async function save(enabled: boolean) {
     if (busy) return;
+    const startsAt = Date.parse(start + ':00+06:00');
     const cutoff = Date.parse(end + ':00+06:00');
-    if (enabled && (!Number.isFinite(cutoff) || cutoff <= Date.now())) {
-      setError('শেষের তারিখ ও সময় ভবিষ্যতের হতে হবে।');
+    if (enabled && (!Number.isFinite(startsAt) || !Number.isFinite(cutoff) || cutoff <= Math.max(startsAt, Date.now()))) {
+      setError('শেষের সময় শুরুর সময়ের পরে এবং ভবিষ্যতে হতে হবে।');
       return;
     }
     setBusy(true); setError('');
     try {
-      const { error } = await getSupabase().rpc('admin_set_guest_free_mode', {
-        p_mode: enabled ? mode : null, p_ends_at: enabled ? new Date(cutoff).toISOString() : null,
+      const { error } = await getSupabase().rpc('admin_schedule_guest_free_mode', {
+        p_mode: enabled ? mode : null, p_starts_at: enabled ? new Date(startsAt).toISOString() : null, p_ends_at: enabled ? new Date(cutoff).toISOString() : null,
       });
       if (error) throw error;
       if (enabled) { setOffer(''); setOffset(0); }
@@ -57,15 +59,16 @@ function FreeMode() {
     <PageHeader title="Guest ফ্রি মোড" description="সব গেস্টের জন্য নির্দিষ্ট সময় পর্যন্ত ফ্রি কল।" />
     {error && <Notice tone="danger">{error}</Notice>}
     <Card className="grid gap-3">
-      <p className="font-semibold">{report?.active ? 'চালু · ' + labels[report.active.mode] + ' · শেষ ' + dhakaTime(report.active.ends_at) : report ? 'বন্ধ' : 'লোড হচ্ছে…'}</p>
+      <p className="font-semibold">{report?.active ? 'চালু · ' + labels[report.active.mode] + ' · শেষ ' + dhakaTime(report.active.ends_at) : report?.scheduled ? 'নির্ধারিত · ' + labels[report.scheduled.mode] + ' · শুরু ' + dhakaTime(report.scheduled.starts_at) + ' · শেষ ' + dhakaTime(report.scheduled.ends_at) : report ? 'বন্ধ' : 'লোড হচ্ছে…'}</p>
       {can('rates.manage') && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); void save(true); }}>
         <Select aria-label="কলের ধরন" value={mode} onChange={e => setMode(e.target.value)}>
           {Object.entries(labels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
+        <label className="grid gap-1">শুরুর তারিখ ও সময় (ঢাকা)<Input required type="datetime-local" value={start} onChange={e => setStart(e.target.value)} /></label>
         <label className="grid gap-1">শেষের তারিখ ও সময় (ঢাকা)<Input required type="datetime-local" value={end} onChange={e => setEnd(e.target.value)} /></label>
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy}>{report?.active ? 'নতুন অফার চালু করুন' : 'চালু করুন'}</Button>
-          {report?.active && <Button type="button" variant="secondary" disabled={busy} onClick={() => void save(false)}>বন্ধ করুন</Button>}
+          <Button type="submit" disabled={busy}>{report?.active || report?.scheduled ? 'নতুন সময়সূচি সেট করুন' : 'সময়সূচি সেট করুন'}</Button>
+          {(report?.active || report?.scheduled) && <Button type="button" variant="secondary" disabled={busy} onClick={() => void save(false)}>বন্ধ করুন</Button>}
         </div>
       </form>}
     </Card>
