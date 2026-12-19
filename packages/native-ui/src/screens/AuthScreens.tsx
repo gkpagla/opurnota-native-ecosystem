@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Alert, Image, Pressable, Text, View } from 'react-native';
 import { PIN_REGEX, checkBirthDate, identityToDisplay, identityToProfilePhone } from '@opurnota/shared-core';
 import {
   GUARD_ERROR_BN, deviceHash, precheckRegistration, recordDevice, requestRegistrationOtp, useAuthConfig, verifyRegistrationOtp,
 } from '../account-guard';
+import { useReferralLink } from '../referral-links';
 import { useApp } from '../auth';
 import { useNav } from '../nav';
 import { passkeySupported, signInWithNativePasskey } from '../passkey';
@@ -167,6 +168,9 @@ export function LoginScreen({ logo }: { logo?: number }) {
  * Bangladesh or international number, birth date (18+), and an SMS code when Admin has OTP ON.
  */
 export function RegisterScreen() {
+  const referralLink = useReferralLink();
+  const [referralCode, setReferralCode] = useState(referralLink.code);
+  useEffect(() => { if (referralLink.code) setReferralCode(referralLink.code); }, [referralLink.code]);
   const { supabase, role } = useApp();
   const nav = useNav();
   const auth = useAuthConfig(supabase, role);
@@ -225,6 +229,11 @@ export function RegisterScreen() {
       setError('অ্যাকাউন্ট তৈরি হয়নি। কিছুক্ষণ পর আবার চেষ্টা করুন বা সাপোর্টে জানান।');
     } else {
       void recordDevice(supabase);
+      if (referralCode.trim()) {
+        const result = await supabase.rpc('referral_tree_claim', { p_code: referralCode.trim().toUpperCase() });
+        if (result.error) Alert.alert('নিবন্ধন সফল', 'রেফারেল কোড যোগ হয়নি। মেনুর রেফারেল ও আয় পাতায় কোড দিয়ে আবার চেষ্টা করুন।');
+        else await referralLink.clear();
+      }
     }
   }
 
@@ -302,6 +311,7 @@ export function RegisterScreen() {
       <InfoLinks />
       <Card>
         <PhoneField value={phone.value} onChange={phone.setValue} international={auth.international_enabled} />
+        <Field label="রেফারেল কোড (ঐচ্ছিক)" value={referralCode} onChangeText={setReferralCode} maxLength={32} autoCapitalize="characters" />
         <Field label="ডাকনাম" value={nickname} onChangeText={setNickname} placeholder="যেমন: রাহাত" maxLength={30} />
         <View style={{ gap: 6 }}>
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>জন্ম তারিখ (১৮+ হতে হবে)</Text>

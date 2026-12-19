@@ -532,3 +532,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Validation: combined local monorepo typecheck and all 37 tests passed; backend's 32 synthetic checks passed. No admin browser/device or real sandbox rehearsal performed. No production SQL, deploy, OTA or APK build performed.
 
 - Owner menu correction: replace Rewards & Referrals in its existing position with রেফারেল ও আয়, keeping the gift icon and rewards.read permission. Removed the duplicate new menu entry. Verified exactly one referral navigation entry. Existing rewards page/data retained; production deployment remains pending.
+
+
+## Lifetime referral rollout revision — 2026-12-19
+- Owner supersedes the initial 12-month and split-net model: lifetime direct 5% and indirect 1%, each participant path on the full platform net (maximum 12% per session). Owner explicitly removes the mandatory legal-reference software gate and authorises enabling the system. No claim of legal approval.
+- Full descendant tree, role-specific share links, stored link-code registration prefill and manual code fallback after a fresh install. Additive backend also covers settled bookings and automatic five-minute held accrual. Optional budget is uncapped by default; existing direct expense 0 retained. Wallet release remains audited admin approval with KYC, duplicate and refund checks.
+- Validation: monorepo typecheck, all 37 existing tests and 42 isolated PGlite referral checks passed. Device signup/media tests remain unperformed. Deployment results will be recorded after rollout.
