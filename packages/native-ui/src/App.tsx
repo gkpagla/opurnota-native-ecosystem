@@ -1,5 +1,6 @@
 import { OnboardingGate } from './screens/OnboardingGate';
 import { ReferralScreen } from './screens/ReferralScreen';
+import { ReferralLinkProvider } from './referral-links';
 import { RewardsScreen } from './screens/RewardsScreen';
 import { HelpScreen } from './screens/HelpScreen';
 import { StatusBar } from 'expo-status-bar';
@@ -66,7 +67,7 @@ export function OpurnotaApp(props: OpurnotaAppProps) {
       <AppUpdateGate role={props.role}>
         {config.ok ? (
           <AppProvider role={props.role} config={config.config} supabase={getSupabase(config.config)}>
-            <Root {...props} />
+            <ReferralLinkProvider role={props.role}><Root {...props} /></ReferralLinkProvider>
           </AppProvider>
         ) : (
           <Screen title="অপূর্ণতা"><Banner text={config.reason} /></Screen>
