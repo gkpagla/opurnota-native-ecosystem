@@ -53,7 +53,7 @@ const NAV: NavItem[] = [
   { href: '/payouts', label: 'Payouts & wallet', Icon: Banknote, permission: 'payouts.read' },
   { href: '/app-payouts', label: 'App payouts', Icon: Wallet, permission: 'payouts.read' },
   { href: '/reports', label: 'Reports & settlement', Icon: ChartColumn, permission: 'finance.read' },
-  { href: '/rewards', label: 'Rewards & Referrals', Icon: Gift, permission: 'rewards.read' },
+  { href: '/referral-tree', label: 'রেফারেল ও আয়', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
   { href: '/otp', label: 'SMS OTP', Icon: MessageSquareLock, permission: 'settings.manage' },
   { href: '/maintenance', label: 'Maintenance', Icon: Wrench, permission: 'settings.manage' },
@@ -181,4 +181,5 @@ export function RequirePermission({ permission, children }: { permission: AdminP
   }
   return <>{children}</>;
 }
+
 
