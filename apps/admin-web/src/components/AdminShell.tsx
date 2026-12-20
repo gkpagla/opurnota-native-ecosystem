@@ -47,6 +47,7 @@ const NAV: NavItem[] = [
   { href: '/guest-free-mode', label: 'Guest ফ্রি মোড', Icon: Gift, permission: 'finance.read' },
   { href: '/rates', label: 'Rates', Icon: Tags, permission: 'rates.read' },
   { href: '/broadcast', label: 'Broadcast', Icon: Megaphone, permission: 'notices.manage' },
+  { href: '/app-popups', label: 'অ্যাপ পপ-আপ', Icon: Bell, permission: 'notices.manage' },
   { href: '/notices', label: 'Notice board', Icon: Bell, permission: 'notices.manage' },
   { href: '/bookings', label: 'Bookings', Icon: CalendarClock, permission: 'bookings.read' },
   { href: '/kyc', label: 'KYC', Icon: IdCard, permission: 'kyc.read' },

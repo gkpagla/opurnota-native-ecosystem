@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## In-app pop-ups
+
+Admin can edit, preview and enable the Guest free-offer alert and Listener alert independently. Both apps check on foreground and while open. Typecheck, 37 shared tests and isolated PostgreSQL role checks passed. Pending production migration, Admin deploy, app OTA updates and phone verification.
+
 ## Guest free-offer daily limit
 
 Admin can set an optional per-Guest daily limit on a new offer. The server counts audio and video offer calls together across schedules. A capped call ends by Dhaka midnight, when a new daily allowance starts. Typecheck, 37 shared tests, and an isolated PostgreSQL migration check passed. Apply the migration before deploying Admin.
