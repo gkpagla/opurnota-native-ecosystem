@@ -23,7 +23,7 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { AnnouncementsScreen } from './screens/Announcements';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { BookingSessionScreen } from './booking/BookingSessionScreen';
-import { GuestFreeOfferProvider } from './guest-free-offer';
+import { GuestFreeOfferProvider, ListenerAppPopup } from './guest-free-offer';
 import { CallProvider } from './call/CallProvider';
 import { LoginPermissions } from './call/LoginPermissions';
 import { NotificationRouting } from './call/NotificationRouting';
@@ -155,7 +155,7 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
         {role === 'a' ? <GuestFreeOfferProvider key={profile?.id}><Page route={route} tab={tab} tabs={tabs} bookingOn={bookingOn} /></GuestFreeOfferProvider>
           : <Page route={route} tab={tab} tabs={tabs} bookingOn={bookingOn} />}
       </View>
-      {role === 'b' ? <ListenerPresenceKeeper /> : null}
+      {role === 'b' ? <><ListenerPresenceKeeper /><ListenerAppPopup /></> : null}
       <SideDrawer
         logo={logo}
         name={profile?.nickname || 'বন্ধু'}
