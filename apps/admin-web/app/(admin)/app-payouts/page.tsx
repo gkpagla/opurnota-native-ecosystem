@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
+import { CashRequestQueue } from '@/src/components/CashRequestQueue';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
 import {
@@ -93,57 +94,64 @@ function AppPayouts() {
     <>
       <PageHeader
         title="App withdrawals"
-        description="Listener app withdrawals (bKash, Nagad, bank). The server checks identity verification, account status, booking dues and withdrawal days (10, 20, 30). Every action’s reason is written to the audit log."
+        description="শ্রোতার সব উত্তোলন রিকোয়েস্ট। প্রতিটি সিদ্ধান্তের কারণ অডিট লগে থাকে।"
       />
       <div className="grid gap-4">
-        {note && <Notice tone={note.tone}>{note.text}</Notice>}
-        {settings && (
-          <Card className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-bold">Withdrawal without identity verification: {settings.kyc_required ? "Off (identity verification required)" : "will continue (identity verification optional)"}</p>
-              <p className="text-sm text-ink-soft">When on, requests, approvals and payments all require completed identity verification.</p>
-            </div>
-            {canManage && (
-              <Button variant="secondary" onClick={() => setPending({ row: null, action: 'kyc_switch', reference: null })}>
-                {settings.kyc_required ? "Make identity verification optional" : "Make identity verification mandatory"}
-              </Button>
-            )}
-          </Card>
-        )}
-        {!canManage && <Notice>You have view-only access (account numbers hidden). Approve/paid/cancel is for the Owner or Finance role.</Notice>}
+        <section aria-labelledby="wallet-withdrawals-heading" className="grid gap-3">
+          <h2 id="wallet-withdrawals-heading" className="text-lg font-bold">ওয়ালেট থেকে উত্তোলন</h2>
+          <CashRequestQueue withdrawalsOnly />
+        </section>
+        <section aria-labelledby="app-withdrawals-heading" className="mt-2 grid gap-4 border-t border-line pt-4">
+          <h2 id="app-withdrawals-heading" className="text-lg font-bold">শ্রোতা অ্যাপ থেকে উত্তোলন</h2>
+          {note && <Notice tone={note.tone}>{note.text}</Notice>}
+          {settings && (
+            <Card className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-bold">Withdrawal without identity verification: {settings.kyc_required ? "Off (identity verification required)" : "will continue (identity verification optional)"}</p>
+                <p className="text-sm text-ink-soft">When on, requests, approvals and payments all require completed identity verification.</p>
+              </div>
+              {canManage && (
+                <Button variant="secondary" onClick={() => setPending({ row: null, action: 'kyc_switch', reference: null })}>
+                  {settings.kyc_required ? "Make identity verification optional" : "Make identity verification mandatory"}
+                </Button>
+              )}
+            </Card>
+          )}
+          {!canManage && <Notice>You have view-only access (account numbers hidden). Approve/paid/cancel is for the Owner or Finance role.</Notice>}
 
-        <div className="inline-flex flex-wrap rounded-xl border border-line bg-surface p-1">
-          {TABS.map((tab) => (
-            <button
-              key={tab.status}
-              type="button"
-              aria-pressed={status === tab.status}
-              onClick={() => { setStatus(tab.status); setOffset(0); }}
-              className={cx('rounded-lg px-4 py-2 text-sm font-semibold', status === tab.status ? 'bg-primary text-on-primary' : 'text-ink-soft hover:text-ink')}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {!rows ? (
-          <p role="status" className="text-sm text-ink-soft">Loading…</p>
-        ) : !rows.length ? (
-          <EmptyState>No requests in this tab.</EmptyState>
-        ) : (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {rows.map((row) => (
-              <PayoutCard key={row.id} row={row} kycRequired={settings?.kyc_required ?? false} canManage={canManage} onAction={(action, reference) => setPending({ row, action, reference })} />
+          <div className="inline-flex flex-wrap rounded-xl border border-line bg-surface p-1">
+            {TABS.map((tab) => (
+              <button
+                key={tab.status}
+                type="button"
+                aria-pressed={status === tab.status}
+                onClick={() => { setStatus(tab.status); setOffset(0); }}
+                className={cx('rounded-lg px-4 py-2 text-sm font-semibold', status === tab.status ? 'bg-primary text-on-primary' : 'text-ink-soft hover:text-ink')}
+              >
+                {tab.label}
+              </button>
             ))}
           </div>
-        )}
 
-        {(offset > 0 || total > offset + 25) && (
-          <div className="flex justify-between">
-            <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>Previous</Button>
-            <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>Next</Button>
-          </div>
-        )}
+          {!rows ? (
+            <p role="status" className="text-sm text-ink-soft">Loading…</p>
+          ) : !rows.length ? (
+            <EmptyState>No requests in this tab.</EmptyState>
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {rows.map((row) => (
+                <PayoutCard key={row.id} row={row} kycRequired={settings?.kyc_required ?? false} canManage={canManage} onAction={(action, reference) => setPending({ row, action, reference })} />
+              ))}
+            </div>
+          )}
+
+          {(offset > 0 || total > offset + 25) && (
+            <div className="flex justify-between">
+              <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>Previous</Button>
+              <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>Next</Button>
+            </div>
+          )}
+        </section>
       </div>
 
       <ReasonDialog

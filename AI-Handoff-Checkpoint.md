@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Unified withdrawal page
+
+App withdrawals shows the existing wallet withdrawal queue alongside the Listener app queue. Each uses its existing permissions, pagination, review actions and audit trail. No migration is needed. Typecheck and 37 shared tests passed. Admin deploy pending.
+
 ## Admin reason shortcuts
 
 Added editable, action-specific reason shortcuts to 22 confirmation dialogs and the Broadcast and Referral Tree reason fields. Admins still confirm actions separately. Typecheck and 37 shared tests passed. Production deployment pending.
