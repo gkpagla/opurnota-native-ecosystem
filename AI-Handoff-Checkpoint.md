@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Guest free-offer daily limit
+
+Admin can set an optional per-Guest daily limit on a new offer. The server counts audio and video offer calls together across schedules. A capped call ends by Dhaka midnight, when a new daily allowance starts. Typecheck, 37 shared tests, and an isolated PostgreSQL migration check passed. Apply the migration before deploying Admin.
+
 Current hosting verification and remaining owner-only requirements are tracked in docs/TRANSFER-VERIFICATION.md. The executable 104-check PostgreSQL suite is under tests/current-live-parity. Read its scope limitations before interpreting the results. A GitHub Actions workflow runs this isolated suite when its files change.
 
 ## Read first
