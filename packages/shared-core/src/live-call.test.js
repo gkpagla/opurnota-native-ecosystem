@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  previewSettlement, canStartCall, maxCallSeconds, estimateChargePaisa, isLowBalance, dhakaDate, connectedSeconds,
+  DAILY_FREE_SECONDS, previewSettlement, canStartCall, maxCallSeconds, estimateChargePaisa, isLowBalance, dhakaDate, connectedSeconds,
 } from './live-call.ts';
 
 // Fixture rates from tests/current-live-parity/rates.json (configuration, not proof of live values).
@@ -52,4 +52,10 @@ test('Dhaka day boundary and connected seconds', () => {
   assert.equal(connectedSeconds({ media_at: '2026-12-13T10:00:00.000500Z', stop_at: null, closed_at: '2026-12-13T10:01:00.000400Z' }), 59);
   assert.equal(connectedSeconds({ media_at: '2026-12-13T10:00:00Z', stop_at: '2026-12-13T10:00:30Z', closed_at: '2026-12-13T10:01:00Z' }), 30);
   assert.equal(connectedSeconds({ media_at: null, stop_at: null, closed_at: '2026-12-13T10:01:00Z' }), null);
+});
+
+test('daily free allowance is ten minutes', () => {
+  assert.equal(DAILY_FREE_SECONDS, 600);
+  assert.equal(estimateChargePaisa(600, DAILY_FREE_SECONDS, 500), 0);
+  assert.equal(estimateChargePaisa(601, DAILY_FREE_SECONDS, 500), 500);
 });
