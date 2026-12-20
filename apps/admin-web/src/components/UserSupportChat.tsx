@@ -201,18 +201,25 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   }
 
   return (
-    <section id="support-chat" className="scroll-mt-24">
-    <Card className="mt-4 grid gap-3">
-      {inboxHref && <Button type="button" variant="ghost" disabled={returning || loading} onClick={() => void returnToInbox()}>← সাপোর্ট ইনবক্সে ফিরুন</Button>}
-      <h2 className="font-bold">ব্যবহারকারীর সঙ্গে সাপোর্ট চ্যাট</h2>
+    <section id="support-chat" className={expanded ? '-mx-4 scroll-mt-24 sm:mx-0' : 'scroll-mt-24'}>
+    <Card className="mt-3 !rounded-none !p-0 sm:!rounded-3xl">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3 sm:p-4">
+        <div className="flex min-w-0 items-center gap-2">
+          {inboxHref && <Button type="button" variant="ghost" className="!min-h-11 !px-2" aria-label="সাপোর্ট ইনবক্সে ফিরুন" disabled={returning || loading} onClick={() => void returnToInbox()}>← <span className="hidden sm:inline">ইনবক্সে ফিরুন</span></Button>}
+          <h2 className="font-bold">সাপোর্ট চ্যাট</h2>
+        </div>
+        {can('users.manage') && latestMessage && <Button variant="secondary" className="!min-h-11" disabled={resolving || resolvedMessage === latestMessage} onClick={() => void resolve()}>সমাধান হয়েছে</Button>}
+      </div>
+      <div className="grid gap-3 px-3 pt-3 sm:px-5">
       {readFailed && <Notice tone="danger">
         পড়ার স্ট্যাটাস সেভ হয়নি। {inboxHref && <Link className="underline" href={inboxHref}>ইনবক্সে ফিরুন</Link>} <Button type="button" variant="ghost" onClick={() => void markRead()}>আবার চেষ্টা করুন</Button>
       </Notice>}
-      <p className="text-sm text-ink-soft">এই বার্তাগুলো ব্যবহারকারীর সাপোর্ট চ্যাটে যাবে।</p>
-      {can('users.manage') && latestMessage && <Button variant="secondary" disabled={resolving || resolvedMessage === latestMessage} onClick={() => void resolve()}>সমাধান হয়েছে</Button>}
       {error && <Notice tone="danger">{error}</Notice>}
-      {canReadPayments && deposits.filter(d => d.status === 'pending').map(d => (
-        <div key={d.id} className="grid gap-2 rounded-xl border border-line p-3">
+      {canReadPayments && deposits.some(d => d.status === 'pending') && <details className="rounded-2xl border border-line bg-surface-2 p-3">
+        <summary className="cursor-pointer font-semibold">অপেক্ষমাণ পেমেন্ট রিকুয়েস্ট ({deposits.filter(d => d.status === 'pending').length.toLocaleString('bn-BD')})</summary>
+        <div className="mt-3 grid gap-3">
+        {deposits.filter(d => d.status === 'pending').map(d => (
+        <div key={d.id} className="grid gap-2 rounded-xl border border-line bg-surface p-3">
           <p className="font-semibold">পেমেন্ট রিকুয়েস্ট · {taka(d.paisa)} <Badge tone="warn">অপেক্ষমাণ</Badge></p>
           <p className="text-xs text-ink-soft">{dhakaTime(d.created_at)}</p>
           {canReview && selected?.id !== d.id && <Button variant="secondary" onClick={() => {
@@ -230,21 +237,25 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
           )}
         </div>
       ))}
-      {hasOlder && <Button variant="ghost" onClick={() => void older()}>পুরোনো বার্তা</Button>}
-      <div ref={chatRef} className={`grid gap-2 overflow-y-auto rounded-xl bg-surface-2 p-3 ${expanded ? 'min-h-[40dvh] max-h-[65dvh]' : 'max-h-96'}`} aria-live="polite">
+        </div>
+      </details>}
+      </div>
+      <div ref={chatRef} className={`flex flex-col gap-3 overflow-y-auto overscroll-contain bg-surface-2 p-3 sm:p-5 ${expanded ? 'min-h-[45dvh] max-h-[62dvh]' : 'min-h-52 max-h-96'}`} aria-live="polite">
+        {hasOlder && <Button variant="ghost" onClick={() => void older()}>পুরোনো বার্তা দেখুন</Button>}
         {loading && <p>লোড হচ্ছে…</p>}
         {!loading && !messages.length && <p className="text-sm text-ink-soft">এখনও কোনো বার্তা নেই।</p>}
-        {messages.map(m => <div key={m.id} className={m.sender_id === userId ? 'justify-self-start' : 'justify-self-end'}>
-          <div className="max-w-sm rounded-xl border border-line bg-surface p-3">
-            <p className="text-xs font-semibold text-ink-soft">{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : 'অ্যাডমিন'}</p>
-            <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
-            <p className="mt-1 text-xs text-ink-soft">{dhakaTime(m.created_at)}</p>
+        {messages.map(m => <div key={m.id} className={`flex w-full ${m.sender_id === userId ? 'justify-start' : m.sender_id === null ? 'justify-center' : 'justify-end'}`}>
+          <div className={`min-w-0 max-w-[86%] rounded-2xl border px-3.5 py-2.5 shadow-sm sm:max-w-[75%] ${m.sender_id === userId ? 'rounded-bl-md border-line bg-surface' : m.sender_id === null ? 'border-line bg-surface-3' : 'rounded-br-md border-primary/25 bg-primary/10'}`}>
+            <p className="mb-1 text-xs font-semibold text-ink-soft">{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : m.sender_id === null ? 'সিস্টেম' : 'অ্যাডমিন'}</p>
+            <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{m.body}</p>
+            <p className="mt-1 text-right text-[11px] text-ink-soft">{dhakaTime(m.created_at)}</p>
           </div>
         </div>)}
       </div>
-      {can('users.manage') && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); void send(); }}>
-        <Field label="অ্যাডমিনের বার্তা"><textarea className="min-h-20 rounded-xl border border-line bg-surface p-3 text-sm" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required /></Field>
-        {allowTemporaryPayment && <label className="flex items-center gap-2 text-sm">
+      {can('users.manage') && <form className="sticky bottom-0 z-10 grid gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e => { e.preventDefault(); void send(); }}>
+        <label className="sr-only" htmlFor="support-reply">অ্যাডমিনের বার্তা</label>
+        <textarea id="support-reply" aria-label="অ্যাডমিনের বার্তা" placeholder="বার্তা লিখুন…" className="min-h-14 w-full resize-y rounded-2xl border border-line bg-surface-2 p-3 text-base text-ink placeholder:text-ink-soft" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required />
+        {allowTemporaryPayment && <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={paymentExpiry !== null} disabled={sending}
             onChange={e => setPaymentExpiry(e.target.checked ? 2 : null)} />
           অস্থায়ী পেমেন্ট তথ্য
@@ -256,7 +267,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
             <option value={5}>৫ মিনিট</option>
           </Select>
         </Field>}
-        <Button type="submit" disabled={sending || !draft.trim()}>{sending ? 'পাঠানো হচ্ছে…' : 'বার্তা পাঠান'}</Button>
+        <Button type="submit" className="min-h-12 w-full sm:justify-self-end sm:w-auto" disabled={sending || !draft.trim()}>{sending ? 'পাঠানো হচ্ছে…' : 'বার্তা পাঠান'}</Button>
       </form>}
       <ReasonDialog
         reasons={["পেমেন্ট যাচাই করা হয়েছে"]}
