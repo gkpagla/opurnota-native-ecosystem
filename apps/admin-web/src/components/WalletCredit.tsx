@@ -74,6 +74,7 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
         <Button type="submit" variant="secondary">Add money</Button>
       </form>
       <ReasonDialog
+        reasons={["ম্যানুয়াল ব্যালেন্স সংশোধন", "অনুমোদিত ক্রেডিট যোগ"]}
         open={paisa !== null}
         title="Add money to the wallet?"
         summary={<>{nickname}’s wallet {paisa !== null ? taka(paisa) : ''} will be added. Debit option is not available on live.</>}

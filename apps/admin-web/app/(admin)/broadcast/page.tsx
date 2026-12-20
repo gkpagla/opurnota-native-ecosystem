@@ -1,5 +1,6 @@
 'use client';
 
+import { ReasonShortcuts } from '@/src/ui/ReasonDialog';
 import { useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat, Textarea } from '@/src/ui/primitives';
@@ -96,6 +97,7 @@ function Broadcast() {
           </div>
           <p className="text-sm text-ink-soft">Dhaka time</p>
         </div>}
+        <ReasonShortcuts reasons={["অ্যাপের খবর জানানো হচ্ছে", "ব্রডকাস্ট সেটিংস হালনাগাদ", "নির্ধারিত বার্তা আর পাঠাতে হবে না"]} value={reason} onSelect={setReason} disabled={busy} />
         <Field label="Reason (goes to the audit log)"><Input value={reason} onChange={e => setReason(e.target.value)} /></Field>
         <Button disabled={busy || !title.trim() || !message.trim() || !reason.trim() || !settings?.enabled} onClick={() => void send()}>{scheduled ? 'Schedule' : 'Send now'}</Button>
         {settings && !settings.enabled && <p className="text-sm text-ink-soft">Broadcast is off. Turn it on from the setting below.</p>}

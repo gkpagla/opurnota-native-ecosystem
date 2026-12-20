@@ -118,6 +118,7 @@ function Notices() {
         </Card>
       </div>
       <ReasonDialog
+        reasons={["গুরুত্বপূর্ণ তথ্য জানানো হচ্ছে", "আগের নোটিশ হালনাগাদ"]}
         open={confirming}
         title={`${AUDIENCE[audience]}Publish this notice?`}
         summary={<p className="whitespace-pre-wrap break-words">{body.trim()}</p>}

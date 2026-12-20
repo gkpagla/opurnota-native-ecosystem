@@ -186,6 +186,7 @@ export function RewardLedger({ canManage }: { canManage: boolean }) {
         cannot be reversed.
       </p>
       <ReasonDialog
+        reasons={pending?.kind === "reverse" ? ["পুরস্কারের শর্ত পূরণ হয়নি", "পুরস্কারের ভুল এন্ট্রি"] : ["পুরস্কার ছাড়ার শর্ত যাচাই করা হয়েছে"]}
         open={pending !== null}
         title={pending?.kind === 'reverse' ? "Reverse the reward?" : "Release ready rewards?"}
         summary={pending?.kind === 'reverse' ? (

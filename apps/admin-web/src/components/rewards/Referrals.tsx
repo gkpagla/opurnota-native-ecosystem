@@ -154,6 +154,7 @@ export function Referrals({ canManage }: { canManage: boolean }) {
         If so, the held reward is released. Referral rewards go to the wallet only when the referrer’s identity verification is complete (D11).
       </p>
       <ReasonDialog
+        reasons={["রেফারেলের হিসাব যাচাই করা হয়েছে"]}
         open={pending !== null}
         title="Settle the referral?"
         summary={pending && (

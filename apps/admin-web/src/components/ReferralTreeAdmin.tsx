@@ -1,4 +1,5 @@
 'use client';
+import { ReasonShortcuts } from '../ui/ReasonDialog';
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '../lib/admin-session';
@@ -56,6 +57,7 @@ function Panel() {
     <label>ঐচ্ছিক মোট বাজেট (৳) · ফাঁকা রাখলে সীমা নেই<Input type="number" min="0" step="0.01" value={settings.budget_paisa === null ? '' : settings.budget_paisa / 100} disabled={!manage || busy} onChange={e => setSettings({ ...settings, budget_paisa: e.target.value === '' ? null : Math.round(Number(e.target.value) * 100) })} /></label>
    </div>
    <Notice>পুরোনো রেফারেল পুরস্কার চালু থাকলে নতুন মডেল চালু হবে না। রেফারেল আজীবন। একই সেশনে দুই পক্ষের পূর্ণ নিট আয়ের ওপর কমিশন হবে।</Notice>
+   <ReasonShortcuts reasons={["রেফারেল সেটিংস হালনাগাদ", "যোগ্য সেশনের হিসাব যাচাই", "রেফারেল যাচাই সম্পন্ন"]} value={reason} onSelect={setReason} disabled={busy} />
    <label>পরিবর্তন বা অনুমোদনের কারণ<Input value={reason} minLength={5} maxLength={500} onChange={e => setReason(e.target.value)} /></label>
    <Button disabled={!manage || busy || reason.trim().length < 5} onClick={save}>সেটিংস সংরক্ষণ করুন</Button>
    <Button disabled={!manage || busy || reason.trim().length < 5} onClick={() => void run(() => getSupabase().rpc('admin_referral_tree_accrue', { p_reason: reason.trim() }))}>সম্পন্ন সেশনের কমিশন হিসাব করুন</Button>

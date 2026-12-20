@@ -205,6 +205,7 @@ function Reports({ onMissing }: { onMissing: () => void }) {
         </ul>
       )}
       <ReasonDialog
+        reasons={["রিপোর্টের তথ্য পর্যালোচনা করা হয়েছে", "সাপোর্টের মাধ্যমে যাচাই করা হয়েছে"]}
         open={deciding !== null}
         title={deciding ? `Reports: ${STATUS_LABEL[deciding.to]}` : ''}
         summary={deciding && (
@@ -287,6 +288,7 @@ function ReviewQueue({ onMissing }: { onMissing: () => void }) {
         </ul>
       )}
       <ReasonDialog
+        reasons={["অ্যাকাউন্ট পর্যালোচনা সম্পন্ন", "তথ্য যাচাই করা হয়েছে"]}
         open={clearing !== null}
         title={clearing ? `${clearing.nickname}: review done?` : ''}
         summary={<p>will move out of the pending list. A new report/late/no-show brings it back.</p>}
@@ -364,6 +366,7 @@ function Thresholds({ onMissing }: { onMissing: () => void }) {
         </ul>
       )}
       <ReasonDialog
+        reasons={["পর্যালোচনার সীমা হালনাগাদ", "পর্যবেক্ষণের সময় পরিবর্তন"]}
         open={confirming}
         title="Change the limit?"
         summary={edit && <p>{REVIEW_SIGNAL_LABELS[edit.signal]}: {edit.min} times / {edit.days} days</p>}

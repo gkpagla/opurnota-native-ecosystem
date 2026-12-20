@@ -197,6 +197,7 @@ function UserDetail() {
           </div>
           {user.role !== 'admin' && <UserSupportChat key={user.id} userId={user.id} />}
           <ReasonDialog
+            reasons={pending === "suspend" ? ["ব্যবহারের নীতি লঙ্ঘন", "অ্যাকাউন্টের নিরাপত্তা যাচাই"] : pending === "unsuspend" ? ["পর্যালোচনা সম্পন্ন", "সাময়িক নিষেধাজ্ঞা শেষ"] : pending === "verify" ? ["পরিচয় যাচাই করা হয়েছে"] : ["যাচাইয়ের তথ্য সংশোধন দরকার", "পরিচয়ের তথ্য মেলেনি"]}
             open={pending !== null}
             title={
               pending === 'suspend' ? "Suspend the account?" :

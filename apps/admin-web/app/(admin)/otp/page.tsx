@@ -204,6 +204,7 @@ function Otp() {
       )}
 
       <ReasonDialog
+        reasons={pending?.kind === "save" ? ["এসএমএস সেবার সেটিংস আপডেট", "নতুন এসএমএস সেবা যুক্ত করা হচ্ছে"] : pending?.kind === "clear" ? ["এসএমএস সেবা বন্ধ করা হচ্ছে", "পুরোনো সেটিংস সরানো হচ্ছে"] : ["নিবন্ধন নীতি পরিবর্তন", "এসএমএস সেবার অবস্থা অনুযায়ী"]}
         open={pending !== null}
         title={pending?.kind === 'save' ? "Save SMS key" : pending?.kind === 'clear' ? "SMS key deleted" : pending?.enabled ? "Registration OTP on" : "Registration OTP off"}
         summary={pending?.kind === 'save' ? `${PROVIDERS[provider].label}’s key will be saved (the key will not appear in the audit log).`

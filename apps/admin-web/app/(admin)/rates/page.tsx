@@ -147,6 +147,7 @@ function Rates() {
         </Notice>
       </div>
       <ReasonDialog
+        reasons={["কলের রেট হালনাগাদ", "আগের রেট সংশোধন"]}
         open={pending !== null}
         title="Confirm rate change"
         summary={pending && (
