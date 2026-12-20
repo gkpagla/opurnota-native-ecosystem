@@ -15,15 +15,20 @@ export default function SupportConversationPage() {
 
 function Conversation({ id }: { id: string }) {
   const [thread, setThread] = useState<{ nickname: string } | null>();
+  const [isGuest, setIsGuest] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data, error } = await getSupabase().from('support_threads')
-        .select('nickname').eq('user_id', id).maybeSingle();
+      const db = getSupabase();
+      const [{ data, error }, profile] = await Promise.all([
+        db.from('support_threads').select('nickname').eq('user_id', id).maybeSingle(),
+        db.rpc('admin_user_profile', { p_user: id }),
+      ]);
       if (!active) return;
       setFailed(Boolean(error));
       setThread(data);
+      setIsGuest(!profile.error && profile.data?.role === 'a');
     };
     void load();
     return () => { active = false; };
@@ -36,6 +41,6 @@ function Conversation({ id }: { id: string }) {
     {failed ? <Notice tone="danger">চ্যাট লোড হয়নি। আবার চেষ্টা করুন।</Notice>
       : thread === undefined ? <p role="status">লোড হচ্ছে…</p>
       : thread === null ? <Notice>চ্যাট পাওয়া যায়নি।</Notice>
-      : <UserSupportChat userId={id} expanded inboxHref="/support" />}
+      : <UserSupportChat userId={id} expanded inboxHref="/support" allowTemporaryPayment={isGuest} />}
   </>;
 }
