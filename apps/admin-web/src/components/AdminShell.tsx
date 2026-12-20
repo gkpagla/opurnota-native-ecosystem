@@ -51,7 +51,7 @@ const NAV: NavItem[] = [
   { href: '/notices', label: 'Notice board', Icon: Bell, permission: 'notices.manage' },
   { href: '/bookings', label: 'Bookings', Icon: CalendarClock, permission: 'bookings.read' },
   { href: '/kyc', label: 'KYC', Icon: IdCard, permission: 'kyc.read' },
-  { href: '/payouts', label: 'Payouts & wallet', Icon: Banknote, permission: 'payouts.read' },
+  { href: '/payouts', label: 'Deposit Wallet', Icon: Banknote, permission: 'payouts.read' },
   { href: '/app-payouts', label: 'App payouts', Icon: Wallet, permission: 'payouts.read' },
   { href: '/reports', label: 'Reports & settlement', Icon: ChartColumn, permission: 'finance.read' },
   { href: '/referral-tree', label: 'রেফারেল ও আয়', Icon: Gift, permission: 'rewards.read' },
