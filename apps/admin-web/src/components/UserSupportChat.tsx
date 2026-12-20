@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAdminSession } from '../lib/admin-session';
 import { getSupabase } from '../lib/supabase';
@@ -11,13 +13,18 @@ import { ReasonDialog } from '../ui/ReasonDialog';
 type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null };
 type Deposit = { id: string; paisa: number; status: string; created_at: string };
 
-export function UserSupportChat({ userId, expanded = false }: { userId: string; expanded?: boolean }) {
+export function UserSupportChat({ userId, expanded = false, inboxHref }: { userId: string; expanded?: boolean; inboxHref?: string }) {
+  const router = useRouter();
   const { can } = useAdminSession();
   const chatRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [readFailed, setReadFailed] = useState(false);
+  const [returning, setReturning] = useState(false);
+  const lastRead = useRef('');
+  const pendingReads = useRef(new Map<string, Promise<boolean>>());
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [resolvedMessage, setResolvedMessage] = useState('');
@@ -68,24 +75,61 @@ export function UserSupportChat({ userId, expanded = false }: { userId: string; 
   }, [userId, load]);
 
   const latestMessage = messages.at(-1)?.id;
-  useEffect(() => {
-    const chat = chatRef.current;
-    if (!latestMessage || !chat) return;
-    let visible = false;
-    const markRead = () => {
-      if (visible && !document.hidden) void getSupabase().rpc('mark_support_read', { p_user: userId, p_message: latestMessage });
-    };
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
-      markRead();
-    });
-    observer.observe(chat);
-    document.addEventListener('visibilitychange', markRead);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener('visibilitychange', markRead);
-    };
+  const markRead = useCallback(async () => {
+    if (!latestMessage) return true;
+    const key = userId + ':' + latestMessage;
+    if (lastRead.current === key) return true;
+    const pending = pendingReads.current.get(key);
+    if (pending) return pending;
+
+    const save = (async () => {
+      try {
+        const { error } = await getSupabase().rpc('mark_support_read', { p_user: userId, p_message: latestMessage });
+        if (error) throw error;
+        lastRead.current = key;
+        setReadFailed(false);
+        return true;
+      } catch {
+        setReadFailed(true);
+        return false;
+      }
+    })();
+    pendingReads.current.set(key, save);
+    try {
+      return await save;
+    } finally {
+      pendingReads.current.delete(key);
+    }
   }, [userId, latestMessage]);
+
+  useEffect(() => {
+    if (!latestMessage) return;
+    let visible = expanded;
+    const markVisibleRead = () => {
+      if (visible && !document.hidden) void markRead();
+    };
+    const observer = expanded || !chatRef.current ? null : new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      markVisibleRead();
+    });
+    if (observer && chatRef.current) observer.observe(chatRef.current);
+    markVisibleRead();
+    document.addEventListener('visibilitychange', markVisibleRead);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', markVisibleRead);
+    };
+  }, [expanded, latestMessage, markRead]);
+
+  async function returnToInbox() {
+    if (!inboxHref || returning) return;
+    setReturning(true);
+    try {
+      if (await markRead()) router.push(inboxHref);
+    } finally {
+      setReturning(false);
+    }
+  }
 
   async function resolve() {
     if (!latestMessage || resolving) return;
@@ -139,7 +183,11 @@ export function UserSupportChat({ userId, expanded = false }: { userId: string; 
   return (
     <section id="support-chat" className="scroll-mt-24">
     <Card className="mt-4 grid gap-3">
+      {inboxHref && <Button type="button" variant="ghost" disabled={returning || loading} onClick={() => void returnToInbox()}>← সাপোর্ট ইনবক্সে ফিরুন</Button>}
       <h2 className="font-bold">ব্যবহারকারীর সঙ্গে সাপোর্ট চ্যাট</h2>
+      {readFailed && <Notice tone="danger">
+        পড়ার স্ট্যাটাস সেভ হয়নি। {inboxHref && <Link className="underline" href={inboxHref}>ইনবক্সে ফিরুন</Link>} <Button type="button" variant="ghost" onClick={() => void markRead()}>আবার চেষ্টা করুন</Button>
+      </Notice>}
       <p className="text-sm text-ink-soft">এই বার্তাগুলো ব্যবহারকারীর সাপোর্ট চ্যাটে যাবে।</p>
       {can('users.manage') && latestMessage && <Button variant="secondary" disabled={resolving || resolvedMessage === latestMessage} onClick={() => void resolve()}>সমাধান হয়েছে</Button>}
       {error && <Notice tone="danger">{error}</Notice>}

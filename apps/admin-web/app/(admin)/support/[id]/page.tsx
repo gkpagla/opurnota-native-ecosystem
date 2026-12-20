@@ -29,13 +29,13 @@ function Conversation({ id }: { id: string }) {
     return () => { active = false; };
   }, [id]);
   return <>
-    <Link href="/support" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-ink">
+    {!thread && <Link href="/support" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-ink">
       ← সাপোর্ট ইনবক্সে ফিরুন
-    </Link>
+    </Link>}
     <PageHeader title={thread?.nickname || 'সাপোর্ট চ্যাট'} />
     {failed ? <Notice tone="danger">চ্যাট লোড হয়নি। আবার চেষ্টা করুন।</Notice>
       : thread === undefined ? <p role="status">লোড হচ্ছে…</p>
       : thread === null ? <Notice>চ্যাট পাওয়া যায়নি।</Notice>
-      : <UserSupportChat userId={id} expanded />}
+      : <UserSupportChat userId={id} expanded inboxHref="/support" />}
   </>;
 }
