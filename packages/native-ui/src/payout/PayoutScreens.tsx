@@ -148,7 +148,7 @@ export function PayoutScreen() {
             <Row left={`${accountId === a.id ? '● ' : '○ '}${methodLabel[a.method]} · ${a.accountNumber}`} sub={a.method === 'bank' ? `${a.accountName} · ${a.bankName} (${a.branch})` : a.accountName} />
           </Pressable>
         ))}
-        {adding ? (
+        {accounts.length > 0 ? <P soft small>পেমেন্ট নম্বর পরিবর্তন করতে সাপোর্টে যোগাযোগ করুন।</P> : adding ? (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {(['bkash', 'nagad', 'bank'] as PayoutMethod[]).map((m) => <Chip key={m} label={methodLabel[m]} active={adding.method === m} onPress={() => setAdding({ ...adding, method: m })} />)}
