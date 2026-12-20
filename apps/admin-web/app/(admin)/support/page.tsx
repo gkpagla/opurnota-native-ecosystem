@@ -2,16 +2,23 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ArrowRight, Search } from 'lucide-react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { AdminSupportPush } from '@/src/components/AdminSupportPush';
 import { getSupabase } from '@/src/lib/supabase';
-import { dhakaTime } from '@/src/lib/format';
 import { Badge, Button, Card, EmptyState, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 
 type Thread = { user_id: string; nickname: string; role: string; body: string; kind: string; created_at: string;
   sender: 'user' | 'admin' | 'system'; unread: number; resolved: boolean; awaiting: boolean };
 const kinds: Record<string, string> = { message: 'সাধারণ বার্তা', payment: 'পেমেন্ট', withdrawal: 'উত্তোলন', report: 'রিপোর্ট' };
 const pageSize = 50;
+const dhakaDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' });
+const shortTime = new Intl.DateTimeFormat('bn-BD', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' });
+const shortDate = new Intl.DateTimeFormat('bn-BD', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short' });
+function inboxTime(iso: string) {
+  const date = new Date(iso);
+  return dhakaDay.format(date) === dhakaDay.format(new Date()) ? shortTime.format(date) : shortDate.format(date);
+}
 
 export default function SupportInboxPage() {
   return <RequirePermission permission="users.read"><SupportInbox /></RequirePermission>;
@@ -50,10 +57,13 @@ function SupportInbox() {
 
   return <>
     <PageHeader title="সাপোর্ট ইনবক্স" description="বার্তা, উত্তর ও পেমেন্ট রিকুয়েস্ট এক জায়গায় দেখুন।" />
-    <div className="grid gap-3">
+    <div className="grid gap-4">
       <AdminSupportPush />
-      <Input aria-label="নাম বা মোবাইল নম্বর" placeholder="নাম বা মোবাইল নম্বর লিখুন" value={search}
-        onChange={e => { setOffset(0); setSearch(e.target.value); }} />
+      <div className="relative">
+        <Search size={18} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft" />
+        <Input className="min-h-12 rounded-2xl pl-11" aria-label="নাম বা মোবাইল নম্বর" placeholder="নাম বা মোবাইল নম্বর লিখুন" value={search}
+          onChange={e => { setOffset(0); setSearch(e.target.value); }} />
+      </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Select aria-label="বার্তার অবস্থা" value={status} onChange={e => { setOffset(0); setStatus(e.target.value); }}>
           <option value="">সব চ্যাট</option><option value="unread">অপঠিত</option>
@@ -69,17 +79,28 @@ function SupportInbox() {
       </div>
       {failed && <Notice tone="danger">চ্যাট তালিকা লোড হয়নি। <Button variant="secondary" onClick={() => setRefresh(n => n + 1)}>আবার চেষ্টা করুন</Button></Notice>}
       {loading ? <p role="status">লোড হচ্ছে…</p> : !failed && !rows.length ? <EmptyState>এই ফিল্টারে কোনো চ্যাট নেই।</EmptyState> :
-        <Card className="divide-y divide-line">
+        <Card className="divide-y divide-line !p-0 overflow-hidden">
           {rows.slice(0, pageSize).map(row => (
-            <Link key={row.user_id} href={'/support/' + row.user_id} className="block py-3 first:pt-0 last:pb-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={row.unread ? 'font-bold text-primary-ink' : 'font-semibold'}>{row.nickname}</span>
-                <Badge>{row.role === 'b' ? 'শ্রোতা' : 'গেস্ট'}</Badge>
-                {row.unread > 0 && <Badge tone="warn">{row.unread.toLocaleString('bn-BD')} অপঠিত</Badge>}
-                <time className="ml-auto text-xs text-ink-soft">{dhakaTime(row.created_at)}</time>
+            <Link key={row.user_id} href={'/support/' + row.user_id} className="flex min-h-24 items-center gap-3 px-4 py-3 transition hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:px-5">
+              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/15 text-base font-bold text-primary-ink">
+                {row.nickname.trim().charAt(0) || '•'}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start gap-2">
+                  <span className={`min-w-0 truncate text-base ${row.unread ? 'font-bold text-primary-ink' : 'font-semibold'}`}>{row.nickname}</span>
+                  <time dateTime={row.created_at} className="ml-auto shrink-0 text-xs text-ink-soft">{inboxTime(row.created_at)}</time>
+                </div>
+                <p className={`mt-1 truncate text-sm ${row.unread ? 'font-semibold text-ink' : 'text-ink-soft'}`}>
+                  {row.sender === 'admin' ? 'অ্যাডমিন: ' : row.sender === 'system' ? 'সিস্টেম: ' : ''}{row.body}
+                </p>
+                <div className="mt-1.5 flex items-center gap-2 text-xs text-ink-soft">
+                  <span>{row.role === 'b' ? 'শ্রোতা' : 'গেস্ট'}</span><span aria-hidden>·</span>
+                  <span>{kinds[row.kind] ?? 'বার্তা'}</span>
+                  <span className="ml-auto max-w-24 truncate text-right sm:max-w-none">{row.resolved ? 'সমাধান হয়েছে' : row.awaiting ? 'উত্তরের অপেক্ষায়' : 'উত্তর দেওয়া হয়েছে'}</span>
+                  {row.unread > 0 && <Badge tone="warn">{row.unread.toLocaleString('bn-BD')}</Badge>}
+                </div>
               </div>
-              <p className="mt-1 truncate text-sm">{row.sender === 'admin' ? 'অ্যাডমিন' : row.sender === 'system' ? 'সিস্টেম' : 'ব্যবহারকারী'}: {row.body}</p>
-              <p className="mt-1 text-xs text-ink-soft">{kinds[row.kind]} · {row.resolved ? 'সমাধান হয়েছে' : row.awaiting ? 'উত্তরের অপেক্ষায়' : 'উত্তর দেওয়া হয়েছে'}</p>
+              <ArrowRight size={16} className="hidden shrink-0 text-ink-soft sm:block" aria-hidden />
             </Link>
           ))}
         </Card>}

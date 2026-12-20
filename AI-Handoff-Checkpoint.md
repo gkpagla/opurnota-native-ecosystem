@@ -607,3 +607,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin support browser push — 2026-12-20
 - Added explicit per-phone push opt-in in the admin support inbox, admin-only session-bound subscription RPC, and incoming user message or new deposit support message trigger. Reuses the existing VAPID dispatcher and opens the admin support inbox; admin replies and other automatic system messages do not notify. No separate deposit trigger or finance changes. npm ci, typecheck and 37 tests passed; live rollout pending.
+
+
+## Admin support mobile layout — 2026-12-20
+- Reworked support inbox into compact conversation rows with short Dhaka timestamps, a clear search field and notification setting. Conversation uses distinct incoming/admin/system bubbles, a collapsible pending-deposit section, larger touch targets and a bottom reply composer; existing message, review, read, and push behavior retained.
+- Validation: npm ci, full typecheck and 37 tests passed. Signed-in mobile browser check and production admin deployment pending.

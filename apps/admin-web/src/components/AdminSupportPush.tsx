@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { BellRing } from 'lucide-react';
 import { getSupabase } from '../lib/supabase';
 import { Button, Notice } from '../ui/primitives';
 
@@ -44,9 +45,10 @@ export function AdminSupportPush() {
     }
   }
 
-  return <div className="grid gap-2">
-    <Button type="button" variant="secondary" disabled={!available || busy} onClick={() => void enable()}>
-      {busy ? 'চালু হচ্ছে…' : 'এই ফোনে সাপোর্ট পুশ চালু করুন'}
+  return <div className="grid gap-2 rounded-2xl border border-line bg-surface p-3 sm:flex sm:items-center sm:justify-between">
+    <p className="flex items-center gap-2 text-sm text-ink-soft"><BellRing size={17} aria-hidden /> নতুন বার্তার নোটিফিকেশন</p>
+    <Button type="button" variant="secondary" className="!min-h-11 !text-ink" disabled={!available || busy} onClick={() => void enable()}>
+      {busy ? 'চালু হচ্ছে…' : 'এই ফোনে চালু করুন'}
     </Button>
     {!available && <Notice>এই ব্রাউজারে পুশ সমর্থিত নয়।</Notice>}
     {message && <Notice>{message}</Notice>}
