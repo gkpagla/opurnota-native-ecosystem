@@ -604,3 +604,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Codex fixed the Listener referral input ref type using React’s component ref type after the production OTA typecheck failed. CI and Listener OTA verification pending.
 
 - Codex restored the original Android share menu for Listener invitations at the owner’s request. Listener OTA pending.
+
+## Daily free allowance — web and database
+
+- Applied the 600-second daily allowance migration to the connected production Supabase project.
+- Updated Guest dashboard display limits in the web source references. Website deployment is pending.
+- Existing first-connected-call consumption policy and paid per-minute rates are unchanged. Native source is tracked separately.
