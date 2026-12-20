@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Admin support read status
+
+Full-screen support conversations save the read status after messages load. Failed saves show a retry. The inbox return button waits for confirmation of the read update. Typecheck and 37 shared tests passed. Pending Admin deployment and live browser verification.
+
 ## In-app pop-ups
 
 Admin can edit, preview and enable the Guest free-offer alert and Listener alert independently. Both apps check on foreground and while open. Typecheck, 37 shared tests and isolated PostgreSQL role checks passed. Pending production migration, Admin deploy, app OTA updates and phone verification.
