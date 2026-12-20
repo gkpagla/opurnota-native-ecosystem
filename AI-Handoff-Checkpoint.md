@@ -615,3 +615,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin support chat scroll — 2026-12-20
 - Removed the expanded conversation's nested height limit and sticky reply form so mobile page scrolling reaches every message and the full composer. Compact embedded chat retains its bounded scroll. npm ci, typecheck, 37 tests passed; deployment pending.
+
+## Guest free-to-paid call continuation — 2026-12-20
+- Owner-approved billing fix: after the Guest free-offer daily cap, a funded wallet continues at the regular per-minute rate. A stale app request can also start a paid call; the active-offer response stops showing free after the cap. Settled offer usage counts only free seconds, and calls connected before migration keep their earlier free billing.
+- Validation: npm ci, monorepo typecheck and 37 tests passed. Live rollout pending. No native app change.
