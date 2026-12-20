@@ -159,7 +159,7 @@ function DashboardContent() {
     router.replace('/login');
   };
 
-  const remaining = Math.max(0, 60 - freeUsed);
+  const remaining = Math.max(0, 600 - freeUsed);
 
   return (
     <main className="min-h-screen bg-[#f7f7fb] text-gray-900 pb-10">
@@ -255,7 +255,7 @@ function DashboardContent() {
 
           <div className="w-full h-2 bg-gray-100 rounded-full mt-4 overflow-hidden">
             <div className="h-full bg-orange-500 rounded-full transition-all"
-              style={{ width: `${Math.min(100, (freeUsed / 60) * 100)}%` }} />
+              style={{ width: `${Math.min(100, (freeUsed / 600) * 100)}%` }} />
           </div>
 
           <p className="text-xs text-gray-400 mt-3">
