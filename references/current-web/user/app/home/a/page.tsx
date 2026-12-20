@@ -167,6 +167,7 @@ function DashboardContent() {
           </button>
         </div>
       </header>
+      <Link href="/home/a/booking" className="mx-auto my-3 block max-w-md rounded-xl bg-teal-700 px-4 py-3 text-center font-semibold text-white">আগাম সেশন বুক করুন</Link>
 
       <div className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         <HomeNotice audience="a" />
@@ -219,8 +220,8 @@ function DashboardContent() {
                 const available = online.filter((listener) => !listener.is_busy).length;
                 const number = new Intl.NumberFormat('bn-BD');
                 return <section key={media} className="space-y-3">
-                  <h3 className="text-sm font-bold">{media === 'audio' ? 'প্রস্তুত অডিও শ্রোতা' : 'প্রস্তুত ভিডিও শ্রোতা'}</h3>
-                  <p className="text-xs text-gray-600">{number.format(online.length)} জন প্রস্তুত · {number.format(available)} জন ফ্রি</p>
+                  <h3 className="text-sm font-bold">{media === 'audio' ? 'অনলাইন অডিও শ্রোতা' : 'অনলাইন ভিডিও শ্রোতা'}</h3>
+                  <p className="text-xs text-gray-600">{number.format(online.length)} জন অনলাইন · {number.format(available)} জন ফ্রি</p>
                   {online.length === 0 && <p className="text-sm text-gray-500">এখন কোনো শ্রোতা উপলভ্য নেই।</p>}
                   {online.map(listener => (
                 <div key={listener.id}
@@ -235,7 +236,7 @@ function DashboardContent() {
                       </p>
                       <p className={`text-xs flex items-center gap-1 mt-1 ${listener.is_busy ? 'text-amber-600' : 'text-emerald-700'}`}>
                         <Circle size={8} fill="currentColor" />
-                        {listener.is_busy ? 'সেশনে ব্যস্ত' : 'প্রস্তুত'}
+                        {listener.is_busy ? 'ব্যস্ত' : 'ফ্রি'}
                       </p>
                     </div>
                   </div>
@@ -263,7 +264,7 @@ function DashboardContent() {
           <ChevronRight size={18} className="shrink-0 text-emerald-200" />
         </Link>
         <Link href="/history" className="flex items-center justify-between gap-3 rounded-[26px] border border-teal-100 bg-white/95 px-5 py-4 text-sm font-bold text-teal-950 shadow-sm">
-          <span className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700"><History size={16} /></span> সেশন ও ওয়ালেটের বিস্তারিত ইতিহাস</span>
+          <span className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700"><History size={16} /></span> কল ও ওয়ালেটের বিস্তারিত ইতিহাস</span>
           <ChevronRight size={18} className="shrink-0 text-teal-600" />
         </Link>
 
@@ -291,7 +292,7 @@ function DashboardContent() {
               </h2>
             </div>
             <p className="text-xs text-gray-500">
-              {freeLoading ? '...' : remaining === 0 ? 'আজকের সুযোগ শেষ' : 'প্রথম সংযুক্ত সেশনের জন্য'}
+              {freeLoading ? '...' : remaining === 0 ? 'আজকের সুযোগ শেষ' : 'প্রথম সংযুক্ত কলের জন্য'}
             </p>
           </div>
 
@@ -301,7 +302,7 @@ function DashboardContent() {
           </div>
 
           <p className="text-xs text-gray-400 mt-3">
-            প্রথম সংযুক্ত সেশন আগেই শেষ করলেও সেদিনের ফ্রি সুযোগ শেষ হবে। বাংলাদেশ সময় রাত ১২টায় নতুন সুযোগ পাবেন।
+            প্রথম সংযুক্ত কল আগেই শেষ করলেও সেদিনের ফ্রি সুযোগ শেষ হবে। বাংলাদেশ সময় রাত ১২টায় নতুন সুযোগ পাবেন।
           </p>
         </section>
 
@@ -321,7 +322,7 @@ function DashboardContent() {
           <Link href="/wallet#transactions" className="bg-white/95 rounded-[24px] p-4 border border-teal-100 shadow-sm">
             <History className="text-teal-700 mb-3" size={25} />
             <h3 className="font-bold text-sm">সাম্প্রতিক লেনদেন</h3>
-            <p className="text-xs text-gray-500 mt-1">পূর্বের সেশনের তথ্য</p>
+            <p className="text-xs text-gray-500 mt-1">পূর্বের কলের তথ্য</p>
           </Link>
 
           <Link href="/profile" className="bg-white/95 rounded-[24px] p-4 border border-teal-100 shadow-sm">
