@@ -267,7 +267,7 @@ function Reports() {
               <p className="mt-3 text-xs text-ink-soft">The booking backend is not available yet, so penalty/due is 0.</p>
             )}
             <p className="mt-3 text-sm">
-              <Link href="/payouts" className="font-semibold text-primary-ink underline">Go to the Withdrawals page</Link> to mark paid/reject (with reason, goes to the audit log).
+              <Link href="/app-payouts" className="font-semibold text-primary-ink underline">Go to the Withdrawals page</Link> to mark paid/reject (with reason, goes to the audit log).
             </p>
           </Card>
         </div>
