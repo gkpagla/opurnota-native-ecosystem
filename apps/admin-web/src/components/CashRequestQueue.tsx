@@ -6,7 +6,6 @@ import { dhakaTime, taka } from '@/src/lib/format';
 import {
   isDue,
   loadCashQueue,
-  loadKycStatus,
   METHODS,
   reviewCash,
   TRX_PATTERN,
@@ -28,11 +27,9 @@ type Pending = { row: CashRequest; action: 'approved' | 'paid' | 'rejected'; met
 export function CashRequestQueue() {
   const { can } = useAdminSession();
   const canManage = can('payouts.manage');
-  const [kind, setKind] = useState<CashKind>('withdrawal');
   const [offset, setOffset] = useState(0);
   const [pendingOnly, setPendingOnly] = useState(true);
   const [rows, setRows] = useState<CashRequest[] | null>(null);
-  const [kyc, setKyc] = useState<Map<string, boolean> | null>(null);
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,12 +38,11 @@ export function CashRequestQueue() {
 
   const load = useCallback(async () => {
     setRows(null);
-    const result = await loadCashQueue(kind, offset);
+    const result = await loadCashQueue('deposit', offset);
     setFailed(result.state !== 'ok');
     const list = result.state === 'ok' ? result.data ?? [] : [];
     setRows(list);
-    setKyc(kind === 'withdrawal' ? await loadKycStatus([...new Set(list.map((r) => r.user_id))]) : null);
-  }, [kind, offset]);
+  }, [offset]);
 
   useEffect(() => {
     void load();
@@ -82,22 +78,9 @@ export function CashRequestQueue() {
       <div className="grid gap-4">
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
         {failed && <Notice tone="danger">Could not load the list.</Notice>}
-        {!canManage && <Notice>You have view-only access. Paid/approve/reject is for the Owner or Finance role.</Notice>}
+        {!canManage && <Notice>You have view-only access. Only the Owner or Finance role can approve or cancel deposits.</Notice>}
 
         <div className="flex flex-wrap gap-2">
-          <div className="inline-flex rounded-xl border border-line bg-surface p-1">
-            {(['withdrawal', 'deposit'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kind === k}
-                onClick={() => { setKind(k); setOffset(0); }}
-                className={cx('rounded-lg px-4 py-2 text-sm font-semibold', kind === k ? 'bg-primary text-on-primary' : 'text-ink-soft hover:text-ink')}
-              >
-                {k === 'withdrawal' ? "Withdrawal" : "Deposit"}
-              </button>
-            ))}
-          </div>
           <div className="inline-flex rounded-xl border border-line bg-surface p-1">
             {[true, false].map((value) => (
               <button
@@ -113,13 +96,6 @@ export function CashRequestQueue() {
           </div>
         </div>
 
-        {kind === 'withdrawal' && (
-          <Notice tone="primary">
-            GK rule: no withdrawal without identity verification. The live system does not check identity verification yet. If verification is pending, a red badge is shown and a separate confirmation is required before marking paid. Server-side blocking will be added after GK approves (changing the live withdrawal rule).
-            {kyc === null && ' (The identity verification migration has not been applied yet, so the status is unknown.)'}
-          </Notice>
-        )}
-
         {!visible ? (
           <p role="status" className="text-sm text-ink-soft">Loading…</p>
         ) : !visible.length ? (
@@ -130,8 +106,8 @@ export function CashRequestQueue() {
               <CashCard
                 key={row.id}
                 row={row}
-                kind={kind}
-                kycVerified={kyc ? kyc.get(row.user_id) ?? false : null}
+                kind="deposit"
+                kycVerified={null}
                 canManage={canManage}
                 onSubmit={(action, method, reference) => setPending({ row, action, method, reference })}
               />
@@ -148,19 +124,14 @@ export function CashRequestQueue() {
       </div>
 
       <ReasonDialog
-        reasons={pending?.action === "paid" ? ["টাকা পাঠানো হয়েছে"] : pending?.action === "approved" ? ["পেমেন্ট যাচাই করা হয়েছে"] : kind === "withdrawal" ? ["উত্তোলনের তথ্য মেলেনি", "ব্যবহারকারীর অনুরোধে"] : ["পেমেন্ট পাওয়া যায়নি", "লেনদেনের তথ্য মেলেনি", "ব্যবহারকারীর অনুরোধে"]}
+        reasons={pending?.action === 'approved' ? ['পেমেন্ট যাচাই করা হয়েছে'] : ['পেমেন্ট পাওয়া যায়নি', 'লেনদেনের তথ্য মেলেনি', 'ব্যবহারকারীর অনুরোধে']}
         open={pending !== null}
-        title={
-          pending?.action === 'paid' ? "Record the withdrawal as paid?" :
-          pending?.action === 'approved' ? "Approve the deposit?" :
-          kind === 'withdrawal' ? "Cancel the withdrawal?" : "Cancel the deposit request?"
-        }
+        title={pending?.action === 'approved' ? 'Approve the deposit?' : 'Cancel the deposit request?'}
         summary={
           pending ? (
             <>
               {pending.row.nickname} · {taka(pending.row.paisa)}
               {pending.reference && <> · TrxID {pending.reference.toUpperCase()}</>}
-              {pending.action === 'rejected' && kind === 'withdrawal' && <><br />The money goes back to the user’s wallet (live rule).</>}
               {pending.action === 'approved' && <><br />in the user’s wallet {taka(pending.row.paisa)} will be added.</>}
             </>
           ) : null

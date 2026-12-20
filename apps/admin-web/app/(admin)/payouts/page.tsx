@@ -6,8 +6,8 @@ export default function PayoutsPage() {
   return (
     <RequirePermission permission="payouts.read">
       <PageHeader
-        title="Withdrawals &amp; deposits"
-        description="Transaction reference, withdrawal day (10th, 20th, 30th) and amount are checked on the server. Every decision’s reason is written to the audit log."
+        title="Deposit Wallet"
+        description="Review wallet deposit requests and their history."
       />
       <CashRequestQueue />
     </RequirePermission>

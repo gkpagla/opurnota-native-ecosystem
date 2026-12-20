@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Deposit Wallet
+
+The existing /payouts route now lists wallet deposits only and appears as Deposit Wallet in navigation. App payouts continues to use the shared withdrawal card and existing review APIs. Typecheck and 37 shared tests passed. Admin deployment pending.
+
 ## Shared withdrawal status tabs
 
 App withdrawals uses one set of status tabs for both payment sources. Wallet withdrawals use a permission-checked status filter and retain their existing review actions. Typecheck, 37 shared tests and isolated PostgreSQL checks passed. Deploy the read-only RPC migration before Admin.
