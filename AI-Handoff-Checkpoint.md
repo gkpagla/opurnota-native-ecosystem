@@ -612,3 +612,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Admin support mobile layout — 2026-12-20
 - Reworked support inbox into compact conversation rows with short Dhaka timestamps, a clear search field and notification setting. Conversation uses distinct incoming/admin/system bubbles, a collapsible pending-deposit section, larger touch targets and a bottom reply composer; existing message, review, read, and push behavior retained.
 - Validation: npm ci, full typecheck and 37 tests passed. Signed-in mobile browser check and production admin deployment pending.
+
+## Admin support chat scroll — 2026-12-20
+- Removed the expanded conversation's nested height limit and sticky reply form so mobile page scrolling reaches every message and the full composer. Compact embedded chat retains its bounded scroll. npm ci, typecheck, 37 tests passed; deployment pending.
