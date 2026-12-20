@@ -240,7 +240,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
         </div>
       </details>}
       </div>
-      <div ref={chatRef} className={`flex flex-col gap-3 overflow-y-auto overscroll-contain bg-surface-2 p-3 sm:p-5 ${expanded ? 'min-h-[45dvh] max-h-[62dvh]' : 'min-h-52 max-h-96'}`} aria-live="polite">
+      <div ref={chatRef} className={`flex flex-col gap-3 bg-surface-2 p-3 sm:p-5 ${expanded ? 'min-h-[45dvh]' : 'min-h-52 max-h-96 overflow-y-auto'}`} aria-live="polite">
         {hasOlder && <Button variant="ghost" onClick={() => void older()}>পুরোনো বার্তা দেখুন</Button>}
         {loading && <p>লোড হচ্ছে…</p>}
         {!loading && !messages.length && <p className="text-sm text-ink-soft">এখনও কোনো বার্তা নেই।</p>}
@@ -252,7 +252,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
           </div>
         </div>)}
       </div>
-      {can('users.manage') && <form className="sticky bottom-0 z-10 grid gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e => { e.preventDefault(); void send(); }}>
+      {can('users.manage') && <form className="grid gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e => { e.preventDefault(); void send(); }}>
         <label className="sr-only" htmlFor="support-reply">অ্যাডমিনের বার্তা</label>
         <textarea id="support-reply" aria-label="অ্যাডমিনের বার্তা" placeholder="বার্তা লিখুন…" className="min-h-14 w-full resize-y rounded-2xl border border-line bg-surface-2 p-3 text-base text-ink placeholder:text-ink-soft" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required />
         {allowTemporaryPayment && <label className="flex min-h-11 items-center gap-2 text-sm">
