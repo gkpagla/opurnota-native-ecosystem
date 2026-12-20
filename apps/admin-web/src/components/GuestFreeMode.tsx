@@ -8,7 +8,7 @@ import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 
-type Offer = { id: string; mode: string; starts_at: string; ends_at: string; stopped_at: string | null; created_at?: string };
+type Offer = { id: string; mode: string; starts_at: string; ends_at: string; stopped_at: string | null; created_at?: string; daily_minutes_limit?: number | null };
 type Call = { id: string; media: string; closed_at: string; media_at: string | null; guest_name: string | null; listener_name: string | null; free_offer_seconds: number | null; earning: number };
 type Running = { id: string; media: string; media_at: string; guest_name: string | null; listener_name: string | null; elapsed_seconds: number };
 type Report = { running: Running[]; running_count: number; active: Offer | null; scheduled: Offer | null; offers: Offer[]; selected: string | null; rows: Call[]; guests: number; connected: number; seconds: number; cost: number };
@@ -26,6 +26,7 @@ function FreeMode({ history }: { history: boolean }) {
   const [mode, setMode] = useState('audio');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
+  const [dailyLimit, setDailyLimit] = useState('');
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,9 +63,15 @@ function FreeMode({ history }: { history: boolean }) {
       setError('শেষের সময় শুরুর সময়ের পরে এবং ভবিষ্যতে হতে হবে।');
       return;
     }
+    const minutes = dailyLimit === '' ? null : Number(dailyLimit);
+    if (enabled && minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)) {
+      setError('দৈনিক সীমা ১ থেকে ১৪৪০ মিনিটের মধ্যে দিন।');
+      return;
+    }
     setBusy(true); setError('');
     try {
       const { error } = await getSupabase().rpc('admin_schedule_guest_free_mode', {
+        p_daily_minutes_limit: enabled ? minutes : null,
         p_mode: enabled ? mode : null, p_starts_at: enabled ? new Date(startsAt).toISOString() : null, p_ends_at: enabled ? new Date(cutoff).toISOString() : null,
       });
       if (error) throw error;
@@ -89,6 +96,9 @@ function FreeMode({ history }: { history: boolean }) {
         </Select>
         <label className="grid gap-1">শুরুর তারিখ ও সময় (ঢাকা)<Input required type="datetime-local" value={start} onChange={e => setStart(e.target.value)} /></label>
         <label className="grid gap-1">শেষের তারিখ ও সময় (ঢাকা)<Input required type="datetime-local" value={end} onChange={e => setEnd(e.target.value)} /></label>
+        <label className="grid gap-1">প্রতি গেস্টের দৈনিক ফ্রি কল সীমা (মিনিট)
+          <Input type="number" min={1} max={1440} step={1} placeholder="খালি রাখলে সীমাহীন" value={dailyLimit} onChange={e => setDailyLimit(e.target.value)} />
+        </label>
         <div className="flex gap-2">
           <Button type="submit" disabled={busy}>{report?.active || report?.scheduled ? 'নতুন সময়সূচি সেট করুন' : 'সময়সূচি সেট করুন'}</Button>
         </div>
@@ -97,6 +107,7 @@ function FreeMode({ history }: { history: boolean }) {
     {current ? <Card className="grid gap-2">
       <p className={report?.active ? 'font-bold text-green-500' : 'font-bold text-amber-500'}>{report?.active ? '● চালু আছে' : '◷ নির্ধারিত'}</p>
       <p>{labels[current.mode]}</p>
+      <p>দৈনিক সীমা · {current.daily_minutes_limit == null ? 'সীমাহীন' : `${current.daily_minutes_limit} মিনিট`}</p>
       <p>শুরু: {dhakaTime(current.starts_at)}</p>
       <p>শেষ: {dhakaTime(current.ends_at)}</p>
       {can('rates.manage') && <Button type="button" variant="secondary" disabled={busy} onClick={() => void save(false)}>■ {report?.active ? 'বন্ধ করুন' : 'সময়সূচি বাতিল করুন'}</Button>}
@@ -110,6 +121,7 @@ function FreeMode({ history }: { history: boolean }) {
         <p className="font-bold">{offerStatus(selected)}</p>
         {selected.created_at && <p className="text-sm">সেট করা হয়েছে · {dhakaTime(selected.created_at)}</p>}
         <p className="text-sm">শুরু · {dhakaTime(selected.starts_at)}</p>
+        <p className="text-sm">দৈনিক সীমা · {selected.daily_minutes_limit == null ? 'সীমাহীন' : `${selected.daily_minutes_limit} মিনিট`}</p>
         <p className="text-sm">নির্ধারিত শেষ · {dhakaTime(selected.ends_at)}</p>
         {selected.stopped_at && <p className="text-sm">বন্ধ করা হয়েছে · {dhakaTime(selected.stopped_at)}</p>}
         {report?.selected === selected.id && <>
