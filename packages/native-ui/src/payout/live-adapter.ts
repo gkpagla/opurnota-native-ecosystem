@@ -104,7 +104,7 @@ export function payoutErrorText(message: string): string {
   if (message.includes('Insufficient payout balance')) return 'বকেয়া বাদ দিয়ে এত টাকা তোলা যাবে না।';
   if (message.includes('Payout amount out of range')) return 'এই পরিমাণ তোলা যাবে না (কমপক্ষে ৳১০০)।';
   if (message.includes('Too many open payout requests')) return 'আগের রিকোয়েস্টগুলো শেষ হলে আবার চেষ্টা করুন।';
-  if (message.includes('Too many payout accounts')) return 'সর্বোচ্চ ৫টি অ্যাকাউন্ট রাখা যায়।';
+  if (message.includes('Payout account locked')) return 'পেমেন্ট নম্বর পরিবর্তন করতে সাপোর্টে যোগাযোগ করুন।';
   if (message.includes('Invalid payout account')) return 'অ্যাকাউন্টের তথ্য সঠিক নয়। আবার দেখে নিন।';
   if (message.includes('Account has an open payout request')) return 'এই অ্যাকাউন্টে অপেক্ষমাণ রিকোয়েস্ট আছে।';
   if (message.includes('account_blocked')) return 'আপনার অ্যাকাউন্ট এখন বন্ধ আছে। সাপোর্টে যোগাযোগ করুন।';

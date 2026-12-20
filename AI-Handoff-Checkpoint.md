@@ -619,3 +619,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Guest free-to-paid call continuation — 2026-12-20
 - Owner-approved billing fix: after the Guest free-offer daily cap, a funded wallet continues at the regular per-minute rate. A stale app request can also start a paid call; the active-offer response stops showing free after the cap. Settled offer usage counts only free seconds, and calls connected before migration keep their earlier free billing.
 - Validation: npm ci, monorepo typecheck and 37 tests passed. Live rollout pending. No native app change.
+
+## Listener payout destination lock — 2026-12-21
+- A Listener can save an initial bKash, Nagad or bank destination once. Subsequent self-service additions and removals are rejected by the payout RPCs; authenticated table writes remain revoked. Existing destinations and payout requests are preserved. Listener UI directs changes to support.
+- Validation: npm ci, monorepo typecheck and 37 tests passed. Production migration and Listener OTA pending.
