@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
-import { CashRequestQueue } from '@/src/components/CashRequestQueue';
+import { CashCard } from '@/src/components/CashRequestQueue';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
 import {
@@ -10,6 +10,10 @@ import {
   appPayoutErrorText,
   approveAppPayout,
   loadAppPayouts,
+  loadWalletWithdrawals,
+  loadKycStatus,
+  reviewCash,
+  type CashRequest,
   loadAppPayoutSettings,
   markAppPayoutPaid,
   rejectAppPayout,
@@ -30,7 +34,10 @@ const TABS: { status: AppPayoutStatus; label: string }[] = [
   { status: 'cancelled', label: "Listener cancel" },
 ];
 
+type Withdrawal = { source: 'app'; row: AppPayoutRow } | { source: 'wallet'; row: CashRequest };
+
 type Action =
+  | { row: CashRequest; action: 'wallet_paid' | 'wallet_reject'; reference: string | null }
   | { row: AppPayoutRow; action: 'approve' | 'paid' | 'reject'; reference: string | null }
   | { row: null; action: 'kyc_switch'; reference: null };
 
@@ -47,7 +54,11 @@ function AppPayouts() {
   const canManage = can('payouts.manage');
   const [status, setStatus] = useState<AppPayoutStatus>('pending');
   const [offset, setOffset] = useState(0);
-  const [rows, setRows] = useState<AppPayoutRow[] | null>(null);
+  const [rows, setRows] = useState<Withdrawal[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [walletKyc, setWalletKyc] = useState<Map<string, boolean> | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const request = useRef(0);
   const [note, setNote] = useState<{ tone: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,17 +66,34 @@ function AppPayouts() {
   const [settings, setSettings] = useState<AppPayoutSettings | null>(null);
 
   const load = useCallback(async () => {
+    const current = ++request.current;
     setRows(null);
-    const loaded = await loadAppPayoutSettings();
+    setLoadFailed(false);
+    const [loaded, app, wallet] = await Promise.all([
+      loadAppPayoutSettings(), loadAppPayouts(status, offset), loadWalletWithdrawals(status, offset),
+    ]);
+    if (current !== request.current) return;
     setSettings(loaded.state === 'ok' ? loaded.data : null);
-    const result = await loadAppPayouts(status, offset);
-    if (result.state === 'missing') setNote({ tone: 'warn', text: "The withdrawal server migration (20261217000000) has not been applied yet." });
-    else if (result.state === 'error') setNote({ tone: 'danger', text: "Could not load the list." });
-    setRows(result.state === 'ok' ? result.data ?? [] : []);
+    const appRows = app.state === 'ok' ? app.data ?? [] : [];
+    const walletRows = wallet.state === 'ok' ? wallet.data ?? [] : [];
+    const kyc = walletRows.length ? await loadKycStatus([...new Set(walletRows.map(row => row.user_id))]) : null;
+    if (current !== request.current) return;
+
+    const combined: Withdrawal[] = [
+      ...appRows.map(row => ({ source: 'app' as const, row })),
+      ...walletRows.map(row => ({ source: 'wallet' as const, row })),
+    ];
+    combined.sort((a, b) => (a.row.due_on ?? '').localeCompare(b.row.due_on ?? '')
+      || a.row.created_at.localeCompare(b.row.created_at) || a.row.id.localeCompare(b.row.id));
+    setWalletKyc(kyc);
+    setTotal(Math.max(Number(appRows[0]?.total ?? 0), Number(walletRows[0]?.total ?? 0)));
+    setLoadFailed(app.state !== 'ok' || wallet.state !== 'ok');
+    setRows(combined);
   }, [status, offset]);
 
   useEffect(() => {
     void load();
+    return () => { request.current += 1; };
   }, [load]);
 
   async function confirm(reason: string) {
@@ -75,6 +103,8 @@ function AppPayouts() {
     const { row, action, reference } = pending;
     const result = action === 'kyc_switch'
       ? (settings ? await saveAppPayoutSettings({ ...settings, kyc_required: !settings.kyc_required }, reason) : { state: 'error' as const, message: '' })
+      : action === 'wallet_paid' || action === 'wallet_reject'
+        ? await reviewCash(row.id, action === 'wallet_paid' ? 'paid' : 'rejected', null, reference, reason)
       : action === 'approve' ? await approveAppPayout(row.id, reason)
       : action === 'paid' ? await markAppPayoutPaid(row.id, reference ?? '', reason)
       : await rejectAppPayout(row.id, reason);
@@ -88,7 +118,8 @@ function AppPayouts() {
     await load();
   }
 
-  const total = rows?.[0]?.total ?? 0;
+  const rejecting = pending?.action === 'reject' || pending?.action === 'wallet_reject';
+  const paying = pending?.action === 'paid' || pending?.action === 'wallet_paid';
 
   return (
     <>
@@ -97,72 +128,80 @@ function AppPayouts() {
         description="শ্রোতার সব উত্তোলন রিকোয়েস্ট। প্রতিটি সিদ্ধান্তের কারণ অডিট লগে থাকে।"
       />
       <div className="grid gap-4">
-        <section aria-labelledby="wallet-withdrawals-heading" className="grid gap-3">
-          <h2 id="wallet-withdrawals-heading" className="text-lg font-bold">ওয়ালেট থেকে উত্তোলন</h2>
-          <CashRequestQueue withdrawalsOnly />
-        </section>
-        <section aria-labelledby="app-withdrawals-heading" className="mt-2 grid gap-4 border-t border-line pt-4">
-          <h2 id="app-withdrawals-heading" className="text-lg font-bold">শ্রোতা অ্যাপ থেকে উত্তোলন</h2>
-          {note && <Notice tone={note.tone}>{note.text}</Notice>}
-          {settings && (
-            <Card className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-bold">Withdrawal without identity verification: {settings.kyc_required ? "Off (identity verification required)" : "will continue (identity verification optional)"}</p>
-                <p className="text-sm text-ink-soft">When on, requests, approvals and payments all require completed identity verification.</p>
-              </div>
-              {canManage && (
-                <Button variant="secondary" onClick={() => setPending({ row: null, action: 'kyc_switch', reference: null })}>
-                  {settings.kyc_required ? "Make identity verification optional" : "Make identity verification mandatory"}
-                </Button>
-              )}
-            </Card>
-          )}
-          {!canManage && <Notice>You have view-only access (account numbers hidden). Approve/paid/cancel is for the Owner or Finance role.</Notice>}
+        {note && <Notice tone={note.tone}>{note.text}</Notice>}
+        {settings && (
+          <Card className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-bold">Withdrawal without identity verification: {settings.kyc_required ? "Off (identity verification required)" : "will continue (identity verification optional)"}</p>
+              <p className="text-sm text-ink-soft">Applies to Listener app withdrawal requests, approvals and payments.</p>
+            </div>
+            {canManage && (
+              <Button variant="secondary" onClick={() => setPending({ row: null, action: 'kyc_switch', reference: null })}>
+                {settings.kyc_required ? "Make identity verification optional" : "Make identity verification mandatory"}
+              </Button>
+            )}
+          </Card>
+        )}
+        {!canManage && <Notice>You have view-only access (account numbers hidden). Approve/paid/cancel is for the Owner or Finance role.</Notice>}
 
-          <div className="inline-flex flex-wrap rounded-xl border border-line bg-surface p-1">
-            {TABS.map((tab) => (
-              <button
-                key={tab.status}
-                type="button"
-                aria-pressed={status === tab.status}
-                onClick={() => { setStatus(tab.status); setOffset(0); }}
-                className={cx('rounded-lg px-4 py-2 text-sm font-semibold', status === tab.status ? 'bg-primary text-on-primary' : 'text-ink-soft hover:text-ink')}
-              >
-                {tab.label}
-              </button>
+        <div className="inline-flex flex-wrap rounded-xl border border-line bg-surface p-1">
+          {TABS.map((tab) => (
+            <button
+              key={tab.status}
+              type="button"
+              aria-pressed={status === tab.status}
+              onClick={() => { setStatus(tab.status); setOffset(0); }}
+              className={cx('rounded-lg px-4 py-2 text-sm font-semibold', status === tab.status ? 'bg-primary text-on-primary' : 'text-ink-soft hover:text-ink')}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {loadFailed && <Notice tone="danger">উত্তোলনের সম্পূর্ণ তালিকা লোড হয়নি। <Button variant="ghost" onClick={() => void load()}>আবার চেষ্টা করুন</Button></Notice>}
+        {!rows ? (
+          <p role="status" className="text-sm text-ink-soft">Loading…</p>
+        ) : !rows.length ? (
+          !loadFailed && <EmptyState>No requests in this tab.</EmptyState>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            {rows.map(entry => entry.source === 'wallet' ? (
+              <CashCard
+                key={'wallet:' + entry.row.id} row={entry.row} kind="withdrawal" canManage={canManage}
+                kycVerified={walletKyc ? walletKyc.get(entry.row.user_id) ?? false : null}
+                onSubmit={(action, _method, reference) => setPending({
+                  row: entry.row, action: action === 'paid' ? 'wallet_paid' : 'wallet_reject', reference,
+                })}
+              />
+            ) : (
+              <PayoutCard key={'app:' + entry.row.id} row={entry.row} kycRequired={settings?.kyc_required ?? false}
+                canManage={canManage} onAction={(action, reference) => setPending({ row: entry.row, action, reference })} />
             ))}
           </div>
+        )}
 
-          {!rows ? (
-            <p role="status" className="text-sm text-ink-soft">Loading…</p>
-          ) : !rows.length ? (
-            <EmptyState>No requests in this tab.</EmptyState>
-          ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
-              {rows.map((row) => (
-                <PayoutCard key={row.id} row={row} kycRequired={settings?.kyc_required ?? false} canManage={canManage} onAction={(action, reference) => setPending({ row, action, reference })} />
-              ))}
-            </div>
-          )}
-
-          {(offset > 0 || total > offset + 25) && (
-            <div className="flex justify-between">
-              <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>Previous</Button>
-              <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>Next</Button>
-            </div>
-          )}
-        </section>
+        {(offset > 0 || total > offset + 25) && (
+          <div className="flex justify-between">
+            <Button variant="secondary" disabled={offset === 0} onClick={() => setOffset(offset - 25)}>Previous</Button>
+            <Button variant="secondary" disabled={total <= offset + 25} onClick={() => setOffset(offset + 25)}>Next</Button>
+          </div>
+        )}
       </div>
 
       <ReasonDialog
-        reasons={pending?.action === "kyc_switch" ? ["উত্তোলনের যাচাই নীতি আপডেট"] : pending?.action === "paid" ? ["টাকা পাঠানো হয়েছে"] : pending?.action === "approve" ? ["উত্তোলনের তথ্য যাচাই করা হয়েছে"] : ["উত্তোলনের তথ্য মেলেনি", "ব্যবহারকারীর অনুরোধে"]}
+        reasons={pending?.action === "kyc_switch" ? ["উত্তোলনের যাচাই নীতি আপডেট"] : paying ? ["টাকা পাঠানো হয়েছে"] : pending?.action === "approve" ? ["উত্তোলনের তথ্য যাচাই করা হয়েছে"] : ["উত্তোলনের তথ্য মেলেনি", "ব্যবহারকারীর অনুরোধে"]}
         open={pending !== null}
         title={pending?.action === 'kyc_switch' ? (settings?.kyc_required ? "Make identity verification optional?" : "Make identity verification mandatory?")
-          : pending?.action === 'paid' ? "Record the withdrawal as paid?" : pending?.action === 'approve' ? "Approve the withdrawal?" : "Cancel the withdrawal?"}
+          : paying ? "Record the withdrawal as paid?" : pending?.action === 'approve' ? "Approve the withdrawal?" : "Cancel the withdrawal?"}
         summary={
           pending?.action === 'kyc_switch' ? (
             <>{settings?.kyc_required ? "Withdrawal requests can be made even without identity verification." : "From now on no withdrawal happens without completed identity verification (pending requests will not be paid either)."}</>
-          ) : pending ? (
+          ) : pending?.action === 'wallet_paid' || pending?.action === 'wallet_reject' ? (
+            <>{pending.row.nickname} · {taka(pending.row.paisa)}
+              {pending.reference && <> · TrxID {pending.reference.toUpperCase()}</>}
+              {rejecting && <><br />বাতিল করলে টাকা শ্রোতার ওয়ালেটে ফেরত যাবে।</>}
+            </>
+          ) : pending?.row && "account_number" in pending.row ? (
             <>
               {pending.row.nickname} · {taka(pending.row.paisa)} · {APP_PAYOUT_METHODS[pending.row.method]} {pending.row.account_number}
               {pending.reference && <> · TrxID {pending.reference.toUpperCase()}</>}
@@ -170,8 +209,8 @@ function AppPayouts() {
             </>
           ) : null
         }
-        confirmLabel={pending?.action === 'reject' ? "Cancel" : 'Nishchit'}
-        danger={pending?.action === 'reject'}
+        confirmLabel={rejecting ? "Cancel" : 'Nishchit'}
+        danger={rejecting}
         busy={busy}
         error={error}
         onConfirm={(reason) => void confirm(reason)}

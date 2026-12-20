@@ -25,7 +25,7 @@ const STATUS = {
 
 type Pending = { row: CashRequest; action: 'approved' | 'paid' | 'rejected'; method: string | null; reference: string | null };
 
-export function CashRequestQueue({ withdrawalsOnly = false }: { withdrawalsOnly?: boolean }) {
+export function CashRequestQueue() {
   const { can } = useAdminSession();
   const canManage = can('payouts.manage');
   const [kind, setKind] = useState<CashKind>('withdrawal');
@@ -85,7 +85,7 @@ export function CashRequestQueue({ withdrawalsOnly = false }: { withdrawalsOnly?
         {!canManage && <Notice>You have view-only access. Paid/approve/reject is for the Owner or Finance role.</Notice>}
 
         <div className="flex flex-wrap gap-2">
-          {!withdrawalsOnly && <div className="inline-flex rounded-xl border border-line bg-surface p-1">
+          <div className="inline-flex rounded-xl border border-line bg-surface p-1">
             {(['withdrawal', 'deposit'] as const).map((k) => (
               <button
                 key={k}
@@ -97,7 +97,7 @@ export function CashRequestQueue({ withdrawalsOnly = false }: { withdrawalsOnly?
                 {k === 'withdrawal' ? "Withdrawal" : "Deposit"}
               </button>
             ))}
-          </div>}
+          </div>
           <div className="inline-flex rounded-xl border border-line bg-surface p-1">
             {[true, false].map((value) => (
               <button
@@ -176,7 +176,7 @@ export function CashRequestQueue({ withdrawalsOnly = false }: { withdrawalsOnly?
   );
 }
 
-function CashCard({
+export function CashCard({
   row,
   kind,
   kycVerified,

@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Shared withdrawal status tabs
+
+App withdrawals uses one set of status tabs for both payment sources. Wallet withdrawals use a permission-checked status filter and retain their existing review actions. Typecheck, 37 shared tests and isolated PostgreSQL checks passed. Deploy the read-only RPC migration before Admin.
+
 ## Unified withdrawal page
 
 App withdrawals shows the existing wallet withdrawal queue alongside the Listener app queue. Each uses its existing permissions, pagination, review actions and audit trail. No migration is needed. Typecheck and 37 shared tests passed. Admin deploy pending.
