@@ -2,7 +2,7 @@
 
 ## Temporary support payment details
 
-Admin can mark a support reply as temporary payment information for 1, 2, or 5 minutes. Supabase hides expired rows from chat reads and redacts inbox previews. Admin and native chat remove the message during an open conversation. Typecheck, 37 shared tests, and isolated PostgreSQL checks passed. Production migration, admin deploy, and both OTA updates are pending.
+Admin can mark a Guest support reply as temporary payment information for 1, 2, or 5 minutes. Supabase hides expired rows from chat reads and redacts inbox previews. Admin and Guest app chat remove the message during an open conversation. Typecheck, 37 shared tests, and isolated PostgreSQL checks passed. Production migration, admin deploy, and the Guest OTA update are pending.
 
 ## Reports withdrawal link
 

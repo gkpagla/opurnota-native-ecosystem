@@ -16,8 +16,11 @@ begin
     raise exception 'Invalid temporary payment message' using errcode='22023';
   end if;
 
+  perform 1 from public.profiles where id=p_user_id and role='a' for share;
+  if not found then raise exception 'Guest required' using errcode='22023'; end if;
+
   insert into public.support_threads(user_id,nickname)
-    select id,nickname from public.profiles where id=p_user_id and role in ('a','b')
+    select id,nickname from public.profiles where id=p_user_id
     on conflict (user_id) do nothing;
   perform 1 from public.support_threads where user_id=p_user_id for update;
   if not found then raise exception 'User not found'; end if;

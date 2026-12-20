@@ -13,7 +13,7 @@ import { ReasonDialog } from '../ui/ReasonDialog';
 type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null; expires_at: string | null };
 type Deposit = { id: string; paisa: number; status: string; created_at: string };
 
-export function UserSupportChat({ userId, expanded = false, inboxHref }: { userId: string; expanded?: boolean; inboxHref?: string }) {
+export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemporaryPayment = false }: { userId: string; expanded?: boolean; inboxHref?: string; allowTemporaryPayment?: boolean }) {
   const router = useRouter();
   const { can } = useAdminSession();
   const chatRef = useRef<HTMLDivElement>(null);
@@ -179,7 +179,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
     if (!body || sending) return;
     setSending(true); setError('');
     const db = getSupabase();
-    const { error: e } = paymentExpiry === null
+    const { error: e } = !allowTemporaryPayment || paymentExpiry === null
       ? await db.rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' })
       : await db.rpc('admin_send_temporary_payment_message', { p_user_id: userId, p_body: body, p_minutes: paymentExpiry });
     setSending(false);
@@ -244,12 +244,12 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
       </div>
       {can('users.manage') && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); void send(); }}>
         <Field label="অ্যাডমিনের বার্তা"><textarea className="min-h-20 rounded-xl border border-line bg-surface p-3 text-sm" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required /></Field>
-        <label className="flex items-center gap-2 text-sm">
+        {allowTemporaryPayment && <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={paymentExpiry !== null} disabled={sending}
             onChange={e => setPaymentExpiry(e.target.checked ? 2 : null)} />
           অস্থায়ী পেমেন্ট তথ্য
-        </label>
-        {paymentExpiry !== null && <Field label="কতক্ষণ দেখা যাবে">
+        </label>}
+        {allowTemporaryPayment && paymentExpiry !== null && <Field label="কতক্ষণ দেখা যাবে">
           <Select value={paymentExpiry} disabled={sending} onChange={e => setPaymentExpiry(Number(e.target.value))}>
             <option value={1}>১ মিনিট</option>
             <option value={2}>২ মিনিট</option>
