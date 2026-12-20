@@ -141,7 +141,7 @@ function DashboardContent() {
     router.replace('/login');
   };
 
-  const remaining = Math.max(0, 60 - freeUsed);
+  const remaining = Math.max(0, 600 - freeUsed);
 
   return (
     <main className="mx-auto min-h-screen max-w-md bg-gradient-to-b from-[#F2FAFA] via-[#F7FCFC] to-[#EDF7F6] pb-28 text-slate-800 shadow-[0_0_60px_rgba(13,148,136,0.14)]">
@@ -297,7 +297,7 @@ function DashboardContent() {
 
           <div className="w-full h-2 bg-gray-100 rounded-full mt-4 overflow-hidden">
             <div className="h-full bg-gradient-to-r from-teal-500 to-emerald-400 rounded-full transition-all"
-              style={{ width: `${Math.min(100, (freeUsed / 60) * 100)}%` }} />
+              style={{ width: `${Math.min(100, (freeUsed / 600) * 100)}%` }} />
           </div>
 
           <p className="text-xs text-gray-400 mt-3">
