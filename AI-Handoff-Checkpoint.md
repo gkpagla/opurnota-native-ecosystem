@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Reports withdrawal link
+
+Reports now links to App payouts for withdrawal review. The Deposit Wallet navigation remains at /payouts. Typecheck, 37 shared tests and admin route checks passed. Admin deployment pending.
+
 ## Notice visibility
 
 Guest and Listener notice boards display announcements for 72 hours from publication, including notices already loaded when they expire. Admin history is preserved. Typecheck and 37 shared tests passed. Guest and Listener OTA publication pending.
