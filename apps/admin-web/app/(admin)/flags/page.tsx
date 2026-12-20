@@ -242,6 +242,7 @@ function Flags() {
         )}
       </div>
       <ReasonDialog
+        reasons={["ফিচার চালু বা বন্ধ করা হচ্ছে", "পরীক্ষার পর সেটিংস আপডেট"]}
         open={pending !== null}
         title="Confirm feature setting change"
         summary={pending && (

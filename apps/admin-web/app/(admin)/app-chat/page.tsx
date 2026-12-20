@@ -238,6 +238,7 @@ function AppChat() {
       </div>
 
       <ReasonDialog
+        reasons={pending?.kind === "review" ? ["রিপোর্টের তথ্য পর্যালোচনা করা হয়েছে"] : pending?.kind === "suspend" ? ["চ্যাটের নীতি লঙ্ঘন"] : pending?.kind === "lift" ? ["চ্যাট পর্যালোচনা সম্পন্ন"] : ["চ্যাটের সেটিংস হালনাগাদ"]}
         open={pending !== null}
         title={pending?.kind === 'review' ? "Report review" : pending?.kind === 'suspend' ? "Chat suspended" : pending?.kind === 'lift' ? "Lift suspension" : "Change chat price and rules"}
         summary={pending?.kind === 'review' ? `${pending.row.reported_name ?? "Users"}: ${pending.status === 'actioned' ? 'Action taken' : 'Dismiss'}`

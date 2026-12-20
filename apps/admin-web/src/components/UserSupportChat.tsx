@@ -226,7 +226,9 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
         <Field label="অ্যাডমিনের বার্তা"><textarea className="min-h-20 rounded-xl border border-line bg-surface p-3 text-sm" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required /></Field>
         <Button type="submit" disabled={sending || !draft.trim()}>{sending ? 'পাঠানো হচ্ছে…' : 'বার্তা পাঠান'}</Button>
       </form>}
-      <ReasonDialog open={confirming} title="পেমেন্ট অনুমোদন করবেন?" summary={selected ? taka(selected.paisa) + ' · ' + reference : ''}
+      <ReasonDialog
+        reasons={["পেমেন্ট যাচাই করা হয়েছে"]}
+        open={confirming} title="পেমেন্ট অনুমোদন করবেন?" summary={selected ? taka(selected.paisa) + ' · ' + reference : ''}
         confirmLabel="অনুমোদন" busy={busy} error={reviewError} onConfirm={reason => void approve(reason)}
         onClose={() => { if (!busy) setConfirming(false); }} />
     </Card>

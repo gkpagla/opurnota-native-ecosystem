@@ -147,6 +147,7 @@ function AppPayouts() {
       </div>
 
       <ReasonDialog
+        reasons={pending?.action === "kyc_switch" ? ["উত্তোলনের যাচাই নীতি আপডেট"] : pending?.action === "paid" ? ["টাকা পাঠানো হয়েছে"] : pending?.action === "approve" ? ["উত্তোলনের তথ্য যাচাই করা হয়েছে"] : ["উত্তোলনের তথ্য মেলেনি", "ব্যবহারকারীর অনুরোধে"]}
         open={pending !== null}
         title={pending?.action === 'kyc_switch' ? (settings?.kyc_required ? "Make identity verification optional?" : "Make identity verification mandatory?")
           : pending?.action === 'paid' ? "Record the withdrawal as paid?" : pending?.action === 'approve' ? "Approve the withdrawal?" : "Cancel the withdrawal?"}

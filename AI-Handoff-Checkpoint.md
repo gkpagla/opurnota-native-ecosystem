@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Admin reason shortcuts
+
+Added editable, action-specific reason shortcuts to 22 confirmation dialogs and the Broadcast and Referral Tree reason fields. Admins still confirm actions separately. Typecheck and 37 shared tests passed. Production deployment pending.
+
 ## Admin support read status
 
 Full-screen support conversations save the read status after messages load. Failed saves show a retry. The inbox return button waits for confirmation of the read update. Typecheck and 37 shared tests passed. Pending Admin deployment and live browser verification.

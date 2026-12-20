@@ -262,6 +262,7 @@ function Bookings() {
       </div>
 
       <ReasonDialog
+        reasons={pending?.kind === "cancel" ? ["ব্যবহারকারীর অনুরোধে", "সময়সূচিতে সমস্যা"] : pending?.kind === "reverse" ? ["উপস্থিতি যাচাই করা হয়েছে", "ভুলভাবে অনুপস্থিত দেখানো হয়েছে"] : ["অনুপস্থিতি যাচাই করা হয়েছে"]}
         open={pending !== null}
         title={
           pending?.kind === 'cancel' ? "Cancel the booking?" :

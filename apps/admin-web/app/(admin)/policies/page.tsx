@@ -218,6 +218,7 @@ function Policies() {
         </div>
       </div>
       <ReasonDialog
+        reasons={pending?.kind === "publish" ? ["সংশোধিত নীতি প্রকাশ", "নীতির পর্যালোচনা সম্পন্ন"] : ["নীতির খসড়া হালনাগাদ", "লেখার ভুল সংশোধন"]}
         open={pending !== null}
         title={pending?.kind === 'publish' ? "Confirm publish" : "Confirm saving the draft"}
         confirmLabel={pending?.kind === 'publish' ? "Publish" : "Save"}

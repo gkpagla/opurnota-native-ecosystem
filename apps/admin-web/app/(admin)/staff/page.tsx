@@ -135,6 +135,7 @@ function Staff() {
         )}
       </div>
       <ReasonDialog
+        reasons={["দায়িত্ব পরিবর্তন হয়েছে", "অনুমতি পর্যালোচনা করা হয়েছে"]}
         open={pending !== null}
         title="Confirm staff role change"
         summary={pending && <p>{pending.nickname}: {(drafts[pending.user_id] ?? []).map((r) => ROLE_LABELS[r].name).join(', ')}</p>}

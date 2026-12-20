@@ -174,6 +174,7 @@ export function TaskRewards({ canManage }: { canManage: boolean }) {
       </Card>
 
       <ReasonDialog
+        reasons={pending?.kind === "reward" ? ["টাস্কের পুরস্কার হালনাগাদ"] : pending?.approve ? ["টাস্ক সম্পন্ন হয়েছে"] : ["টাস্কের শর্ত পূরণ হয়নি", "প্রমাণ যাচাই করা যায়নি"]}
         open={pending !== null}
         title={pending?.kind === 'reward' ? "Confirm task reward change" : pending?.approve ? "Approve the task?" : "Cancel the task?"}
         summary={pending?.kind === 'reward' ? (

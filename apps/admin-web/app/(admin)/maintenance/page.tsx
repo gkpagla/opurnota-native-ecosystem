@@ -126,6 +126,7 @@ function Maintenance() {
         </div>
       </div>
       <ReasonDialog
+        reasons={pending?.value.enabled ? ["নির্ধারিত রক্ষণাবেক্ষণ", "জরুরি সমস্যা সমাধান"] : ["রক্ষণাবেক্ষণ শেষ", "সেবা চালুর জন্য প্রস্তুত"]}
         open={pending !== null}
         title="Confirm maintenance change"
         summary={pending && (

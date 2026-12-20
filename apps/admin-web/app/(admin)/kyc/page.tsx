@@ -165,6 +165,7 @@ function Kyc() {
       </div>
 
       <ReasonDialog
+        reasons={pending?.kind === "approve" ? ["পরিচয়পত্র যাচাই করা হয়েছে"] : ["পরিচয়পত্রের তথ্য মেলেনি", "নতুন পরিচয়পত্র প্রয়োজন"]}
         open={pending !== null}
         title={pending?.kind === 'approve' ? "Approve identity verification?" : pending?.kind === 'reject' ? "Cancel identity verification?" : "Withdraw identity verification?"}
         summary={

@@ -161,6 +161,7 @@ function Payouts() {
       </div>
 
       <ReasonDialog
+        reasons={pending?.action === "paid" ? ["টাকা পাঠানো হয়েছে"] : pending?.action === "approved" ? ["পেমেন্ট যাচাই করা হয়েছে"] : kind === "withdrawal" ? ["উত্তোলনের তথ্য মেলেনি", "ব্যবহারকারীর অনুরোধে"] : ["পেমেন্ট পাওয়া যায়নি", "লেনদেনের তথ্য মেলেনি", "ব্যবহারকারীর অনুরোধে"]}
         open={pending !== null}
         title={
           pending?.action === 'paid' ? "Record the withdrawal as paid?" :

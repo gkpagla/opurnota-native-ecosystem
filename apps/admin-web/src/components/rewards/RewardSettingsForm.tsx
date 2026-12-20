@@ -100,6 +100,7 @@ export function RewardSettingsForm({ canManage }: { canManage: boolean }) {
       </div>
       {canManage && <Button className="justify-self-start" disabled={disabled} onClick={propose}>Save settings</Button>}
       <ReasonDialog
+        reasons={["পুরস্কারের নীতি হালনাগাদ", "সেটিংস সংশোধন"]}
         open={pending !== null}
         title="Confirm reward settings change"
         summary={pending && saved && (
