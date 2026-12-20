@@ -604,3 +604,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Codex fixed the Listener referral input ref type using React’s component ref type after the production OTA typecheck failed. CI and Listener OTA verification pending.
 
 - Codex restored the original Android share menu for Listener invitations at the owner’s request. Listener OTA pending.
+
+## Daily free allowance — native
+
+- Updated the display constant to 600 seconds and added boundary tests.
+- Production database and web changes are tracked separately. Native release remains pending.
