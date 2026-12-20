@@ -562,3 +562,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Follow-up (Codex, 2026-12-20): the owner scoped the copy UI to Listener. Guest keeps its previous share action. Both initial OTA runs failed before a confirmed rollout.
 
 - Codex fixed the Listener referral input ref type using React’s component ref type after the production OTA typecheck failed. CI and Listener OTA verification pending.
+
+- Codex restored the original Android share menu for Listener invitations at the owner’s request. Listener OTA pending.
