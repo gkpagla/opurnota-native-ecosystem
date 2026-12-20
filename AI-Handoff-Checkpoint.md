@@ -604,3 +604,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Codex fixed the Listener referral input ref type using React’s component ref type after the production OTA typecheck failed. CI and Listener OTA verification pending.
 
 - Codex restored the original Android share menu for Listener invitations at the owner’s request. Listener OTA pending.
+
+## Admin support browser push — 2026-12-20
+- Added explicit per-phone push opt-in in the admin support inbox, admin-only session-bound subscription RPC, and incoming user message or new deposit support message trigger. Reuses the existing VAPID dispatcher and opens the admin support inbox; admin replies and other automatic system messages do not notify. No separate deposit trigger or finance changes. npm ci, typecheck and 37 tests passed; live rollout pending.
