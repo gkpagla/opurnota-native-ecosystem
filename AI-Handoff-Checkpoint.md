@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Notice visibility
+
+Guest and Listener notice boards display announcements for 72 hours from publication, including notices already loaded when they expire. Admin history is preserved. Typecheck and 37 shared tests passed. Guest and Listener OTA publication pending.
+
 ## Deposit Wallet
 
 The existing /payouts route now lists wallet deposits only and appears as Deposit Wallet in navigation. App payouts continues to use the shared withdrawal card and existing review APIs. Typecheck and 37 shared tests passed. Admin deployment pending.
