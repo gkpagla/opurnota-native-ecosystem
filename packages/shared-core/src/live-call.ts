@@ -6,7 +6,7 @@
  */
 
 /** Daily free allowance per guest (Asia/Dhaka day). Partial use marks the whole day used. */
-export const DAILY_FREE_SECONDS = 60;
+export const DAILY_FREE_SECONDS = 600;
 
 /** Client timings used by the live web call panel. */
 export const LIVE_CALL_TIMINGS = Object.freeze({
