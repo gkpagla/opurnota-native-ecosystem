@@ -150,6 +150,9 @@ export const APP_PAYOUT_METHODS = { bkash: 'bKash', nagad: 'Nagad', bank: 'Bank'
 export const loadAppPayouts = (status: AppPayoutStatus, offset: number) =>
   call<AppPayoutRow[]>('admin_payout_requests', { p_status: status, p_offset: offset });
 
+export const loadWalletWithdrawals = (status: AppPayoutStatus, offset: number) =>
+  call<CashRequest[]>('admin_wallet_withdrawals_by_status', { p_status: status, p_offset: offset });
+
 export const approveAppPayout = (id: string, reason: string) =>
   call<null>('admin_payout_approve', { p_id: id, p_reason: reason });
 
