@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
+import { AdminSupportPush } from '@/src/components/AdminSupportPush';
 import { getSupabase } from '@/src/lib/supabase';
 import { dhakaTime } from '@/src/lib/format';
 import { Badge, Button, Card, EmptyState, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
@@ -50,6 +51,7 @@ function SupportInbox() {
   return <>
     <PageHeader title="সাপোর্ট ইনবক্স" description="বার্তা, উত্তর ও পেমেন্ট রিকুয়েস্ট এক জায়গায় দেখুন।" />
     <div className="grid gap-3">
+      <AdminSupportPush />
       <Input aria-label="নাম বা মোবাইল নম্বর" placeholder="নাম বা মোবাইল নম্বর লিখুন" value={search}
         onChange={e => { setOffset(0); setSearch(e.target.value); }} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
