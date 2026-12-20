@@ -10,7 +10,7 @@ import { METHODS, reviewCash, TRX_PATTERN } from '../lib/operations';
 import { Badge, Button, Card, Field, Input, Notice, Select } from '../ui/primitives';
 import { ReasonDialog } from '../ui/ReasonDialog';
 
-type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null };
+type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null; expires_at: string | null };
 type Deposit = { id: string; paisa: number; status: string; created_at: string };
 
 export function UserSupportChat({ userId, expanded = false, inboxHref }: { userId: string; expanded?: boolean; inboxHref?: string }) {
@@ -26,6 +26,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
   const lastRead = useRef('');
   const pendingReads = useRef(new Map<string, Promise<boolean>>());
   const [draft, setDraft] = useState('');
+  const [paymentExpiry, setPaymentExpiry] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [resolvedMessage, setResolvedMessage] = useState('');
   const [resolving, setResolving] = useState(false);
@@ -43,7 +44,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
   const load = useCallback(async () => {
     const db = getSupabase();
     const [m, d] = await Promise.all([
-      db.from('support_messages').select('id,sender_id,kind,body,created_at,source_key')
+      db.from('support_messages').select('id,sender_id,kind,body,created_at,source_key,expires_at')
         .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
       canReadPayments ? db.from('cash_requests').select('id,paisa,status,created_at')
         .eq('user_id', userId).eq('kind', 'deposit').order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [], error: null }),
@@ -65,7 +66,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
   }, [userId, canReadPayments]); // Keep the subscription stable while messages change.
 
   useEffect(() => {
-    setMessages([]); setDeposits([]); setLoading(true); setError(''); setDraft(''); setHasOlder(false);
+    setMessages([]); setDeposits([]); setLoading(true); setError(''); setDraft(''); setPaymentExpiry(null); setHasOlder(false);
     void load();
     const db = getSupabase();
     const channel = db.channel('admin-support-' + userId)
@@ -73,6 +74,22 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
       .subscribe(state => { if (state === 'SUBSCRIBED') void load(); });
     return () => { void db.removeChannel(channel); };
   }, [userId, load]);
+
+  useEffect(() => {
+    const nextExpiry = Math.min(...messages.flatMap(message =>
+      message.expires_at ? [Date.parse(message.expires_at)] : []));
+    if (!Number.isFinite(nextExpiry)) return;
+    const expire = () => {
+      const now = Date.now();
+      setMessages(current => current.filter(message => !message.expires_at || Date.parse(message.expires_at) > now));
+    };
+    const timer = setTimeout(expire, Math.max(0, nextExpiry - Date.now()));
+    document.addEventListener('visibilitychange', expire);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', expire);
+    };
+  }, [messages]);
 
   const latestMessage = messages.at(-1)?.id;
   const markRead = useCallback(async () => {
@@ -149,7 +166,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
     const first = messages[0];
     if (!first) return;
     const { data, error: e } = await getSupabase().from('support_messages')
-      .select('id,sender_id,kind,body,created_at,source_key').eq('user_id', userId)
+      .select('id,sender_id,kind,body,created_at,source_key,expires_at').eq('user_id', userId)
       .lt('created_at', first.created_at).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
     if (e) { setError('পুরোনো বার্তা লোড হয়নি।'); return; }
     const rows = (data ?? []) as Message[];
@@ -161,10 +178,13 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
     const body = draft.trim();
     if (!body || sending) return;
     setSending(true); setError('');
-    const { error: e } = await getSupabase().rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' });
+    const db = getSupabase();
+    const { error: e } = paymentExpiry === null
+      ? await db.rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' })
+      : await db.rpc('admin_send_temporary_payment_message', { p_user_id: userId, p_body: body, p_minutes: paymentExpiry });
     setSending(false);
     if (e) { setError('বার্তা পাঠানো যায়নি। অনুমতি ও সংযোগ দেখুন।'); return; }
-    setDraft(''); await load();
+    setDraft(''); setPaymentExpiry(null); await load();
   }
 
   async function approve(reason: string) {
@@ -216,7 +236,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
         {!loading && !messages.length && <p className="text-sm text-ink-soft">এখনও কোনো বার্তা নেই।</p>}
         {messages.map(m => <div key={m.id} className={m.sender_id === userId ? 'justify-self-start' : 'justify-self-end'}>
           <div className="max-w-sm rounded-xl border border-line bg-surface p-3">
-            <p className="text-xs font-semibold text-ink-soft">{m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : 'অ্যাডমিন'}</p>
+            <p className="text-xs font-semibold text-ink-soft">{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : 'অ্যাডমিন'}</p>
             <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
             <p className="mt-1 text-xs text-ink-soft">{dhakaTime(m.created_at)}</p>
           </div>
@@ -224,6 +244,18 @@ export function UserSupportChat({ userId, expanded = false, inboxHref }: { userI
       </div>
       {can('users.manage') && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); void send(); }}>
         <Field label="অ্যাডমিনের বার্তা"><textarea className="min-h-20 rounded-xl border border-line bg-surface p-3 text-sm" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required /></Field>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={paymentExpiry !== null} disabled={sending}
+            onChange={e => setPaymentExpiry(e.target.checked ? 2 : null)} />
+          অস্থায়ী পেমেন্ট তথ্য
+        </label>
+        {paymentExpiry !== null && <Field label="কতক্ষণ দেখা যাবে">
+          <Select value={paymentExpiry} disabled={sending} onChange={e => setPaymentExpiry(Number(e.target.value))}>
+            <option value={1}>১ মিনিট</option>
+            <option value={2}>২ মিনিট</option>
+            <option value={5}>৫ মিনিট</option>
+          </Select>
+        </Field>}
         <Button type="submit" disabled={sending || !draft.trim()}>{sending ? 'পাঠানো হচ্ছে…' : 'বার্তা পাঠান'}</Button>
       </form>}
       <ReasonDialog

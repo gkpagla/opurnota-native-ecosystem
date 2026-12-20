@@ -1,13 +1,13 @@
 import { ListState } from '../ListState';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSignedIn } from '../auth';
 import { formatTime } from '../format';
 import { colors } from '../theme';
 import { Banner, Button, P, Screen } from '../ui';
 
 export type SupportTopic = 'message' | 'report' | 'withdrawal';
-type Message = { id: string; sender_id: string | null; kind: SupportTopic | 'payment'; body: string; created_at: string };
+type Message = { id: string; sender_id: string | null; kind: SupportTopic | 'payment'; body: string; created_at: string; expires_at: string | null };
 const titles: Record<string, string> = { payment: 'পেমেন্ট', withdrawal: 'উত্তোলন', report: 'রিপোর্ট' };
 
 /** Live chat with admin (same tables and RPCs as the live web support chat). */
@@ -25,7 +25,7 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
 
   const load = useCallback(async () => {
     const [list, thread] = await Promise.all([
-      supabase.from('support_messages').select('id,sender_id,kind,body,created_at').eq('user_id', userId)
+      supabase.from('support_messages').select('id,sender_id,kind,body,created_at,expires_at').eq('user_id', userId)
         .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
       supabase.from('support_threads').select('blocked').eq('user_id', userId).maybeSingle(),
     ]);
@@ -54,6 +54,24 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
       .subscribe((state) => { if (state === 'SUBSCRIBED') void load(); });
     return () => { void supabase.removeChannel(channel); };
   }, [supabase, userId, load]);
+
+  useEffect(() => {
+    const nextExpiry = Math.min(...messages.flatMap(message =>
+      message.expires_at ? [Date.parse(message.expires_at)] : []));
+    if (!Number.isFinite(nextExpiry)) return;
+    const expire = () => {
+      const now = Date.now();
+      setMessages(current => current.filter(message => !message.expires_at || Date.parse(message.expires_at) > now));
+    };
+    const timer = setTimeout(expire, Math.max(0, nextExpiry - Date.now()));
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') expire();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [messages]);
 
   const latestIncoming = [...messages].reverse().find((m) => m.sender_id !== userId)?.id;
   useEffect(() => {
@@ -88,7 +106,7 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
                 maxWidth: '88%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8,
                 backgroundColor: mine ? colors.brand : colors.card, borderWidth: mine ? 0 : 1, borderColor: colors.border,
               }}>
-                {m.kind !== 'message' && <Text style={{ fontWeight: '700', fontSize: 12, color: mine ? colors.white : colors.text }}>{titles[m.kind]}</Text>}
+                {(m.expires_at || m.kind !== 'message') && <Text style={{ fontWeight: '700', fontSize: 12, color: mine ? colors.white : colors.text }}>{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : titles[m.kind]}</Text>}
                 <Text style={{ color: mine ? colors.white : colors.text, fontSize: 14 }}>{m.body}</Text>
                 <Text style={{ color: mine ? '#CCFBF1' : colors.muted, fontSize: 11, marginTop: 2 }}>{formatTime(m.created_at)}</Text>
               </View>
