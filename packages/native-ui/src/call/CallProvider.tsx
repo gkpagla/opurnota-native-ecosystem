@@ -340,6 +340,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     let deadline: number | null = null;
     let checking = false;
     let heartbeat = 0;
+    const callStart = Date.now();
     const setupDeadline = Date.now() + 35_000;
     let lostAt: number | null = null;
     let freeEnd: number | null = null;
@@ -384,7 +385,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         return;
       }
       // First heartbeat waits for live remote media; afterwards keep it going while Agora is connected, so a remote track flapping (mute, camera off, video stall) does not stop it and get the call closed by the server.
-      if (now - heartbeat < 2500 || !connected || (deadline === null && (!audioLive || !videoLive))) return;
+      if (now - heartbeat < 2500 || !connected || (deadline === null && (!audioLive || (!videoLive && now - callStart < 8000)))) return;
       checking = true;
       heartbeat = now;
       try {
