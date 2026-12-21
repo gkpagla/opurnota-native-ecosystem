@@ -27,6 +27,7 @@ import {
   MessageSquareLock,
   MessagesSquare,
   MessageCircle,
+  PhoneCall,
 } from 'lucide-react';
 import { useAdminSession } from '../lib/admin-session';
 import type { AdminPermission } from '../lib/permissions';
@@ -57,6 +58,7 @@ const NAV: NavItem[] = [
   { href: '/referral-tree', label: 'রেফারেল ও আয়', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
   { href: '/otp', label: 'SMS OTP', Icon: MessageSquareLock, permission: 'settings.manage' },
+  { href: '/agora', label: 'Agora settings', Icon: PhoneCall, permission: 'settings.manage' },
   { href: '/maintenance', label: 'Maintenance', Icon: Wrench, permission: 'settings.manage' },
   { href: '/policies', label: 'Terms & Policies', Icon: FileText, permission: 'settings.manage' },
   { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, permission: 'users.read' },
