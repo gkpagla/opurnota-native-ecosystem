@@ -22,3 +22,11 @@ Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. 
 - [ ] GK checks the test link (login, home, chat, booking, wallet, call with a second device).
 - [ ] Known limits: listener presence pauses while the tab is hidden; iPhone Safari call audio needs a real test; push needs the browser's notification permission.
 - [ ] After GK OK: put it on opurnota.app (new worker with a service binding to old `opurnota-user-staging` for /api/*; keep old web as backup).
+
+## Going live (2026-12-21, GK: "live kore din, test lagbe na")
+- Workflow "Web app live (opurnota.app)": action=deploy builds + deploys worker `opurnota-web`, switches the hostnames of the old
+  worker `opurnota-user-staging` to it, smoke-tests (/api/push, index) and switches back by itself if that fails.
+- action=rollback = old web back in one step. The old worker/source is never changed.
+- `opurnota-web` passes /api/*, /_next/*, /.well-known/*, /terms /privacy /refund /about /safety /admin to the old worker through a
+  service binding with the original request, so APK calls to opurnota.app/api/* behave exactly as before.
+- Old web sessions (localStorage `sb-...-auth-token`) are picked up by the new app, so people stay logged in.

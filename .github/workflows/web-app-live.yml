@@ -1,0 +1,99 @@
+# Puts the web version of the apps (apps/web-app) on opurnota.app, or switches back.
+#
+#  action=deploy   builds the web app, deploys it as worker `opurnota-web` (which passes /api/*, legal pages etc.
+#                  to the OLD worker unchanged), then points the hostnames of the old worker at it.
+#                  If the smoke test after the switch fails, it switches back by itself.
+#  action=rollback points the hostnames back at the old worker `opurnota-user-staging` (one step, nothing else changes).
+#
+# The old worker and its source are never modified. Needs environment `production`:
+# secret CLOUDFLARE_API_TOKEN (Workers Scripts Edit), var CLOUDFLARE_ACCOUNT_ID.
+name: Web app live (opurnota.app)
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy = new web on opurnota.app, rollback = old web back"
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://vjtiidrjhlscirhwcufa.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_gz4bCajzkBw8QlYd_4zf_A_cG8oUoIK
+      EXPO_PUBLIC_API_BASE_URL: https://opurnota.app
+      EXPO_PUBLIC_APP_ENV: production
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      OLD: opurnota-user-staging
+      NEW: opurnota-web
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the hostnames now served by the old worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          for svc in "$OLD" "$NEW"; do
+            api "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains?service=$svc" > "/tmp/domains-$svc.json"
+            echo "domains of $svc:"; jq -c '.success, [.result[]? | {hostname, service, zone_id, environment}]' "/tmp/domains-$svc.json"
+          done
+          jq -e '.success' "/tmp/domains-$OLD.json" > /dev/null || { echo "::error::Cannot read worker domains (token permission?)"; exit 1; }
+          # Hostnames that currently belong to the old worker (deploy) or the new worker (rollback)
+          if [ "${{ inputs.action }}" = "rollback" ]; then FROM="$NEW"; else FROM="$OLD"; fi
+          jq -c '[.result[]? | {hostname, zone_id, environment}]' "/tmp/domains-$FROM.json" > /tmp/hosts.json
+          test "$(jq length /tmp/hosts.json)" -gt 0 || { echo "::error::No custom domain is attached to $FROM. Nothing to switch (is opurnota.app a route instead?)."; exit 1; }
+      - uses: actions/setup-node@v4
+        if: ${{ inputs.action == 'deploy' }}
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: ${{ inputs.action == 'deploy' }}
+      - name: Build web export
+        if: ${{ inputs.action == 'deploy' }}
+        working-directory: apps/web-app
+        run: npx expo export --platform web --output-dir dist
+      - name: Deploy new worker (not live yet)
+        if: ${{ inputs.action == 'deploy' }}
+        working-directory: apps/web-app
+        run: npx --yes wrangler@4.148.0 deploy -c wrangler.live.jsonc
+      - name: Switch hostnames
+        shell: bash
+        run: |
+          set -euo pipefail
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          switch() { # $1 = target worker
+            jq -c '.[]' /tmp/hosts.json | while read -r h; do
+              body=$(echo "$h" | jq -c --arg s "$1" '{hostname, zone_id, environment, service: $s}')
+              res=$(api -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" -d "$body")
+              echo "$res" | jq -c '{success, errors}'
+              echo "$res" | jq -e '.success' > /dev/null
+            done
+          }
+          smoke() {
+            for host in $(jq -r '.[].hostname' /tmp/hosts.json); do
+              curl -sS --fail --retry 5 --retry-delay 4 --retry-all-errors "https://$host/api/push" | grep -q publicKey || return 1
+            done
+          }
+          if [ "${{ inputs.action }}" = "rollback" ]; then
+            switch "$OLD"; smoke && echo "Old web is back on: $(jq -r '[.[].hostname] | join(", ")' /tmp/hosts.json)"
+            exit 0
+          fi
+          switch "$NEW" || { echo "::error::Switch failed, putting the old web back."; switch "$OLD"; exit 1; }
+          sleep 10
+          fail=0
+          smoke || fail=1
+          for host in $(jq -r '.[].hostname' /tmp/hosts.json); do
+            curl -sS --fail --retry 5 --retry-delay 4 --retry-all-errors "https://$host/" | grep -q "_expo/static" || fail=1
+          done
+          if [ "$fail" -ne 0 ]; then
+            echo "::error::Smoke test failed, switching back to the old web."
+            switch "$OLD"
+            exit 1
+          fi
+          echo "New web is live on: $(jq -r '[.[].hostname] | join(", ")' /tmp/hosts.json)"
