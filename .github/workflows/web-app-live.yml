@@ -45,8 +45,10 @@ jobs:
           jq -e '.success' "/tmp/domains-$OLD.json" > /dev/null || { echo "::error::Cannot read worker domains (token permission?)"; exit 1; }
           # Hostnames that currently belong to the old worker (deploy) or the new worker (rollback)
           if [ "${{ inputs.action }}" = "rollback" ]; then FROM="$NEW"; else FROM="$OLD"; fi
-          jq -c '[.result[]? | {hostname, zone_id, environment}]' "/tmp/domains-$FROM.json" > /tmp/hosts.json
-          test "$(jq length /tmp/hosts.json)" -gt 0 || { echo "::error::No custom domain is attached to $FROM. Nothing to switch (is opurnota.app a route instead?)."; exit 1; }
+          # A re-deploy finds the hostnames already on the new worker, so deploy looks at both workers.
+          if [ "${{ inputs.action }}" = "rollback" ]; then FILES="/tmp/domains-$FROM.json"; else FILES="/tmp/domains-$OLD.json /tmp/domains-$NEW.json"; fi
+          jq -sc '[.[].result[]? | {hostname, zone_id, environment}] | unique' $FILES > /tmp/hosts.json
+          test "$(jq length /tmp/hosts.json)" -gt 0 || { echo "::error::No custom domain is attached to the web workers. Nothing to switch (is opurnota.app a route instead?)."; exit 1; }
       - uses: actions/setup-node@v4
         if: ${{ inputs.action == 'deploy' }}
         with:
