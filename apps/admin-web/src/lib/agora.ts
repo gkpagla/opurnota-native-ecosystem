@@ -2,8 +2,8 @@
 
 import { getSupabase } from './supabase';
 
-/** Live web endpoint that encrypts the certificate server-side and stores it (never returned to any client). */
-const endpoint = process.env.NEXT_PUBLIC_AGORA_API_URL?.trim() || 'https://opurnota.app/api/agora';
+/** Same-origin relay (app/api/agora) to the live web endpoint that encrypts the certificate and stores it. */
+const endpoint = '/api/agora';
 
 export interface AgoraSettings { app_id: string; activated_at: string }
 
