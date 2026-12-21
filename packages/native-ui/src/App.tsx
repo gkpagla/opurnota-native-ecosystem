@@ -84,7 +84,7 @@ function Root(props: OpurnotaAppProps) {
   useBroadcastRegistration();
   if (loading) return <Loading />;
   if (!session) {
-    return <NavProvider initial={{ name: props.initialRoute ?? 'login' }}><OnboardingGate role={role} logo={props.logo}><SignedOut logo={props.logo} /></OnboardingGate></NavProvider>;
+    return <NavProvider initial={{ name: props.initialRoute ?? 'login' }}><OnboardingGate role={role} logo={props.logo} startRoute={props.initialRoute}><SignedOut logo={props.logo} /></OnboardingGate></NavProvider>;
   }
   if (!profile) return <ProfileMissing onSignOut={() => void signOut()} />;
   if (profile.role !== role) return <WrongApp onSignOut={() => void signOut()} />;

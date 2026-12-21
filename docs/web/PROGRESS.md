@@ -36,5 +36,4 @@ Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. 
   the PUT now sends `override_existing_origin: true` (also on the switch-back, so rollback works).
 - Registration rules like the old site (GK): one login page for Guest + Listener; login shows ONLY Guest registration; Listener registration on its own
   address `/register/listener` (Guest: `/register` or `/register/guest`). Implemented in `apps/web-app/App.tsx` + optional `initialRoute` prop of OpurnotaApp (web only, Android unchanged).
-- LEFT: (1) first-time visitors see the intro slides and `OnboardingGate` resets to `login`, which drops the `/register/*` start; fix = let OnboardingGate keep
-  `initialRoute` (or skip the intro on web). (2) Merge this branch, then run "Web app live" -> deploy (production approval), check opurnota.app, keep rollback ready.
+- DONE 2026-12-21 late: OnboardingGate keeps the registration start (startRoute). LEFT: merge, run "Web app live" -> deploy (production approval), check opurnota.app, rollback ready.
