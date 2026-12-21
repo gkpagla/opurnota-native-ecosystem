@@ -39,6 +39,8 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [isOnline, setIsOnline] = useState(presenceCache.value?.online ?? false);
   const [isBusy, setIsBusy] = useState(presenceCache.value?.busy ?? false);
   const [modes, setModes] = useState<Modes>(presenceCache.value?.modes ?? { audio: true, video: true });
+  const modesRef = useRef(modes);
+  modesRef.current = modes;
   const [presenceFresh, setPresenceFresh] = useState(false);
   const [onBreak, setOnBreak] = useState(false);
   const [nextBooking, setNextBooking] = useState<{ startsAt: number; endsAt: number; media: string } | null>(null);
@@ -109,8 +111,10 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     let retry: ReturnType<typeof setTimeout> | undefined;
     const ping = async () => {
       if (AppState.currentState !== 'active') return;
-      const { data, error } = await supabase.from('presence').update({ last_seen: new Date().toISOString() })
-        .eq('user_id', id).eq('is_online', true).select('user_id').maybeSingle();
+      // Also re-send the chosen modes, so what the screen shows is always what the server uses.
+      const { data, error } = await supabase.from('presence').update({
+        last_seen: new Date().toISOString(), accepts_audio: modesRef.current.audio, accepts_video: modesRef.current.video,
+      }).eq('user_id', id).eq('is_online', true).select('user_id').maybeSingle();
       if (!active) return;
       setPresenceFresh(!error && Boolean(data));
       // No internet: try again every 5 s, so the Listener is ready again soon after the net comes back.
