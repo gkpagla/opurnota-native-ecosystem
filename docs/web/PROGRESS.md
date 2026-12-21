@@ -37,3 +37,8 @@ Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. 
 - Registration rules like the old site (GK): one login page for Guest + Listener; login shows ONLY Guest registration; Listener registration on its own
   address `/register/listener` (Guest: `/register` or `/register/guest`). Implemented in `apps/web-app/App.tsx` + optional `initialRoute` prop of OpurnotaApp (web only, Android unchanged).
 - DONE 2026-12-21 late: OnboardingGate keeps the registration start (startRoute). LEFT: merge, run "Web app live" -> deploy (production approval), check opurnota.app, rollback ready.
+
+## 2026-12-21 night: APK-rule parity on web (PR after 155)
+- Web is "always active": a hidden tab keeps the presence ping, incoming-call polling and token refresh (APK rule: online = logged in + network). A closed tab/browser still goes offline after the server's 12-minute window (no FCM on web).
+- /terms /privacy /refund /about /safety open the in-app pages (same as APK, text from the admin policy store); worker no longer passes them to the old worker (old returned 404 for terms/privacy/refund).
+- Device record says `web` instead of `android` for web sign-ins (server already allows it).

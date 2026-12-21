@@ -4,10 +4,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppRole } from '../config';
-import { useNav } from '../nav';
+import { initialRouteOf, useNav, type InitialRoute } from '../nav';
 import { colors } from '../theme';
 
-export function OnboardingGate({ role, logo, startRoute, children }: { role: AppRole; logo?: number; startRoute?: 'register'; children: ReactNode }) {
+export function OnboardingGate({ role, logo, startRoute, children }: { role: AppRole; logo?: number; startRoute?: InitialRoute; children: ReactNode }) {
   const key = 'opurnota:intro:v1:' + role;
   const [seen, setSeen] = useState<boolean | null>(null);
   const [step, setStep] = useState(0);
@@ -21,11 +21,12 @@ export function OnboardingGate({ role, logo, startRoute, children }: { role: App
   }, [key]);
   function finish() {
     setSeen(true);
-    reset({ name: startRoute ?? 'login' });
+    reset(initialRouteOf(startRoute));
     void AsyncStorage.setItem(key, 'yes').catch(() => undefined);
   }
   if (seen === null) return <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center' }}><ActivityIndicator color={colors.brand} /></View>;
-  if (seen) return <>{children}</>;
+  // A legal/info page opened by its address never waits behind the intro slides.
+  if (seen || (startRoute !== undefined && startRoute !== 'register')) return <>{children}</>;
   const slides = [
     { title: 'অপূর্ণতায় স্বাগতম', text: role === 'a' ? 'মনোযোগী শ্রোতার সঙ্গে কথা বলার জগতে আপনাকে স্বাগতম।' : 'মনোযোগ দিয়ে শুনুন এবং সম্মানজনক কথোপকথনে অংশ নিন।', symbol: '✦' },
     { title: 'কথা বলার সেশন', text: role === 'a' ? 'প্রস্তুত শ্রোতা বেছে নিয়ে অডিও বা ভিডিও সেশন শুরু করুন।' : 'প্রস্তুত হলে অডিও বা ভিডিও সেশনের অনুরোধ গ্রহণ করুন।', symbol: '◉' },

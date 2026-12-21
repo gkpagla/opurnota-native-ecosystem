@@ -5,6 +5,7 @@ export * from 'react-native-web';
 export { default as Appearance } from './appearance';
 export { default as BackHandler } from './back-handler';
 export { default as Vibration } from './vibration';
+export { default as AppState } from './app-state';
 
 /** Only used behind Platform.OS === 'android' checks; present so the import resolves. */
 export const PermissionsAndroid = {

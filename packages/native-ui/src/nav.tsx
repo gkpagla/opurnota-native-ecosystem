@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler } from 'react-native';
 
+/** Web only: where the signed-out flow starts (registration, or a legal/info page opened by its address). */
+export type InitialRoute = 'register' | { name: 'policy'; doc: 'terms' | 'privacy' | 'refund' } | { name: 'about' | 'safety' };
+export const initialRouteOf = (r?: InitialRoute) => (r === undefined ? { name: 'login' as const } : typeof r === 'string' ? { name: r } : r);
 export type TabKey = 'home' | 'booking' | 'wallet' | 'support' | 'profile';
 export type Route =
   | { name: 'tab'; tab: TabKey }

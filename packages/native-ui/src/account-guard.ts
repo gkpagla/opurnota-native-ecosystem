@@ -138,6 +138,6 @@ export async function verifyRegistrationOtp(supabase: SupabaseClient, challengeI
 export async function recordDevice(supabase: SupabaseClient): Promise<void> {
   const hash = await deviceHash();
   if (!hash) return;
-  await supabase.rpc('account_guard_record_device', { p_device_hash: hash, p_platform: Platform.OS === 'ios' ? 'ios' : 'android' })
+  await supabase.rpc('account_guard_record_device', { p_device_hash: hash, p_platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'web' ? 'web' : 'android' })
     .then(() => undefined, () => undefined);
 }
