@@ -9,7 +9,7 @@ import { Appearance, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from './auth';
 import { readNativeConfig, type AppRole } from './config';
-import { NavProvider, useNav, type TabKey } from './nav';
+import { NavProvider, initialRouteOf, useNav, type InitialRoute, type TabKey } from './nav';
 import { BiometricGate } from './security';
 import { getSupabase } from './supabase';
 import { colors, currentScheme } from './theme';
@@ -46,7 +46,7 @@ export interface OpurnotaAppProps {
   appVersion: string;
   logo?: number;
   /** Web only: open the signed-out flow on registration (the website has /register/guest and /register/listener). */
-  initialRoute?: 'register';
+  initialRoute?: InitialRoute;
   /** Role-specific signed-in tab screens. Missing tabs are hidden. */
   tabs?: Partial<Record<TabKey, () => ReactNode>>;
 }
@@ -84,7 +84,7 @@ function Root(props: OpurnotaAppProps) {
   useBroadcastRegistration();
   if (loading) return <Loading />;
   if (!session) {
-    return <NavProvider initial={{ name: props.initialRoute ?? 'login' }}><OnboardingGate role={role} logo={props.logo} startRoute={props.initialRoute}><SignedOut logo={props.logo} /></OnboardingGate></NavProvider>;
+    return <NavProvider initial={initialRouteOf(props.initialRoute)}><OnboardingGate role={role} logo={props.logo} startRoute={props.initialRoute}><SignedOut logo={props.logo} /></OnboardingGate></NavProvider>;
   }
   if (!profile) return <ProfileMissing onSignOut={() => void signOut()} />;
   if (profile.role !== role) return <WrongApp onSignOut={() => void signOut()} />;

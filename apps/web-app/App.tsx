@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import type { InitialRoute } from '../../packages/native-ui/src/nav';
 import { readNativeConfig } from '../../packages/native-ui/src/config';
 import { getSupabase } from '../../packages/native-ui/src/supabase';
 import { GuestWeb, ListenerWeb } from './src/RoleApps';
@@ -14,12 +15,15 @@ type Role = 'a' | 'b';
  *  - /register/listener: Listener registration (separate address, not linked from the login page)
  * An invite link /login?ref=...&role=b keeps its role. Signed-in people always land in the app of their own account.
  */
-function fromUrl(): { role: Role; register: boolean } {
+function fromUrl(): { role: Role; start?: InitialRoute } {
   const path = window.location.pathname.replace(/\/+$/, '');
   const wanted = new URLSearchParams(window.location.search).get('role');
-  if (path === '/register/listener') return { role: 'b', register: true };
-  if (path === '/register' || path === '/register/guest') return { role: 'a', register: true };
-  return { role: wanted === 'b' ? 'b' : 'a', register: false };
+  if (path === '/register/listener') return { role: 'b', start: 'register' };
+  if (path === '/register' || path === '/register/guest') return { role: 'a', start: 'register' };
+  // The website's legal/info addresses open the same in-app pages the APK has (text comes from the admin policy store).
+  if (path === '/terms' || path === '/privacy' || path === '/refund') return { role: 'a', start: { name: 'policy', doc: path.slice(1) as 'terms' | 'privacy' | 'refund' } };
+  if (path === '/about' || path === '/safety') return { role: 'a', start: { name: path.slice(1) as 'about' | 'safety' } };
+  return { role: wanted === 'b' ? 'b' : 'a' };
 }
 
 export default function App() {
@@ -53,7 +57,7 @@ export default function App() {
     <View style={{ flex: 1 }}>
       {signedIn && config.ok ? <WebPush supabase={getSupabase(config.config)} role={role} /> : null}
       {/* Remount when the role changes so each app starts clean. */}
-      <View style={{ flex: 1 }} key={role}><Active register={!signedIn && entry.register && role === entry.role} /></View>
+      <View style={{ flex: 1 }} key={role}><Active start={!signedIn && role === entry.role ? entry.start : undefined} /></View>
     </View>
   );
 }

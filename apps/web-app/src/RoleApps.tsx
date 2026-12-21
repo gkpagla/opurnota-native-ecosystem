@@ -1,17 +1,18 @@
 import { GuestBookingScreen, GuestHomeScreen, ListenerHomeScreen, ListenerSlotsScreen, OpurnotaApp, SupportScreen, WalletScreen } from '@opurnota/native-ui';
+import type { InitialRoute } from '../../../packages/native-ui/src/nav';
 import guestJson from '../../guest-app/app.json';
 import listenerJson from '../../listener-app/app.json';
 
 const logo = require('../assets/icon.png') as number;
 
 // Same screens as apps/guest-app/App.tsx and apps/listener-app/App.tsx, plus the web-only initialRoute.
-export function GuestWeb({ register }: { register: boolean }) {
+export function GuestWeb({ start }: { start?: InitialRoute }) {
   return (
     <OpurnotaApp
       role="a"
       appVersion={guestJson.expo.version}
       logo={logo}
-      initialRoute={register ? 'register' : undefined}
+      initialRoute={start}
       tabs={{
         home: () => <GuestHomeScreen />,
         booking: () => <GuestBookingScreen />,
@@ -22,13 +23,13 @@ export function GuestWeb({ register }: { register: boolean }) {
   );
 }
 
-export function ListenerWeb({ register }: { register: boolean }) {
+export function ListenerWeb({ start }: { start?: InitialRoute }) {
   return (
     <OpurnotaApp
       role="b"
       appVersion={listenerJson.expo.version}
       logo={logo}
-      initialRoute={register ? 'register' : undefined}
+      initialRoute={start}
       tabs={{
         home: () => <ListenerHomeScreen />,
         booking: () => <ListenerSlotsScreen />,
