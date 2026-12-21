@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "module": "preserve",
+    "customConditions": ["react-native"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "paths": {
+      "@opurnota/feature-flags": ["../../packages/feature-flags/src/index.ts"],
+      "@opurnota/shared-core": ["../../packages/shared-core/src/index.ts"],
+      "@opurnota/native-core": ["../../packages/native-core/src/index.ts"],
+      "@opurnota/native-ui": ["../../packages/native-ui/src/index.ts"]
+    }
+  },
+  "include": ["index.ts", "App.tsx", "metro.config.js", "shims/**/*.d.ts", "shims/**/*.ts", "shims/**/*.tsx", "src/**/*.tsx", "src/**/*.ts"]
+}

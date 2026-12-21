@@ -1,0 +1,36 @@
+# Builds the web version of the Guest + Listener apps (apps/web-app) and deploys it as the separate
+# Cloudflare Worker `opurnota-web-test`. Never touches opurnota.app or the Android apps/OTA.
+# Needs environment `production`: secret CLOUDFLARE_API_TOKEN (Workers Scripts Edit), var CLOUDFLARE_ACCOUNT_ID.
+name: Web app deploy (test link)
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Public address of this web app (the browser calls /api/* on it; the worker forwards to the live site)"
+        default: "https://opurnota-web-test.opurnota-bd.workers.dev"
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://vjtiidrjhlscirhwcufa.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_gz4bCajzkBw8QlYd_4zf_A_cG8oUoIK
+      EXPO_PUBLIC_API_BASE_URL: ${{ inputs.api_base_url }}
+      EXPO_PUBLIC_APP_ENV: production
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build web export
+        working-directory: apps/web-app
+        run: npx expo export --platform web --output-dir dist
+      - name: Deploy
+        working-directory: apps/web-app
+        run: npx --yes wrangler@4.148.0 deploy

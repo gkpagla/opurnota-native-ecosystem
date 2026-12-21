@@ -1,0 +1,23 @@
+# Web version of the Guest + Listener apps — progress note
+
+Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. Android apps stay untouched
+(no OTA, no APK build, no native-behaviour change). Same live Supabase.
+
+## How it works
+- `apps/web-app` = Expo web build of the existing screens (`packages/native-ui`, `apps/guest-app`, `apps/listener-app`).
+- Native-only parts are swapped for browser versions in `apps/web-app/shims` (see `metro.config.js`):
+  Agora native -> Agora Web SDK, ringing service -> WebAudio ringtone + Notification, SecureStore -> localStorage,
+  fingerprint/passkey/OTA -> hidden/no-op. No file under `packages/` or the Android apps was changed.
+- `App.tsx`: one login for everyone; signed-in users land in the app of their account role (a/b); signed-out users get a Guest/Listener switch.
+- Deploy test link: Actions -> "Web app deploy (test link)" -> worker `opurnota-web-test` (separate from opurnota.app).
+  `worker/index.js` forwards `/api/*` to https://opurnota.app (avoids CORS).
+
+## Done
+- [x] web-app workspace, shims, metro config, typecheck OK, `expo export --platform web` bundles OK, onboarding screen renders in Chromium.
+- [x] Deploy workflow + worker for the test link.
+
+## Left
+- [ ] GK checks the test link (login, home, chat, booking, wallet, call with a second device).
+- [ ] Known limits: ring only while a browser tab is open (no closed-tab push yet; live web's VAPID push could be reused);
+      listener presence pauses while the tab is hidden; iPhone Safari call audio needs a real test.
+- [ ] After GK OK: put it on opurnota.app (new worker with a service binding to old `opurnota-user-staging` for /api/*; keep old web as backup).

@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "অপূর্ণতা",
+    "slug": "opurnota-web",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["web"],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png",
+      "name": "অপূর্ণতা",
+      "shortName": "অপূর্ণতা",
+      "backgroundColor": "#EEF6F4",
+      "themeColor": "#0E8679"
+    }
+  }
+}
