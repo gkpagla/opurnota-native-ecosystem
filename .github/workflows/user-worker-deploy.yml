@@ -1,0 +1,33 @@
+# Manual deploy of the live user web (opurnota.app = Cloudflare Worker `opurnota-user-staging`).
+# The source is the private repo gkpagla/kotha-bolar-platform, branch cloudflare/live-web-source.
+# Needs: secret KOTHA_REPO_TOKEN (fine-grained token, Contents: read on kotha-bolar-platform) and the
+# `production` environment's CLOUDFLARE_API_TOKEN secret + CLOUDFLARE_ACCOUNT_ID var (same as the admin deploy).
+# Worker secrets and dashboard vars are kept (--keep-vars).
+name: User worker deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gkpagla/kotha-bolar-platform
+          ref: cloudflare/live-web-source
+          token: ${{ secrets.KOTHA_REPO_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run cf:build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://vjtiidrjhlscirhwcufa.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_gz4bCajzkBw8QlYd_4zf_A_cG8oUoIK
+      - run: npx wrangler deploy --keep-vars
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
