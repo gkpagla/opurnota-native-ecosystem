@@ -1,3 +1,4 @@
+import { useNav } from './nav';
 import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import { callNative } from '@opurnota/call-native';
@@ -276,6 +277,23 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
           </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+export function HomeSupportCard() {
+  const nav = useNav();
+  const box = { flex: 1, minHeight: 56, justifyContent: 'center' as const, paddingHorizontal: 10 };
+  return (
+    <View style={{ flexDirection: 'row', borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
+      <Pressable accessibilityRole="button" onPress={() => nav.setTab('support')} style={box}>
+        <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>লাইভ চ্যাট</Text>
+      </Pressable>
+      <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 8 }} />
+      <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://wa.me/16504425612')} style={box}>
+        <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>হোয়াটসঅ্যাপে সাহায্য</Text>
+        <Text style={{ color: colors.textSoft, fontSize: 11 }}>অ্যাডমিনের সাথে সরাসরি</Text>
+      </Pressable>
     </View>
   );
 }
