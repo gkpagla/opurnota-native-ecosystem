@@ -2,8 +2,8 @@
 // Implements only the engine calls the shared call code makes (packages/native-ui/src/call/agora.ts).
 import AgoraRTC, {
   type IAgoraRTCClient,
-  type ICameraVideoTrack,
-  type IMicrophoneAudioTrack,
+  type ILocalAudioTrack,
+  type ILocalVideoTrack,
   type IRemoteAudioTrack,
   type IRemoteVideoTrack,
 } from 'agora-rtc-sdk-ng';
@@ -21,19 +21,63 @@ export const AudioRoute = { RouteEarpiece: 1, RouteSpeakerphone: 3 } as const;
 type Handler = Record<string, ((...args: any[]) => void) | undefined>;
 
 // Tracks that RtcSurfaceView draws. uid 0 is the local camera.
-const videoTracks = new Map<number, ICameraVideoTrack | IRemoteVideoTrack>();
+const videoTracks = new Map<number, ILocalVideoTrack | IRemoteVideoTrack>();
 const surfaceListeners = new Set<() => void>();
-const publishVideo = (uid: number, track: ICameraVideoTrack | IRemoteVideoTrack | null) => {
+const publishVideo = (uid: number, track: ILocalVideoTrack | IRemoteVideoTrack | null) => {
   if (track) videoTracks.set(uid, track); else videoTracks.delete(uid);
   surfaceListeners.forEach((fn) => fn());
 };
+
+
+/** Waits until the camera really delivers frames (some phones keep the track muted for a moment). */
+async function waitForCameraFrame(stream: MediaStream) {
+  const preview = document.createElement('video');
+  preview.muted = true;
+  preview.playsInline = true;
+  const camera = stream.getVideoTracks()[0];
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const done = () => {
+        if (!camera?.muted && camera?.readyState === 'live' && preview.videoWidth > 0 && preview.readyState >= 2) { clearTimeout(timeout); resolve(); }
+      };
+      const timeout = setTimeout(() => reject(new Error('camera gives no frames')), 4500);
+      preview.onloadeddata = done;
+      if (camera) camera.onunmute = done;
+      preview.srcObject = stream;
+      void preview.play().then(done).catch(() => undefined);
+    });
+  } finally {
+    if (camera) camera.onunmute = null;
+    preview.onloadeddata = null;
+    preview.pause();
+    preview.srcObject = null;
+  }
+}
+
+/**
+ * Microphone (+ camera) exactly as the live website captured them: one getUserMedia call, camera frames checked.
+ * If the camera fails, the microphone is still captured so the other person can at least hear.
+ */
+async function captureMedia(video: boolean, facingMode: 'user' | 'environment' = 'user'): Promise<MediaStream> {
+  const audio = { echoCancellation: true, noiseSuppression: true };
+  if (!video) return navigator.mediaDevices.getUserMedia({ audio, video: false });
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio, video: { facingMode } });
+    try { await waitForCameraFrame(stream); } catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; }
+    return stream;
+  } catch {
+    return navigator.mediaDevices.getUserMedia({ audio, video: false });
+  }
+}
 
 class WebEngine {
   private handler: Handler = {};
   private appId = '';
   private client: IAgoraRTCClient | null = null;
-  private mic: IMicrophoneAudioTrack | null = null;
-  private cam: ICameraVideoTrack | null = null;
+  private mic: ILocalAudioTrack | null = null;
+  private cam: ILocalVideoTrack | null = null;
+  private stream: Promise<MediaStream> | null = null;
+  private facing: 'user' | 'environment' = 'user';
   private video = false;
   private muteRemote = false;
   private closed = false;
@@ -41,13 +85,22 @@ class WebEngine {
 
   initialize(options: { appId: string }) { this.appId = options.appId; }
   registerEventHandler(handler: Handler) { this.handler = handler; }
-  enableAudio() { /* always on */ }
+  // The native engine asks for devices when these are called, right before joining: start the capture now so
+  // the browser permission prompt and the camera warm-up overlap with joining the channel.
+  enableAudio() { this.warmUp(); }
   enableVideo() { this.video = true; }
-  startPreview() { /* the camera starts when joining */ }
+  private warmUp() {
+    if (!this.stream && typeof navigator.mediaDevices?.getUserMedia === "function") {
+      this.stream = captureMedia(this.video, this.facing);
+      this.stream.catch(() => undefined);
+    }
+  }
+  startPreview() { /* the camera was started by warmUp */ }
   setDefaultAudioRouteToSpeakerphone(_on: boolean) { /* the browser/OS decides the output */ }
   setEnableSpeakerphone(_on: boolean) { /* same */ }
 
   joinChannel(token: string, channel: string, uid: number, _options: unknown) {
+    this.warmUp();
     void this.run(token, channel, uid);
     return 0;
   }
@@ -86,40 +139,51 @@ class WebEngine {
       emit('onUserOffline', Number(user.uid), reason === 'Quit' ? UserOfflineReasonType.UserOfflineQuit : UserOfflineReasonType.UserOfflineDropped);
     });
     try {
-      await client.join(this.appId, channel, token, uid);
-      if (this.closed) return;
-      this.mic = await AgoraRTC.createMicrophoneAudioTrack({ AEC: true, ANS: true });
-      const tracks: (IMicrophoneAudioTrack | ICameraVideoTrack)[] = [this.mic];
-      if (this.video) {
-        this.cam = await AgoraRTC.createCameraVideoTrack();
-        publishVideo(0, this.cam);
-        tracks.push(this.cam);
-      }
-      if (this.closed) { this.teardown(); return; }
+      // Join and capture at the same time; the capture never blocks the join.
+      const [, stream] = await Promise.all([client.join(this.appId, channel, token, uid), this.stream ?? captureMedia(this.video, this.facing)]);
+      if (this.closed) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const tracks: (ILocalAudioTrack | ILocalVideoTrack)[] = [];
+      const audioTrack = stream.getAudioTracks()[0];
+      if (audioTrack) { this.mic = AgoraRTC.createCustomAudioTrack({ mediaStreamTrack: audioTrack }); tracks.push(this.mic); }
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) { this.cam = AgoraRTC.createCustomVideoTrack({ mediaStreamTrack: videoTrack }); publishVideo(0, this.cam); tracks.push(this.cam); }
+      if (!tracks.length) throw new Error('no media');
       await client.publish(tracks);
     } catch {
+      // Joining or the microphone failed: nothing can be sent, so report a failed connection.
       emit('onConnectionStateChanged', ConnectionStateType.ConnectionStateFailed, 1);
     }
   }
 
   renewToken(token: string) { void this.client?.renewToken(token).catch(() => undefined); }
-  muteLocalAudioStream(muted: boolean) { void this.mic?.setEnabled(!muted); }
+  muteLocalAudioStream(muted: boolean) { void this.mic?.setMuted(muted); }
   muteAllRemoteAudioStreams(off: boolean) {
     this.muteRemote = off;
     this.remoteAudio.forEach((track) => track.setVolume(off ? 0 : 100));
   }
-  muteLocalVideoStream(off: boolean) { void this.cam?.setEnabled(!off); }
+  muteLocalVideoStream(off: boolean) { void this.cam?.setMuted(off); }
   enableLocalVideo(_on: boolean) { /* handled by muteLocalVideoStream */ }
   switchCamera() {
-    void AgoraRTC.getCameras().then(async (cams) => {
-      if (!this.cam || cams.length < 2) return;
-      const current = this.cam.getTrackLabel();
-      const next = cams.find((c) => c.label !== current) ?? cams[0];
-      if (next) await this.cam.setDevice(next.deviceId);
+    const client = this.client;
+    const old = this.cam;
+    if (!client || !old) return;
+    this.facing = this.facing === 'user' ? 'environment' : 'user';
+    void captureMedia(true, this.facing).then(async (stream) => {
+      stream.getAudioTracks().forEach((t) => t.stop()); // the microphone track keeps running
+      const next = stream.getVideoTracks()[0];
+      if (!next || this.closed) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const track = AgoraRTC.createCustomVideoTrack({ mediaStreamTrack: next });
+      await client.unpublish(old).catch(() => undefined);
+      old.close();
+      this.cam = track;
+      publishVideo(0, track);
+      await client.publish(track);
     }).catch(() => undefined);
   }
 
   private teardown() {
+    this.stream?.then((st) => st.getTracks().forEach((t) => t.stop())).catch(() => undefined);
+    this.stream = null;
     this.mic?.close(); this.mic = null;
     this.cam?.close(); this.cam = null;
     this.remoteAudio.clear();
