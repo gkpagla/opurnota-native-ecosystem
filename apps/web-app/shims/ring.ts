@@ -3,6 +3,9 @@
 let ctx: AudioContext | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 let note: Notification | null = null;
+// When the service-worker push is active it already shows the notification, so the page does not add a second one.
+let pushActive = false;
+export function setPushActive(on: boolean) { pushActive = on; }
 
 function beep(at: number, freq: number, length: number) {
   if (!ctx) return;
@@ -34,7 +37,7 @@ export function ringStart() {
   pattern();
   timer = setInterval(pattern, 2200);
   try {
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden && !pushActive) {
       note = new Notification('অপূর্ণতা', { body: 'নতুন সেশন অনুরোধ এসেছে — খুলতে ট্যাপ করুন', tag: 'opurnota-incoming', requireInteraction: true });
       note.onclick = () => { window.focus(); note?.close(); };
     }
@@ -46,4 +49,10 @@ export function ringStop() {
   timer = null;
   try { note?.close(); } catch { /* already closed */ }
   note = null;
+  // Clear the push notification of a session that was answered, declined or missed.
+  if ('serviceWorker' in navigator) {
+    void navigator.serviceWorker.getRegistration().then(async (worker) => {
+      (await worker?.getNotifications())?.filter((n) => n.data?.url === '/home/b').forEach((n) => n.close());
+    }).catch(() => undefined);
+  }
 }

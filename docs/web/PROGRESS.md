@@ -16,8 +16,9 @@ Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. 
 - [x] web-app workspace, shims, metro config, typecheck OK, `expo export --platform web` bundles OK, onboarding screen renders in Chromium.
 - [x] Deploy workflow + worker for the test link.
 
+- [x] Closed-tab ring: `public/sw.js` + `src/WebPush.tsx` reuse the live site's push server (/api/push + save_push_subscription). Listener sees an "enable notifications" bar; iPhone needs Add to Home Screen. PWA manifest added.
+
 ## Left
 - [ ] GK checks the test link (login, home, chat, booking, wallet, call with a second device).
-- [ ] Known limits: ring only while a browser tab is open (no closed-tab push yet; live web's VAPID push could be reused);
-      listener presence pauses while the tab is hidden; iPhone Safari call audio needs a real test.
+- [ ] Known limits: listener presence pauses while the tab is hidden; iPhone Safari call audio needs a real test; push needs the browser's notification permission.
 - [ ] After GK OK: put it on opurnota.app (new worker with a service binding to old `opurnota-user-staging` for /api/*; keep old web as backup).

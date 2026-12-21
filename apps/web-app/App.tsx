@@ -4,6 +4,7 @@ import { readNativeConfig } from '../../packages/native-ui/src/config';
 import { getSupabase } from '../../packages/native-ui/src/supabase';
 import GuestApp from '../guest-app/App';
 import ListenerApp from '../listener-app/App';
+import { WebPush } from './src/WebPush';
 
 const ROLE_KEY = 'opurnota.web.role';
 type Role = 'a' | 'b';
@@ -47,6 +48,7 @@ export default function App() {
   const Active = role === 'b' ? ListenerApp : GuestApp;
   return (
     <View style={{ flex: 1 }}>
+      {signedIn && config.ok ? <WebPush supabase={getSupabase(config.config)} role={role} /> : null}
       {!signedIn ? <RoleSwitch role={role} onChange={(r) => { storeRole(r); setRole(r); }} /> : null}
       {/* Remount when the role changes so each app starts clean. */}
       <View style={{ flex: 1 }} key={role}><Active /></View>
