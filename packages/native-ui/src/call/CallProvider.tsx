@@ -383,7 +383,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
         await finish(true, timedOut ? 'সেশনের সময়সীমা শেষ হয়েছে' : deadline === null ? 'সেশন সংযুক্ত হয়নি। আবার চেষ্টা করুন' : 'সংযোগ বিচ্ছিন্ন হয়েছে');
         return;
       }
-      if (now - heartbeat < 2500 || !connected || !audioLive || !videoLive) return;
+      // First heartbeat waits for live remote media; afterwards keep it going while Agora is connected, so a remote track flapping (mute, camera off, video stall) does not stop it and get the call closed by the server.
+      if (now - heartbeat < 2500 || !connected || (deadline === null && (!audioLive || !videoLive))) return;
       checking = true;
       heartbeat = now;
       try {
