@@ -30,3 +30,10 @@ Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. 
 - `opurnota-web` passes /api/*, /_next/*, /.well-known/*, /terms /privacy /refund /about /safety /admin to the old worker through a
   service binding with the original request, so APK calls to opurnota.app/api/* behave exactly as before.
 - Old web sessions (localStorage `sb-...-auth-token`) are picked up by the new app, so people stay logged in.
+
+## State 2026-12-21 evening (stopped to save limit)
+- Live switch run 50804023651 failed safely (Cloudflare error 100116: hostname already a custom domain of the old worker); old web stayed. Fix pushed:
+  the PUT now sends `override_existing_origin: true` (also on the switch-back, so rollback works).
+- Registration rules like the old site (GK): one login page for Guest + Listener; login shows ONLY Guest registration; Listener registration on its own
+  address `/register/listener` (Guest: `/register` or `/register/guest`). Implemented in `apps/web-app/App.tsx` + optional `initialRoute` prop of OpurnotaApp (web only, Android unchanged).
+- DONE 2026-12-21 late: OnboardingGate keeps the registration start (startRoute). LEFT: merge, run "Web app live" -> deploy (production approval), check opurnota.app, rollback ready.

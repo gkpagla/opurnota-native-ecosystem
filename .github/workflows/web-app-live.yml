@@ -69,7 +69,7 @@ jobs:
           api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
           switch() { # $1 = target worker
             jq -c '.[]' /tmp/hosts.json | while read -r h; do
-              body=$(echo "$h" | jq -c --arg s "$1" '{hostname, zone_id, environment, service: $s}')
+              body=$(echo "$h" | jq -c --arg s "$1" '{hostname, zone_id, environment, service: $s, override_existing_origin: true}')
               res=$(api -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" -d "$body")
               echo "$res" | jq -c '{success, errors}'
               echo "$res" | jq -e '.success' > /dev/null

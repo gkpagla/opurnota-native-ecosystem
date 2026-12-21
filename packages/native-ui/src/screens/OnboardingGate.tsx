@@ -7,7 +7,7 @@ import type { AppRole } from '../config';
 import { useNav } from '../nav';
 import { colors } from '../theme';
 
-export function OnboardingGate({ role, logo, children }: { role: AppRole; logo?: number; children: ReactNode }) {
+export function OnboardingGate({ role, logo, startRoute, children }: { role: AppRole; logo?: number; startRoute?: 'register'; children: ReactNode }) {
   const key = 'opurnota:intro:v1:' + role;
   const [seen, setSeen] = useState<boolean | null>(null);
   const [step, setStep] = useState(0);
@@ -21,7 +21,7 @@ export function OnboardingGate({ role, logo, children }: { role: AppRole; logo?:
   }, [key]);
   function finish() {
     setSeen(true);
-    reset({ name: 'login' });
+    reset({ name: startRoute ?? 'login' });
     void AsyncStorage.setItem(key, 'yes').catch(() => undefined);
   }
   if (seen === null) return <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center' }}><ActivityIndicator color={colors.brand} /></View>;

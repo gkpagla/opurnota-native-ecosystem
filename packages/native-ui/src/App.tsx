@@ -45,6 +45,8 @@ export interface OpurnotaAppProps {
   role: AppRole;
   appVersion: string;
   logo?: number;
+  /** Web only: open the signed-out flow on registration (the website has /register/guest and /register/listener). */
+  initialRoute?: 'register';
   /** Role-specific signed-in tab screens. Missing tabs are hidden. */
   tabs?: Partial<Record<TabKey, () => ReactNode>>;
 }
@@ -82,7 +84,7 @@ function Root(props: OpurnotaAppProps) {
   useBroadcastRegistration();
   if (loading) return <Loading />;
   if (!session) {
-    return <NavProvider initial={{ name: 'login' }}><OnboardingGate role={role} logo={props.logo}><SignedOut logo={props.logo} /></OnboardingGate></NavProvider>;
+    return <NavProvider initial={{ name: props.initialRoute ?? 'login' }}><OnboardingGate role={role} logo={props.logo} startRoute={props.initialRoute}><SignedOut logo={props.logo} /></OnboardingGate></NavProvider>;
   }
   if (!profile) return <ProfileMissing onSignOut={() => void signOut()} />;
   if (profile.role !== role) return <WrongApp onSignOut={() => void signOut()} />;
