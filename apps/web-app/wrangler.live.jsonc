@@ -1,0 +1,14 @@
+{
+  // Live web: serves the new app, passes everything else to the old worker. The old worker is never modified,
+  // so switching back is one step (point opurnota.app at `opurnota-user-staging` again).
+  "name": "opurnota-web",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-04-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "services": [{ "binding": "OLD", "service": "opurnota-user-staging" }]
+}

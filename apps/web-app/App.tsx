@@ -10,6 +10,9 @@ const ROLE_KEY = 'opurnota.web.role';
 type Role = 'a' | 'b';
 
 const readStoredRole = (): Role => {
+  // Invite links look like /login?ref=...&role=b
+  const wanted = new URLSearchParams(window.location.search).get('role');
+  if (wanted === 'a' || wanted === 'b') return wanted;
   try { return window.localStorage.getItem(ROLE_KEY) === 'b' ? 'b' : 'a'; } catch { return 'a'; }
 };
 const storeRole = (role: Role) => { try { window.localStorage.setItem(ROLE_KEY, role); } catch { /* storage blocked */ } };
