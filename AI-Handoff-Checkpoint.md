@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Admin support message removal
+
+Admins with `users.manage` can remove their own support replies. The RPC redacts the body and reuses the existing expiry policy. Production migration and admin deployment are pending. Shared tests passed in the existing workspace checkout. Verify the branch in CI and verify that the recipient chat hides the message on reload before deployment.
+
 ## Temporary support payment details
 
 Admin can mark a Guest support reply as temporary payment information for 1, 2, or 5 minutes. Supabase hides expired rows from chat reads and redacts inbox previews. Admin and Guest app chat remove the message during an open conversation. Typecheck, 37 shared tests, and isolated PostgreSQL checks passed. Production migration, admin deploy, and the Guest OTA update are pending.

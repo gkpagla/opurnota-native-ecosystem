@@ -15,7 +15,8 @@ type Deposit = { id: string; paisa: number; status: string; created_at: string }
 
 export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemporaryPayment = false }: { userId: string; expanded?: boolean; inboxHref?: string; allowTemporaryPayment?: boolean }) {
   const router = useRouter();
-  const { can } = useAdminSession();
+  const { can, session } = useAdminSession();
+  const [removing, setRemoving] = useState<string | null>(null);
   const chatRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
@@ -90,6 +91,21 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
       document.removeEventListener('visibilitychange', expire);
     };
   }, [messages]);
+
+  const removeMessage = async (id: string) => {
+    if (removing || !window.confirm('আপনার পাঠানো এই বার্তাটি চ্যাট থেকে সরাবেন?')) return;
+    setRemoving(id);
+    setError('');
+    try {
+      const { data, error } = await getSupabase().rpc('admin_remove_own_support_message', { p_user: userId, p_message: id });
+      if (error || data !== true) throw new Error('Message removal failed');
+      setMessages(current => current.filter(message => message.id !== id));
+    } catch {
+      setError('বার্তাটি সরানো যায়নি। আবার চেষ্টা করুন।');
+    } finally {
+      setRemoving(null);
+    }
+  };
 
   const latestMessage = messages.at(-1)?.id;
   const markRead = useCallback(async () => {
@@ -248,6 +264,11 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
           <div className={`min-w-0 max-w-[86%] rounded-2xl border px-3.5 py-2.5 shadow-sm sm:max-w-[75%] ${m.sender_id === userId ? 'rounded-bl-md border-line bg-surface' : m.sender_id === null ? 'border-line bg-surface-3' : 'rounded-br-md border-primary/25 bg-primary/10'}`}>
             <p className="mb-1 text-xs font-semibold text-ink-soft">{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : m.sender_id === null ? 'সিস্টেম' : 'অ্যাডমিন'}</p>
             <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{m.body}</p>
+            {can('users.manage') && m.sender_id === session?.user.id && m.sender_id !== userId && m.kind === 'message' && m.source_key === null && (
+              <button type="button" className="min-h-11 text-xs font-semibold underline" disabled={removing !== null} onClick={() => void removeMessage(m.id)}>
+                {removing === m.id ? 'সরানো হচ্ছে…' : 'মুছুন'}
+              </button>
+            )}
             <p className="mt-1 text-right text-[11px] text-ink-soft">{dhakaTime(m.created_at)}</p>
           </div>
         </div>)}
