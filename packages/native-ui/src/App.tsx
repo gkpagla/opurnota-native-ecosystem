@@ -25,6 +25,7 @@ import { HistoryScreen } from './screens/HistoryScreen';
 import { BookingSessionScreen } from './booking/BookingSessionScreen';
 import { GuestFreeOfferProvider, ListenerAppPopup } from './guest-free-offer';
 import { CallProvider } from './call/CallProvider';
+import { ScreenShareSupport } from './support/ScreenShare';
 import { LoginPermissions } from './call/LoginPermissions';
 import { NotificationRouting } from './call/NotificationRouting';
 import { useBroadcastRegistration } from './call/push';
@@ -96,6 +97,7 @@ function Root(props: OpurnotaAppProps) {
             <CallProvider>
               <LoginPermissions />
               <NotificationRouting />
+              <ScreenShareSupport />
               <StagingBackends>
                 <SignedIn tabs={props.tabs} logo={props.logo} appVersion={props.appVersion} />
               </StagingBackends>
