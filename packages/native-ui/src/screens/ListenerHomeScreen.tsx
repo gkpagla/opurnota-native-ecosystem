@@ -51,7 +51,17 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [refreshing, setRefreshing] = useState(false);
   const [locationShared, setLocationShared] = useState(false);
   const [fsSelected, setFsSelected] = useState(false);
-  useEffect(() => { void supabase.rpc('fs_am_selected').then(({ data }) => setFsSelected(data === true)); }, [supabase]);
+  // Full Friendly Session selection: read now, on pull-to-refresh, when the app returns to the front and every 45 s. A failed read keeps the last value.
+  const loadFs = useCallback(async () => {
+    const { data, error } = await supabase.rpc('fs_am_selected');
+    if (!error && typeof data === 'boolean') setFsSelected(data);
+  }, [supabase]);
+  useEffect(() => {
+    void loadFs();
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void loadFs(); }, 45_000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void loadFs(); });
+    return () => { clearInterval(timer); sub.remove(); };
+  }, [loadFs]);
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationMsg, setLocationMsg] = useState('');
 
@@ -82,7 +92,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     if (Number.isFinite(r.audio) && Number.isFinite(r.video)) setRates({ audio: r.audio as number, video: r.video as number });
   }, [supabase]);
 
-  const refreshAll = useCallback(async () => { await Promise.all([loadWallet(), loadPresence(), loadRates()]); }, [loadWallet, loadPresence, loadRates]);
+  const refreshAll = useCallback(async () => { await Promise.all([loadWallet(), loadPresence(), loadRates(), loadFs()]); }, [loadWallet, loadPresence, loadRates, loadFs]);
 
   useEffect(() => {
     void refreshAll();

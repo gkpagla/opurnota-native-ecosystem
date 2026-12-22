@@ -631,3 +631,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## 2026-12-22 Full Friendly Session + 1.0.4 (Claude)
 - Guest home card "Full Friendly Session" (video, fixed price/length, admin-selected Listeners only, count online, 0 = no call); Listener ring screen shows session + pay; 2-minute warning; admin page /full-friendly-session (sessions, Full/Per minute, select Listeners). Location now asked on the login permission page. Version 1.0.4.
 - SQL: live-sql/33_full_friendly_session.sql (NOT applied; patches live cash_close/cash_confirm_call by anchored replace). Tested: tests/sandbox-e2e journey 12 (315 checks pass). Pending: apply 30-33 on live, admin deploy, APK build.
+
+## 2026-12-22 Listener Full Friendly Session card refresh (Claude)
+- Listener home re-reads fs_am_selected on open, pull-to-refresh, return to foreground and every 45 s; a failed read keeps the last value. JS only (OTA). Tested: typecheck.
