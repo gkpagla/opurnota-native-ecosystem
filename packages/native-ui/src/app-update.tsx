@@ -5,7 +5,7 @@ import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import { callNative } from '@opurnota/call-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, Pressable, Text, View } from 'react-native';
+import { AppState, Image, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   readUpdateManifest, updateManifestPath, updateStatus,
@@ -312,7 +312,7 @@ export function HomeSupportCard() {
         <>
           {line}
           <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://wa.me/' + wa)} style={box}>
-            <WhatsAppIcon color={colors.mint} />
+            <Image source={require('../assets/whatsapp.png')} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
             <Text style={label}>হোয়াটসঅ্যাপ</Text>
           </Pressable>
         </>
@@ -321,7 +321,7 @@ export function HomeSupportCard() {
         <>
           {line}
           <Pressable accessibilityRole="button" onPress={() => void Linking.openURL(tg)} style={box}>
-            <TelegramIcon color={colors.mint} />
+            <Image source={require('../assets/telegram.png')} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
             <Text style={label}>টেলিগ্রাম</Text>
           </Pressable>
         </>
