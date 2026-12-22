@@ -54,3 +54,34 @@ export function BellIcon({ size = 20, color }: P) {
     </View>
   );
 }
+
+export function ChatIcon({ size = 20, color }: P) {
+  const w = Math.max(1.5, size / 11);
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={{ width: size, height: size * 0.74, borderRadius: size * 0.22, borderWidth: w, borderColor: color }} />
+      <View style={{ position: 'absolute', left: size * 0.2, top: size * 0.62, width: size * 0.22, height: size * 0.22, borderLeftWidth: w, borderBottomWidth: w, borderColor: color, transform: [{ rotate: '-45deg' }], backgroundColor: 'transparent' }} />
+    </View>
+  );
+}
+
+export function WhatsAppIcon({ size = 20, color }: P) {
+  const w = Math.max(1.5, size / 11);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: w, borderColor: color }} />
+      <View style={{ position: 'absolute', left: size * 0.02, bottom: -size * 0.02, width: size * 0.26, height: size * 0.26, borderLeftWidth: w, borderBottomWidth: w, borderColor: color, transform: [{ rotate: '-20deg' }] }} />
+      <View style={{ position: 'absolute', width: size * 0.38, height: size * 0.38, borderRadius: size * 0.19, backgroundColor: color }} />
+    </View>
+  );
+}
+
+export function TelegramIcon({ size = 20, color }: P) {
+  const w = Math.max(1.5, size / 11);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: w, borderColor: color }} />
+      <View style={{ width: size * 0.42, height: size * 0.42, borderTopWidth: w, borderRightWidth: w, borderColor: color, transform: [{ rotate: '45deg' }], marginLeft: -size * 0.1 }} />
+    </View>
+  );
+}
