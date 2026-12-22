@@ -39,7 +39,7 @@ const STATUS: Record<UserProfile['status'], { label: string; tone: 'ok' | 'warn'
   restricted: { label: "Limited", tone: 'danger' },
 };
 
-type PendingAction = 'suspend' | 'unsuspend' | 'verify' | 'unverify';
+type PendingAction = 'suspend' | 'unsuspend' | 'verify' | 'unverify' | 'delete';
 
 export default function UserDetailPage() {
   return (
@@ -56,6 +56,7 @@ function UserDetail() {
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [busy, setBusy] = useState(false);
+  const [phoneTyped, setPhoneTyped] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
 
@@ -75,6 +76,20 @@ function UserDetail() {
     setError('');
     const supabase = getSupabase();
     // Checked RPCs: users.manage + reason + the unchanged live RPC + audit entry, one transaction.
+    if (pending === 'delete') {
+      const del = await supabase.rpc('admin_delete_user_checked', { p_user: user.id, p_phone_confirm: phoneTyped, p_reason: reason });
+      setBusy(false);
+      if (del.error) {
+        const m = del.error.message;
+        setError(/phone_mismatch/.test(m) ? 'Phone number does not match.' : /active_call/.test(m) ? 'Active call chole — shesh hole abar try korun.' : /active_booking/.test(m) ? 'Confirmed/active booking ache — age shesh korun.' : /pending_payout/.test(m) ? 'Pending payout/withdraw request ache — age sompurno korun.' : /Permission/.test(m) ? 'You do not have permission for this action.' : 'Could not delete. Reload and try again.');
+        return;
+      }
+      setPending(null);
+      setPhoneTyped('');
+      setMessage({ tone: 'ok', text: 'User permanently deleted. Audit log e likha holo.' });
+      await load();
+      return;
+    }
     const result =
       pending === 'suspend' || pending === 'unsuspend'
         ? await supabase.rpc('admin_set_suspended_checked', { p_user: user.id, p_suspended: pending === 'suspend', p_reason: reason })
@@ -184,7 +199,9 @@ function UserDetail() {
                   <Button variant="secondary" onClick={() => setPending(user.is_verified ? 'unverify' : 'verify')}>
                     {user.is_verified ? "Withdraw verification" : "Mark as verified"}
                   </Button>
-                  <p className="text-xs text-ink-soft">Permanent close remains in the live admin.</p>
+                  {user.status !== 'closed' && !(user.phone ?? '').startsWith('deleted:') && (
+                    <Button variant="danger" onClick={() => { setPhoneTyped(''); setPending('delete'); }}>Permanent delete</Button>
+                  )}
                 </>
               )}
               {user.role === 'a' && can('wallet.adjust') && (
@@ -197,19 +214,29 @@ function UserDetail() {
           </div>
           {user.role !== 'admin' && <UserSupportChat key={user.id} userId={user.id} allowTemporaryPayment={user.role === 'a'} />}
           <ReasonDialog
-            reasons={pending === "suspend" ? ["ব্যবহারের নীতি লঙ্ঘন", "অ্যাকাউন্টের নিরাপত্তা যাচাই"] : pending === "unsuspend" ? ["পর্যালোচনা সম্পন্ন", "সাময়িক নিষেধাজ্ঞা শেষ"] : pending === "verify" ? ["পরিচয় যাচাই করা হয়েছে"] : ["যাচাইয়ের তথ্য সংশোধন দরকার", "পরিচয়ের তথ্য মেলেনি"]}
+            reasons={pending === "delete" ? ["ব্যবহারকারীর অনুরোধ", "নীতি লঙ্ঘন", "ভুয়া/ডুপ্লিকেট অ্যাকাউন্ট"] : pending === "suspend" ? ["ব্যবহারের নীতি লঙ্ঘন", "অ্যাকাউন্টের নিরাপত্তা যাচাই"] : pending === "unsuspend" ? ["পর্যালোচনা সম্পন্ন", "সাময়িক নিষেধাজ্ঞা শেষ"] : pending === "verify" ? ["পরিচয় যাচাই করা হয়েছে"] : ["যাচাইয়ের তথ্য সংশোধন দরকার", "পরিচয়ের তথ্য মেলেনি"]}
             open={pending !== null}
             title={
+              pending === 'delete' ? "Permanently delete this user?" :
               pending === 'suspend' ? "Suspend the account?" :
               pending === 'unsuspend' ? "Reactivate the account?" :
               pending === 'verify' ? "Mark as verified?" : "Withdraw verification?"
             }
             summary={
+              pending === 'delete' ? (
+                <div className="grid gap-2">
+                  <p>{user.nickname}: ONNO KOTHAO PHERAR NEI. Naam, phone, photo muche jabe, login bondho hobe. Wallet/earning-er taka forfeit (no refund). Ledger ar report totals ager moto thakbe.</p>
+                  <label className="text-xs font-semibold">Confirm korte user-er phone number likhun ({user.phone || '—'})
+                    <input value={phoneTyped} onChange={(e) => setPhoneTyped(e.target.value)} inputMode="tel"
+                      className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm" />
+                  </label>
+                </div>
+              ) :
               pending === 'suspend'
                 ? `${user.nickname}: calls, requests and presence stop (live rule).`
                 : `${user.nickname} (${ROLE_NAMES[user.role]})`
             }
-            danger={pending === 'suspend'}
+            danger={pending === 'suspend' || pending === 'delete'}
             busy={busy}
             error={error}
             onConfirm={(reason) => void confirm(reason)}
