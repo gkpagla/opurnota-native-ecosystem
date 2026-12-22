@@ -166,6 +166,7 @@ export default async function payout(w) {
 
   // Admin cannot pay itself.
   const adminListener = listener;
+  await client.query(`SELECT set_config('request.jwt.claims','{"role":"service_role"}',false)`);
   await client.query("UPDATE public.profiles SET role='admin' WHERE id=$1", [adminListener]);
   await client.query("INSERT INTO admin_core.staff_roles(user_id, roles, updated_by) VALUES ($1, ARRAY['finance'], $2)", [adminListener, owner]);
   const pendingOwn = uuid();
@@ -173,6 +174,7 @@ export default async function payout(w) {
   await as(adminListener, (c) => assert.rejects(() => c.query("SELECT public.admin_payout_mark_paid($1,'SELF0001','self')", [pendingOwn]), msg('You cannot review your own payout')));
   await client.query('DELETE FROM payout.requests WHERE id=$1', [pendingOwn]);
   await client.query('DELETE FROM admin_core.staff_roles WHERE user_id=$1', [adminListener]);
+  await client.query(`SELECT set_config('request.jwt.claims','{"role":"service_role"}',false)`);
   await client.query("UPDATE public.profiles SET role='b' WHERE id=$1", [adminListener]);
   t.check('a staff member cannot review their own payout');
 

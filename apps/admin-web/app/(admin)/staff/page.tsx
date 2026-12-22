@@ -38,7 +38,7 @@ function Staff() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [form, setForm] = useState({ nickname: '', email: '', password: '' });
-  const [reset, setReset] = useState<{ id: string; password: string } | null>(null);
+  const [reset, setReset] = useState<{ id: string; password: string; mfa: boolean } | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await getSupabase().rpc('admin_staff_access_list');
@@ -52,19 +52,19 @@ function Staff() {
     setBusy(true); setError(''); setMessage('');
     const r = await staffFn({ action: 'create', ...form });
     setBusy(false);
-    if (!r.ok) { setError('Account banano jayni. Email thik ache ar password kom-pokkhe 10 okkhor?'); return; }
+    if (!r.ok) { setError('The account could not be created. Check the email address and use a password of at least 10 characters.'); return; }
     setForm({ nickname: '', email: '', password: '' });
-    setMessage('Notun admin toiri hoyeche. Ekhon kon section dekhte parbe ta tick diye Save korun.');
+    setMessage('Admin created with no access. Choose what they can see and change, then save.');
     await load();
   }
 
   async function doReset(id: string) {
     if (!reset) return;
     setBusy(true); setError('');
-    const r = await staffFn({ action: 'reset_password', user_id: id, password: reset.password });
+    const r = await staffFn({ action: 'reset_password', user_id: id, password: reset.password, reset_mfa: reset.mfa });
     setBusy(false);
-    if (!r.ok) { setError('Password reset hoyni (kom-pokkhe 10 okkhor lagbe).'); return; }
-    setReset(null); setMessage('Password bodlano hoyeche.');
+    if (!r.ok) { setError('The password was not changed (it needs at least 10 characters).'); return; }
+    setReset(null); setMessage('Password changed. The old sessions were ended.');
   }
 
   async function confirm(reason: string) {
@@ -80,28 +80,31 @@ function Staff() {
     } else {
       const { error: e } = await getSupabase().rpc('admin_set_staff_disabled', { p_user: id, p_disabled: !!pending.disabled, p_reason: reason });
       failed = !!e;
-      if (!failed) await staffFn({ action: 'ban', user_id: id, disabled: !!pending.disabled });
+      if (!failed) {
+        const ban = await staffFn({ action: 'ban', user_id: id, disabled: !!pending.disabled });
+        if (!ban.ok) setMessage('Access is already off, but the sign-in ban could not be applied. Try again.');
+      }
     }
     setBusy(false);
-    if (failed) { setError('Save hoyni.'); return; }
-    setPending(null); setMessage(`${pending.row.nickname}: save hoyeche.`);
+    if (failed) { setError('Not saved.'); return; }
+    setPending(null); setMessage((m) => m || `${pending.row.nickname}: saved.`);
     await load();
   }
 
   return (
     <>
-      <PageHeader title="Staff / Admin access" description="Shudhu Owner notun admin banate, access dite ba bondho korte pare. Je section-e access nei seta tar menu-te ashbe na, server-o atkabe." />
+      <PageHeader title="Staff / Admin access" description="Only the Owner can create admins, give access or turn access off. A section without access is hidden from the menu and the server refuses it too." />
       <div className="grid gap-4">
         {message && <Notice tone="ok">{message}</Notice>}
         {error && !pending && <Notice tone="danger">{error}</Notice>}
         <Card>
-          <h2 className="mb-3 text-sm font-bold">Notun admin</h2>
+          <h2 className="mb-3 text-sm font-bold">New admin</h2>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Naam"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
+            <Field label="Name"><Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} /></Field>
             <Field label="Email"><Input type="email" autoComplete="off" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-            <Field label="Password (10+ okkhor)"><Input type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
+            <Field label="Password (10+ characters)"><Input type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
           </div>
-          <Button className="mt-3" disabled={busy || !form.nickname || !form.email || form.password.length < 10} onClick={() => void createAdmin()}>Admin banan</Button>
+          <Button className="mt-3" disabled={busy || !form.nickname || !form.email || form.password.length < 10} onClick={() => void createAdmin()}>Create admin</Button>
         </Card>
         {rows?.map((row) => {
           const draft = drafts[row.user_id] ?? {};
@@ -112,11 +115,11 @@ function Staff() {
                 <p className="font-semibold">{row.nickname}</p>
                 {self && <Badge>You</Badge>}
                 {row.is_owner && <Badge>Owner</Badge>}
-                {row.disabled && <Badge tone="danger">Bondho</Badge>}
-                {!row.configured && !row.is_owner && <Badge>Role nei (ekhon Owner/Viewer)</Badge>}
+                {row.disabled && <Badge tone="danger">Off</Badge>}
+                {!row.configured && !row.is_owner && <Badge>No access yet</Badge>}
               </div>
               {row.is_owner ? (
-                <p className="text-xs text-ink-soft">Owner: shob kichu.</p>
+                <p className="text-xs text-ink-soft">Owner: full access.</p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {ACCESS_SECTIONS.map((s) => (
@@ -128,9 +131,9 @@ function Staff() {
                         value={draft[s.id] ?? 'none'}
                         onChange={(e) => setDrafts((d) => ({ ...d, [row.user_id]: { ...(d[row.user_id] ?? {}), [s.id]: e.target.value as AccessLevel } }))}
                       >
-                        <option value="none">Nei</option>
-                        {s.read.length > 0 && <option value="view">Shudhu dekha</option>}
-                        {s.manage.length > 0 && <option value="edit">Bodlate parbe</option>}
+                        <option value="none">No access</option>
+                        {s.read.length > 0 && <option value="view">View only</option>}
+                        {s.manage.length > 0 && <option value="edit">Can change</option>}
                       </Select>
                     </label>
                   ))}
@@ -138,17 +141,18 @@ function Staff() {
               )}
               {!self && !row.is_owner && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Button onClick={() => setPending({ kind: 'access', row })}>Access save</Button>
+                  <Button onClick={() => setPending({ kind: 'access', row })}>Save access</Button>
                   <Button variant="secondary" onClick={() => setPending({ kind: 'disable', row, disabled: !row.disabled })}>
-                    {row.disabled ? 'Abar chalu' : 'Access bondho'}
+                    {row.disabled ? 'Turn on again' : 'Turn access off'}
                   </Button>
                   {reset?.id === row.user_id ? (
                     <>
-                      <Input type="password" autoComplete="new-password" placeholder="Notun password" value={reset.password} onChange={(e) => setReset({ id: row.user_id, password: e.target.value })} />
-                      <Button disabled={busy || reset.password.length < 10} onClick={() => void doReset(row.user_id)}>Password din</Button>
+                      <Input type="password" autoComplete="new-password" placeholder="New password" value={reset.password} onChange={(e) => setReset({ ...reset, id: row.user_id, password: e.target.value })} />
+                      <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={reset.mfa} onChange={(e) => setReset({ ...reset, mfa: e.target.checked })} /> Also reset 2FA (they enrol again on next sign-in)</label>
+                      <Button disabled={busy || reset.password.length < 10} onClick={() => void doReset(row.user_id)}>Set password</Button>
                     </>
                   ) : (
-                    <Button variant="secondary" onClick={() => setReset({ id: row.user_id, password: '' })}>Password reset</Button>
+                    <Button variant="secondary" onClick={() => setReset({ id: row.user_id, password: '', mfa: true })}>Reset password</Button>
                   )}
                 </div>
               )}
@@ -157,9 +161,9 @@ function Staff() {
         })}
       </div>
       <ReasonDialog
-        reasons={['Notun admin', 'Dayitto bodol', 'Access bondho kora holo']}
+        reasons={['New admin', 'Dayitto bodol', 'Turn access off kora holo']}
         open={pending !== null}
-        title={pending?.kind === 'disable' ? (pending.disabled ? 'Admin bondho korben?' : 'Admin abar chalu korben?') : 'Access save korben?'}
+        title={pending?.kind === 'disable' ? (pending.disabled ? 'Turn this admin off?' : 'Turn this admin on again?') : 'Save this access?'}
         summary={pending && <p>{pending.row.nickname}</p>}
         busy={busy}
         error={error}

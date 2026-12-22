@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   const auth = req.headers.get('Authorization') ?? '';
   const actor = await callerIsOwner(auth);
   if (!actor) return reply(403, { error: 'owner_only' });
-  let b: { action?: string; email?: string; password?: string; nickname?: string; user_id?: string; disabled?: boolean };
+  let b: { action?: string; email?: string; password?: string; nickname?: string; user_id?: string; disabled?: boolean; reset_mfa?: boolean };
   try { b = await req.json(); } catch { return reply(400, { error: 'bad_json' }); }
   const strong = (p?: string) => typeof p === 'string' && p.length >= 10 && p.length <= 72;
 
@@ -45,28 +45,39 @@ Deno.serve(async (req) => {
     const email = (b.email ?? '').trim().toLowerCase();
     const nickname = (b.nickname ?? '').trim().slice(0, 40);
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !nickname || !strong(b.password)) return reply(400, { error: 'invalid_input' });
-    const res = await gotrue('users', 'POST', { email, password: b.password, email_confirm: true, user_metadata: { nickname, role: 'admin' } });
-    const u = await res.json();
+    // No role in the signup metadata: the signup trigger makes an ordinary profile, which we promote LAST.
+    const res = await gotrue('users', 'POST', { email, password: b.password, email_confirm: true, user_metadata: { nickname } });
     if (!res.ok) return reply(400, { error: 'create_failed' });
-    // profile row (trigger may have made one): force admin role with a placeholder phone
-    await rest('profiles?on_conflict=id', 'POST', { id: u.id, nickname, phone: `admin:${u.id}`, role: 'admin' }, 'resolution=merge-duplicates,return=minimal');
-    if (!(await isAdminProfile(u.id))) {
-      await rest(`profiles?id=eq.${u.id}`, 'PATCH', { role: 'admin', nickname });
+    const u = await res.json();
+    const undo = async () => {
+      await rest(`profiles?id=eq.${u.id}`, 'DELETE');
+      await gotrue(`users/${u.id}`, 'DELETE');
+    };
+    try {
+      // 1. no-access row first, 2. only then the admin role (so there is never an admin with full default access)
+      const seed = await rest('rpc/admin_staff_seed_noaccess', 'POST', { p_user: u.id, p_actor: actor });
+      if (!seed.ok) throw new Error('seed');
+      const promote = await rest(`profiles?id=eq.${u.id}`, 'PATCH', { role: 'admin', nickname });
+      if (!promote.ok || !(await isAdminProfile(u.id))) throw new Error('promote');
+    } catch {
+      await undo();
+      return reply(500, { error: 'create_rolled_back' });
     }
-    // starts with NO access until Owner ticks sections
-    await rest('rpc/admin_staff_seed_noaccess', 'POST', { p_user: u.id, p_actor: actor });
     return reply(200, { ok: true, user_id: u.id });
   }
   if (!b.user_id || b.user_id === actor || !(await isAdminProfile(b.user_id))) return reply(400, { error: 'invalid_target' });
   if (b.action === 'reset_password') {
     if (!strong(b.password)) return reply(400, { error: 'weak_password' });
     const r = await gotrue(`users/${b.user_id}`, 'PUT', { password: b.password });
-    return r.ok ? reply(200, { ok: true }) : reply(400, { error: 'reset_failed' });
+    if (!r.ok) return reply(400, { error: 'reset_failed' });
+    // end every old session; optionally remove 2FA so a new phone can enrol
+    const k = await rest('rpc/admin_staff_security_reset', 'POST', { p_user: b.user_id, p_actor: actor, p_reset_mfa: b.reset_mfa === true });
+    return k.ok ? reply(200, { ok: true }) : reply(500, { error: 'password_changed_sessions_not_ended' });
   }
   if (b.action === 'ban') {
-    // sign-in off/on at the auth level; database flag (admin_set_staff_disabled) already blocks access instantly
+    // sign-in off/on at the auth level; the database flag (admin_set_staff_disabled) already blocks access instantly
     const r = await gotrue(`users/${b.user_id}`, 'PUT', { ban_duration: b.disabled ? '876000h' : 'none' });
-    return r.ok ? reply(200, { ok: true }) : reply(400, { error: 'ban_failed' });
+    return r.ok ? reply(200, { ok: true }) : reply(500, { error: 'ban_failed' });
   }
   return reply(400, { error: 'unknown_action' });
 });

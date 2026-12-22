@@ -58,16 +58,16 @@ export function isAdminPermission(value: unknown): value is AdminPermission {
 /** Per-section access picker used on the Staff page. "edit" always includes "view". */
 export interface AccessSection { id: string; label: string; read: AdminPermission[]; manage: AdminPermission[] }
 export const ACCESS_SECTIONS: AccessSection[] = [
-  { id: 'users', label: 'User dekha / bodlano, suspend', read: ['users.read'], manage: ['users.manage'] },
-  { id: 'support', label: 'Live chat, photo, user-ke call', read: [], manage: ['support.manage'] },
-  { id: 'wallet', label: 'Deposit, withdraw, wallet', read: ['payouts.read'], manage: ['payouts.manage', 'wallet.adjust'] },
-  { id: 'rates', label: 'Rate, offer, Full Friendly Session', read: ['rates.read'], manage: ['rates.manage'] },
-  { id: 'bookings', label: 'Booking', read: ['bookings.read'], manage: ['bookings.manage'] },
+  { id: 'users', label: 'Users: view, edit, suspend', read: ['users.read'], manage: ['users.manage'] },
+  { id: 'support', label: 'Live chat, photos, calling users', read: [], manage: ['support.manage'] },
+  { id: 'wallet', label: 'Deposits, withdrawals, wallets', read: ['payouts.read'], manage: ['payouts.manage', 'wallet.adjust'] },
+  { id: 'rates', label: 'Rates, offers, Full Friendly Session', read: ['rates.read'], manage: ['rates.manage'] },
+  { id: 'bookings', label: 'Bookings', read: ['bookings.read'], manage: ['bookings.manage'] },
   { id: 'kyc', label: 'KYC', read: ['kyc.read'], manage: ['kyc.manage'] },
-  { id: 'rewards', label: 'Reward, referral', read: ['rewards.read'], manage: ['rewards.manage'] },
-  { id: 'notices', label: 'Notice, broadcast', read: [], manage: ['notices.manage'] },
-  { id: 'settings', label: 'Settings, feature flag, maintenance', read: [], manage: ['settings.manage', 'flags.manage'] },
-  { id: 'finance', label: 'Hisab ar report (download shoho)', read: ['finance.read'], manage: ['finance.export'] },
+  { id: 'rewards', label: 'Rewards and referrals', read: ['rewards.read'], manage: ['rewards.manage'] },
+  { id: 'notices', label: 'Notices and broadcast', read: [], manage: ['notices.manage'] },
+  { id: 'settings', label: 'Settings, feature flags, maintenance', read: [], manage: ['settings.manage', 'flags.manage'] },
+  { id: 'finance', label: 'Accounts and reports (including download)', read: ['finance.read'], manage: ['finance.export'] },
   { id: 'audit', label: 'Audit log', read: ['audit.read'], manage: [] },
 ];
 export type AccessLevel = 'none' | 'view' | 'edit';
