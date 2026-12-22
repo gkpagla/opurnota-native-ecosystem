@@ -634,3 +634,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## 2026-12-22 Listener Full Friendly Session card refresh (Claude)
 - Listener home re-reads fs_am_selected on open, pull-to-refresh, return to foreground and every 45 s; a failed read keeps the last value. JS only (OTA). Tested: typecheck.
+
+## 2026-12-23 Opurnota Admin app (Messenger style)
+- New apps/admin-app (app.opurnota.admin): admin email/password + 2FA login, chat inbox/chat with photos, admin->user voice call (admin_call_request), deposit/withdraw approve/reject with name+amount confirm, push (new user message, new cash request).
+- Server: live-sql/37_admin_messenger.sql (+ rollback) needs live-sql/36 (PR 176) first. native-push edge function gained types admin_support/admin_cash. Release tags admin-vX.Y.Z; secret ADMIN_GOOGLE_SERVICES_JSON_BASE64.
+- Pending: user-app photo button (OTA), SQL 37 + function deploy on live, Firebase app for app.opurnota.admin, first APK.
+- Tested: typecheck only. Not phone-tested.

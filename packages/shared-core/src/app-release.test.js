@@ -14,7 +14,7 @@ test('release tags: production and beta, versionCode order', () => {
 });
 
 test('release tags: bad input is refused', () => {
-  for (const bad of ['v1.2.3', 'guest-1.2.3', 'guest-v1.2', 'admin-v1.2.3', 'guest-v1.100.0', 'guest-v1.2.3-rc.1', 'guest-v1.2.3-beta.0', 'guest-v1.2.3-beta.99']) {
+  for (const bad of ['v1.2.3', 'guest-1.2.3', 'guest-v1.2', 'other-v1.2.3', 'guest-v1.100.0', 'guest-v1.2.3-rc.1', 'guest-v1.2.3-beta.0', 'guest-v1.2.3-beta.99']) {
     assert.throws(() => parseReleaseTag(bad), undefined, bad);
   }
   assert.throws(() => versionCodeFor(2101, 0, 0, null));

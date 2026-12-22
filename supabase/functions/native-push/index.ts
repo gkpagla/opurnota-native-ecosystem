@@ -4,7 +4,7 @@
 // plus the built-in SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
 // Data-only, high priority, short TTL: the app's CallMessagingService rings like a phone call.
 
-type Payload = { type: 'incoming_session' | 'admin_call' | 'session_closed' | 'chat_message' | 'presence_ping'; dispatch_id?: string; media?: string; expires_at_ms?: number; tokens: string[]; sender?: string; caller?: string; conversation_id?: string };
+type Payload = { type: 'incoming_session' | 'admin_call' | 'session_closed' | 'chat_message' | 'admin_support' | 'admin_cash' | 'presence_ping'; title?: string; dispatch_id?: string; media?: string; expires_at_ms?: number; tokens: string[]; sender?: string; caller?: string; conversation_id?: string };
 type ServiceAccount = { client_email: string; private_key: string; project_id: string };
 
 let cached: { token: string; exp: number } | null = null;
@@ -52,11 +52,12 @@ Deno.serve(async (req) => {
   const body = await req.json() as Payload;
   const presence = body.type === 'presence_ping';
   const tokens = Array.isArray(body.tokens) ? body.tokens.filter((t) => typeof t === 'string').slice(0, presence ? 50 : 5) : [];
-  if (!tokens.length || (!presence && body.type !== 'chat_message' && !body.dispatch_id)) return new Response('ok');
+  if (!tokens.length || (!presence && body.type !== 'chat_message' && body.type !== 'admin_support' && body.type !== 'admin_cash' && !body.dispatch_id)) return new Response('ok');
 
   const sa = JSON.parse(Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') ?? '{}') as ServiceAccount;
   const bearer = await accessToken(sa);
-  const chat = body.type === 'chat_message';
+  const admin = body.type === 'admin_support' || body.type === 'admin_cash';
+  const chat = body.type === 'chat_message' || admin;
   const ttlSeconds = Math.max(1, Math.min(60, Math.ceil((Number(body.expires_at_ms) - Date.now()) / 1000)));
   const gone: string[] = [];
 
@@ -71,7 +72,9 @@ Deno.serve(async (req) => {
           android: { priority: 'HIGH', ttl: '60s', collapse_key: 'presence_ping' },
         } : chat ? {
           token,
-          notification: { title: 'নতুন বার্তা', body: `${String(body.sender ?? 'কেউ').slice(0, 40)} আপনাকে বার্তা পাঠিয়েছেন` },
+          notification: admin
+            ? { title: String(body.title ?? 'অপূর্নতা অ্যাডমিন').slice(0, 60), body: String(body.sender ?? '').slice(0, 60) }
+            : { title: 'নতুন বার্তা', body: `${String(body.sender ?? 'কেউ').slice(0, 40)} আপনাকে বার্তা পাঠিয়েছেন` },
           data: { type: 'chat_message', conversation_id: String(body.conversation_id ?? '') },
           android: { priority: 'HIGH', ttl: '3600s', notification: { channel_id: 'opurnota_chat_v1', default_sound: true, default_vibrate_timings: true } },
         } : {

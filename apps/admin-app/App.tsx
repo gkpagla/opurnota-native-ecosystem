@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { callNative } from '@opurnota/call-native';
+import { Chat } from './src/Chat';
+import { Inbox, type Thread } from './src/Inbox';
+import { Login } from './src/Login';
+import { Money } from './src/Money';
+import { unregisterAdminPush, useAdminPush } from './src/push';
+import { AdminProvider, useAdmin } from './src/session';
+import { configured } from './src/supabase';
+import { colors } from './src/theme';
+import { Btn, Note } from './src/ui';
+
+type Tab = 'chat' | 'money' | 'me';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function Shell() {
+  const { status, name, can, signOut } = useAdmin();
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<Tab>('chat');
+  const [open, setOpen] = useState<{ id: string; name: string } | null>(null);
+  const showChat = can('support.manage');
+  const showMoney = can('payouts.read');
+  useAdminPush(status === 'ready');
+
+  // Tapping a notification: new message opens that chat, new deposit/withdraw opens the money tab.
+  const route = useCallback(() => {
+    const target = callNative?.takeNotificationTarget();
+    if (!target?.conversation_id) return;
+    if (target.conversation_id === 'cash') { if (showMoney) { setOpen(null); setTab('money'); } }
+    else if (UUID.test(target.conversation_id) && showChat) { setTab('chat'); setOpen({ id: target.conversation_id, name: 'চ্যাট' }); }
+  }, [showChat, showMoney]);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    route();
+    const sub = callNative?.onNotificationOpen(route);
+    return () => sub?.remove();
+  }, [status, route]);
+
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setOpen(null); return true; });
+    return () => sub.remove();
+  }, [open]);
+
+  if (!configured) return <View style={{ flex: 1, padding: 24, justifyContent: 'center' }}><Note tone="error" text="অ্যাপের সার্ভার সংযোগ সেট করা হয়নি।" /></View>;
+  if (status === 'loading') return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.brand} /></View>;
+  if (status !== 'ready') return <Login />;
+
+  const tabs: { id: Tab; label: string }[] = [
+    ...(showChat ? [{ id: 'chat' as const, label: 'চ্যাট' }] : []),
+    ...(showMoney ? [{ id: 'money' as const, label: 'টাকা' }] : []),
+    { id: 'me', label: 'আমি' },
+  ];
+  const active = tabs.some((t) => t.id === tab) ? tab : tabs[0]!.id;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+      <StatusBar style="dark" />
+      <View style={{ flex: 1 }}>
+        {active === 'chat' && (open
+          ? <Chat userId={open.id} name={open.name} onBack={() => setOpen(null)} />
+          : <Inbox onOpen={(t: Thread) => setOpen({ id: t.user_id, name: t.nickname })} />)}
+        {active === 'money' && <Money />}
+        {active === 'me' && (
+          <View style={{ padding: 16, gap: 12 }}>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{name}</Text>
+            <Btn label="সাইন আউট" kind="outline" onPress={() => void unregisterAdminPush().finally(() => signOut())} />
+          </View>
+        )}
+      </View>
+      {!open && (
+        <View style={{ flexDirection: 'row', backgroundColor: colors.white, borderTopWidth: 1, borderColor: colors.border, paddingBottom: insets.bottom }}>
+          {tabs.map((t) => (
+            <Text key={t.id} onPress={() => setTab(t.id)} accessibilityRole="button"
+              style={{ flex: 1, textAlign: 'center', paddingVertical: 14, fontWeight: '800', color: active === t.id ? colors.brand : colors.muted }}>{t.label}</Text>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AdminProvider>
+        <Shell />
+      </AdminProvider>
+    </SafeAreaProvider>
+  );
+}

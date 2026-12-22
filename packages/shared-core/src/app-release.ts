@@ -6,7 +6,7 @@
  * so every beta of 1.4.2 sorts below the production 1.4.2 and above 1.4.1.
  */
 
-export type ReleaseApp = 'guest' | 'listener';
+export type ReleaseApp = 'guest' | 'listener' | 'admin';
 export type ReleaseChannel = 'beta' | 'production';
 
 export interface ReleaseVersion {
@@ -41,7 +41,7 @@ export type UpdateStatus =
   | { kind: 'optional'; manifest: UpdateManifest }
   | { kind: 'required'; manifest: UpdateManifest };
 
-const TAG = /^(guest|listener)-v(\d{1,4})\.(\d{1,2})\.(\d{1,2})(?:-beta\.(\d{1,2}))?$/;
+const TAG = /^(guest|listener|admin)-v(\d{1,4})\.(\d{1,2})\.(\d{1,2})(?:-beta\.(\d{1,2}))?$/;
 
 /** Android rejects versionCode above this. */
 export const MAX_ANDROID_VERSION_CODE = 2_100_000_000;
@@ -58,7 +58,7 @@ export function versionCodeFor(major: number, minor: number, patch: number, beta
 /** Parses a release tag. Throws with a plain message when the tag is not a release tag. */
 export function parseReleaseTag(tag: string): ReleaseVersion {
   const m = TAG.exec(tag.trim().replace(/^refs\/tags\//, ''));
-  if (!m) throw new Error(`"${tag}" is not a release tag. Use guest-v1.2.3, guest-v1.2.3-beta.1, listener-v1.2.3 or listener-v1.2.3-beta.1.`);
+  if (!m) throw new Error(`"${tag}" is not a release tag. Use guest-v1.2.3, guest-v1.2.3-beta.1, listener-v1.2.3, listener-v1.2.3-beta.1 or admin-v1.2.3.`);
   const [, app, ma, mi, pa, b] = m;
   const major = Number(ma);
   const minor = Number(mi);
