@@ -115,6 +115,13 @@ export function ScreenShareSupport() {
       const e = createAgoraRtcEngine();
       engine.current = e;
       e.initialize({ appId: t.appId, channelProfile: ChannelProfileType.ChannelProfileCommunication });
+      // No time limit: renew the 30-minute token shortly before it expires, for as long as the share is open.
+      e.registerEventHandler({
+        onTokenPrivilegeWillExpire: () => {
+          const current = shareId.current;
+          if (current) void fetchToken(current).then((next) => engine.current?.renewToken(next.token)).catch(() => undefined);
+        },
+      });
       e.enableAudio();
       e.setDefaultAudioRouteToSpeakerphone(true);
       const started = e.startScreenCapture({

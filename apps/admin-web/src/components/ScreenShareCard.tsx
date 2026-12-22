@@ -47,6 +47,14 @@ export function ScreenShareCard({ userId }: { userId: string }) {
     });
     if (!response.ok) throw new Error('token');
     const t = (await response.json()) as { appId: string; uid: number; channel: string; token: string };
+    const fresh = async () => {
+      const again = await getSupabase().auth.getSession();
+      const r = await fetch('/api/screen-share-token', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${again.data.session?.access_token}` },
+        body: JSON.stringify({ shareId: id }),
+      });
+      return r.ok ? ((await r.json()) as { token: string }).token : null;
+    };
     const AgoraRTC = (await import('agora-rtc-sdk-ng')).default;
     AgoraRTC.setLogLevel(4);
     const c = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
@@ -56,6 +64,8 @@ export function ScreenShareCard({ userId }: { userId: string }) {
       if (kind === 'video' && video.current) user.videoTrack?.play(video.current);
       if (kind === 'audio') user.audioTrack?.play();
     });
+    // No time limit: renew the 30-minute token before it expires while the share is open.
+    c.on('token-privilege-will-expire', () => { void fresh().then((next) => { if (next) void c.renewToken(next); }); });
     await c.join(t.appId, t.channel, t.token, t.uid);
     try {
       mic.current = await AgoraRTC.createMicrophoneAudioTrack();
