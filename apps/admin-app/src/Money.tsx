@@ -92,7 +92,7 @@ export function Money() {
         renderItem={({ item }) => (
           <Card onPress={manage ? () => setPick(item) : undefined}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Avatar name={item.nickname ?? '?'} seed={item.user_id ?? item.id} size={42} />
+              <Avatar name={item.nickname ?? '?'} seed={'user_id' in item ? item.user_id : item.id} size={42} />
               <Text style={{ flex: 1, fontWeight: '800', fontSize: 16, color: colors.text }} numberOfLines={1}>{item.nickname ?? ('user_id' in item ? item.user_id.slice(0, 8) : '')}</Text>
               <TakaIcon color={colors.brand} size={22} />
             </View>

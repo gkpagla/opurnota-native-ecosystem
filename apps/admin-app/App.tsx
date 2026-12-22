@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { callNative } from '@opurnota/call-native';
@@ -17,7 +17,17 @@ import { Avatar, Btn, Note } from './src/ui';
 type Tab = 'chat' | 'money' | 'me';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function useOverlayAllowed() {
+  const [ok, setOk] = useState<boolean>(() => callNative?.canDrawOverlays?.() ?? false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') setOk(callNative?.canDrawOverlays?.() ?? false); });
+    return () => sub.remove();
+  }, []);
+  return ok;
+}
+
 function Shell() {
+  const overlayOk = useOverlayAllowed();
   const { status, name, can, signOut } = useAdmin();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('chat');
@@ -70,6 +80,9 @@ function Shell() {
             <Avatar name={name} seed={name} size={84} />
             <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text }}>{name}</Text>
             <Text style={{ color: colors.muted }}>অ্যাডমিন</Text>
+            {callNative && (overlayOk
+              ? <Note text="চ্যাট হেড চালু আছে।" />
+              : <Btn label="চ্যাট হেড চালু করুন" onPress={() => callNative?.openSettings('overlay')} style={{ alignSelf: 'stretch' }} />)}
             <Btn label="সাইন আউট" kind="outline" style={{ alignSelf: 'stretch' }} onPress={() => void unregisterAdminPush().finally(() => signOut())} />
           </View>
         )}
