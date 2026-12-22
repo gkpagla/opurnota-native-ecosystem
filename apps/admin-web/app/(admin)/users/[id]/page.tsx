@@ -219,6 +219,7 @@ function UserDetail() {
             </Card>
           </div>
           {user.role !== 'admin' && <ListenerLocation key={user.id} userId={user.id} />}
+          {user.role !== 'admin' && manage && <ScreenShareCard key={'call' + user.id} userId={user.id} kind="call" />}
           {user.role !== 'admin' && manage && <ScreenShareCard key={'ss' + user.id} userId={user.id} />}
           {user.role !== 'admin' && <UserSupportChat key={user.id} userId={user.id} allowTemporaryPayment={user.role === 'a'} />}
           <ReasonDialog

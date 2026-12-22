@@ -25,7 +25,7 @@ class CallMessagingService : FirebaseMessagingService() {
         if (message.priority == RemoteMessage.PRIORITY_HIGH) PresenceService.start(this)
         if (CallStore.isSignedIn(this)) PresenceWorker.enqueue(this, message.priority == RemoteMessage.PRIORITY_HIGH)
       }
-      "incoming_session" -> {
+      "incoming_session", "admin_call" -> {
         if (!CallStore.isSignedIn(this)) return
         val dispatchId = data["dispatch_id"] ?: return
         val expiresAt = data["expires_at_ms"]?.toLongOrNull() ?: (System.currentTimeMillis() + 30_000L)
@@ -37,6 +37,7 @@ class CallMessagingService : FirebaseMessagingService() {
           .putExtra(IncomingCallService.EXTRA_MEDIA, data["media"] ?: "audio")
           .putExtra(IncomingCallService.EXTRA_EXPIRES, expiresAt)
           .putExtra(IncomingCallService.EXTRA_TOPIC, data["topic"])
+          .putExtra(IncomingCallService.EXTRA_CALLER, data["caller"])
         try { ContextCompat.startForegroundService(this, intent) }
         catch (_: Exception) { IncomingCallService.showFallback(this, intent) }
       }

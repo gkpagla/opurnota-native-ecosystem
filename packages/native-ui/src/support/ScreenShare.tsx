@@ -12,7 +12,7 @@ import { colors } from '../theme';
 /** Token route lives in the admin worker (it decrypts the Agora certificate). Override per build if needed. */
 const TOKEN_URL = process.env.EXPO_PUBLIC_SCREEN_SHARE_URL || 'https://opurnota-admin-native.opurnota-bd.workers.dev/api/screen-share-token';
 
-interface Pending { id: string; status: 'requested' | 'accepted'; expires_at: string }
+interface Pending { id: string; status: 'requested' | 'accepted'; expires_at: string; kind?: 'screen' | 'call' }
 
 /**
  * Support screen share (with two-way voice). Admin asks; nothing starts until the user taps Accept AND allows
@@ -23,12 +23,14 @@ export function ScreenShareSupport() {
   const { supabase, session } = useApp();
   const [request, setRequest] = useState<Pending | null>(null);
   const [live, setLive] = useState(false);
+  const [liveKind, setLiveKind] = useState<'screen' | 'call'>('screen');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [left, setLeft] = useState(0);
   const engine = useRef<IRtcEngine | null>(null);
   const shareId = useRef<string | null>(null);
   const busyRef = useRef(false);
+  const kindRef = useRef<'screen' | 'call'>('screen');
 
   const stopMedia = useCallback(() => {
     const e = engine.current; engine.current = null;
@@ -63,7 +65,7 @@ export function ScreenShareSupport() {
     const pending = (data as Pending | null) ?? null;
     if (shareId.current) {
       // Sharing: stop when the server ended it (admin stopped, a call started) or the user stopped it in the notification.
-      if (!pending || pending.id !== shareId.current || !callNative.isScreenShareRunning()) await stopAll(Boolean(pending));
+      if (!pending || pending.id !== shareId.current || (kindRef.current === 'screen' && !callNative.isScreenShareRunning())) await stopAll(Boolean(pending));
       return;
     }
     setRequest(pending && pending.status === 'requested' ? pending : null);
@@ -101,7 +103,8 @@ export function ScreenShareSupport() {
     try {
       if (!(await ensureCallPermissions('audio'))) throw new Error('মাইকের অনুমতি দিন, তাহলে সাপোর্টের সাথে কথা বলা যাবে।');
       // 1) Android's own "start recording or casting?" dialog; the foreground service starts only if allowed.
-      if (!(await callNative.prepareScreenShare())) {
+      const isCall = request.kind === 'call';
+      if (!isCall && !(await callNative.prepareScreenShare())) {
         await supabase.rpc('screen_share_respond', { p_id: id, p_accept: false });
         setRequest(null);
         return;
@@ -117,20 +120,24 @@ export function ScreenShareSupport() {
       e.initialize({ appId: t.appId, channelProfile: ChannelProfileType.ChannelProfileCommunication });
       e.enableAudio();
       e.setDefaultAudioRouteToSpeakerphone(true);
-      const started = e.startScreenCapture({
-        captureAudio: false, captureVideo: true,
-        videoParams: { dimensions: { width: 720, height: 1280 }, frameRate: 12, bitrate: 0 },
-      });
-      if (started < 0) throw new Error('স্ক্রিন শেয়ার শুরু করা যায়নি।');
+      if (!isCall) {
+        const started = e.startScreenCapture({
+          captureAudio: false, captureVideo: true,
+          videoParams: { dimensions: { width: 720, height: 1280 }, frameRate: 12, bitrate: 0 },
+        });
+        if (started < 0) throw new Error('স্ক্রিন শেয়ার শুরু করা যায়নি।');
+      }
       const joined = e.joinChannel(t.token, t.channel, t.uid, {
         clientRoleType: ClientRoleType.ClientRoleBroadcaster,
         channelProfile: ChannelProfileType.ChannelProfileCommunication,
         publishMicrophoneTrack: true, publishCameraTrack: false,
-        publishScreenCaptureVideo: true, publishScreenCaptureAudio: false,
+        publishScreenCaptureVideo: !isCall, publishScreenCaptureAudio: false,
         autoSubscribeAudio: true, autoSubscribeVideo: false,
       });
       if (joined < 0) throw new Error('সংযোগ করা যায়নি।');
       setRequest(null);
+      kindRef.current = isCall ? 'call' : 'screen';
+      setLiveKind(kindRef.current);
       setLive(true);
     } catch (e) {
       await stopAll(true);
@@ -145,21 +152,21 @@ export function ScreenShareSupport() {
       <Modal visible={Boolean(request)} transparent animationType="fade" onRequestClose={() => void decline()}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 24 }}>
           <Card>
-            <H2>সাপোর্ট আপনার স্ক্রিন দেখতে চাইছে</H2>
-            <P soft>অনুমতি দিলে অপূর্নতা সাপোর্ট আপনার ফোনের স্ক্রিন দেখতে পাবে এবং আপনারা কথা বলতে পারবেন (আপনার মাইক চালু হবে)। কিছু রেকর্ড হবে না। যেকোনো সময় এক চাপেই বন্ধ করতে পারবেন। পাসওয়ার্ড বা OTP দেখানোর আগে বন্ধ করুন।</P>
+            <H2>{request?.kind === 'call' ? 'অপূর্নতা সাপোর্ট আপনাকে কল করছে' : 'সাপোর্ট আপনার স্ক্রিন দেখতে চাইছে'}</H2>
+            <P soft>{request?.kind === 'call' ? 'এটি বিনামূল্যের অডিও কল। আপনার ব্যালেন্স বা আয় থেকে কিছু কাটা হবে না। কিছু রেকর্ড হবে না।' : 'অনুমতি দিলে অপূর্নতা সাপোর্ট আপনার ফোনের স্ক্রিন দেখতে পাবে এবং আপনারা কথা বলতে পারবেন (আপনার মাইক চালু হবে)। কিছু রেকর্ড হবে না। যেকোনো সময় এক চাপেই বন্ধ করতে পারবেন। পাসওয়ার্ড বা OTP দেখানোর আগে বন্ধ করুন।'}</P>
             {error ? <P small>{error}</P> : null}
             <P small soft>{left > 0 ? `${left} সেকেন্ডের মধ্যে সিদ্ধান্ত নিন` : 'অনুরোধের মেয়াদ শেষ'}</P>
             <View style={{ gap: 8, marginTop: 8 }}>
-              <Button label="অনুমতি দিন" busy={busy} disabled={left <= 0} onPress={() => void accept()} />
-              <Button label="না, দরকার নেই" variant="outline" disabled={busy} onPress={() => void decline()} />
+              <Button label={request?.kind === 'call' ? 'কল ধরুন' : 'অনুমতি দিন'} busy={busy} disabled={left <= 0} onPress={() => void accept()} />
+              <Button label={request?.kind === 'call' ? 'কেটে দিন' : 'না, দরকার নেই'} variant="outline" disabled={busy} onPress={() => void decline()} />
             </View>
           </Card>
         </View>
       </Modal>
       {live ? (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.danger, paddingTop: 36, paddingBottom: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 9999, elevation: 20 }}>
-          <Text style={{ color: '#fff', flex: 1, fontSize: 13, fontWeight: '600' }}>আপনার স্ক্রিন সাপোর্টকে দেখানো হচ্ছে · মাইক চালু</Text>
-          <Button label="বন্ধ করুন" variant="light" onPress={() => void stopAll(true)} />
+          <Text style={{ color: '#fff', flex: 1, fontSize: 13, fontWeight: '600' }}>{liveKind === 'call' ? 'সাপোর্টের সাথে কথা চলছে · মাইক চালু' : 'আপনার স্ক্রিন সাপোর্টকে দেখানো হচ্ছে · মাইক চালু'}</Text>
+          <Button label={liveKind === 'call' ? 'কল শেষ' : 'বন্ধ করুন'} variant="light" onPress={() => void stopAll(true)} />
         </View>
       ) : null}
     </>

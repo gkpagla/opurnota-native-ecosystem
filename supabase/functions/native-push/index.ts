@@ -4,7 +4,7 @@
 // plus the built-in SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
 // Data-only, high priority, short TTL: the app's CallMessagingService rings like a phone call.
 
-type Payload = { type: 'incoming_session' | 'session_closed' | 'chat_message' | 'presence_ping'; dispatch_id?: string; media?: string; expires_at_ms?: number; tokens: string[]; sender?: string; conversation_id?: string };
+type Payload = { type: 'incoming_session' | 'admin_call' | 'session_closed' | 'chat_message' | 'presence_ping'; dispatch_id?: string; media?: string; expires_at_ms?: number; tokens: string[]; sender?: string; caller?: string; conversation_id?: string };
 type ServiceAccount = { client_email: string; private_key: string; project_id: string };
 
 let cached: { token: string; exp: number } | null = null;
@@ -76,8 +76,8 @@ Deno.serve(async (req) => {
           android: { priority: 'HIGH', ttl: '3600s', notification: { channel_id: 'opurnota_chat_v1', default_sound: true, default_vibrate_timings: true } },
         } : {
           token,
-          data: { type: body.type, dispatch_id: String(body.dispatch_id), media: String(body.media ?? 'audio'), expires_at_ms: String(body.expires_at_ms) },
-          android: { priority: 'HIGH', ttl: `${body.type === 'incoming_session' ? ttlSeconds : 60}s` },
+          data: { type: body.type, dispatch_id: String(body.dispatch_id), media: String(body.media ?? 'audio'), expires_at_ms: String(body.expires_at_ms), ...(body.caller ? { caller: String(body.caller).slice(0, 40) } : {}) },
+          android: { priority: 'HIGH', ttl: `${body.type === 'incoming_session' || body.type === 'admin_call' ? ttlSeconds : 60}s` },
         },
       }),
     });
