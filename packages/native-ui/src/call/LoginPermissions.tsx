@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, PermissionsAndroid, Platform, ScrollView, View, type Permission } from 'react-native';
+import * as Location from 'expo-location';
 import { callNative } from '@opurnota/call-native';
 import { useSignedIn } from '../auth';
 import { Button, Card, H2, P } from '../ui';
 import { colors } from '../theme';
 import { useCall } from './CallProvider';
 
-type Missing = { key: 'app' | 'notifications' | 'fullScreen' | 'battery'; label: string };
+type Missing = { key: 'app' | 'notifications' | 'fullScreen' | 'battery' | 'location'; label: string };
 
 /** Per sign-in (and restored login) permission request. Denial never blocks app use.
  * Special permissions are Android settings screens, not runtime permission dialogs. */
@@ -31,6 +32,8 @@ export function LoginPermissions() {
     }
     if (!r.fullScreen) next.push({ key: 'fullScreen', label: 'লক স্ক্রিনে কল দেখানোর অনুমতি দিন' });
     if (!r.batteryUnrestricted) next.push({ key: 'battery', label: 'ব্যাটারি ব্যবহারের সীমা তুলে দিন' });
+    const loc = await Location.getForegroundPermissionsAsync().catch(() => null);
+    if (loc && loc.status !== 'granted') next.push({ key: 'location', label: 'আনুমানিক লোকেশন (প্রায় ১ কিমি) দিন। শুধু অ্যাডমিন দেখবেন, কল চলার সময় নেওয়া হয় না। না দিলেও অ্যাপ চলবে।' });
     if (alive.current) setMissing(next);
   }, []);
   useEffect(() => {
@@ -62,7 +65,10 @@ export function LoginPermissions() {
       <P>ফোন লক থাকলেও কল, বার্তা ও অনলাইন সংযোগ পেতে অনুমতিগুলো চালু করুন। না দিলেও অ্যাপ ব্যবহার করতে পারবেন। পরের লগইনে আবার মনে করিয়ে দেওয়া হবে।</P>
       {missing.map(item => <Card key={item.label}>
         <P bold>{item.label}</P>
-        <Button label="সেটিংসে গিয়ে চালু করুন" variant="outline" onPress={() => callNative?.openSettings(item.key)} />
+        <Button label={item.key === 'location' ? 'লোকেশন অনুমতি দিন' : 'সেটিংসে গিয়ে চালু করুন'} variant="outline" onPress={() => {
+          if (item.key !== 'location') { callNative?.openSettings(item.key); return; }
+          void Location.requestForegroundPermissionsAsync().then(r => { if (r.status !== 'granted' && !r.canAskAgain) callNative?.openSettings('app'); void check(); }).catch(() => undefined);
+        }} />
       </Card>)}
       <View><Button label="এখন নয়" variant="outline" onPress={() => setDismissed(true)} /></View>
     </ScrollView>

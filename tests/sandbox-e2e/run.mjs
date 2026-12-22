@@ -59,6 +59,7 @@ const journeys = [
   ['security', './journeys/09-security.mjs'],
   ['chat', './journeys/10-chat.mjs'],
   ['callblocks', './journeys/11-call-blocks.mjs'],
+  ['fullsession', './journeys/12-full-friendly-session.mjs'],
 ];
 
 let client; let started = false; let world;
@@ -75,6 +76,7 @@ try {
   await client.query(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
     CREATE SCHEMA extensions; CREATE EXTENSION pgcrypto WITH SCHEMA extensions;
+    CREATE SCHEMA cron; CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS $$ SELECT 1::bigint $$;
     CREATE SCHEMA auth;
     CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, phone text, banned_until timestamptz, deleted_at timestamptz, raw_user_meta_data jsonb DEFAULT '{}', raw_app_meta_data jsonb DEFAULT '{}', created_at timestamptz DEFAULT now());
     CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid,not_after timestamptz);
@@ -107,6 +109,11 @@ try {
   const v3Ordered = [...v3Files.filter((f) => !f.includes('grants')), ...v3Files.filter((f) => f.includes('grants'))];
   for (const file of early) await client.query(read(adminMigrations, file));
   for (const file of v3Ordered) await client.query(read(v3, file));
+  // Guest free mode (live migrations in supabase/migrations) adds cash_dispatches.free_offer_id, which the referral tree reads.
+  const liveDir = path.join(repo, 'supabase', 'migrations');
+  for (const file of ['20261219130000_guest_free_mode.sql', '20261220083000_guest_free_offer_daily_limit.sql', '20261220091500_app_popups.sql', '20261220230000_guest_free_to_paid.sql']) {
+    await client.query(read(liveDir, file));
+  }
   for (const file of late) await client.query(read(adminMigrations, file));
   console.log(`PASS sandbox built (staging order): live schema reference + ${early.join(', ')} + v3 ${v3Ordered.join(', ')} + ${late.join(', ')}`);
 

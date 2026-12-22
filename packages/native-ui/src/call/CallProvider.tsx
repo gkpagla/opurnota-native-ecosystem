@@ -51,7 +51,7 @@ const initial: CallState = {
 interface CallContextValue {
   state: CallState;
   rates: Partial<Record<MediaKind, number>>;
-  startCall: (media: MediaKind, listenerId?: string, requireFree?: boolean) => Promise<void>;
+  startCall: (media: MediaKind, listenerId?: string, requireFree?: boolean, fsSession?: { id: string; guest_paisa: number }) => Promise<void>;
   cancelRequest: () => Promise<void>;
   respond: (accept: boolean) => Promise<void>;
   finish: (notify?: boolean, message?: string) => Promise<void>;
@@ -252,8 +252,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; clearInterval(timer); void supabase.removeChannel(channel); };
   }, [supabase, role, state.requestId, state.callId, finish, setState]);
 
-  const startCall = useCallback(async (kind: MediaKind, listenerId?: string, requireFree = false) => {
-    const expected = rates[kind];
+  const startCall = useCallback(async (kind: MediaKind, listenerId?: string, requireFree = false, fsSession?: { id: string; guest_paisa: number }) => {
+    const expected = fsSession ? fsSession.guest_paisa : rates[kind];
     if (stateRef.current.busy || preparing.current || !expected) return;
     preparing.current = true;
     setState({ busy: true, receipt: '', media: kind, status: 'ক্যামেরা ও মাইক প্রস্তুত হচ্ছে…' });
@@ -261,7 +261,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (!(await ensureCallPermissions(kind))) throw new Error(kind === 'video' ? 'ভিডিও সেশনের জন্য ক্যামেরা ও মাইকের অনুমতি দিন।' : 'সেশনের জন্য মাইকের অনুমতি দিন।');
       setState({ status: 'সেশন রিকোয়েস্ট পাঠানো হচ্ছে…' });
       const args = { p_media: kind, p_expected_paisa: expected };
-      const { data, error } = await (requireFree ? supabase.rpc('guest_start_free_offer_call', { ...args, p_listener: listenerId ?? null }) : listenerId
+      const { data, error } = await (fsSession ? supabase.rpc('fs_start_session', { p_session: fsSession.id, p_expected_guest_paisa: fsSession.guest_paisa }) : requireFree ? supabase.rpc('guest_start_free_offer_call', { ...args, p_listener: listenerId ?? null }) : listenerId
         ? supabase.rpc('native_start_direct_call', { ...args, p_listener: listenerId })
         : supabase.rpc('cash_start_call', args));
       if (error || typeof data !== 'string') {
@@ -270,6 +270,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
           if (fresh) setRates(Object.fromEntries((fresh as { media: MediaKind; customer_paisa: number }[]).map((r) => [r.media, Number(r.customer_paisa)])));
           throw new Error('সেশন ফি বদলেছে। নতুন ফি দেখে আবার চাপুন।');
         }
+        if (fsSession && error?.message.includes('No listener available')) throw new Error('এখন কোনো শ্রোতা অনলাইনে নেই।');
+        if (fsSession && error?.message.includes('Call rate changed')) throw new Error('সেশনের দাম বদলেছে। আবার খুলে দেখুন।');
         if (requireFree && /Free offer ended|Insufficient/.test(error?.message ?? '')) throw new Error('ফ্রি অফার শেষ হয়েছে। কল পাঠানো হয়নি।');
         if (listenerId && error?.message.includes('No listener available')) throw new Error('শ্রোতা এখন কল নিতে পারবেন না।');
         throw new Error(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'সেশন পাঠানো যায়নি। আবার চেষ্টা করুন।');
@@ -338,6 +340,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const isStopped = () => stopped || finishing.current;
     let stoppedByServer = false;
     let deadline: number | null = null;
+    let fsCall = false;
+    let warned = false;
     let checking = false;
     let heartbeat = 0;
     let nativeBeat = false;
@@ -380,6 +384,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       if (freeEnd !== null) setState({ freeRemaining: Math.max(0, Math.ceil((freeEnd - now) / 1000)) });
       const timedOut = deadline !== null && now >= deadline;
+      // Full Friendly Session only: warn 2 minutes before the fixed length ends it.
+      if (fsCall && deadline !== null && !warned && deadline - now <= 120_000 && deadline - now > 0) { warned = true; setState({ status: 'আর ২ মিনিট বাকি। সেশন নিজে থেকে শেষ হবে।' }); }
       if ((deadline === null && now >= setupDeadline) || timedOut || (lostAt !== null && now - lostAt >= 8000)) {
         stoppedByServer = true;
         await finish(true, timedOut ? 'সেশনের সময়সীমা শেষ হয়েছে' : deadline === null ? 'সেশন সংযুক্ত হয়নি। আবার চেষ্টা করুন' : 'সংযোগ বিচ্ছিন্ন হয়েছে');
@@ -411,10 +417,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
         const [signals, dispatch] = await Promise.all([
           supabase.from('call_signals').select('id,signal_type').eq('call_id', call).eq('recipient_id', userId)
             .eq('signal_type', 'hangup').limit(20),
-          supabase.from('cash_dispatches').select('state,media_at,free_seconds').eq('call_id', call).maybeSingle(),
+          supabase.from('cash_dispatches').select('state,media_at,free_seconds,fs_session_id').eq('call_id', call).maybeSingle(),
         ]);
         if (isStopped()) return;
-        const d = dispatch.data as { state: string; media_at: string | null; free_seconds: number } | null;
+        const d = dispatch.data as { state: string; media_at: string | null; free_seconds: number; fs_session_id?: string | null } | null;
+        if (d?.fs_session_id) fsCall = true;
         if (d?.state === 'closed') { await finish(false, 'সেশন শেষ হয়েছে।'); return; }
         if (d?.media_at && freeEnd === null) {
           freeEnd = Date.parse(d.media_at) + d.free_seconds * 1000;

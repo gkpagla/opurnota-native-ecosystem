@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { AppState, Modal, Pressable, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
 import { callNative } from '@opurnota/call-native';
 import { RtcSurfaceView } from 'react-native-agora';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSignedIn } from '../auth';
 import { count, taka } from '../format';
 import { colors } from '../theme';
 import { Banner, Button, P } from '../ui';
@@ -12,6 +13,64 @@ import { TopicPicker, useSessionTopic } from '../v3-screens';
 import { useCaptureProtection } from './screen-protection';
 
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
+
+type FsSession = { id: string; name: string; seconds: number; guest_paisa: number; charge_mode: 'full' | 'per_minute'; online: number };
+
+/** Full Friendly Session card: every Guest sees it; 0 selected Listeners online = it does not call. */
+function FullFriendlyCard() {
+  const { supabase } = useSignedIn();
+  const { state, startCall } = useCall();
+  const [list, setList] = useState<FsSession[]>([]);
+  const [open, setOpen] = useState(false);
+  const load = useCallback(async () => {
+    const { data } = await supabase.rpc('fs_sessions_public');
+    if (Array.isArray(data)) setList(data as FsSession[]);
+  }, [supabase]);
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 8000);
+    return () => clearInterval(t);
+  }, [load]);
+  if (!list.length) return null;
+  const online = list[0]?.online ?? 0;
+  const cheapest = Math.min(...list.map((s) => s.guest_paisa));
+  const pick = (s: FsSession) => {
+    setOpen(false);
+    Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'} শুরু করবেন?`, [
+      { text: 'না', style: 'cancel' },
+      { text: 'শুরু করুন', onPress: () => void startCall('video', undefined, false, { id: s.id, guest_paisa: s.guest_paisa }) },
+    ]);
+  };
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Full Friendly Session" disabled={state.busy || online === 0} onPress={() => setOpen(true)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.deep, borderColor: '#F5C451', borderWidth: 1.5, borderRadius: 18, padding: 12, opacity: state.busy || online === 0 ? 0.55 : 1 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(245,196,81,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>Full Friendly Session</Text>
+          <Text numberOfLines={1} style={{ color: '#F5C451', fontSize: 11.5, fontWeight: '700' }}>{list.length === 1 ? `${count(Math.round(list[0]!.seconds / 60))} মিনিট • ${taka(list[0]!.guest_paisa)}` : `${taka(cheapest)} থেকে শুরু`}</Text>
+          <Text numberOfLines={1} style={{ color: online > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online > 0 ? `${count(online)} জন অনলাইন` : 'এখন কেউ নেই'}</Text>
+        </View>
+      </Pressable>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
+          <View style={{ backgroundColor: colors.deep, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
+            <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>সেশন বেছে নিন</Text>
+            {list.map((s) => (
+              <Pressable key={s.id} accessibilityRole="button" onPress={() => pick(s)} style={{ borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
+                <Text style={{ color: '#F8FAFC', fontWeight: '800' }}>{s.name}</Text>
+                <Text style={{ color: '#F5C451', fontWeight: '700' }}>{count(Math.round(s.seconds / 60))} মিনিট • {taka(s.guest_paisa)}</Text>
+                <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা' : 'ব্যবহৃত মিনিট অনুযায়ী'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
 
 /** Guest home: start an audio or video session at the live rate, and see the last session's receipt. */
 export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: number | null; online?: { audio: number; video: number } | null }) {
@@ -37,11 +96,25 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
           );
         })}
       </View>
+      <FullFriendlyCard />
       {!state.busy && state.status ? <P light small>{state.status}</P> : null}
       {state.receipt ? <P light small bold>{state.receipt}</P> : null}
       {balancePaisa === 0 && !isFree('audio') && !isFree('video') ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
     </View>
   );
+}
+
+function useFsInfo(dispatchId: string | null) {
+  const { supabase } = useSignedIn();
+  const [info, setInfo] = useState<{ name: string; seconds: number; listener_paisa: number } | null>(null);
+  useEffect(() => {
+    setInfo(null);
+    if (!dispatchId) return;
+    let alive = true;
+    void supabase.rpc('fs_offer_info', { p_dispatch: dispatchId }).then(({ data }) => { if (alive && data) setInfo(data as typeof info); });
+    return () => { alive = false; };
+  }, [supabase, dispatchId]);
+  return info;
 }
 
 function RoundButton({ label, onPress, on = false, danger = false }: { label: string; onPress: () => void; on?: boolean; danger?: boolean }) {
@@ -95,6 +168,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const elapsed = useElapsed(live && state.remoteUid !== null);
   const visible = Boolean(incoming || waiting || live);
   const topic = useSessionTopic(incoming?.dispatch_id ?? null);
+  const fsInfo = useFsInfo(incoming?.dispatch_id ?? null);
   const locked = useDeviceLocked();
   const captureReady = useCaptureProtection('call', visible || locked);
   if ((visible || locked) && !captureReady) return null;
@@ -121,6 +195,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>আয়িং সেশন</Text>
               <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্ণতা অতিথি</Text>
               <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
+              {fsInfo ? <Text style={{ color: '#F5C451', fontWeight: '800', textAlign: 'center' }}>{`Full Friendly Session • ${count(Math.round(fsInfo.seconds / 60))} মিনিট • আপনি পাবেন ${taka(fsInfo.listener_paisa)}`}</Text> : null}
               {topic ? <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>{`বিষয়: ${topic}`}</Text> : null}
               {state.prepError?.id === incoming.dispatch_id ? <Banner text={state.prepError.message} /> : null}
               {state.busy && state.status ? <Text style={{ color: '#E2E8F0' }}>{state.status}</Text> : null}
