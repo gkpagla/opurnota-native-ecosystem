@@ -60,6 +60,7 @@ const journeys = [
   ['chat', './journeys/10-chat.mjs'],
   ['callblocks', './journeys/11-call-blocks.mjs'],
   ['fullsession', './journeys/12-full-friendly-session.mjs'],
+  ['adminaccess', './journeys/13-admin-access.mjs'],
 ];
 
 let client; let started = false; let world;
@@ -142,6 +143,42 @@ try {
   if ((await client.query("SELECT to_regprocedure('admin_core.lock_live_admin_rpcs()') IS NOT NULL ok")).rows[0].ok) {
     await client.query('SELECT admin_core.lock_live_admin_rpcs()');
   }
+
+  // Live-only admin RPCs are not in this sandbox schema. Same-name stand-ins let the access-control
+  // migration be applied exactly as it will run on live: it patches functions by name.
+  const liveAdminFns = ['admin_account_closed','admin_activity_report','admin_adjust_cash','admin_agora_settings','admin_apply_booking_technical_refund','admin_booking_report','admin_cancel_booking','admin_cash_bonus_round','admin_cash_bonus_tiers','admin_cash_requests','admin_cash_set_bonus_tier','admin_cash_summary','admin_cash_summary_range','admin_earnings_summary','admin_group_ledger','admin_group_message','admin_kyc_status','admin_list_users','admin_payout_queue','admin_review_cash','admin_set_account_closed','admin_set_account_suspended','admin_set_cash_rate','admin_set_listener_rate','admin_set_user_blocked','admin_set_user_verified','admin_update_booking_settings','admin_user_activity','admin_user_profile','send_support_message','mark_support_read','admin_save_support_push','set_booking_slot_enabled','process_due_bookings','recover_booking_dues'];
+  for (const fn of liveAdminFns) {
+    const have = (await client.query("SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=$1", [fn])).rowCount;
+    if (!have) {
+      const guard = fn === 'send_support_message' || fn === 'mark_support_read'
+        ? "IF auth.uid() IS NULL OR (auth.uid() IS DISTINCT FROM p_a AND NOT public.is_admin()) THEN RAISE EXCEPTION 'Support access required' USING ERRCODE='42501'; END IF;"
+        : "IF public.is_admin() IS NOT TRUE THEN RAISE EXCEPTION 'Admin access required' USING ERRCODE='42501'; END IF;";
+      await client.query(`CREATE FUNCTION public.${fn}(p_a uuid DEFAULT NULL) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $f$
+BEGIN
+  ${guard}
+  RETURN 'stub';
+END
+$f$`);
+      await client.query(`GRANT EXECUTE ON FUNCTION public.${fn}(uuid) TO authenticated`);
+    }
+  }
+  // Live admin support/call RPCs already check a permission (users.read/users.manage); stand-ins mirror that.
+  for (const [fn, perm] of [['admin_support_inbox','users.read'],['admin_support_resolve','users.manage'],['admin_call_request','users.manage'],['admin_screen_share_request','users.manage'],['admin_screen_share_status','users.manage'],['admin_screen_share_end','users.manage'],['admin_remove_own_support_message','users.manage'],['admin_send_temporary_payment_message','users.manage']]) {
+    if ((await client.query("SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=$1", [fn])).rowCount) continue;
+    await client.query(`CREATE FUNCTION public.${fn}(p_a uuid DEFAULT NULL) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $f$
+BEGIN
+  PERFORM admin_core.require('${perm}');
+  RETURN 'stub';
+END
+$f$`);
+    await client.query(`GRANT EXECUTE ON FUNCTION public.${fn}(uuid) TO authenticated`);
+  }
+  await client.query('CREATE SCHEMA IF NOT EXISTS support_private');
+  await client.query('CREATE TABLE IF NOT EXISTS support_private.admin_push_subscriptions(endpoint text primary key, admin_id uuid)');
+  await client.query('CREATE TABLE IF NOT EXISTS auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid)');
+  await client.query('CREATE TABLE IF NOT EXISTS auth.mfa_factors(id uuid primary key default gen_random_uuid(), user_id uuid)');
+  await client.query(read(liveDir, '20261222210000_admin_access_control.sql'));
+  console.log('PASS admin access-control migration applied on top of the full sandbox (after live security.sql)');
 
   // 2. Journeys. Every earlier suite leaves listeners online; start each journey from a quiet directory.
   world = createWorld(client, newClient);
