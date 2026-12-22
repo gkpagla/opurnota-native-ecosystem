@@ -10,7 +10,7 @@ import { Notice, PageHeader } from '@/src/ui/primitives';
 
 export default function SupportConversationPage() {
   const { id } = useParams<{ id: string }>();
-  return <RequirePermission permission="users.read"><Conversation key={id} id={id} /></RequirePermission>;
+  return <RequirePermission permission="support.manage"><Conversation key={id} id={id} /></RequirePermission>;
 }
 
 function Conversation({ id }: { id: string }) {

@@ -44,7 +44,7 @@ interface ChatSettingsForm { guest: string; listener: string; free: string; word
 
 export default function AppChatPage() {
   return (
-    <RequirePermission permission="users.read">
+    <RequirePermission permission="support.manage">
       <AppChat />
     </RequirePermission>
   );
