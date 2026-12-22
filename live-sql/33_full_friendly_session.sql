@@ -4,7 +4,12 @@
 --   full       : whole price charged when media connects (never before). Guest ends early = no refund (platform rule).
 --   per_minute : price/minutes per STARTED minute, charged when the session closes; call stops at the session length.
 -- Listener pay (both modes) = listener_paisa * connected_seconds / session_seconds, capped at the session length.
--- Technical-fault refunds are an admin manual adjustment (reason + audit), not automatic.
+-- Full mode refund (one 'refund' ledger row per call): the unused part, price * unused_seconds / session_seconds, is returned
+-- when the Listener ended the call, or the Listener's connection was lost, or the system closed it. NOT returned when the Guest
+-- ended the call, or the Guest's connection was lost, or the session ran its full length.
+--   Who ended it is inferred (the live functions do not record it): if the call was closed late by the heartbeat sweep, the side
+--   whose last signal is older lost the connection; otherwise the signed-in caller of cash_end_call ended it; no signed-in user = system.
+--   Listener pay is by connected seconds from the Listener total; platform keeps (price - refund - Listener pay): the sum is always zero.
 -- Rollback: update support_private.fs_sessions set active=false (hides it; nothing else changes). Full removal: re-create
 -- cash_close / cash_confirm_call from the previous migration, then drop the fs_* functions, tables and dispatch columns.
 
@@ -127,13 +132,27 @@ end $$;
 create or replace function support_private.fs_close(p_id uuid, p_when timestamptz) returns void
 language plpgsql security definer set search_path = '' as $$
 declare d public.cash_dispatches%rowtype; elapsed int := 0; charge bigint := 0; earning bigint := 0; bal bigint;
+  refund bigint := 0; guest_fault boolean;
 begin
   select * into strict d from public.cash_dispatches where id = p_id for update;
   if d.state = 'closed' then return; end if;
   if d.media_at is not null then
     elapsed := least(d.fs_seconds, greatest(0, floor(extract(epoch from least(p_when, d.stop_at) - d.media_at))::int));
     earning := round(d.fs_listener_paisa::numeric * elapsed / d.fs_seconds);
-    if d.fs_mode = 'full' then charge := d.fs_guest_paisa;
+    if d.fs_mode = 'full' then
+      charge := d.fs_guest_paisa;
+      if elapsed < d.fs_seconds - 2 then
+        if p_when < clock_timestamp() - interval '5 seconds' and d.caller_seen_at is not null and d.listener_seen_at is not null then
+          guest_fault := d.caller_seen_at <= d.listener_seen_at;      -- the side that went quiet first lost the connection
+        else
+          guest_fault := auth.uid() is not null and auth.uid() = d.caller_id; -- Guest ended; Listener or system = not the Guest's fault
+        end if;
+        if not guest_fault then
+          refund := round(d.fs_guest_paisa::numeric * (d.fs_seconds - elapsed) / d.fs_seconds);
+          perform support_private.cash_post(d.caller_id, 'refund', refund, d.id, 'ফুল ফ্রেন্ডলি সেশনের অব্যবহৃত অংশ ফেরত');
+        end if;
+      end if;
+      charge := d.fs_guest_paisa - refund;
     else
       select balance_paisa into bal from public.cash_wallets where user_id = d.caller_id for update;
       charge := least(d.fs_guest_paisa::bigint, coalesce(bal, 0),

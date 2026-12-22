@@ -56,10 +56,10 @@ export default async function fullFriendlySession(w) {
     await as(l1, (c) => c.query('SELECT public.cash_confirm_call($1)', [call]));
     return { dispatch, call };
   }
-  async function talkAndHangUp({ dispatch, call }, seconds) {
+  async function talkAndHangUp({ dispatch, call }, seconds, who = guest) {
     await client.query(`UPDATE public.cash_dispatches SET media_at=media_at-make_interval(secs=>$2), stop_at=stop_at-make_interval(secs=>$2),
       caller_seen_at=clock_timestamp(), listener_seen_at=clock_timestamp() WHERE id=$1`, [dispatch, seconds]);
-    await as(guest, (c) => c.query('SELECT public.cash_end_call($1,true)', [call]));
+    await as(who, (c) => c.query('SELECT public.cash_end_call($1,true)', [call]));
   }
   const ledger = async (d) => {
     const r = await rows('SELECT kind, paisa::int FROM public.cash_ledger WHERE source=$1', [d]);
@@ -74,7 +74,7 @@ export default async function fullFriendlySession(w) {
   const stop = await one('SELECT extract(epoch from stop_at-media_at)::int len FROM public.cash_dispatches WHERE id=$1', [s1.dispatch]);
   assert.equal(stop.len, 1800);
   t.check('Full payment: only selected Listener rings, ৳1,000 charged when media connects, session stops after 30 min');
-  await talkAndHangUp(s1, 600);
+  await talkAndHangUp(s1, 600);  // Guest hangs up early: no refund
   const m1 = await ledger(s1.dispatch);
   assert.equal(m1.charge, 100_000);
   assert.ok(m1.earning >= 16_666 && m1.earning <= 16_700, `earning ${m1.earning}`);
@@ -102,6 +102,35 @@ export default async function fullFriendlySession(w) {
   assert.equal(m3.charge, 100_000);
   assert.ok(m3.earning >= 49_990 && m3.earning <= 50_000);
   t.check('Per minute, full 30 minutes = exactly ৳1,000; Listener ৳500');
+
+  // Refund rules (Full mode): Listener / Listener connection lost / system = unused part back; Guest ending or Guest connection lost = none.
+  const refundOf = async (d) => Number((await one("SELECT coalesce(sum(paisa),0) r FROM public.cash_ledger WHERE source=$1 AND kind='refund'", [d])).r);
+  const sums = async (d) => (await one('SELECT coalesce(sum(paisa),0) s FROM public.cash_ledger WHERE source=$1', [d])).s;
+  assert.equal(await refundOf(s1.dispatch), 0);
+  t.check('Full mode, Guest ended at 10 min: no refund');
+  for (const [label, how, expectRefund] of [['Listener ended', 'listener', true], ['Listener connection lost', 'listener_lost', true], ['Guest connection lost', 'guest_lost', false], ['system closed', 'system', true]]) {
+    await client.query('UPDATE public.presence SET is_busy=false');
+    await w.fund(guest, 100_000);
+    const s = await connect(full);
+    if (how === 'listener') await talkAndHangUp(s, 600, l1);
+    else if (how === 'system') {
+      await client.query(`UPDATE public.cash_dispatches SET media_at=media_at-interval '600 seconds', stop_at=stop_at-interval '600 seconds' WHERE id=$1`, [s.dispatch]);
+      await client.query('SELECT support_private.cash_close($1, clock_timestamp())', [s.dispatch]);
+    } else {
+      const quiet = how === 'listener_lost' ? 'listener_seen_at' : 'caller_seen_at';
+      const other = how === 'listener_lost' ? 'caller_seen_at' : 'listener_seen_at';
+      await client.query(`UPDATE public.cash_dispatches SET media_at=media_at-interval '620 seconds', stop_at=stop_at-interval '620 seconds',
+        ${quiet}=clock_timestamp()-interval '40 seconds', ${other}=clock_timestamp() WHERE id=$1`, [s.dispatch]);
+      const pinger = how === 'listener_lost' ? guest : l1;
+      await as(pinger, (c) => c.query('SELECT public.cash_confirm_call($1)', [s.call]));
+    }
+    const r = await refundOf(s.dispatch); const m = await ledger(s.dispatch);
+    if (expectRefund) { assert.ok(r > 60_000 && r < 70_000, `${label} refund ${r}`); assert.equal(m.charge, 100_000); assert.equal(m.platform, 100_000 - r - m.earning); }
+    else { assert.equal(r, 0, label); assert.equal(m.charge, 100_000); }
+    assert.equal(Number(await sums(s.dispatch)), 0, `${label}: guest + listener + platform rows add up to zero`);
+    assert.ok(m.earning > 0 && m.earning <= m.charge - r);
+    t.check(`Full mode, ${label}: refund ${r} paisa, Listener ${m.earning} by seconds, platform ${m.platform}, ledger sums to zero`);
+  }
 
   await as(guest, (c) => c.query("SELECT 1"));
   const dispatches = await rows("SELECT state FROM public.cash_dispatches WHERE fs_session_id IS NOT NULL");
