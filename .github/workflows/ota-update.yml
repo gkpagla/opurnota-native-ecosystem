@@ -73,13 +73,20 @@ jobs:
           TAG: ${{ inputs.tag }}
           PREVIEW: ${{ inputs.preview_version }}
           ACTION: ${{ inputs.action }}
+          SRC: ${{ inputs.source_ref }}
         run: |
           set -euo pipefail
           node scripts/release/release-info.mjs "$TAG" > info.txt
           if [ "$ACTION" = "publish" ] && grep -qx 'channel=production' info.txt; then
             app=$(sed -n 's/^app=//p' info.txt)
             version=$(sed -n 's/^version=//p' info.txt)
-            current=$(node -p "require('./apps/' + process.argv[1] + '-app/app.json').expo.version" "$app")
+            if [ -n "$SRC" ]; then
+              [[ "$SRC" =~ ^ota-src/[A-Za-z0-9._-]+-$app$ ]] || { echo "::error::source_ref must be ota-src/<name>-$app for a $app tag."; exit 1; }
+              git fetch --depth=1 origin "$SRC"
+              current=$(git show FETCH_HEAD:apps/$app-app/app.json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).expo.version")
+            else
+              current=$(node -p "require('./apps/' + process.argv[1] + '-app/app.json').expo.version" "$app")
+            fi
             [ "$version" = "$current" ] || { echo "::error::Production OTA must target current APK $current. Build a new APK for native changes."; exit 1; }
           fi
           if [ -n "$PREVIEW" ]; then
@@ -142,8 +149,11 @@ jobs:
           SRC: ${{ inputs.source_ref }}
         run: |
           [[ "$SRC" =~ ^ota-src/[A-Za-z0-9._-]+$ ]] || { echo "::error::source_ref must be ota-src/<name>"; exit 1; }
+          main_sha=$(git rev-parse HEAD)
           git fetch origin "$SRC"
-          git checkout FETCH_HEAD -- apps packages package.json package-lock.json
+          # Whole app tree (code, tests, lockfile) of the older version; only the OTA scripts stay from main.
+          git checkout -q FETCH_HEAD
+          git checkout "$main_sha" -- scripts/ota scripts/release
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
