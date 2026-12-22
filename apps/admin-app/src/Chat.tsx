@@ -1,23 +1,59 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Keyboard, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAdmin } from './session';
 import { supabase } from './supabase';
 import { colors } from './theme';
-import { BackIcon, CameraIcon, CheckIcon, ImageIcon, PhoneIcon, SendIcon, TakaIcon } from './icons';
+import { BackIcon, CameraIcon, CheckIcon, CloseIcon, ImageIcon, PhoneIcon, SendIcon, TakaIcon } from './icons';
 import { clockTime, dayKey, dayLabel } from './time';
 import { Avatar, Note, roleLabel } from './ui';
+import { useKeyboardLift } from './keyboard';
 import { useAdminCall } from './useAdminCall';
 
 type Msg = { id: string; side: 'user' | 'admin' | 'system'; admin_name: string | null; kind: string; body: string; created_at: string; attachment_path: string | null };
+
+function PhotoViewer({ url, onClose }: { url: string; onClose: () => void }) {
+  const { width, height } = useWindowDimensions();
+  const [zoom, setZoom] = useState(false);
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: '#000' }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} maximumZoomScale={3} minimumZoomScale={1}>
+          <ScrollView horizontal contentContainerStyle={{ flexGrow: 1, alignItems: 'center' }} showsHorizontalScrollIndicator={false}>
+            <Pressable onPress={() => setZoom((z) => !z)} accessibilityLabel="ছবি বড়/ছোট করুন">
+              <Image source={{ uri: url }} resizeMode="contain" style={{ width: zoom ? width * 2.5 : width, height: zoom ? height * 2.5 : height }} />
+            </Pressable>
+          </ScrollView>
+        </ScrollView>
+        <Pressable accessibilityRole="button" accessibilityLabel="বন্ধ করুন" onPress={onClose}
+          style={{ position: 'absolute', top: 40, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: '#0009', alignItems: 'center', justifyContent: 'center' }}>
+          <CloseIcon color="#fff" />
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
 
 function Photo({ path }: { path: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     void supabase.storage.from('support-photos').createSignedUrl(path, 3600).then(({ data }) => setUrl(data?.signedUrl ?? null));
   }, [path]);
-  return url ? <Image source={{ uri: url }} style={{ width: 220, height: 220, borderRadius: 12 }} resizeMode="cover" /> : <ActivityIndicator />;
+  const [ratio, setRatio] = useState(1);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (url) Image.getSize(url, (w, h) => { if (w > 0 && h > 0) setRatio(w / h); }, () => undefined); }, [url]);
+  if (!url) return <ActivityIndicator />;
+  const w = 240;
+  const h = Math.min(w / ratio, 420);
+  return (
+    <>
+      <Pressable accessibilityRole="imagebutton" accessibilityLabel="ছবি বড় করে দেখুন" onPress={() => setOpen(true)}>
+        <Image source={{ uri: url }} style={{ width: w, height: h, borderRadius: 12 }} resizeMode="contain" />
+      </Pressable>
+      {open ? <PhotoViewer url={url} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
 }
 
 const KIND_TITLE: Record<string, string> = { payment: 'টাকার রিকোয়েস্ট', withdrawal: 'উত্তোলনের রিকোয়েস্ট', report: 'রিপোর্ট' };
@@ -46,12 +82,7 @@ function CallBar({ phase, onEnd }: { phase: 'ringing' | 'live'; onEnd: () => voi
 export function Chat({ userId, name, role, onBack }: { userId: string; name: string; role?: string; onBack: () => void }) {
   const { can } = useAdmin();
   const insets = useSafeAreaInsets();
-  const [keyboard, setKeyboard] = useState(false);
-  useEffect(() => {
-    const a = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
-    const b = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
-    return () => { a.remove(); b.remove(); };
-  }, []);
+  const kb = useKeyboardLift();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -144,8 +175,8 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
   return (
     // The window does not shrink when the keyboard opens (edge-to-edge), so the whole chat is lifted by the keyboard height.
     // Under the Android navigation bar only while the keyboard is closed.
-    <View style={{ flex: 1, paddingBottom: keyboard ? 0 : insets.bottom }}>
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+    <View ref={kb.ref} collapsable={false} style={{ flex: 1 }}>
+    <View style={{ flex: 1, paddingBottom: kb.lift > 0 ? kb.lift : insets.bottom }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.white }}>
         <Pressable accessibilityRole="button" accessibilityLabel="পেছনে" onPress={onBack} hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
           <BackIcon color={colors.brandDark} />
@@ -231,7 +262,7 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
           </Pressable>
         </View>
       ) : null}
-    </KeyboardAvoidingView>
+    </View>
     </View>
   );
 }

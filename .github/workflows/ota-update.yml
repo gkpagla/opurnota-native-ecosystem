@@ -181,6 +181,8 @@ jobs:
         run: |
           set -euo pipefail
           npx expo config --json --type public > "$GITHUB_WORKSPACE/ota-out/expo-config.json"
+          slug=$(node -e "console.log(require('$GITHUB_WORKSPACE/ota-out/expo-config.json').slug)")
+          [ "$slug" = "opurnota-$APP" ] || { echo "::error::This build is $slug but the tag is for $APP. Refusing to publish to the wrong app."; exit 1; }
           rt=$(node -e "console.log(require('$GITHUB_WORKSPACE/ota-out/expo-config.json').runtimeVersion)")
           [ "$rt" = "$APP_VERSION" ] || { echo "::error::runtimeVersion $rt does not match $APP_VERSION"; exit 1; }
           npx expo export --platform android --output-dir dist --clear

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { RtcSurfaceView, VideoSourceType } from 'react-native-agora';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDateTime } from '@opurnota/native-ui/src/admin-kit';

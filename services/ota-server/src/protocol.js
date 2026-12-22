@@ -1,7 +1,7 @@
 // Pure helpers for the expo-updates protocol v1 (https://docs.expo.dev/technical-specs/expo-updates-1/).
 // No Cloudflare APIs here, so `node --test services/ota-server/test` can check them.
 
-export const APPS = ['guest', 'listener'];
+export const APPS = ['guest', 'listener', 'admin'];
 export const CHANNELS = ['beta', 'production'];
 const RUNTIME_RE = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
 const ASSET_RE = /^[a-f0-9]{64}$/;

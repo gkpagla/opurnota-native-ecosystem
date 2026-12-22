@@ -1,7 +1,7 @@
 // Opurnota OTA update server (Cloudflare Worker + R2). Serves the expo-updates protocol v1 to the
 // Guest and Listener Android apps. Guide (Banglish): docs/release/README.md, section 6.
 //
-//   GET /manifest/<guest|listener>   update check (headers: expo-platform, expo-channel-name, expo-runtime-version)
+//   GET /manifest/<guest|listener|admin>   update check (headers: expo-platform, expo-channel-name, expo-runtime-version)
 //   GET /assets/<sha256 hex>         JS bundle / image / font of an update (immutable)
 //   GET /dl/<guest|listener>/<beta|production>/<file>   APK + latest.json (R2 key downloads/...)
 //   GET /health                      "ok"

@@ -5,6 +5,7 @@ import { supabase } from './supabase';
 import { colors } from './theme';
 import { BackIcon, PhoneIcon, SearchIcon } from './icons';
 import { Avatar, Btn, Card, Note, roleLabel, taka } from './ui';
+import { useKeyboardLift } from './keyboard';
 import { useAdminCall } from './useAdminCall';
 import { useAdmin } from './session';
 import { AccountActions, ListenerLocation, ScreenShareCard, WalletCredit, WhatsAppButtons } from './ProfileActions';
@@ -89,6 +90,7 @@ export function UserProfilePage({ id, canChat, onBack, onChat }: {
   id: string; canChat: boolean; onBack: () => void; onChat: (p: { id: string; name: string; role?: string }) => void;
 }) {
   const { can } = useAdmin();
+  const kb = useKeyboardLift();
   const [user, setUser] = useState<Profile | null | undefined>(undefined);
   const [ok, setOk] = useState('');
   const [tick, setTick] = useState(0);
@@ -105,12 +107,13 @@ export function UserProfilePage({ id, canChat, onBack, onChat }: {
     ['ভাষা', user.language], ['রেজিস্ট্রেশন', formatDateTime(user.registered_at)],
   ] : [];
   return (
-    <View style={{ flex: 1, padding: 12, gap: 10 }}>
+    <View ref={kb.ref} collapsable={false} style={{ flex: 1 }}>
+    <View style={{ flex: 1, padding: 12, gap: 10, paddingBottom: kb.lift }}>
       <Pressable accessibilityRole="button" accessibilityLabel="ফিরে যান" onPress={onBack} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <BackIcon color={colors.text} /><Text style={{ fontWeight: '700', color: colors.text }}>ইউজার তালিকা</Text>
       </Pressable>
       {user === undefined ? <ActivityIndicator color={colors.brand} /> : !user ? <Note tone="error" text="প্রোফাইল লোড হয়নি।" /> : (
-        <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 24 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 24 }}>
           <View style={{ alignItems: 'center', gap: 6 }}>
             <Avatar name={user.nickname} seed={user.id} size={84} />
             <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{user.nickname}</Text>
@@ -150,6 +153,7 @@ export function UserProfilePage({ id, canChat, onBack, onChat }: {
           ) : null}
         </ScrollView>
       )}
+    </View>
     </View>
   );
 }
