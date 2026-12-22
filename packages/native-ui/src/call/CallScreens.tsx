@@ -3,7 +3,7 @@ import { AppState, Modal, Pressable, Text, View } from 'react-native';
 import { callNative } from '@opurnota/call-native';
 import { RtcSurfaceView } from 'react-native-agora';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { taka } from '../format';
+import { count, taka } from '../format';
 import { colors } from '../theme';
 import { Banner, Button, P } from '../ui';
 import { useGuestFreeOffer } from '../guest-free-offer';
@@ -14,7 +14,7 @@ import { useCaptureProtection } from './screen-protection';
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
 
 /** Guest home: start an audio or video session at the live rate, and see the last session's receipt. */
-export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | null }) {
+export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: number | null; online?: { audio: number; video: number } | null }) {
   const { state, rates, startCall } = useCall();
   const isFree = useGuestFreeOffer();
   return (
@@ -31,6 +31,7 @@ export function GuestCallButtons({ balancePaisa }: { balancePaisa?: number | nul
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>{m === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</Text>
                 <Text numberOfLines={1} style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 11.5, fontWeight: '700' }}>{isFree(m) ? 'ফ্রি' : rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
+                {online ? <Text numberOfLines={1} style={{ color: online[m] > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online[m] > 0 ? `${count(online[m])} জন অনলাইন` : 'এখন কেউ নেই'}</Text> : null}
               </View>
             </Pressable>
           );
