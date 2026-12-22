@@ -68,8 +68,8 @@ class OpurnotaCallModule : Module() {
       }
     }
     Function("setProximity") { enabled: Boolean -> CallDeviceFeatures.setProximity(context, enabled) }
-    Function("setCallMediaActive") { active: Boolean, video: Boolean ->
-      if (active) ActiveCallService.start(context, video) else { ActiveCallService.stop(context); true }
+    Function("setCallMediaActive") { active: Boolean, video: Boolean, callId: String? ->
+      if (active) ActiveCallService.start(context, video, callId) else { ActiveCallService.stop(context); true }
     }
     OnDestroy { CallDeviceFeatures.releaseProximity() }
 

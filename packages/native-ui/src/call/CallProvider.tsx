@@ -340,6 +340,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     let deadline: number | null = null;
     let checking = false;
     let heartbeat = 0;
+    let nativeBeat = false;
     const callStart = Date.now();
     const setupDeadline = Date.now() + 35_000;
     let lostAt: number | null = null;
@@ -394,6 +395,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
         if (error) setState({ status: 'সেশনের সংযোগ যাচাই হচ্ছে…' });
         else if (typeof data === 'string' && Number.isFinite(Date.parse(data))) {
           deadline = Date.parse(data);
+          // Server confirmed the call: let the phone's call service keep it alive when the screen locks.
+          if (!nativeBeat) { nativeBeat = true; callNative?.setCallMediaActive(true, media === 'video', call); }
           setState({ status: 'সেশন সংযুক্ত হয়েছে' });
         }
       } finally {
@@ -459,6 +462,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
           {
             onConnected: (isConnected) => {
               connected = isConnected;
+              // The phone's call service beats only while Agora is really connected: stop on a drop, resume on reconnect.
+              if (deadline !== null) {
+                const want = isConnected;
+                if (want !== nativeBeat) { nativeBeat = want; callNative?.setCallMediaActive(true, media === 'video', want ? call : null); }
+              }
               if (isConnected) lostAt = null;
               else if (heartbeat > 0) {
                 lostAt ??= Date.now();
