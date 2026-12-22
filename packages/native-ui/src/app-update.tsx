@@ -5,7 +5,7 @@ import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import { callNative } from '@opurnota/call-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, AppState, Linking, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Linking, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   readUpdateManifest, updateManifestPath, updateStatus,
