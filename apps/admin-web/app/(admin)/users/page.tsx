@@ -66,7 +66,7 @@ function UsersList() {
       <Card className="p-0">
         <div className="flex flex-wrap items-end gap-3 border-b border-line bg-surface-2 p-4">
           <form onSubmit={submit} className="flex min-w-[16rem] flex-1 gap-2">
-            <Input aria-label="Name or ID" placeholder="Search by name or ID" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <Input aria-label="Name, ID or login mobile number" placeholder="Search by name, ID or mobile" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} />
             <Button type="submit" aria-label="Khujun"><Search size={16} /></Button>
           </form>
           <Select aria-label="Group" className="w-auto" value={group} onChange={(e) => { setGroup(e.target.value); setOffset(0); }}>
