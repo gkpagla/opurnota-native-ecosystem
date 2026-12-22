@@ -27,6 +27,8 @@ class OpurnotaCallModule : Module() {
     }
   }
 
+  private var pendingShare: Promise? = null
+
   private val context: Context
     get() = appContext.reactContext ?: throw IllegalStateException("No React context")
 
@@ -72,6 +74,24 @@ class OpurnotaCallModule : Module() {
       if (active) ActiveCallService.start(context, video, callId) else { ActiveCallService.stop(context); true }
     }
     OnDestroy { CallDeviceFeatures.releaseProximity() }
+
+    // Support screen share: the user's own consent dialog first, then the foreground service Android requires.
+    AsyncFunction("prepareScreenShare") { promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) { promise.resolve(false); return@AsyncFunction }
+      pendingShare?.resolve(false)
+      pendingShare = promise
+      val manager = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+      activity.startActivityForResult(manager.createScreenCaptureIntent(), 7311)
+    }
+    OnActivityResult { _, payload ->
+      if (payload.requestCode == 7311) {
+        val ok = payload.resultCode == android.app.Activity.RESULT_OK && ScreenShareService.start(context)
+        pendingShare?.resolve(ok); pendingShare = null
+      }
+    }
+    Function("stopScreenShare") { ScreenShareService.stop(context) }
+    Function("isScreenShareRunning") { ScreenShareService.running }
 
     /** FCM token for this phone, or null when Firebase is not set up in this build. */
     AsyncFunction("getPushToken") { promise: Promise ->
