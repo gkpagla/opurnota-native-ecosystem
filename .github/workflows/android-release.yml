@@ -8,7 +8,7 @@
 name: Android release
 on:
   push:
-    tags: ['guest-v*', 'listener-v*']
+    tags: ['guest-v*', 'listener-v*', 'admin-v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -138,11 +138,11 @@ jobs:
       - name: Firebase config for push (Listener ringing; Guest + Listener Broadcast)
         working-directory: ${{ needs.prepare.outputs.workspace }}
         env:
-          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.LISTENER_GOOGLE_SERVICES_JSON_BASE64 }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ needs.prepare.outputs.app == 'admin' && secrets.ADMIN_GOOGLE_SERVICES_JSON_BASE64 || secrets.LISTENER_GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            if [ "${{ needs.prepare.outputs.app }}" = "listener" ]; then
-              echo "::error::Secret LISTENER_GOOGLE_SERVICES_JSON_BASE64 is not set. Signed Listener APKs need it for closed-app ringing."
+            if [ "${{ needs.prepare.outputs.app }}" != "guest" ]; then
+              echo "::error::Secret LISTENER_GOOGLE_SERVICES_JSON_BASE64 is not set. Signed Listener/Admin APKs need it for closed-app push."
               exit 1
             fi
             echo "::warning::LISTENER_GOOGLE_SERVICES_JSON_BASE64 not set: this Guest APK gets no Broadcast push."

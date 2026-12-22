@@ -10,8 +10,31 @@ import { METHODS, reviewCash, TRX_PATTERN } from '../lib/operations';
 import { Badge, Button, Card, Field, Input, Notice, Select } from '../ui/primitives';
 import { ReasonDialog } from '../ui/ReasonDialog';
 
-type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null; expires_at: string | null };
+type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null; expires_at: string | null; attachment_path?: string | null };
 type Deposit = { id: string; paisa: number; status: string; created_at: string };
+
+const COLUMNS = 'id,sender_id,kind,body,created_at,source_key,expires_at';
+
+/** Loads messages with the photo column; on a server that does not have it yet, the same list without it. */
+async function selectMessages(db: ReturnType<typeof getSupabase>, userId: string, before: string | null) {
+  const run = (columns: string) => {
+    let q = db.from('support_messages').select(columns).eq('user_id', userId);
+    if (before) q = q.lt('created_at', before);
+    return q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
+  };
+  const withPhotos = await run(COLUMNS + ',attachment_path');
+  return withPhotos.error ? run(COLUMNS) : withPhotos;
+}
+
+/** Photo message (Opurnota Admin app / user app). The bucket is private, so it is shown through a short-lived link. */
+function ChatPhoto({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    void getSupabase().storage.from('support-photos').createSignedUrl(path, 3600).then(({ data }) => setUrl(data?.signedUrl ?? null));
+  }, [path]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="ছবি" className="max-h-64 rounded-xl" /></a> : <p className="text-sm text-ink-soft">ছবি লোড হচ্ছে…</p>;
+}
 
 export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemporaryPayment = false }: { userId: string; expanded?: boolean; inboxHref?: string; allowTemporaryPayment?: boolean }) {
   const router = useRouter();
@@ -46,15 +69,14 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   const load = useCallback(async () => {
     const db = getSupabase();
     const [m, d] = await Promise.all([
-      db.from('support_messages').select('id,sender_id,kind,body,created_at,source_key,expires_at')
-        .eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
+      selectMessages(db, userId, null),
       canReadPayments ? db.from('cash_requests').select('id,paisa,status,created_at')
         .eq('user_id', userId).eq('kind', 'deposit').order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [], error: null }),
     ]);
     setLoading(false);
     if (m.error) setError('চ্যাট লোড হয়নি। আবার চেষ্টা করুন।');
     else {
-      const latest = (m.data ?? []) as Message[];
+      const latest = (m.data ?? []) as unknown as Message[];
       setMessages(prev => {
         const merged = new Map(prev.map(item => [item.id, item]));
         latest.forEach(item => merged.set(item.id, item));
@@ -182,11 +204,9 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   async function older() {
     const first = messages[0];
     if (!first) return;
-    const { data, error: e } = await getSupabase().from('support_messages')
-      .select('id,sender_id,kind,body,created_at,source_key,expires_at').eq('user_id', userId)
-      .lt('created_at', first.created_at).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
+    const { data, error: e } = await selectMessages(getSupabase(), userId, first.created_at);
     if (e) { setError('পুরোনো বার্তা লোড হয়নি।'); return; }
-    const rows = (data ?? []) as Message[];
+    const rows = (data ?? []) as unknown as Message[];
     setMessages(prev => [...rows.reverse().filter(m => !prev.some(p => p.id === m.id)), ...prev]);
     setHasOlder(rows.length === 100);
   }
@@ -264,7 +284,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
         {messages.map(m => <div key={m.id} className={`flex w-full ${m.sender_id === userId ? 'justify-start' : m.sender_id === null ? 'justify-center' : 'justify-end'}`}>
           <div className={`min-w-0 max-w-[86%] rounded-2xl border px-3.5 py-2.5 shadow-sm sm:max-w-[75%] ${m.sender_id === userId ? 'rounded-bl-md border-line bg-surface' : m.sender_id === null ? 'border-line bg-surface-3' : 'rounded-br-md border-primary/25 bg-primary/10'}`}>
             <p className="mb-1 text-xs font-semibold text-ink-soft">{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : m.sender_id === null ? 'সিস্টেম' : 'অ্যাডমিন'}</p>
-            <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{m.body}</p>
+            {m.attachment_path ? <ChatPhoto path={m.attachment_path} /> : <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{m.body}</p>}
             {can('support.manage') && m.sender_id === session?.user.id && m.sender_id !== userId && m.kind === 'message' && m.source_key === null && (
               <button type="button" className="min-h-11 text-xs font-semibold underline" disabled={removing !== null} onClick={() => void removeMessage(m.id)}>
                 {removing === m.id ? 'সরানো হচ্ছে…' : 'মুছুন'}

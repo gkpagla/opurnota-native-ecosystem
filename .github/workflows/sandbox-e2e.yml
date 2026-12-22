@@ -5,6 +5,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'supabase/sandbox/**'
+      - 'live-sql/37_*'
       - 'tests/sandbox-e2e/**'
       - 'tests/current-live-parity/**'
       - 'packages/shared-core/**'
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - 'supabase/sandbox/**'
+      - 'live-sql/37_*'
       - 'tests/sandbox-e2e/**'
       - 'tests/current-live-parity/**'
       - 'packages/shared-core/**'
