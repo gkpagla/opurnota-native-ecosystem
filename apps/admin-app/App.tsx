@@ -7,6 +7,7 @@ import { Chat } from './src/Chat';
 import { Inbox, type Thread } from './src/Inbox';
 import { Login } from './src/Login';
 import { Money } from './src/Money';
+import { LiveCard, LivePage, useLive } from './src/live';
 import { useMoneyData } from './src/moneyData';
 import { unregisterAdminPush, useAdminPush } from './src/push';
 import { AdminProvider, useAdmin } from './src/session';
@@ -36,6 +37,9 @@ function Shell() {
   const showChat = can('support.manage');
   const showMoney = can('payouts.read');
   useAdminPush(status === 'ready');
+  const showLive = can('users.read');
+  const live = useLive(status === 'ready' && showLive);
+  const [liveKind, setLiveKind] = useState<'users' | 'sessions' | null>(null);
   const money = useMoneyData(status === 'ready' && showMoney);
   const pendingCount = money.deposit.length + money.withdrawal.length + money.app.filter((r) => r.status === 'pending').length;
 
@@ -54,10 +58,10 @@ function Shell() {
   }, [status, route]);
 
   useEffect(() => {
-    if (!open) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setOpen(null); return true; });
+    if (!open && !liveKind) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (open) setOpen(null); else setLiveKind(null); return true; });
     return () => sub.remove();
-  }, [open]);
+  }, [open, liveKind]);
 
   if (!configured) return <View style={{ flex: 1, padding: 24, justifyContent: 'center' }}><Note tone="error" text="অ্যাপের সার্ভার সংযোগ সেট করা হয়নি।" /></View>;
   if (status === 'loading') return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.brand} /></View>;
@@ -74,7 +78,12 @@ function Shell() {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
-        {active === 'chat' && (open
+        {active === 'chat' && !open && liveKind && (
+          <LivePage kind={liveKind} live={live} onBack={() => setLiveKind(null)}
+            onOpenChat={showChat ? (id, nm, r) => { setLiveKind(null); setOpen({ id, name: nm, role: r }); } : undefined} />
+        )}
+        {active === 'chat' && !liveKind && !open && showLive && <LiveCard live={live} onOpen={setLiveKind} />}
+        {active === 'chat' && !liveKind && (open
           ? <Chat userId={open.id} name={open.name} role={open.role} onBack={() => setOpen(null)} />
           : <Inbox onOpen={(t: Thread) => setOpen({ id: t.user_id, name: t.nickname, role: t.role })} />)}
         {active === 'money' && <Money data={money} />}
@@ -91,7 +100,7 @@ function Shell() {
           </View>
         )}
       </View>
-      {!open && (
+      {!open && !liveKind && (
         <View style={{ flexDirection: 'row', backgroundColor: colors.white, borderTopWidth: 1, borderColor: colors.border, paddingBottom: insets.bottom }}>
           {tabs.map((t) => {
             const on = active === t.id;
