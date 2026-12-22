@@ -162,6 +162,17 @@ $f$`);
       await client.query(`GRANT EXECUTE ON FUNCTION public.${fn}(uuid) TO authenticated`);
     }
   }
+  // Live admin support/call RPCs already check a permission (users.read/users.manage); stand-ins mirror that.
+  for (const [fn, perm] of [['admin_support_inbox','users.read'],['admin_support_resolve','users.manage'],['admin_call_request','users.manage'],['admin_screen_share_request','users.manage'],['admin_screen_share_status','users.manage'],['admin_screen_share_end','users.manage'],['admin_remove_own_support_message','users.manage'],['admin_send_temporary_payment_message','users.manage']]) {
+    if ((await client.query("SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=$1", [fn])).rowCount) continue;
+    await client.query(`CREATE FUNCTION public.${fn}(p_a uuid DEFAULT NULL) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $f$
+BEGIN
+  PERFORM admin_core.require('${perm}');
+  RETURN 'stub';
+END
+$f$`);
+    await client.query(`GRANT EXECUTE ON FUNCTION public.${fn}(uuid) TO authenticated`);
+  }
   await client.query('CREATE SCHEMA IF NOT EXISTS support_private');
   await client.query('CREATE TABLE IF NOT EXISTS support_private.admin_push_subscriptions(endpoint text primary key, admin_id uuid)');
   await client.query('CREATE TABLE IF NOT EXISTS auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid)');

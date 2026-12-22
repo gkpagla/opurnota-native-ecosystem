@@ -67,6 +67,20 @@ export default async function adminAccess(w) {
   await as(guest, (c) => assert.rejects(() => sup(c, 'mark_support_read', guest2), code('42501')));
   t.check('support chat: support admin may write for a user; no-access admin may not; a user only writes for themselves');
 
+  // support-only admin: inbox, reply path, resolve, call, screen share all work; the payment-number message does not
+  const supportRpcs = ['admin_support_inbox','admin_support_resolve','admin_call_request','admin_screen_share_request','admin_screen_share_status','admin_screen_share_end','admin_remove_own_support_message'];
+  for (const fn of [...supportRpcs, 'admin_send_temporary_payment_message']) {
+    const n = Number((await one("SELECT max(pronargs) n FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=$1", [fn])).n);
+    const call = `SELECT public.${fn}(${Array(n).fill('NULL').join(',')})`;
+    const allowed = fn !== 'admin_send_temporary_payment_message';
+    await as(chat, async (c) => {
+      try { await c.query(call); assert.ok(allowed, `${fn} should be refused for a support-only admin`); }
+      catch (e) { if (allowed) assert.notEqual(e.code, '42501', `${fn} refused the support-only admin: ${e.message}`); else assert.equal(e.code, '42501'); }
+    });
+    await as(none, (c) => assert.rejects(() => c.query(call), (e) => e.code === '42501'));
+  }
+  t.check('support-only admin can use inbox, resolve, call, screen share and remove own message, but not send payment numbers; no-access admin can do none');
+
   // table reads
   await client.query("INSERT INTO public.support_threads(user_id,nickname) VALUES($1,'t1'),($2,'t2') ON CONFLICT DO NOTHING", [guest, guest2]);
   const count = (id, sql) => as(id, async (c) => Number((await c.query(sql)).rows[0].n));

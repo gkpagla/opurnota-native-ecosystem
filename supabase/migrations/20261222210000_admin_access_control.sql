@@ -31,6 +31,7 @@ insert into admin_core.access_control_backup(kind, name, def)
 select 'function', p.oid::regprocedure::text, pg_get_functiondef(p.oid)
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where (n.nspname = 'public' and p.proname in (
+  'admin_support_inbox','admin_support_resolve','admin_call_request','admin_screen_share_request','admin_screen_share_status','admin_screen_share_end','admin_remove_own_support_message','admin_send_temporary_payment_message',
   'is_admin','admin_permissions','prevent_profile_role_escalation','send_support_message','mark_support_read',
   'admin_save_support_push','set_booking_slot_enabled','process_due_bookings','recover_booking_dues',
   'admin_account_closed','admin_activity_report','admin_adjust_cash','admin_agora_settings',
@@ -187,6 +188,32 @@ begin
     newdef := replace(def, e->>1, e->>2);
     if newdef = def then raise exception 'patch of % did not apply', e->>0; end if;
     execute newdef;
+  end loop;
+end $$;
+
+
+-- ---------- support / call / screen-share RPCs: support.manage; payment-number message: payouts.manage ----------
+do $$
+declare
+  m jsonb := '[
+   ["admin_support_inbox","users.read","support.manage"],["admin_support_resolve","users.manage","support.manage"],
+   ["admin_call_request","users.manage","support.manage"],["admin_screen_share_request","users.manage","support.manage"],
+   ["admin_screen_share_status","users.manage","support.manage"],["admin_screen_share_end","users.manage","support.manage"],
+   ["admin_remove_own_support_message","users.manage","support.manage"],
+   ["admin_send_temporary_payment_message","users.manage","payouts.manage"]]';
+  e jsonb; o oid; def text; newdef text; n int;
+begin
+  for e in select jsonb_array_elements(m) loop
+    n := 0;
+    for o in select p.oid from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = e->>0 loop
+      n := n + 1;
+      def := pg_get_functiondef(o);
+      if def like '%admin_core.require(''' || (e->>2) || ''')%' then continue; end if;
+      newdef := replace(def, 'admin_core.require(''' || (e->>1) || ''')', 'admin_core.require(''' || (e->>2) || ''')');
+      if newdef = def then raise exception 'patch of % did not apply', e->>0; end if;
+      execute newdef;
+    end loop;
+    if n = 0 then raise exception 'function % not found', e->>0; end if;
   end loop;
 end $$;
 
