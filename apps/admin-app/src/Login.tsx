@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from './session';
 import { colors } from './theme';
 import { Btn, Note } from './ui';
 
-const input = { borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, minHeight: 48, backgroundColor: colors.white, color: colors.text } as const;
+const input = { borderWidth: 1.5, borderColor: colors.border, borderRadius: 26, paddingHorizontal: 18, minHeight: 52, backgroundColor: colors.white, color: colors.text } as const;
 
 export function Login() {
   const { status, signIn, verifyCode, signOut } = useAdmin();
@@ -13,6 +14,7 @@ export function Login() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const insets = useSafeAreaInsets();
 
   async function run(job: () => Promise<string | null>) {
     setBusy(true); setError('');
@@ -21,8 +23,13 @@ export function Login() {
   }
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: colors.bg }}>
-      <Text style={{ fontSize: 24, fontWeight: '800', color: colors.brandDark }}>অপূর্নতা অ্যাডমিন</Text>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior="padding">
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 12 }}>
+      <View style={{ alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Image source={require('../assets/icon.png') as number} style={{ width: 84, height: 84, borderRadius: 22 }} />
+        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.brandDark }}>অপূর্নতা অ্যাডমিন</Text>
+        <Text style={{ color: colors.muted }}>শুধু অনুমোদিত অ্যাডমিনদের জন্য</Text>
+      </View>
       {error ? <Note tone="error" text={error} /> : null}
       {status === 'needs_code' ? (
         <>
@@ -43,6 +50,7 @@ export function Login() {
           <Btn label="সাইন ইন" busy={busy} disabled={!email.trim() || !password} onPress={() => void run(() => signIn(email, password))} />
         </>
       )}
-    </View>
+    </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

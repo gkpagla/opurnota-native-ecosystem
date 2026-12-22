@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { callNative } from '@opurnota/call-native';
@@ -11,7 +11,8 @@ import { unregisterAdminPush, useAdminPush } from './src/push';
 import { AdminProvider, useAdmin } from './src/session';
 import { configured } from './src/supabase';
 import { colors } from './src/theme';
-import { Btn, Note } from './src/ui';
+import { ChatBubbleIcon, PersonIcon, TakaIcon } from './src/icons';
+import { Avatar, Btn, Note } from './src/ui';
 
 type Tab = 'chat' | 'money' | 'me';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,7 +21,7 @@ function Shell() {
   const { status, name, can, signOut } = useAdmin();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('chat');
-  const [open, setOpen] = useState<{ id: string; name: string } | null>(null);
+  const [open, setOpen] = useState<{ id: string; name: string; role?: string } | null>(null);
   const showChat = can('support.manage');
   const showMoney = can('payouts.read');
   useAdminPush(status === 'ready');
@@ -61,22 +62,31 @@ function Shell() {
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
         {active === 'chat' && (open
-          ? <Chat userId={open.id} name={open.name} onBack={() => setOpen(null)} />
-          : <Inbox onOpen={(t: Thread) => setOpen({ id: t.user_id, name: t.nickname })} />)}
+          ? <Chat userId={open.id} name={open.name} role={open.role} onBack={() => setOpen(null)} />
+          : <Inbox onOpen={(t: Thread) => setOpen({ id: t.user_id, name: t.nickname, role: t.role })} />)}
         {active === 'money' && <Money />}
         {active === 'me' && (
-          <View style={{ padding: 16, gap: 12 }}>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{name}</Text>
-            <Btn label="সাইন আউট" kind="outline" onPress={() => void unregisterAdminPush().finally(() => signOut())} />
+          <View style={{ padding: 20, gap: 16, alignItems: 'center' }}>
+            <Avatar name={name} seed={name} size={84} />
+            <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text }}>{name}</Text>
+            <Text style={{ color: colors.muted }}>অ্যাডমিন</Text>
+            <Btn label="সাইন আউট" kind="outline" style={{ alignSelf: 'stretch' }} onPress={() => void unregisterAdminPush().finally(() => signOut())} />
           </View>
         )}
       </View>
       {!open && (
         <View style={{ flexDirection: 'row', backgroundColor: colors.white, borderTopWidth: 1, borderColor: colors.border, paddingBottom: insets.bottom }}>
-          {tabs.map((t) => (
-            <Text key={t.id} onPress={() => setTab(t.id)} accessibilityRole="button"
-              style={{ flex: 1, textAlign: 'center', paddingVertical: 14, fontWeight: '800', color: active === t.id ? colors.brand : colors.muted }}>{t.label}</Text>
-          ))}
+          {tabs.map((t) => {
+            const on = active === t.id;
+            const color = on ? colors.brand : colors.muted;
+            return (
+              <Pressable key={t.id} onPress={() => setTab(t.id)} accessibilityRole="button" accessibilityLabel={t.label}
+                style={{ flex: 1, alignItems: 'center', gap: 3, paddingTop: 10, paddingBottom: 8 }}>
+                {t.id === 'chat' ? <ChatBubbleIcon color={color} filled={on} /> : t.id === 'money' ? <TakaIcon color={color} /> : <PersonIcon color={color} />}
+                <Text style={{ fontWeight: on ? '800' : '600', fontSize: 12, color }}>{t.label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       )}
     </View>

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Keyboard, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { formatTime } from '@opurnota/native-ui/src/admin-kit';
 import { useAdmin } from './session';
 import { supabase } from './supabase';
 import { colors } from './theme';
-import { Btn, Note } from './ui';
+import { BackIcon, CameraIcon, CheckIcon, ImageIcon, PhoneIcon, SendIcon, TakaIcon } from './icons';
+import { clockTime, dayKey, dayLabel } from './time';
+import { Avatar, Note, roleLabel } from './ui';
 import { useAdminCall } from './useAdminCall';
 
 type Msg = { id: string; side: 'user' | 'admin' | 'system'; admin_name: string | null; kind: string; body: string; created_at: string; attachment_path: string | null };
@@ -18,8 +20,38 @@ function Photo({ path }: { path: string }) {
   return url ? <Image source={{ uri: url }} style={{ width: 220, height: 220, borderRadius: 12 }} resizeMode="cover" /> : <ActivityIndicator />;
 }
 
-export function Chat({ userId, name, onBack }: { userId: string; name: string; onBack: () => void }) {
+const KIND_TITLE: Record<string, string> = { payment: 'টাকার রিকোয়েস্ট', withdrawal: 'উত্তোলনের রিকোয়েস্ট', report: 'রিপোর্ট' };
+
+function CallBar({ phase, onEnd }: { phase: 'ringing' | 'live'; onEnd: () => void }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (phase !== 'live') { setSeconds(0); return; }
+    const t = setInterval(() => setSeconds((v) => v + 1), 1000);
+    return () => clearInterval(t);
+  }, [phase]);
+  const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const ss = String(seconds % 60).padStart(2, '0');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: phase === 'live' ? colors.brandDark : colors.brand }}>
+      <PhoneIcon color={colors.white} size={18} />
+      <Text style={{ flex: 1, color: colors.white, fontWeight: '700' }}>{phase === 'live' ? `কল চলছে · ${mm}:${ss}` : 'রিং হচ্ছে…'}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={phase === 'live' ? 'কল শেষ করুন' : 'কল বাতিল'} onPress={onEnd}
+        style={{ backgroundColor: '#DC2626', borderRadius: 18, paddingHorizontal: 16, minHeight: 36, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: colors.white, fontWeight: '800' }}>{phase === 'live' ? 'শেষ করুন' : 'বাতিল'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export function Chat({ userId, name, role, onBack }: { userId: string; name: string; role?: string; onBack: () => void }) {
   const { can } = useAdmin();
+  const insets = useSafeAreaInsets();
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
+    const b = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -104,42 +136,84 @@ export function Chat({ userId, name, onBack }: { userId: string; name: string; o
     }
   }
 
+  const inCall = call.phase === 'ringing' || call.phase === 'live';
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.white }}>
-        <Pressable accessibilityLabel="পেছনে" onPress={onBack} hitSlop={12}><Text style={{ fontSize: 22, color: colors.brandDark }}>←</Text></Pressable>
-        <Text style={{ flex: 1, fontWeight: '800', fontSize: 16, color: colors.text }} numberOfLines={1}>{name}</Text>
-        {call.phase === 'idle' || call.phase === 'done'
-          ? <Btn label="📞 কল" onPress={() => void call.start()} style={{ minHeight: 38, paddingHorizontal: 12 }} />
-          : <Btn label={call.phase === 'ringing' ? 'রিং হচ্ছে… বাতিল' : 'কল শেষ করুন'} kind="danger" onPress={() => void call.end()} style={{ minHeight: 38, paddingHorizontal: 12 }} />}
+    // The window does not shrink when the keyboard opens (edge-to-edge), so the whole chat is lifted by the keyboard height.
+    // Under the Android navigation bar only while the keyboard is closed.
+    <View style={{ flex: 1, paddingBottom: keyboard ? 0 : insets.bottom }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.white }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="পেছনে" onPress={onBack} hitSlop={10} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+          <BackIcon color={colors.brandDark} />
+        </Pressable>
+        <Avatar name={name} seed={userId} size={40} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }} numberOfLines={1}>{name}</Text>
+          {role ? <Text style={{ fontSize: 12, color: colors.muted }}>{roleLabel(role)}</Text> : null}
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="কল করুন" disabled={inCall} onPress={() => void call.start()}
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: inCall ? colors.border : colors.brand, alignItems: 'center', justifyContent: 'center' }}>
+          <PhoneIcon color={colors.white} size={20} />
+        </Pressable>
       </View>
+      {call.phase === 'ringing' || call.phase === 'live' ? <CallBar phase={call.phase} onEnd={() => void call.end()} /> : null}
       {call.note ? <View style={{ padding: 8 }}><Note text={call.note} /></View> : null}
       {error ? <View style={{ padding: 8 }}><Note tone="error" text={error} /></View> : null}
-      <FlatList inverted data={msgs} keyExtractor={(m) => m.id} contentContainerStyle={{ padding: 10, gap: 8 }}
+      <FlatList inverted data={msgs} keyExtractor={(m) => m.id} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 12, gap: 6 }}
         onEndReached={() => { if (older) void loadOlder(); }}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const mine = item.side === 'admin';
+          const next = msgs[index + 1]; // older message (the list is inverted)
+          const newDay = !next || dayKey(next.created_at) !== dayKey(item.created_at);
+          const card = KIND_TITLE[item.kind] !== undefined && !item.attachment_path;
           return (
-            <View style={{ alignItems: item.side === 'system' ? 'center' : mine ? 'flex-end' : 'flex-start' }}>
-              <View style={{ maxWidth: '86%', borderRadius: 16, padding: 10, backgroundColor: mine ? colors.mine : colors.card, borderWidth: 1, borderColor: colors.border, gap: 4 }}>
-                {item.side === 'admin' ? <Text style={{ fontSize: 11, fontWeight: '700', color: colors.brandDark }}>{item.admin_name ?? 'অ্যাডমিন'}</Text> : null}
-                {item.attachment_path ? <Photo path={item.attachment_path} /> : <Text style={{ color: colors.text, fontSize: 15 }}>{item.body}</Text>}
-                <Text style={{ fontSize: 11, color: colors.muted, textAlign: 'right' }}>{formatTime(item.created_at)}</Text>
+            <View style={{ gap: 6 }}>
+              {newDay ? (
+                <View style={{ alignItems: 'center', marginVertical: 8 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted, backgroundColor: '#DCEAE7', paddingHorizontal: 12, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' }}>{dayLabel(item.created_at)}</Text>
+                </View>
+              ) : null}
+              <View style={{ alignItems: item.side === 'system' ? 'center' : mine ? 'flex-end' : 'flex-start' }}>
+                {card ? (
+                  <View style={{ maxWidth: '86%', minWidth: '60%', borderRadius: 16, padding: 12, backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FED7AA', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <TakaIcon color={colors.orange} size={22} />
+                      <Text style={{ fontWeight: '800', color: '#9A3412', fontSize: 13 }}>{KIND_TITLE[item.kind]}</Text>
+                    </View>
+                    <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{item.body.replace(/^[^:]*:\s*/, '')}</Text>
+                    <Text style={{ fontSize: 11, color: colors.muted, textAlign: 'right' }}>{clockTime(item.created_at)}</Text>
+                  </View>
+                ) : (
+                  <View style={{ maxWidth: '82%', borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6,
+                    paddingHorizontal: item.attachment_path ? 4 : 14, paddingVertical: item.attachment_path ? 4 : 9,
+                    backgroundColor: mine ? colors.brand : colors.white, borderWidth: mine ? 0 : 1, borderColor: colors.border, gap: 2 }}>
+                    {mine && item.admin_name ? <Text style={{ fontSize: 11, fontWeight: '700', color: '#BFEDE5', paddingHorizontal: item.attachment_path ? 8 : 0, paddingTop: item.attachment_path ? 4 : 0 }}>{item.admin_name}</Text> : null}
+                    {item.attachment_path ? <Photo path={item.attachment_path} /> : <Text style={{ color: mine ? colors.white : colors.text, fontSize: 15.5, lineHeight: 22 }}>{item.body}</Text>}
+                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 4, paddingHorizontal: item.attachment_path ? 8 : 0, paddingBottom: item.attachment_path ? 2 : 0 }}>
+                      <Text style={{ fontSize: 11, color: mine ? '#CFF1EA' : colors.muted }}>{clockTime(item.created_at)}</Text>
+                      {mine ? <CheckIcon size={12} color="#CFF1EA" /> : null}
+                    </View>
+                  </View>
+                )}
               </View>
             </View>
           );
         }} />
       {can('support.manage') ? (
-        <View style={{ flexDirection: 'row', gap: 6, padding: 8, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.white, alignItems: 'flex-end' }}>
-          <Pressable accessibilityLabel="গ্যালারি থেকে ছবি" onPress={() => void sendPhoto(false)} disabled={busy} hitSlop={6}
-            style={{ minHeight: 46, justifyContent: 'center' }}><Text style={{ fontSize: 24 }}>🖼️</Text></Pressable>
-          <Pressable accessibilityLabel="ক্যামেরায় ছবি তুলুন" onPress={() => void sendPhoto(true)} disabled={busy} hitSlop={6}
-            style={{ minHeight: 46, justifyContent: 'center' }}><Text style={{ fontSize: 24 }}>📷</Text></Pressable>
-          <TextInput accessibilityLabel="মেসেজ" value={draft} onChangeText={setDraft} multiline maxLength={1000} placeholder="মেসেজ লিখুন"
-            style={{ flex: 1, minHeight: 46, maxHeight: 120, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.bg }} />
-          <Btn label="পাঠান" onPress={() => void send()} busy={busy} disabled={!draft.trim()} />
+        <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.white, alignItems: 'flex-end' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="গ্যালারি থেকে ছবি" onPress={() => void sendPhoto(false)} disabled={busy} hitSlop={4}
+            style={{ width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }}><ImageIcon color={colors.brand} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="ক্যামেরায় ছবি তুলুন" onPress={() => void sendPhoto(true)} disabled={busy} hitSlop={4}
+            style={{ width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }}><CameraIcon color={colors.brand} /></Pressable>
+          <TextInput accessibilityLabel="মেসেজ" value={draft} onChangeText={setDraft} multiline maxLength={1000} placeholder="মেসেজ লিখুন" placeholderTextColor={colors.muted}
+            style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: colors.bg, color: colors.text, fontSize: 15.5 }} />
+          <Pressable accessibilityRole="button" accessibilityLabel="পাঠান" onPress={() => void send()} disabled={busy || !draft.trim()}
+            style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', opacity: busy || !draft.trim() ? 0.4 : 1 }}>
+            {busy ? <ActivityIndicator color={colors.white} /> : <SendIcon color={colors.white} />}
+          </Pressable>
         </View>
       ) : null}
     </KeyboardAvoidingView>
+    </View>
   );
 }

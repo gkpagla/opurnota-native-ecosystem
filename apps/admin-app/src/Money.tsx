@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { formatDateTime } from '@opurnota/native-ui/src/admin-kit';
 import { useAdmin } from './session';
 import { supabase } from './supabase';
 import { colors } from './theme';
-import { Btn, Card, Note, taka } from './ui';
+import { CheckIcon, TakaIcon } from './icons';
+import { Avatar, Btn, Card, Note, taka } from './ui';
 
 type Kind = 'deposit' | 'withdrawal' | 'app';
 type Row = {
@@ -74,6 +76,7 @@ export function Money() {
 
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
+      <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text, paddingHorizontal: 4, paddingTop: 4 }}>টাকা</Text>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {([['deposit', 'ডিপোজিট'], ['withdrawal', 'উইথড্র'], ['app', 'অ্যাপ পেআউট']] as const).map(([k, label]) => (
           <Btn key={k} label={label} kind={kind === k ? 'primary' : 'outline'} style={{ flex: 1, paddingHorizontal: 4 }}
@@ -88,8 +91,12 @@ export function Money() {
         ListEmptyComponent={busy ? undefined : <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 24 }}>কোনো অপেক্ষমাণ রিকুয়েস্ট নেই।</Text>}
         renderItem={({ item }) => (
           <Card onPress={manage ? () => setPick(item) : undefined}>
-            <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{item.nickname ?? ('user_id' in item ? item.user_id.slice(0, 8) : '')}</Text>
-            <Text style={{ fontSize: 22, fontWeight: '800', color: colors.brandDark }}>{taka(item.paisa)}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Avatar name={item.nickname ?? '?'} seed={item.user_id ?? item.id} size={42} />
+              <Text style={{ flex: 1, fontWeight: '800', fontSize: 16, color: colors.text }} numberOfLines={1}>{item.nickname ?? ('user_id' in item ? item.user_id.slice(0, 8) : '')}</Text>
+              <TakaIcon color={colors.brand} size={22} />
+            </View>
+            <Text style={{ fontSize: 24, fontWeight: '800', color: colors.brandDark }}>{taka(item.paisa)}</Text>
             <Text style={{ color: colors.muted, fontSize: 12 }}>{formatDateTime(item.created_at)}</Text>
             {isApp(item) ? <AppDetails r={item} kycRequired={kycRequired} /> : (
               <>
@@ -130,6 +137,7 @@ function Decide({ row, kind, kycRequired, onClose, onNext }: {
   const [ref, setRef] = useState('');
   const [checked, setChecked] = useState(false);
   const [reject, setReject] = useState(false);
+  const insets = useSafeAreaInsets();
   const app = isApp(row);
   const withdrawal = kind !== 'deposit';
   const dueOk = !withdrawal || (app ? row.payable_now : isDue((row as Row).due_on));
@@ -141,8 +149,8 @@ function Decide({ row, kind, kycRequired, onClose, onNext }: {
     onNext({ row, action, method: method2, reference, reason });
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
-        <ScrollView style={{ maxHeight: '90%', backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} contentContainerStyle={{ padding: 16, gap: 10 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
+        <ScrollView style={{ maxHeight: '90%', backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom, gap: 10 }}>
           <Text style={{ fontWeight: '800', fontSize: 18 }}>{row.nickname ?? ''} · {taka(row.paisa)}</Text>
           {app ? <AppDetails r={row} kycRequired={kycRequired} /> : null}
           {reject ? (
@@ -166,8 +174,8 @@ function Decide({ row, kind, kycRequired, onClose, onNext }: {
               <TextInput accessibilityLabel="TrxID" value={ref} onChangeText={setRef} autoCapitalize="characters" maxLength={40}
                 placeholder="Transaction ID (ইংরেজি অক্ষর/সংখ্যা)"
                 style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, minHeight: 46 }} />
-              <Pressable onPress={() => setChecked(!checked)} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                <Text style={{ fontSize: 22 }}>{checked ? '☑' : '☐'}</Text>
+              <Pressable onPress={() => setChecked(!checked)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.brand, backgroundColor: checked ? colors.brand : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{checked ? <CheckIcon size={14} color={colors.white} /> : null}</View>
                 <Text style={{ flex: 1 }}>{withdrawal ? 'ঠিক পরিমাণ টাকা ওই অ্যাকাউন্টে পাঠিয়েছি' : 'ঠিক পরিমাণ টাকা পেমেন্ট অ্যাপে পেয়েছি'}</Text>
               </Pressable>
               {!dueOk ? <Note tone="error" text="এই উইথড্রর পেমেন্টের তারিখ এখনও হয়নি।" /> : null}
@@ -181,13 +189,14 @@ function Decide({ row, kind, kycRequired, onClose, onNext }: {
           )}
           <Btn label="ফিরে যান" kind="outline" onPress={onClose} />
         </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 /** Last check before money moves: name, amount and the account number shown again, one button to confirm. */
 function Confirm({ a, kind, onClose, onDone }: { a: Action; kind: Kind; onClose: () => void; onDone: (text: string) => void }) {
+  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const reject = a.action === 'rejected';
@@ -214,8 +223,8 @@ function Confirm({ a, kind, onClose, onDone }: { a: Action; kind: Kind; onClose:
     : a.action === 'approved' ? 'পেআউট অনুমোদন করবেন?' : 'পেমেন্ট হয়েছে বলে রেকর্ড করবেন?';
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#0008' }}>
-        <View style={{ backgroundColor: colors.card, padding: 18, borderRadius: 20, gap: 10 }}>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 20, paddingBottom: 20 + insets.bottom, backgroundColor: '#0008' }}>
+        <View style={{ backgroundColor: colors.card, padding: 18, borderRadius: 24, gap: 10 }}>
           <Text style={{ fontWeight: '800', fontSize: 18 }}>{title}</Text>
           <Text style={{ fontSize: 16 }}>{row.nickname}</Text>
           <Text style={{ fontSize: 26, fontWeight: '800', color: colors.brandDark }}>{taka(row.paisa)}</Text>
