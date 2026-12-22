@@ -9,8 +9,8 @@ import { useApp } from '../auth';
 import { Button, Card, H2, P } from '../ui';
 import { colors } from '../theme';
 
-/** Token route lives in the admin worker (it decrypts the Agora certificate). Override per build if needed. */
-const TOKEN_URL = process.env.EXPO_PUBLIC_SCREEN_SHARE_URL || 'https://opurnota-admin-native.opurnota-bd.workers.dev/api/screen-share-token';
+/** Token route lives on the live web (only it holds the Agora key). Override per build if needed. */
+const TOKEN_URL = process.env.EXPO_PUBLIC_SCREEN_SHARE_URL || 'https://opurnota.app/api/screen-share-token';
 
 interface Pending { id: string; status: 'requested' | 'accepted'; expires_at: string; kind?: 'screen' | 'call' }
 

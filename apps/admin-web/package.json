@@ -16,7 +16,6 @@
     "@opurnota/shared-core": "*",
     "@supabase/supabase-js": "^2.120.0",
     "agora-rtc-sdk-ng": "^4.24.10",
-    "agora-token": "^2.0.7",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",
     "react": "19.3.1",
