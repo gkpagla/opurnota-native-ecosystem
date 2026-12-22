@@ -73,11 +73,14 @@ Deno.serve(async (req) => {
           android: { priority: 'HIGH', ttl: '60s', collapse_key: 'presence_ping' },
         } : chat ? {
           token,
-          notification: admin
-            ? { title: String(body.title ?? 'অপূর্নতা অ্যাডমিন').slice(0, 60), body: String(body.sender ?? '').slice(0, 60) }
-            : { title: 'নতুন বার্তা', body: `${String(body.sender ?? 'কেউ').slice(0, 40)} আপনাকে বার্তা পাঠিয়েছেন` },
-          data: { type: 'chat_message', conversation_id: String(body.conversation_id ?? '') },
-          android: { priority: 'HIGH', ttl: '3600s', notification: { channel_id: 'opurnota_chat_v1', default_sound: true, default_vibrate_timings: true } },
+          // Admin app: data-only so the native service runs even when the app is closed (chat head).
+          ...(admin ? {} : { notification: { title: 'নতুন বার্তা', body: `${String(body.sender ?? 'কেউ').slice(0, 40)} আপনাকে বার্তা পাঠিয়েছেন` } }),
+          data: admin
+            ? { type: 'chat_message', admin: '1', conversation_id: String(body.conversation_id ?? ''), title: String(body.title ?? 'অপূর্নতা অ্যাডমিন').slice(0, 60), body: String(body.sender ?? '').slice(0, 60) }
+            : { type: 'chat_message', conversation_id: String(body.conversation_id ?? '') },
+          android: admin
+            ? { priority: 'HIGH', ttl: '3600s' }
+            : { priority: 'HIGH', ttl: '3600s', notification: { channel_id: 'opurnota_chat_v1', default_sound: true, default_vibrate_timings: true } },
         } : {
           token,
           data: { type: body.type, dispatch_id: String(body.dispatch_id), media: String(body.media ?? 'audio'), expires_at_ms: String(body.expires_at_ms), ...(body.caller ? { caller: String(body.caller).slice(0, 40) } : {}) },

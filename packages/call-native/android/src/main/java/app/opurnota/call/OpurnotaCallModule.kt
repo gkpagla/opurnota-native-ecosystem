@@ -42,7 +42,7 @@ class OpurnotaCallModule : Module() {
       ensureChatChannel()
     }
     OnActivityEntersForeground {
-      PresenceAuth.foreground = true; applyOverLock()
+      PresenceAuth.foreground = true; ChatHeadService.dismiss(context); applyOverLock()
       appContext.currentActivity?.let { activity -> activity.runOnUiThread { CallDeviceFeatures.applyCapture(activity) } }
     }
     OnActivityEntersBackground { PresenceAuth.foreground = false }
@@ -169,11 +169,14 @@ class OpurnotaCallModule : Module() {
       )
     }
 
+    Function("canDrawOverlays") { ChatHeadService.canShow(context) }
+
     Function("openSettings") { which: String ->
       val pkg = Uri.parse("package:" + context.packageName)
       val intent = when (which) {
         "install" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
         "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
         "battery" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
         "notifications" -> if (Build.VERSION.SDK_INT >= 26) {
           val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

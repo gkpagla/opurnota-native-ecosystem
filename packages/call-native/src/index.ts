@@ -19,6 +19,7 @@ interface NativeModule {
   stopScreenShare?(): void;
   isScreenShareRunning?(): boolean;
   setCallMediaActive?(active: boolean, video: boolean, callId?: string | null): boolean;
+  canDrawOverlays?(): boolean;
   takeNotificationTarget?(): { type: string; conversation_id?: string; dispatch_id?: string } | null;
   authGetItem?(key: string): Promise<string | null>;
   authSetItem?(key: string, value: string): Promise<void>;
@@ -33,7 +34,7 @@ interface NativeModule {
   setOverLockScreen(on: boolean): void;
   isDeviceLocked(): boolean;
   getReadiness(): CallReadiness;
-  openSettings(which: 'fullScreen' | 'battery' | 'notifications' | 'app' | 'install'): void;
+  openSettings(which: 'fullScreen' | 'battery' | 'notifications' | 'app' | 'install' | 'overlay'): void;
   addListener(event: string, listener: (e: any) => void): EventSubscription;
 }
 
@@ -58,6 +59,7 @@ export const callNative = native
       stopScreenShare: () => native.stopScreenShare?.(),
       isScreenShareRunning: () => native.isScreenShareRunning?.() ?? false,
       setCallMediaActive: (active: boolean, video: boolean, callId?: string | null) => native.setCallMediaActive?.(active, video, callId ?? null) ?? false,
+      canDrawOverlays: () => native.canDrawOverlays?.() ?? false,
       takeNotificationTarget: () => native.takeNotificationTarget?.() ?? null,
       onNotificationOpen: (fn: () => void) => native.addListener('onNotificationOpen', fn),
       configurePresence: (url: string, apiKey: string) => native.configurePresence?.(url, apiKey),
@@ -70,7 +72,7 @@ export const callNative = native
       setOverLockScreen: (on: boolean) => native.setOverLockScreen(on),
       isDeviceLocked: () => { try { return native.isDeviceLocked(); } catch { return false; } },
       getReadiness: () => native.getReadiness(),
-      openSettings: (which: 'fullScreen' | 'battery' | 'notifications' | 'app' | 'install') => native.openSettings(which),
+      openSettings: (which: 'fullScreen' | 'battery' | 'notifications' | 'app' | 'install' | 'overlay') => native.openSettings(which),
       onPushToken: (fn: (token: string) => void) => native.addListener('onPushToken', (e) => fn(e.token)),
     }
   : null;
