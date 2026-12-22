@@ -3,11 +3,10 @@ import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import { callNative } from '@opurnota/call-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   readUpdateManifest, updateManifestPath, updateStatus,
-  parseReleaseTag,
   type ReleaseApp, type ReleaseChannel, type UpdateStatus, type UpdateManifest,
 } from '@opurnota/shared-core';
 import type { AppRole } from './config';
@@ -19,6 +18,9 @@ declare const process: { env: Record<string, string | undefined> };
 /** Check the APK manifest at most this often while the app stays open. */
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
+/** APKs live on our own Cloudflare Worker (the GitHub repo can stay private). */
+const DEFAULT_DOWNLOAD_BASE = 'https://opurnota-ota.opurnota-bd.workers.dev/dl';
+
 interface ReleaseInfo { app: ReleaseApp; channel: ReleaseChannel; manifestUrl: string | null }
 
 /**
@@ -27,28 +29,10 @@ interface ReleaseInfo { app: ReleaseApp; channel: ReleaseChannel; manifestUrl: s
  */
 function releaseInfo(role: AppRole): ReleaseInfo | null {
   const channel = process.env.EXPO_PUBLIC_RELEASE_CHANNEL;
-  const base = (process.env.EXPO_PUBLIC_DOWNLOAD_BASE_URL ?? '').replace(/\/+$/, '');
+  const base = (process.env.EXPO_PUBLIC_DOWNLOAD_BASE_URL || DEFAULT_DOWNLOAD_BASE).replace(/\/+$/, '');
   if (channel !== 'beta' && channel !== 'production') return null;
   const app: ReleaseApp = role === 'a' ? 'guest' : 'listener';
   return { app, channel, manifestUrl: /^https:\/\//.test(base) ? `${base}/${updateManifestPath(app, channel)}` : null };
-}
-
-/** Production currently publishes to GitHub Releases without a separate download base URL.
- * Discover each app independently; GitHub's single /latest release may belong to the other app. */
-async function manifestUrlFor(info: ReleaseInfo): Promise<string | null> {
-  if (info.manifestUrl) return info.manifestUrl;
-  const res = await fetch('https://api.github.com/repos/gkpagla/opurnota-native-ecosystem/releases?per_page=30', { headers: { Accept: 'application/vnd.github+json' } });
-  if (!res.ok) return null;
-  const rows = await res.json() as Array<{ draft?: boolean; tag_name: string; assets: Array<{ name: string; browser_download_url: string }> }>;
-  const candidates = rows.flatMap(row => {
-    try {
-      const release = parseReleaseTag(row.tag_name);
-      const asset = row.assets.find(a => a.name === 'latest.json');
-      return !row.draft && release.app === info.app && release.channel === info.channel && asset && /^https:\/\//.test(asset.browser_download_url)
-        ? [{ version: release.versionCode, url: asset.browser_download_url }] : [];
-    } catch { return []; }
-  });
-  return candidates.sort((a, b) => b.version - a.version)[0]?.url ?? null;
 }
 
 function installedVersionCode(): number {
@@ -83,7 +67,7 @@ export function useAppUpdates(role: AppRole) {
     const info = releaseInfo(role);
     if (info) {
       try {
-        const url = await manifestUrlFor(info);
+        const url = info.manifestUrl;
         if (url) {
           const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
           if (res.ok) setApk(updateStatus(installedVersionCode(), readUpdateManifest(await res.json(), info)));
@@ -112,9 +96,25 @@ export function useAppUpdates(role: AppRole) {
   return { apk, otaReady };
 }
 
+/** Full-screen "please wait" while an APK is downloaded and checked. */
+function UpdatingOverlay({ visible }: { visible: boolean }) {
+  return (
+    <Modal visible={visible} transparent={false} animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
+      <View style={{ flex: 1, backgroundColor: colors.deep, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 16 }}>
+        <ActivityIndicator size="large" color={colors.mint} />
+        <Text style={{ color: colors.white, fontWeight: '800', fontSize: 20, textAlign: 'center' }}>আপডেট নেওয়া হচ্ছে…</Text>
+        <Text style={{ color: colors.onDeep, fontSize: 14, textAlign: 'center' }}>
+          অনুগ্রহ করে অপেক্ষা করুন। মোবাইল ও ইন্টারনেট চালু রাখুন, অ্যাপ বন্ধ করবেন না।
+        </Text>
+      </View>
+    </Modal>
+  );
+}
+
 export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [installing, setInstalling] = useState(false);
   const checking = useRef(false);
   const callBusyRef = useRef(callBusy);
   callBusyRef.current = callBusy;
@@ -130,7 +130,7 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
       let apkCheckFailed = false;
       const apk = await (async () => {
         if (!info) return null;
-        const url = await manifestUrlFor(info);
+        const url = info.manifestUrl;
         if (!url) return null;
         const response = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
         if (!response.ok) throw new Error('APK manifest unavailable');
@@ -146,7 +146,9 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
         if (!callNative?.canInstallApk) {
           await Linking.openURL(m.apkUrl);
         } else {
+          setInstalling(true);
           const result = await callNative.downloadAndInstallApk(m.apkUrl, m.sha256, m.sizeBytes, m.versionCode);
+          setInstalling(false);
           if (result === 'permission_required') {
             setMessage('ইনস্টল করার অনুমতি দিয়ে আবার চাপুন।');
             callNative.openSettings('install');
@@ -174,6 +176,7 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
     } catch {
       setMessage('আপডেট নেওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।');
     } finally {
+      setInstalling(false);
       checking.current = false;
       setBusy(false);
     }
@@ -186,10 +189,11 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || callBusy, busy }}
           disabled={busy || callBusy} onPress={() => void refresh()}
           style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6, opacity: busy || callBusy ? 0.5 : 1 }}>
-          <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>{busy ? 'অপেক্ষা করুন…' : 'আপডেট নিন'}</Text>
+          <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>{busy ? 'অপেক্ষা করুন…' : message.startsWith('আপডেট নেওয়া যায়নি') ? 'আবার চেষ্টা করুন' : 'আপডেট নিন'}</Text>
         </Pressable>
       </View>
       {message ? <P small soft>{message}</P> : null}
+      <UpdatingOverlay visible={busy && installing} />
     </View>
   );
 }
@@ -229,6 +233,8 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
 
   if (apk.kind === 'required') {
     return (
+      <>
+      <UpdatingOverlay visible={installBusy} />
       <Screen title="নতুন ভার্সন দরকার">
         <Card>
           <H2>অ্যাপ আপডেট করুন</H2>
@@ -238,6 +244,7 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
           {installMessage ? <P small>{installMessage}</P> : null}
         </Card>
       </Screen>
+      </>
     );
   }
 
@@ -247,6 +254,7 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
   return (
     <View style={{ flex: 1 }}>
       {children}
+      <UpdatingOverlay visible={installBusy} />
       {show ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: insets.top + 8 }}>
           <View accessibilityRole="alert" style={{

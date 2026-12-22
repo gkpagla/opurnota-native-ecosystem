@@ -87,7 +87,10 @@ jobs:
       EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
       EXPO_PUBLIC_APP_ENV: ${{ vars.EXPO_PUBLIC_APP_ENV }}
       EXPO_PUBLIC_RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
-      EXPO_PUBLIC_DOWNLOAD_BASE_URL: ${{ vars.DOWNLOAD_BASE_URL }}
+      # APKs are served by our own Cloudflare Worker (/dl), so the GitHub repo can stay private.
+      EXPO_PUBLIC_DOWNLOAD_BASE_URL: ${{ vars.DOWNLOAD_BASE_URL || format('{0}/dl', vars.OTA_UPDATES_URL) }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -193,7 +196,7 @@ jobs:
           rm out/certs.txt out/badging.txt
       - name: Write latest.json
         env:
-          BASE: ${{ vars.DOWNLOAD_BASE_URL }}
+          BASE: ${{ vars.DOWNLOAD_BASE_URL || format('{0}/dl', vars.OTA_UPDATES_URL) }}
           APP: ${{ needs.prepare.outputs.app }}
           MIN: ${{ inputs.min_supported_version_code || '0' }}
           NOTES: ${{ inputs.notes || '' }}
@@ -219,6 +222,19 @@ jobs:
           gh release create "$TAG" out/* $flag --verify-tag \
             --title "$TAG" \
             --notes "${NOTES:-$APP_CHANNEL release $APP_VERSION (versionCode $APP_VERSION_CODE)}"
+      - name: Publish to Cloudflare downloads (opurnota-ota bucket)
+        if: ${{ !inputs.draft && vars.OTA_UPDATES_URL != '' && vars.DOWNLOAD_BASE_URL == '' }}
+        env:
+          APP: ${{ needs.prepare.outputs.app }}
+        run: |
+          npm i -g wrangler@4 --no-audit --no-fund
+          p="downloads/$APP/$APP_CHANNEL"
+          printf '%s\t%s\t%s\n' \
+            "out/$APK_NAME" "$p/$APK_NAME" application/vnd.android.package-archive \
+            "out/$APK_NAME.sha256" "$p/$APK_NAME.sha256" text/plain \
+            out/latest.json "$p/latest.json" application/json > uploads.tsv
+          # APK first, then latest.json, so phones never see a manifest pointing at a missing file.
+          scripts/ota/r2-upload.sh opurnota-ota uploads.tsv
       - name: Publish to public download storage (only when configured)
         if: ${{ !inputs.draft }}
         env:
