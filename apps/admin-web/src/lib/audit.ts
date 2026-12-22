@@ -3,7 +3,6 @@
 import { getSupabase } from './supabase';
 
 export type ClientAuditAction =
-  | 'account.delete'
   | 'account.suspend'
   | 'account.unsuspend'
   | 'account.verify'
