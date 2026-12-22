@@ -7,6 +7,7 @@ import { Chat } from './src/Chat';
 import { Inbox, type Thread } from './src/Inbox';
 import { Login } from './src/Login';
 import { Money } from './src/Money';
+import { useMoneyData } from './src/moneyData';
 import { unregisterAdminPush, useAdminPush } from './src/push';
 import { AdminProvider, useAdmin } from './src/session';
 import { configured } from './src/supabase';
@@ -35,6 +36,8 @@ function Shell() {
   const showChat = can('support.manage');
   const showMoney = can('payouts.read');
   useAdminPush(status === 'ready');
+  const money = useMoneyData(status === 'ready' && showMoney);
+  const pendingCount = money.deposit.length + money.withdrawal.length + money.app.filter((r) => r.status === 'pending').length;
 
   // Tapping a notification: new message opens that chat, new deposit/withdraw opens the money tab.
   const route = useCallback(() => {
@@ -74,7 +77,7 @@ function Shell() {
         {active === 'chat' && (open
           ? <Chat userId={open.id} name={open.name} role={open.role} onBack={() => setOpen(null)} />
           : <Inbox onOpen={(t: Thread) => setOpen({ id: t.user_id, name: t.nickname, role: t.role })} />)}
-        {active === 'money' && <Money />}
+        {active === 'money' && <Money data={money} />}
         {active === 'me' && (
           <View style={{ padding: 20, gap: 16, alignItems: 'center' }}>
             <Avatar name={name} seed={name} size={84} />
@@ -83,6 +86,7 @@ function Shell() {
             {callNative && (overlayOk
               ? <Note text="চ্যাট হেড চালু আছে।" />
               : <Btn label="চ্যাট হেড চালু করুন" onPress={() => callNative?.openSettings('overlay')} style={{ alignSelf: 'stretch' }} />)}
+            {callNative && <Btn label="ব্যাটারি সীমা তুলুন (নোটিফিকেশনের জন্য)" kind="outline" onPress={() => callNative?.openSettings('battery')} style={{ alignSelf: 'stretch' }} />}
             <Btn label="সাইন আউট" kind="outline" style={{ alignSelf: 'stretch' }} onPress={() => void unregisterAdminPush().finally(() => signOut())} />
           </View>
         )}
@@ -97,6 +101,11 @@ function Shell() {
                 style={{ flex: 1, alignItems: 'center', gap: 3, paddingTop: 10, paddingBottom: 8 }}>
                 {t.id === 'chat' ? <ChatBubbleIcon color={color} filled={on} /> : t.id === 'money' ? <TakaIcon color={color} /> : <PersonIcon color={color} />}
                 <Text style={{ fontWeight: on ? '800' : '600', fontSize: 12, color }}>{t.label}</Text>
+                {t.id === 'money' && pendingCount > 0 ? (
+                  <View style={{ position: 'absolute', top: 4, left: '55%', minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+                    <Text style={{ color: colors.white, fontSize: 11, fontWeight: '800' }}>{pendingCount}</Text>
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}

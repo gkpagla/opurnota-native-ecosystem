@@ -39,6 +39,7 @@ class ChatHeadService : Service() {
   override fun onBind(i: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    startAsForeground()
     if (!canShow(this)) { stopSelf(); return START_NOT_STICKY }
     conversation = intent?.getStringExtra("conversation_id") ?: conversation
     val name = intent?.getStringExtra("name") ?: ""
@@ -48,6 +49,17 @@ class ChatHeadService : Service() {
     badge?.text = count.toString()
     handler.removeCallbacks(stopper); handler.postDelayed(stopper, 10 * 60_000L)
     return START_NOT_STICKY
+  }
+
+  /** Foreground service (specialUse) so Android does not stop it while the head is shown; minimal silent notification. */
+  private fun startAsForeground() {
+    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+    if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(android.app.NotificationChannel("opurnota_chathead_v1", "চ্যাট হেড", android.app.NotificationManager.IMPORTANCE_MIN))
+    val n = androidx.core.app.NotificationCompat.Builder(this, "opurnota_chathead_v1").setSmallIcon(R.drawable.ic_opurnota_notification)
+      .setContentTitle("চ্যাট হেড চালু").setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN).setOngoing(true).build()
+    try {
+      if (Build.VERSION.SDK_INT >= 34) startForeground(7411, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7411, n)
+    } catch (_: Exception) {}
   }
 
   private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -141,8 +153,9 @@ class ChatHeadService : Service() {
     fun show(c: Context, conversation: String, name: String) {
       if (!canShow(c)) return
       try {
-        c.startService(Intent(c, ChatHeadService::class.java).putExtra("conversation_id", conversation).putExtra("name", name))
+        androidx.core.content.ContextCompat.startForegroundService(c, Intent(c, ChatHeadService::class.java).putExtra("conversation_id", conversation).putExtra("name", name))
       } catch (_: Exception) {}
     }
+    fun dismiss(c: Context) { try { c.stopService(Intent(c, ChatHeadService::class.java)) } catch (_: Exception) {} }
   }
 }

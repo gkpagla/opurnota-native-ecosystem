@@ -16,7 +16,9 @@ object ChatNotifications {
     val admin = message.data["admin"] == "1"
     val title = message.notification?.title ?: message.data["title"]
     val text = message.notification?.body ?: message.data["body"]
-    if (admin) ChatHeadService.show(c, conversation, title ?: "")
+    // Admin push: title is generic, the person's name (or the amount for money requests) is in body.
+    // Money requests (conversation "cash") never raise a chat head; the notification opens the টাকা tab.
+    if (admin && conversation != "cash" && !PresenceAuth.foreground) ChatHeadService.show(c, conversation, text ?: "")
     val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     nm.createNotificationChannel(NotificationChannel("opurnota_chat_v1", "বার্তা", NotificationManager.IMPORTANCE_HIGH).apply {
       enableVibration(true)

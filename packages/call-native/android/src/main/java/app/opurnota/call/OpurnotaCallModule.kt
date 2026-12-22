@@ -42,7 +42,7 @@ class OpurnotaCallModule : Module() {
       ensureChatChannel()
     }
     OnActivityEntersForeground {
-      PresenceAuth.foreground = true; applyOverLock()
+      PresenceAuth.foreground = true; ChatHeadService.dismiss(context); applyOverLock()
       appContext.currentActivity?.let { activity -> activity.runOnUiThread { CallDeviceFeatures.applyCapture(activity) } }
     }
     OnActivityEntersBackground { PresenceAuth.foreground = false }

@@ -1,23 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlatList, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { formatDateTime } from '@opurnota/native-ui/src/admin-kit';
 import { useAdmin } from './session';
 import { supabase } from './supabase';
 import { colors } from './theme';
-import { CheckIcon, TakaIcon } from './icons';
+import { CheckIcon } from './icons';
 import { Avatar, Btn, Card, Note, taka } from './ui';
+import type { AppRow, MoneyData, Row } from './moneyData';
 
 type Kind = 'deposit' | 'withdrawal' | 'app';
-type Row = {
-  id: string; user_id: string; nickname: string | null; paisa: number; status: 'pending' | 'approved' | 'paid' | 'rejected';
-  method: 'bkash' | 'nagad' | 'rocket' | null; account: string | null; ref: string | null; due_on: string | null; created_at: string;
-};
-type AppRow = {
-  id: string; nickname: string | null; legal_name: string | null; kyc_verified: boolean; blocked: boolean; method: 'bkash' | 'nagad' | 'bank';
-  account_name: string; account_number: string; bank_name: string | null; branch: string | null; routing_number: string | null;
-  shared_account: boolean; paisa: number; open_due_paisa: number; status: 'pending' | 'approved'; due_on: string; payable_now: boolean; created_at: string;
-};
 type Item = Row | AppRow;
 type Action = { row: Item; action: 'approved' | 'paid' | 'rejected'; method: string | null; reference: string | null; reason: string };
 
@@ -32,59 +24,29 @@ const isDue = (due: string | null) => !due || due <= new Intl.DateTimeFormat('sv
  * Deposit wallet, wallet withdrawals and App payouts. Same server functions and rules as the admin website
  * (due day, KYC, suspended account). Wallet adjustment is NOT in this app.
  */
-export function Money() {
+export function Money({ data }: { data: MoneyData }) {
   const { can } = useAdmin();
   const manage = can('payouts.manage');
   const [kind, setKind] = useState<Kind>('deposit');
-  const [rows, setRows] = useState<Item[]>([]);
-  const [kycRequired, setKycRequired] = useState(false);
-  const [error, setError] = useState('');
   const [ok, setOk] = useState('');
-  const [busy, setBusy] = useState(true);
   const [pick, setPick] = useState<Item | null>(null);
   const [confirm, setConfirm] = useState<Action | null>(null);
-
-  const load = useCallback(async () => {
-    setBusy(true);
-    if (kind === 'app') {
-      const [pending, approved, settings] = await Promise.all([
-        supabase.rpc('admin_payout_requests', { p_status: 'pending', p_offset: 0 }),
-        supabase.rpc('admin_payout_requests', { p_status: 'approved', p_offset: 0 }),
-        supabase.rpc('admin_payout_settings'),
-      ]);
-      setBusy(false);
-      if (pending.error || approved.error) { setError('তালিকা লোড হয়নি।'); return; }
-      setError('');
-      setKycRequired(Boolean((settings.data as { kyc_required?: boolean } | null)?.kyc_required));
-      setRows([...((pending.data ?? []) as AppRow[]), ...((approved.data ?? []) as AppRow[])]);
-      return;
-    }
-    const { data, error: e } = await supabase.rpc('admin_cash_requests_checked', { p_kind: kind, p_offset: 0 });
-    setBusy(false);
-    if (e) { setError('তালিকা লোড হয়নি।'); return; }
-    setError('');
-    setRows(((data ?? []) as Row[]).filter((r) => r.status === 'pending'));
-  }, [kind]);
-
-  useEffect(() => { void load(); }, [load]);
-  useEffect(() => {
-    const channel = supabase.channel('admin-cash')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cash_requests' }, () => { void load(); })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [load]);
+  const { kycRequired, error, busy } = data;
+  const rows: Item[] = data[kind];
+  const load = data.reload;
 
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
       <Text style={{ fontSize: 26, fontWeight: '800', color: colors.text, paddingHorizontal: 4, paddingTop: 4 }}>টাকা</Text>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {([['deposit', 'ডিপোজিট'], ['withdrawal', 'উইথড্র'], ['app', 'অ্যাপ পেআউট']] as const).map(([k, label]) => (
-          <Btn key={k} label={label} kind={kind === k ? 'primary' : 'outline'} style={{ flex: 1, paddingHorizontal: 4 }}
-            onPress={() => { setKind(k); setOk(''); setRows([]); }} />
+          <Btn key={k} label={`${label}${data[k].length ? ` (${data[k].length})` : ''}`} kind={kind === k ? 'primary' : 'outline'} style={{ flex: 1, paddingHorizontal: 4 }}
+            onPress={() => { setKind(k); setOk(''); }} />
         ))}
       </View>
       {ok ? <Note text={ok} /> : null}
       {error ? <Note tone="error" text={error} /> : null}
+      {manage && rows.length ? <Text style={{ color: colors.muted, fontSize: 12, paddingHorizontal: 4 }}>কার্ডে চাপ দিলে অনুমোদন / বাতিল করা যাবে।</Text> : null}
       {!manage ? <Note text="আপনার শুধু দেখার অনুমতি আছে।" /> : null}
       <FlatList data={rows} keyExtractor={(r) => r.id} contentContainerStyle={{ gap: 8 }}
         refreshControl={<RefreshControl refreshing={busy} onRefresh={() => void load()} />}
@@ -94,7 +56,7 @@ export function Money() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Avatar name={item.nickname ?? '?'} seed={'user_id' in item ? item.user_id : item.id} size={42} />
               <Text style={{ flex: 1, fontWeight: '800', fontSize: 16, color: colors.text }} numberOfLines={1}>{item.nickname ?? ('user_id' in item ? item.user_id.slice(0, 8) : '')}</Text>
-              <TakaIcon color={colors.brand} size={22} />
+              <Badge approved={isApp(item) && item.status === 'approved'} />
             </View>
             <Text style={{ fontSize: 24, fontWeight: '800', color: colors.brandDark }}>{taka(item.paisa)}</Text>
             <Text style={{ color: colors.muted, fontSize: 12 }}>{formatDateTime(item.created_at)}</Text>
@@ -114,12 +76,20 @@ export function Money() {
   );
 }
 
+function Badge({ approved }: { approved: boolean }) {
+  return (
+    <View style={{ backgroundColor: approved ? colors.brandSoft : '#FFEDD5', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12 }}>
+      <Text style={{ color: approved ? colors.brandDark : '#C2410C', fontWeight: '800', fontSize: 12 }}>{approved ? 'অনুমোদিত' : 'অপেক্ষমাণ'}</Text>
+    </View>
+  );
+}
+
 function AppDetails({ r, kycRequired }: { r: AppRow; kycRequired: boolean }) {
   return (
     <>
       <Text style={{ color: colors.text }}>{METHODS[r.method]} · {r.account_name} · {r.account_number}</Text>
       {r.method === 'bank' ? <Text style={{ color: colors.text, fontSize: 12 }}>{r.bank_name} · {r.branch} · রাউটিং {r.routing_number}</Text> : null}
-      <Text style={{ color: colors.muted, fontSize: 12 }}>পেমেন্টের তারিখ: {r.due_on}{r.payable_now ? '' : ' (এখনও হয়নি)'} · {r.status === 'approved' ? 'অনুমোদিত' : 'অপেক্ষমাণ'}</Text>
+      <Text style={{ color: colors.muted, fontSize: 12 }}>পেমেন্টের তারিখ: {r.due_on}{r.payable_now ? '' : ' (এখনও হয়নি)'}</Text>
       {r.open_due_paisa > 0 ? <Text style={{ color: colors.danger, fontSize: 12 }}>বুকিং বাকি: {taka(r.open_due_paisa)}</Text> : null}
       {r.blocked ? <Text style={{ color: colors.danger, fontWeight: '700' }}>অ্যাকাউন্ট সাসপেন্ড</Text> : null}
       {r.shared_account ? <Text style={{ color: colors.danger, fontSize: 12 }}>এই নম্বর আরেকজন শ্রোতাও ব্যবহার করছেন</Text> : null}

@@ -14,14 +14,15 @@ export function BackIcon({ size = 22, color }: P) {
 }
 
 export function PhoneIcon({ size = 20, color }: P) {
-  const w = stroke(size, 6.5);
-  const armW = size * 0.76;
+  const w = Math.max(2, size * 0.13);
+  const armW = size * 0.8;
+  const armH = size * 0.42;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: armW, height: size * 0.5, transform: [{ rotate: '45deg' }, { translateY: -size * 0.06 }] }}>
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderLeftWidth: w, borderRightWidth: w, borderBottomWidth: w, borderColor: color, borderBottomLeftRadius: size * 0.34, borderBottomRightRadius: size * 0.34 }} />
-        <View style={{ position: 'absolute', left: 0, top: -w * 0.3, width: size * 0.26, height: w * 1.9, borderRadius: w * 0.6, backgroundColor: color }} />
-        <View style={{ position: 'absolute', right: 0, top: -w * 0.3, width: size * 0.26, height: w * 1.9, borderRadius: w * 0.6, backgroundColor: color }} />
+      <View style={{ width: armW, height: armH, transform: [{ rotate: '45deg' }, { translateY: -size * 0.1 }] }}>
+        <View style={{ position: 'absolute', left: w * 0.5, right: w * 0.5, top: armH * 0.35, bottom: 0, borderLeftWidth: w, borderRightWidth: w, borderBottomWidth: w, borderColor: color, borderBottomLeftRadius: size * 0.3, borderBottomRightRadius: size * 0.3 }} />
+        <View style={{ position: 'absolute', left: 0, top: 0, width: size * 0.34, height: armH * 0.42, borderRadius: w * 0.45, backgroundColor: color }} />
+        <View style={{ position: 'absolute', right: 0, top: 0, width: size * 0.34, height: armH * 0.42, borderRadius: w * 0.45, backgroundColor: color }} />
       </View>
     </View>
   );
