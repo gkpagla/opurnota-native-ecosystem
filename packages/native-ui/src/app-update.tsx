@@ -1,3 +1,4 @@
+import { useSignedIn } from './auth';
 import { useNav } from './nav';
 import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
@@ -283,17 +284,32 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
 
 export function HomeSupportCard() {
   const nav = useNav();
+  const { supabase } = useSignedIn();
+  const [wa, setWa] = useState('');
+  useEffect(() => {
+    void (async () => {
+      try {
+        const { data } = await supabase.rpc('support_whatsapp_get');
+        const d = data as { enabled?: boolean; number?: string } | null;
+        setWa(d?.enabled && d.number ? d.number : '');
+      } catch { setWa(''); }
+    })();
+  }, [supabase]);
   const box = { flex: 1, minHeight: 56, justifyContent: 'center' as const, paddingHorizontal: 10 };
   return (
     <View style={{ flexDirection: 'row', borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
       <Pressable accessibilityRole="button" onPress={() => nav.setTab('support')} style={box}>
         <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>লাইভ চ্যাট</Text>
       </Pressable>
-      <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 8 }} />
-      <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://wa.me/16504425612')} style={box}>
-        <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>হোয়াটসঅ্যাপে সাহায্য</Text>
-        <Text style={{ color: colors.textSoft, fontSize: 11 }}>অ্যাডমিনের সাথে সরাসরি</Text>
-      </Pressable>
+      {wa ? (
+        <>
+          <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 8 }} />
+          <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://wa.me/' + wa)} style={box}>
+            <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>হোয়াটসঅ্যাপে সাহায্য</Text>
+            <Text style={{ color: colors.textSoft, fontSize: 11 }}>অ্যাডমিনের সাথে সরাসরি</Text>
+          </Pressable>
+        </>
+      ) : null}
     </View>
   );
 }
