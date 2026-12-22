@@ -2,14 +2,14 @@
   "expo": {
     "name": "অপূর্নতা",
     "slug": "opurnota-guest",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "opurnota-guest",
     "android": {
       "allowBackup": false,
       "package": "app.opurnota.guest",
-      "versionCode": 3,
+      "versionCode": 4,
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [

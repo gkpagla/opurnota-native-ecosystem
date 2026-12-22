@@ -73,6 +73,30 @@ object PresenceAuth {
       return code to (stream?.bufferedReader()?.use { it.readText() } ?: "")
     } finally { conn.disconnect() }
   }
+  /** Keeps a connected call alive while JS timers are paused (screen locked / app in background).
+   * Calls the same cash_confirm_call the app calls; billing and the stop time stay decided by the server. */
+  @Synchronized fun confirmCall(c: Context, callId: String): Boolean {
+    val p = prefs(c)
+    val name = p.getString("session_key", null) ?: return false
+    val session = get(c, name)?.let { JSONObject(it) } ?: return false
+    val url = p.getString("url", null) ?: return false
+    val apiKey = p.getString("api_key", null) ?: return false
+    fun refresh(): Boolean {
+      val (code, text) = post("$url/auth/v1/token?grant_type=refresh_token", apiKey, null,
+        JSONObject().put("refresh_token", session.getString("refresh_token")).toString())
+      if (code !in 200..299) return false
+      val updated = JSONObject(text)
+      updated.put("expires_at", System.currentTimeMillis() / 1000 + updated.optLong("expires_in", 3600))
+      updated.keys().forEach { k -> session.put(k, updated.get(k)) }
+      put(c, name, session.toString())
+      return true
+    }
+    if (session.optLong("expires_at") < System.currentTimeMillis() / 1000 + 60 && !refresh()) return false
+    val body = JSONObject().put("p_call", callId).toString()
+    var code = post("$url/rest/v1/rpc/cash_confirm_call", apiKey, session.getString("access_token"), body).first
+    if (code == 401 && refresh()) code = post("$url/rest/v1/rpc/cash_confirm_call", apiKey, session.getString("access_token"), body).first
+    return code in 200..299
+  }
   /** Serialized with JS reads/writes, so foreground recovery sees the latest refresh token.
    * Never writes public.presence: Listener availability remains a manual switch. */
   @Synchronized fun ack(c: Context, declineDispatch: String? = null, allowForeground: Boolean = false): Boolean {

@@ -15,7 +15,7 @@ interface NativeModule {
   downloadAndInstallApk?(url: string, sha256: string, size: number, version: number): Promise<'permission_required' | 'installer_opened'>;
   setCaptureBlocked?(owner: string, blocked: boolean): Promise<void>;
   setProximity?(enabled: boolean): void;
-  setCallMediaActive?(active: boolean, video: boolean): boolean;
+  setCallMediaActive?(active: boolean, video: boolean, callId?: string | null): boolean;
   takeNotificationTarget?(): { type: string; conversation_id?: string; dispatch_id?: string } | null;
   authGetItem?(key: string): Promise<string | null>;
   authSetItem?(key: string, value: string): Promise<void>;
@@ -50,7 +50,7 @@ export const callNative = native
       downloadAndInstallApk: (url: string, sha256: string, size: number, version: number) => native.downloadAndInstallApk!(url, sha256, size, version),
       setCaptureBlocked: (owner: string, blocked: boolean) => native.setCaptureBlocked?.(owner, blocked) ?? Promise.resolve(),
       setProximity: (enabled: boolean) => native.setProximity?.(enabled),
-      setCallMediaActive: (active: boolean, video: boolean) => native.setCallMediaActive?.(active, video) ?? false,
+      setCallMediaActive: (active: boolean, video: boolean, callId?: string | null) => native.setCallMediaActive?.(active, video, callId ?? null) ?? false,
       takeNotificationTarget: () => native.takeNotificationTarget?.() ?? null,
       onNotificationOpen: (fn: () => void) => native.addListener('onNotificationOpen', fn),
       configurePresence: (url: string, apiKey: string) => native.configurePresence?.(url, apiKey),

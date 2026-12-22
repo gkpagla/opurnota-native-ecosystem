@@ -17,14 +17,33 @@ import androidx.core.content.ContextCompat
  * Started only from the visible app after call permissions; never resumed after reboot. */
 class ActiveCallService : Service() {
   companion object {
-    fun start(c: Context, video: Boolean): Boolean = try {
-      ContextCompat.startForegroundService(c, Intent(c, ActiveCallService::class.java).putExtra("video", video)); true
+    fun start(c: Context, video: Boolean, callId: String? = null): Boolean = try {
+      ContextCompat.startForegroundService(c, Intent(c, ActiveCallService::class.java).putExtra("video", video).putExtra("callId", callId)); true
     } catch (_: Exception) { false }
     fun stop(c: Context) { c.stopService(Intent(c, ActiveCallService::class.java)) }
   }
+  @Volatile private var callId: String? = null
+  private var beat: Thread? = null
   override fun onBind(intent: Intent?): IBinder? = null
+
+  /** Server heartbeat every 2.5 s while the app is not in front. In front, JS sends it; this only
+   * covers lock/background, where React Native timers pause and the server would end the call. */
+  private fun startBeat() {
+    if (beat?.isAlive == true) return
+    beat = Thread {
+      try {
+        while (!Thread.currentThread().isInterrupted) {
+          val id = callId
+          if (id != null && !PresenceAuth.foreground) runCatching { PresenceAuth.confirmCall(applicationContext, id) }
+          Thread.sleep(2500)
+        }
+      } catch (_: InterruptedException) { }
+    }.also { it.isDaemon = true; it.start() }
+  }
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (!CallStore.isSignedIn(this) || intent == null) { stopSelf(); return START_NOT_STICKY }
+    callId = intent.getStringExtra("callId")
+    if (callId != null) startBeat()
     val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     nm.createNotificationChannel(NotificationChannel("opurnota_active_call", "চলমান কল", NotificationManager.IMPORTANCE_LOW).apply {
       setSound(null, null); enableVibration(false)
@@ -41,6 +60,8 @@ class ActiveCallService : Service() {
     return START_NOT_STICKY
   }
   override fun onDestroy() {
+    callId = null
+    beat?.interrupt()
     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     super.onDestroy()
   }
