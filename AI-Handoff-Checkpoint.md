@@ -627,3 +627,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Listener payout destination lock — 2026-12-21
 - A Listener can save an initial bKash, Nagad or bank destination once. Subsequent self-service additions and removals are rejected by the payout RPCs; authenticated table writes remain revoked. Existing destinations and payout requests are preserved. Listener UI directs changes to support.
 - Validation: npm ci, monorepo typecheck and 37 tests passed. Production migration and Listener OTA pending.
+
+## 2026-12-22 Full Friendly Session + 1.0.4 (Claude)
+- Guest home card "Full Friendly Session" (video, fixed price/length, admin-selected Listeners only, count online, 0 = no call); Listener ring screen shows session + pay; 2-minute warning; admin page /full-friendly-session (sessions, Full/Per minute, select Listeners). Location now asked on the login permission page. Version 1.0.4.
+- SQL: live-sql/33_full_friendly_session.sql (NOT applied; patches live cash_close/cash_confirm_call by anchored replace). Tested: tests/sandbox-e2e journey 12 (315 checks pass). Pending: apply 30-33 on live, admin deploy, APK build.

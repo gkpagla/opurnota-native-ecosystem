@@ -2,14 +2,14 @@
   "expo": {
     "name": "অপূর্নতা শ্রোতা",
     "slug": "opurnota-listener",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "opurnota-listener",
     "android": {
       "allowBackup": false,
       "package": "app.opurnota.listener",
-      "versionCode": 4,
+      "versionCode": 5,
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [

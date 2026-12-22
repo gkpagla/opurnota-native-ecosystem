@@ -1,0 +1,102 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { RequirePermission } from './AdminShell';
+import { useAdminSession } from '@/src/lib/admin-session';
+import { taka } from '@/src/lib/format';
+import { getSupabase } from '@/src/lib/supabase';
+import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
+
+type Session = { id: string; name: string; seconds: number; guest_paisa: number; listener_paisa: number; charge_mode: 'full' | 'per_minute'; active: boolean };
+type Listener = { id: string; nickname: string | null; selected: boolean; online: boolean };
+type Overview = { sessions: Session[]; listeners: Listener[] };
+const modeLabel = { full: 'Full payment (সংযোগ হলে পুরো টাকা)', per_minute: 'Per minute (ব্যবহৃত মিনিট অনুযায়ী)' } as const;
+
+export function FullFriendlySessions() {
+  return <RequirePermission permission="rates.read"><Page /></RequirePermission>;
+}
+
+function Page() {
+  const { can } = useAdminSession();
+  const manage = can('rates.manage');
+  const [data, setData] = useState<Overview>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null); // session id, or 'new'
+  const [form, setForm] = useState({ name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '' });
+  const [search, setSearch] = useState('');
+
+  const load = useCallback(async () => {
+    const { data, error } = await getSupabase().rpc('admin_fs_overview');
+    if (error) setError('তথ্য লোড হয়নি।'); else { setError(''); setData(data as Overview); }
+  }, []);
+  useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000); return () => clearInterval(t); }, [load]);
+
+  function edit(s: Session | null) {
+    setEditing(s ? s.id : 'new');
+    setForm(s ? { name: s.name, minutes: String(s.seconds / 60), guest: String(s.guest_paisa / 100), listener: String(s.listener_paisa / 100), mode: s.charge_mode, active: s.active, reason: '' }
+      : { name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '' });
+  }
+  async function save() {
+    const minutes = Number(form.minutes), guest = Math.round(Number(form.guest) * 100), listener = Math.round(Number(form.listener) * 100);
+    if (!form.name.trim() || !Number.isInteger(minutes) || minutes < 5 || minutes > 240 || !(guest > 0) || !(listener >= 0) || listener > guest) {
+      setError('নাম, সময় (৫–২৪০ মিনিট), Guest-এর দাম ও শ্রোতার পাওনা ঠিক করে দিন। শ্রোতার পাওনা Guest-এর দামের বেশি হবে না।'); return;
+    }
+    if (form.reason.trim().length < 3) { setError('কারণ লিখুন।'); return; }
+    setBusy(true); setError('');
+    const { error } = await getSupabase().rpc('admin_fs_save_session', {
+      p_id: editing === 'new' ? null : editing, p_name: form.name.trim(), p_seconds: minutes * 60, p_guest_paisa: guest,
+      p_listener_paisa: listener, p_mode: form.mode, p_active: form.active, p_reason: form.reason.trim(),
+    });
+    setBusy(false);
+    if (error) setError('সেভ হয়নি।'); else { setEditing(null); await load(); }
+  }
+  async function toggleListener(l: Listener) {
+    const reason = window.prompt(l.selected ? 'বাদ দেওয়ার কারণ' : 'যোগ করার কারণ');
+    if (!reason || reason.trim().length < 3) return;
+    setBusy(true);
+    const { error } = await getSupabase().rpc('admin_fs_set_listener', { p_user: l.id, p_on: !l.selected, p_reason: reason.trim() });
+    setBusy(false);
+    if (error) setError('পরিবর্তন হয়নি।'); else await load();
+  }
+
+  const listeners = (data?.listeners ?? []).filter(l => !search.trim() || (l.nickname ?? '').toLowerCase().includes(search.trim().toLowerCase()));
+  return <div className="grid gap-3">
+    <PageHeader title="Full Friendly Session" />
+    {error && <Notice tone="danger">{error}</Notice>}
+    <Card className="grid gap-3">
+      <h2 className="font-bold">সেশন তালিকা</h2>
+      <p className="text-sm text-ink-soft">Guest ভিডিও কলে এই সেশনগুলো দেখবে। টাকা কাটার নিয়ম যখন বদলাবেন, তখন থেকে নতুন কলে সেটাই চলবে। চলমান কল আগের নিয়মেই শেষ হবে।</p>
+      {(data?.sessions ?? []).map(s => <div key={s.id} className="rounded-xl border border-line p-3">
+        <p className="font-semibold">{s.name} {s.active ? '' : '(বন্ধ)'}</p>
+        <p className="text-sm">{s.seconds / 60} মিনিট · Guest {taka(s.guest_paisa)} · শ্রোতা পাবেন {taka(s.listener_paisa)}</p>
+        <p className="text-sm">{modeLabel[s.charge_mode]}</p>
+        {manage && <Button variant="secondary" onClick={() => edit(s)}>সম্পাদনা</Button>}
+      </div>)}
+      {data && !data.sessions.length && <p className="text-sm">এখনো কোনো সেশন নেই।</p>}
+      {manage && editing === null && <Button onClick={() => edit(null)}>+ নতুন সেশন</Button>}
+      {editing !== null && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); void save(); }}>
+        <label className="grid gap-1">নাম<Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+        <label className="grid gap-1">সময় (মিনিট)<Input type="number" min={5} max={240} value={form.minutes} onChange={e => setForm({ ...form, minutes: e.target.value })} /></label>
+        <label className="grid gap-1">Guest দেবে (৳)<Input type="number" min={1} step="0.01" value={form.guest} onChange={e => setForm({ ...form, guest: e.target.value })} /></label>
+        <label className="grid gap-1">শ্রোতা পাবে (৳)<Input type="number" min={0} step="0.01" value={form.listener} onChange={e => setForm({ ...form, listener: e.target.value })} /></label>
+        <label className="grid gap-1">টাকা কাটার নিয়ম
+          <Select value={form.mode} onChange={e => setForm({ ...form, mode: e.target.value })}>
+            <option value="full">{modeLabel.full}</option><option value="per_minute">{modeLabel.per_minute}</option>
+          </Select></label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> চালু</label>
+        <label className="grid gap-1">কারণ<Input value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></label>
+        <div className="flex gap-2"><Button type="submit" disabled={busy}>সেভ</Button><Button type="button" variant="secondary" onClick={() => setEditing(null)}>বাতিল</Button></div>
+      </form>}
+    </Card>
+    <Card className="grid gap-3">
+      <h2 className="font-bold">কোন শ্রোতারা এই সেশন পাবেন</h2>
+      <p className="text-sm text-ink-soft">একবার বাছলেই সব সেশনের কল পাবেন। শুধু এঁদের অ্যাপে কার্ড ও ring যাবে। নির্বাচিত: {(data?.listeners ?? []).filter(l => l.selected).length} জন।</p>
+      <Input placeholder="নাম দিয়ে খুঁজুন" value={search} onChange={e => setSearch(e.target.value)} />
+      <div className="divide-y divide-line">{listeners.slice(0, 100).map(l => <div key={l.id} className="flex items-center justify-between gap-2 py-2">
+        <span>{l.nickname || 'শ্রোতা'} {l.selected && l.online ? '● অনলাইন' : ''}</span>
+        {manage && <Button variant={l.selected ? 'primary' : 'secondary'} disabled={busy} onClick={() => void toggleListener(l)}>{l.selected ? 'নির্বাচিত ✓' : 'যোগ করুন'}</Button>}
+      </div>)}</div>
+    </Card>
+  </div>;
+}

@@ -50,6 +50,8 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [statusError, setStatusError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [locationShared, setLocationShared] = useState(false);
+  const [fsSelected, setFsSelected] = useState(false);
+  useEffect(() => { void supabase.rpc('fs_am_selected').then(({ data }) => setFsSelected(data === true)); }, [supabase]);
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationMsg, setLocationMsg] = useState('');
 
@@ -195,19 +197,8 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     setLocationMsg('');
     try {
       let perm = await Location.getForegroundPermissionsAsync();
-      if (perm.status !== 'granted' && auto) {
-        // Explain once in Bangla before the Android Allow prompt; never nag again.
-        const key = 'loc_explained_' + id;
-        if (!perm.canAskAgain || (await AsyncStorage.getItem(key))) return;
-        await AsyncStorage.setItem(key, '1');
-        const ok = await new Promise<boolean>((resolve) => Alert.alert(
-          'আনুমানিক লোকেশন',
-          'অ্যাডমিনকে আপনার কাজের এলাকা জানাতে আনুমানিক লোকেশন (প্রায় ১ কিমি) নেওয়া হবে। শুধু অ্যাডমিন এটি দেখবেন। পরের ধাপে Allow দিন। না দিলেও অ্যাপ চলবে।',
-          [{ text: 'পরে', style: 'cancel', onPress: () => resolve(false) }, { text: 'ঠিক আছে', onPress: () => resolve(true) }],
-          { cancelable: false },
-        ));
-        if (!ok) return;
-      }
+      // Auto refresh never prompts: the permission is asked on the login permission page.
+      if (perm.status !== 'granted' && auto) return;
       if (perm.status !== 'granted') perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
         if (auto) return;
@@ -286,6 +277,15 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
               </Pressable>);
           })}
         </View>
+        {fsSelected ? (
+          <View accessibilityLabel="Full Friendly Session" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, borderWidth: 1.5, borderColor: isOnline && modes.video ? '#F5C451' : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12 }}>
+            <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>Full Friendly Session</Text>
+              <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{isOnline && modes.video ? 'অনলাইন থাকলে এই সেশনের কল পাবেন' : 'এই সেশনের কল পেতে অনলাইনে থাকুন ও ভিডিও চালু রাখুন'}</Text>
+            </View>
+          </View>
+        ) : null}
         {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
         {statusLoading ? <ListState state="loading" title="প্রস্তুতির অবস্থা দেখা হচ্ছে…" /> : statusError ? <><Banner text={statusError} /><ListState state="error" title="প্রস্তুতির অবস্থা আবার দেখুন" onRetry={() => void loadPresence()} /></> : null}
       </View>
