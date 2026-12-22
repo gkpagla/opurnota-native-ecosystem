@@ -1,6 +1,7 @@
+import { useKeyboardLift } from './keyboard';
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FlatList, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { formatDateTime } from '@opurnota/native-ui/src/admin-kit';
 import { useAdmin } from './session';
 import { supabase } from './supabase';
@@ -108,6 +109,7 @@ function Decide({ row, kind, kycRequired, onClose, onNext }: {
   const [checked, setChecked] = useState(false);
   const [reject, setReject] = useState(false);
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardLift();
   const app = isApp(row);
   const withdrawal = kind !== 'deposit';
   const dueOk = !withdrawal || (app ? row.payable_now : isDue((row as Row).due_on));
@@ -119,8 +121,9 @@ function Decide({ row, kind, kycRequired, onClose, onNext }: {
     onNext({ row, action, method: method2, reference, reason });
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
-        <ScrollView style={{ maxHeight: '90%', backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom, gap: 10 }}>
+      <View ref={kb.ref} collapsable={false} style={{ flex: 1, backgroundColor: '#0008' }}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: kb.lift }}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: '90%', backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} contentContainerStyle={{ padding: 16, paddingBottom: 16 + (kb.lift > 0 ? 0 : insets.bottom), gap: 10 }}>
           <Text style={{ fontWeight: '800', fontSize: 18 }}>{row.nickname ?? ''} · {taka(row.paisa)}</Text>
           {app ? <AppDetails r={row} kycRequired={kycRequired} /> : null}
           {reject ? (
@@ -159,7 +162,8 @@ function Decide({ row, kind, kycRequired, onClose, onNext }: {
           )}
           <Btn label="ফিরে যান" kind="outline" onPress={onClose} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
+      </View>
     </Modal>
   );
 }

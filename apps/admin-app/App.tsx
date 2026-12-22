@@ -79,7 +79,7 @@ function Shell() {
   const active = tabs.some((t) => t.id === tab) ? tab : tabs[0]!.id;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: !open && (liveKind || profileId) ? insets.bottom : 0 }}>
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
         {active === 'users' && liveKind && (

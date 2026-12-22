@@ -1,5 +1,6 @@
+import { useKeyboardLift } from './keyboard';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from './session';
 import { colors } from './theme';
@@ -22,9 +23,11 @@ export function Login() {
     setBusy(false);
   }
 
+  const kb = useKeyboardLift();
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior="padding">
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 12 }}>
+    <View ref={kb.ref} collapsable={false} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, paddingBottom: kb.lift }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: insets.top + 24, paddingBottom: (kb.lift > 0 ? 0 : insets.bottom) + 24, gap: 12 }}>
       <View style={{ alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <Image source={require('../assets/icon.png') as number} style={{ width: 84, height: 84, borderRadius: 22 }} />
         <Text style={{ fontSize: 24, fontWeight: '800', color: colors.brandDark }}>অপূর্নতা অ্যাডমিন</Text>
@@ -51,6 +54,7 @@ export function Login() {
         </>
       )}
     </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
+    </View>
   );
 }
