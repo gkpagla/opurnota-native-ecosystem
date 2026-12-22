@@ -57,6 +57,8 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [older, setOlder] = useState(false);
+  const allowPayment = role === 'a' && can('payouts.manage');
+  const [payMinutes, setPayMinutes] = useState<number | null>(null);
   const call = useAdminCall(userId);
   const lastRead = useRef('');
 
@@ -100,10 +102,12 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
     const body = draft.trim();
     if (!body || busy) return;
     setBusy(true); setError('');
-    const { error: e } = await supabase.rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' });
+    const { error: e } = !allowPayment || payMinutes === null
+      ? await supabase.rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' })
+      : await supabase.rpc('admin_send_temporary_payment_message', { p_user_id: userId, p_body: body, p_minutes: payMinutes });
     setBusy(false);
     if (e) { setError('মেসেজ পাঠানো যায়নি।'); return; }
-    setDraft(''); await load();
+    setDraft(''); setPayMinutes(null); await load();
   }
 
   async function sendPhoto(camera: boolean) {
@@ -199,6 +203,20 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
             </View>
           );
         }} />
+      {can('support.manage') && allowPayment ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingTop: 6, backgroundColor: colors.white, borderTopWidth: 1, borderColor: colors.border }}>
+          <Pressable accessibilityRole="button" onPress={() => setPayMinutes(payMinutes === null ? 2 : null)}
+            style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1.5, borderColor: colors.orange, backgroundColor: payMinutes === null ? colors.white : colors.orange }}>
+            <Text style={{ fontWeight: '700', fontSize: 12, color: payMinutes === null ? colors.orange : colors.white }}>অস্থায়ী পেমেন্ট তথ্য</Text>
+          </Pressable>
+          {payMinutes !== null ? [1, 2, 5].map((m) => (
+            <Pressable key={m} accessibilityRole="button" onPress={() => setPayMinutes(m)}
+              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: payMinutes === m ? colors.brand : colors.bg }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: payMinutes === m ? colors.white : colors.brandDark }}>{m} মিনিট</Text>
+            </Pressable>
+          )) : null}
+        </View>
+      ) : null}
       {can('support.manage') ? (
         <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.white, alignItems: 'flex-end' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="গ্যালারি থেকে ছবি" onPress={() => void sendPhoto(false)} disabled={busy} hitSlop={4}

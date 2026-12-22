@@ -6,6 +6,8 @@ import { colors } from './theme';
 import { BackIcon, PhoneIcon, SearchIcon } from './icons';
 import { Avatar, Btn, Card, Note, roleLabel, taka } from './ui';
 import { useAdminCall } from './useAdminCall';
+import { useAdmin } from './session';
+import { AccountActions, ListenerLocation, ScreenShareCard, WalletCredit, WhatsAppButtons } from './ProfileActions';
 
 type UserRow = { id: string; nickname: string; role: 'a' | 'b' | 'admin'; is_verified: boolean; balance: number | null; matching_count: number };
 type Profile = {
@@ -22,7 +24,7 @@ const role = (r: string) => (r === 'admin' ? 'অ্যাডমিন' : roleLa
 export function UserList({ header, onOpen }: { header?: React.ReactElement; onOpen: (id: string) => void }) {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [search, setSearch] = useState('');
-  const [group, setGroup] = useState<'' | 'a' | 'b'>('');
+  const [group, setGroup] = useState<'' | 'a' | 'b' | 'admin'>('');
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [more, setMore] = useState(false);
@@ -56,7 +58,7 @@ export function UserList({ header, onOpen }: { header?: React.ReactElement; onOp
               style={{ flex: 1, minHeight: 44, color: colors.text }} />
           </View>
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            {([['', 'সবাই'], ['a', 'গেস্ট'], ['b', 'শ্রোতা']] as const).map(([v, label]) => (
+            {([['', 'সবাই'], ['a', 'গেস্ট'], ['b', 'শ্রোতা'], ['admin', 'অ্যাডমিন']] as const).map(([v, label]) => (
               <Pressable key={v} accessibilityRole="button" onPress={() => setGroup(v)}
                 style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: colors.brand, backgroundColor: group === v ? colors.brand : colors.white }}>
                 <Text style={{ fontWeight: '700', color: group === v ? colors.white : colors.brandDark }}>{label}</Text>
@@ -86,13 +88,17 @@ export function UserList({ header, onOpen }: { header?: React.ReactElement; onOp
 export function UserProfilePage({ id, canChat, onBack, onChat }: {
   id: string; canChat: boolean; onBack: () => void; onChat: (p: { id: string; name: string; role?: string }) => void;
 }) {
+  const { can } = useAdmin();
   const [user, setUser] = useState<Profile | null | undefined>(undefined);
+  const [ok, setOk] = useState('');
+  const [tick, setTick] = useState(0);
   const call = useAdminCall(id);
   useEffect(() => {
     let alive = true;
     void supabase.rpc('admin_user_profile', { p_user: id }).then(({ data, error }) => { if (alive) setUser(error ? null : ((data as Profile | null) ?? null)); });
     return () => { alive = false; };
-  }, [id]);
+  }, [id, tick]);
+  const done = (text: string) => { setOk(text); setTick((t) => t + 1); };
   const inCall = call.phase === 'ringing' || call.phase === 'live';
   const rows: [string, string | null | undefined][] = user ? [
     ['ধরন', role(user.role)], ['যাচাই', user.is_verified ? 'হ্যাঁ' : 'না'], ['ফোন', user.phone], ['ইমেইল', user.email],
@@ -111,11 +117,13 @@ export function UserProfilePage({ id, canChat, onBack, onChat }: {
             <Text style={{ color: user.status === 'active' ? colors.brandDark : colors.danger, fontWeight: '700' }}>{STATUS[user.status]}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            {canChat ? <Btn label="চ্যাট" style={{ flex: 1 }} onPress={() => onChat({ id: user.id, name: user.nickname, role: user.role })} /> : null}
-            <Btn label={inCall ? 'কল চলছে' : 'কল করুন'} kind="outline" style={{ flex: 1 }} disabled={inCall} onPress={() => void call.start()} />
+            {canChat && user.role !== 'admin' ? <Btn label="চ্যাট" style={{ flex: 1 }} onPress={() => onChat({ id: user.id, name: user.nickname, role: user.role })} /> : null}
+            {user.role !== 'admin' ? <Btn label={inCall ? 'কল চলছে' : 'কল করুন'} kind="outline" style={{ flex: 1 }} disabled={inCall} onPress={() => void call.start()} /> : null}
           </View>
           {inCall ? <Btn label="কল শেষ করুন" kind="danger" onPress={() => void call.end()} /> : null}
           {call.note ? <Note text={call.note} /> : null}
+          {ok ? <Note text={ok} /> : null}
+          <WhatsAppButtons phone={user.phone} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {([['ব্যালেন্স', user.balance], ['আয়', user.total_earned], ['খরচ', user.total_spent]] as const).map(([l, v]) => (
               <View key={l} style={{ flex: 1, backgroundColor: colors.brandSoft, borderRadius: 14, padding: 10, alignItems: 'center' }}>
@@ -132,6 +140,11 @@ export function UserProfilePage({ id, canChat, onBack, onChat }: {
               </View>
             ))}
           </Card>
+          {can('users.manage') && user.role !== 'admin' ? <AccountActions user={user} onDone={done} /> : null}
+          {user.role === 'admin' ? <Note text="অ্যাডমিন অ্যাকাউন্ট এখান থেকে বদলানো যায় না।" /> : null}
+          {user.role === 'a' && can('wallet.adjust') ? <WalletCredit user={user} onDone={done} /> : null}
+          {user.role !== 'admin' ? <ListenerLocation userId={user.id} /> : null}
+          {user.role !== 'admin' && can('support.manage') ? <ScreenShareCard userId={user.id} /> : null}
           {user.suspension ? (
             <Note text={`${user.suspension.suspended ? 'সর্বশেষ সাসপেন্ড' : 'সর্বশেষ চালু'}: ${formatDateTime(user.suspension.at)}${user.suspension.reason ? ` · ${user.suspension.reason}` : ''}`} />
           ) : null}
