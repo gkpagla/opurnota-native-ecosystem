@@ -462,6 +462,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
           {
             onConnected: (isConnected) => {
               connected = isConnected;
+              // The phone's call service beats only while Agora is really connected: stop on a drop, resume on reconnect.
+              if (deadline !== null) {
+                const want = isConnected;
+                if (want !== nativeBeat) { nativeBeat = want; callNative?.setCallMediaActive(true, media === 'video', want ? call : null); }
+              }
               if (isConnected) lostAt = null;
               else if (heartbeat > 0) {
                 lostAt ??= Date.now();
