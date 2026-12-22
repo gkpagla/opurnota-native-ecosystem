@@ -27,7 +27,7 @@ class IncomingCallActivity : Activity() {
     private const val EXTRA_ACTION = "opurnota_action"
     private var current: WeakReference<IncomingCallActivity>? = null
 
-    fun intent(context: Context, dispatchId: String, media: String, expiresAt: Long, topic: String?, action: String?): Intent =
+    fun intent(context: Context, dispatchId: String, media: String, expiresAt: Long, topic: String?, action: String?, caller: String? = null): Intent =
       Intent(context, IncomingCallActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         .putExtra(IncomingCallService.EXTRA_DISPATCH, dispatchId)
@@ -35,6 +35,7 @@ class IncomingCallActivity : Activity() {
         .putExtra(IncomingCallService.EXTRA_EXPIRES, expiresAt)
         .putExtra(IncomingCallService.EXTRA_TOPIC, topic)
         .putExtra(EXTRA_ACTION, action)
+        .putExtra(IncomingCallService.EXTRA_CALLER, caller)
 
     fun closeIfOpen() {
       val a = current?.get() ?: return
@@ -74,7 +75,7 @@ class IncomingCallActivity : Activity() {
     if (expiresAt in 1..System.currentTimeMillis()) return finish()
     if (intent.getStringExtra(EXTRA_ACTION) == "answer") return answer(dispatchId)
     if (intent.getStringExtra(EXTRA_ACTION) == "decline") return decline(dispatchId)
-    render(dispatchId, media, topic)
+    render(dispatchId, media, topic, intent.getStringExtra(IncomingCallService.EXTRA_CALLER) ?: "অপূর্নতা অতিথি")
     handler.removeCallbacksAndMessages(null)
     if (expiresAt > 0) handler.postDelayed({ if (!isFinishing) finish() }, expiresAt - System.currentTimeMillis())
   }
@@ -91,7 +92,7 @@ class IncomingCallActivity : Activity() {
     setOnClickListener { onClick() }
   }
 
-  private fun render(dispatchId: String, media: String, topic: String?) {
+  private fun render(dispatchId: String, media: String, topic: String?, callerName: String) {
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
@@ -107,7 +108,7 @@ class IncomingCallActivity : Activity() {
       setPadding(0, dp(6), 0, dp(6))
     }
     root.addView(text("ইনকামিং ${IncomingCallService.mediaLabel(media)}", 16f, Color.parseColor("#6EE7B7")))
-    root.addView(text("অপূর্নতা অতিথি", 30f, Color.WHITE, bold = true))
+    root.addView(text(callerName, 30f, Color.WHITE, bold = true))
     topic?.let { root.addView(text("বিষয়: $it", 16f, Color.parseColor("#E2E8F0"))) }
     root.addView(LinearLayout(this), LinearLayout.LayoutParams(1, 0, 1f))
     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }

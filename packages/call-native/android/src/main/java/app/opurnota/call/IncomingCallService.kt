@@ -31,6 +31,7 @@ class IncomingCallService : Service() {
     const val EXTRA_MEDIA = "media"
     const val EXTRA_EXPIRES = "expires_at_ms"
     const val EXTRA_TOPIC = "topic"
+    const val EXTRA_CALLER = "caller"
     const val CHANNEL_RING = "opurnota_incoming_sessions"
     const val CHANNEL_MISSED = "opurnota_missed_sessions"
     const val NOTIFICATION_ID = 7301
@@ -74,15 +75,15 @@ class IncomingCallService : Service() {
       ensureChannels(context)
       currentDispatch = id
       val immutable = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-      val screen = PendingIntent.getActivity(context, 1, IncomingCallActivity.intent(context,id,media,expires,null,null),immutable)
-      val answer = PendingIntent.getActivity(context, 2, IncomingCallActivity.intent(context,id,media,expires,null,"answer"),immutable)
-      val decline = PendingIntent.getActivity(context, 3, IncomingCallActivity.intent(context,id,media,expires,null,"decline"),immutable)
+      val screen = PendingIntent.getActivity(context, 1, IncomingCallActivity.intent(context,id,media,expires,null,null,intent.getStringExtra(EXTRA_CALLER)),immutable)
+      val answer = PendingIntent.getActivity(context, 2, IncomingCallActivity.intent(context,id,media,expires,null,"answer",intent.getStringExtra(EXTRA_CALLER)),immutable)
+      val decline = PendingIntent.getActivity(context, 3, IncomingCallActivity.intent(context,id,media,expires,null,"decline",intent.getStringExtra(EXTRA_CALLER)),immutable)
       val n = NotificationCompat.Builder(context, CHANNEL_RING).setSmallIcon(R.drawable.ic_opurnota_notification)
-        .setContentTitle("ইনকামিং ${mediaLabel(media)}").setContentText("অপূর্নতা অতিথি কথা বলতে চান")
+        .setContentTitle("ইনকামিং ${mediaLabel(media)}").setContentText("${intent.getStringExtra(EXTRA_CALLER) ?: "অপূর্নতা অতিথি"} কথা বলতে চান")
         .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
         .setContentIntent(screen).setFullScreenIntent(screen,true).setOngoing(true)
         .setTimeoutAfter(expires-System.currentTimeMillis())
-        .setStyle(NotificationCompat.CallStyle.forIncomingCall(Person.Builder().setName("অপূর্নতা অতিথি").build(),decline,answer)).build()
+        .setStyle(NotificationCompat.CallStyle.forIncomingCall(Person.Builder().setName(intent.getStringExtra(EXTRA_CALLER) ?: "অপূর্নতা অতিথি").build(),decline,answer)).build()
       (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID,n)
       Ringer.start(context)
       Handler(Looper.getMainLooper()).postDelayed({ if (currentDispatch == id) stop(context) },expires-System.currentTimeMillis())
@@ -117,21 +118,22 @@ class IncomingCallService : Service() {
     val media = intent.getStringExtra(EXTRA_MEDIA) ?: "audio"
     val expiresAt = intent.getLongExtra(EXTRA_EXPIRES, System.currentTimeMillis() + 30_000L)
     val topic = intent.getStringExtra(EXTRA_TOPIC)
+    val callerName = intent.getStringExtra(EXTRA_CALLER) ?: "অপূর্নতা অতিথি"
     ensureChannels(this)
     currentDispatch = dispatchId
 
     val immutable = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    val screen = IncomingCallActivity.intent(this, dispatchId, media, expiresAt, topic, null)
+    val screen = IncomingCallActivity.intent(this, dispatchId, media, expiresAt, topic, null, callerName)
     val fullScreen = PendingIntent.getActivity(this, 1, screen, immutable)
-    val answer = PendingIntent.getActivity(this, 2, IncomingCallActivity.intent(this, dispatchId, media, expiresAt, topic, "answer"), immutable)
+    val answer = PendingIntent.getActivity(this, 2, IncomingCallActivity.intent(this, dispatchId, media, expiresAt, topic, "answer", callerName), immutable)
     val decline = PendingIntent.getService(this, 3,
       Intent(this, IncomingCallService::class.java).setAction(ACTION_DECLINE).putExtra(EXTRA_DISPATCH, dispatchId), immutable)
 
-    val caller = Person.Builder().setName("অপূর্নতা অতিথি").setImportant(true).build()
+    val caller = Person.Builder().setName(callerName).setImportant(true).build()
     val notification = NotificationCompat.Builder(this, CHANNEL_RING)
       .setSmallIcon(R.drawable.ic_opurnota_notification)
       .setContentTitle("ইনকামিং ${mediaLabel(media)}")
-      .setContentText(topic?.let { "বিষয়: $it" } ?: "অপূর্নতা অতিথি কথা বলতে চান")
+      .setContentText(topic?.let { "বিষয়: $it" } ?: "$callerName কথা বলতে চান")
       .setCategory(NotificationCompat.CATEGORY_CALL)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

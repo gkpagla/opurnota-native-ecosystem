@@ -12,7 +12,8 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Support screen share with two-way voice. The user must Accept first; nothing is recorded. */
-export function ScreenShareCard({ userId }: { userId: string }) {
+export function ScreenShareCard({ userId, kind = 'screen' }: { userId: string; kind?: 'screen' | 'call' }) {
+  const call = kind === 'call';
   const [phase, setPhase] = useState<Phase>('idle');
   const [note, setNote] = useState<{ tone: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +80,7 @@ export function ScreenShareCard({ userId }: { userId: string }) {
 
   async function start() {
     setBusy(true); setNote(null);
-    const { data, error } = await getSupabase().rpc('admin_screen_share_request', { p_user: userId });
+    const { data, error } = await getSupabase().rpc(call ? 'admin_call_request' : 'admin_screen_share_request', { p_user: userId });
     setBusy(false);
     if (error) {
       setNote({ tone: 'danger', text: /user_in_session/.test(error.message) ? 'User is in a call or booked session right now.'
@@ -106,23 +107,23 @@ export function ScreenShareCard({ userId }: { userId: string }) {
 
   return (
     <Card className="mt-4">
-      <h2 className="text-sm font-bold">Screen share (with voice)</h2>
+      <h2 className="text-sm font-bold">{call ? 'Call user (free audio)' : 'Screen share (with voice)'}</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        The user must accept in the app. They see a clear banner and can stop any time. Both sides can talk. Nothing is recorded.
+        {call ? 'Rings on the user phone like a normal call. Free: no wallet or earnings change. Not possible while the user is in a paid call or session.' : 'The user must accept in the app. They see a clear banner and can stop any time. Both sides can talk. Nothing is recorded.'}
       </p>
       {note && <div className="mt-2"><Notice tone={note.tone}>{note.text}</Notice></div>}
       {(phase === 'idle' || phase === 'done') && (
-        <Button className="mt-3" disabled={busy} onClick={() => void start()}>Send screen share request</Button>
+        <Button className="mt-3" disabled={busy} onClick={() => void start()}>{call ? 'Call now' : 'Send screen share request'}</Button>
       )}
       {phase === 'waiting' && (
         <div className="mt-3 flex items-center gap-3">
-          <p role="status" className="text-sm">Waiting for the user to accept…</p>
+          <p role="status" className="text-sm">{call ? 'Ringing…' : 'Waiting for the user to accept…'}</p>
           <Button onClick={() => void stop()}>Cancel</Button>
         </div>
       )}
       {phase === 'live' && (
         <div className="mt-3">
-          <Button onClick={() => void stop()}>End screen share</Button>
+          <Button onClick={() => void stop()}>{call ? 'End call' : 'End screen share'}</Button>
         </div>
       )}
       <div ref={video} className={phase === 'live' ? 'mt-3 aspect-[9/16] max-h-[70vh] w-full max-w-sm overflow-hidden rounded-xl bg-black' : 'hidden'} />
