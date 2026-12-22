@@ -1,4 +1,4 @@
-import { ChatIcon, TelegramIcon, WhatsAppIcon } from './icons';
+import { ChatIcon } from './icons';
 import { useSignedIn } from './auth';
 import { useNav } from './nav';
 import * as Application from 'expo-application';
@@ -320,7 +320,7 @@ export function HomeSupportCard() {
         <>
           {line}
           <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://wa.me/' + wa)} style={box}>
-            <WhatsAppIcon color={colors.mint} />
+            <Image source={require('../assets/whatsapp.png')} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
             <Text style={label}>হোয়াটসঅ্যাপ</Text>
           </Pressable>
         </>
@@ -329,7 +329,7 @@ export function HomeSupportCard() {
         <>
           {line}
           <Pressable accessibilityRole="button" onPress={() => void Linking.openURL(tg)} style={box}>
-            <TelegramIcon color={colors.mint} />
+            <Image source={require('../assets/telegram.png')} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
             <Text style={label}>টেলিগ্রাম</Text>
           </Pressable>
         </>
