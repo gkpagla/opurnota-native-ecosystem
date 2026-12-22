@@ -126,7 +126,9 @@ test('Worker keeps apps, channels and versions apart and rejects bad requests', 
   assert.equal((await worker.fetch(req('/manifest/guest', h({ 'expo-runtime-version': '1.0.1' })), env, ctx)).status, 204);
   assert.equal((await worker.fetch(req('/manifest/guest', h({ 'expo-channel-name': 'dev' })), env, ctx)).status, 400);
   assert.equal((await worker.fetch(req('/manifest/guest', h({ 'expo-runtime-version': '../x' })), env, ctx)).status, 400);
-  assert.equal((await worker.fetch(req('/manifest/admin', h({})), env, ctx)).status, 400);
+  // The admin app has its own channel path: a Guest update is never served to it.
+  assert.equal((await worker.fetch(req('/manifest/admin', h({})), env, ctx)).status, 204);
+  assert.equal((await worker.fetch(req('/manifest/other', h({})), env, ctx)).status, 400);
   assert.equal((await worker.fetch(req('/assets/../channels'), env, ctx)).status, 404);
   assert.equal((await worker.fetch(req('/assets/abc'), env, ctx)).status, 404);
   assert.equal((await worker.fetch(new Request(`${BASE}/manifest/guest`, { method: 'POST' }), env, ctx)).status, 405);
