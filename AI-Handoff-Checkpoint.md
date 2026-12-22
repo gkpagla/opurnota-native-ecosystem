@@ -1,5 +1,9 @@
 # Opurnota handoff
 
+## Admin directory login mobile search
+
+Production admin directory RPC accepts full login mobile numbers. This branch updates the existing input label. Admin deployment and CI checks are pending.
+
 ## Admin support message removal
 
 Admins with `users.manage` can remove their own support replies. The RPC redacts the body and reuses the existing expiry policy. Production migration and admin deployment are pending. Shared tests passed in the existing workspace checkout. Verify the branch in CI and verify that the recipient chat hides the message on reload before deployment.
