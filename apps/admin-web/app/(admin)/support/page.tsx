@@ -21,7 +21,7 @@ function inboxTime(iso: string) {
 }
 
 export default function SupportInboxPage() {
-  return <RequirePermission permission="users.read"><SupportInbox /></RequirePermission>;
+  return <RequirePermission permission="support.manage"><SupportInbox /></RequirePermission>;
 }
 
 function SupportInbox() {

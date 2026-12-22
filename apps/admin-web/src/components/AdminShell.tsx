@@ -63,10 +63,10 @@ const NAV: NavItem[] = [
   { href: '/maintenance', label: 'Maintenance', Icon: Wrench, permission: 'settings.manage' },
   { href: '/policies', label: 'Terms & Policies', Icon: FileText, permission: 'settings.manage' },
   { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, permission: 'users.read' },
-  { href: '/support', label: 'সাপোর্ট চ্যাট', Icon: MessageCircle, permission: 'users.read' },
+  { href: '/support', label: 'সাপোর্ট চ্যাট', Icon: MessageCircle, permission: 'support.manage' },
   { href: '/app-chat', label: 'App chat', Icon: MessagesSquare, permission: 'users.read' },
   { href: '/audit', label: 'Audit log', Icon: ClipboardList, permission: 'audit.read' },
-  { href: '/staff', label: 'Staff roles', Icon: ShieldCheck, permission: 'users.read' },
+  { href: '/staff', label: 'Staff / Admin', Icon: ShieldCheck, permission: 'staff.manage' },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {

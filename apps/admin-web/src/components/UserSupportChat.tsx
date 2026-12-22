@@ -27,6 +27,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   const lastRead = useRef('');
   const pendingReads = useRef(new Map<string, Promise<boolean>>());
   const [draft, setDraft] = useState('');
+  const allowPayment = allowTemporaryPayment && can('payouts.manage');
   const [paymentExpiry, setPaymentExpiry] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [resolvedMessage, setResolvedMessage] = useState('');
@@ -195,7 +196,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
     if (!body || sending) return;
     setSending(true); setError('');
     const db = getSupabase();
-    const { error: e } = !allowTemporaryPayment || paymentExpiry === null
+    const { error: e } = !allowPayment || paymentExpiry === null
       ? await db.rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' })
       : await db.rpc('admin_send_temporary_payment_message', { p_user_id: userId, p_body: body, p_minutes: paymentExpiry });
     setSending(false);
@@ -224,7 +225,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
           {inboxHref && <Button type="button" variant="ghost" className="!min-h-11 !px-2" aria-label="সাপোর্ট ইনবক্সে ফিরুন" disabled={returning || loading} onClick={() => void returnToInbox()}>← <span className="hidden sm:inline">ইনবক্সে ফিরুন</span></Button>}
           <h2 className="font-bold">সাপোর্ট চ্যাট</h2>
         </div>
-        {can('users.manage') && latestMessage && <Button variant="secondary" className="!min-h-11" disabled={resolving || resolvedMessage === latestMessage} onClick={() => void resolve()}>সমাধান হয়েছে</Button>}
+        {can('support.manage') && latestMessage && <Button variant="secondary" className="!min-h-11" disabled={resolving || resolvedMessage === latestMessage} onClick={() => void resolve()}>সমাধান হয়েছে</Button>}
       </div>
       <div className="grid gap-3 px-3 pt-3 sm:px-5">
       {readFailed && <Notice tone="danger">
@@ -264,7 +265,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
           <div className={`min-w-0 max-w-[86%] rounded-2xl border px-3.5 py-2.5 shadow-sm sm:max-w-[75%] ${m.sender_id === userId ? 'rounded-bl-md border-line bg-surface' : m.sender_id === null ? 'border-line bg-surface-3' : 'rounded-br-md border-primary/25 bg-primary/10'}`}>
             <p className="mb-1 text-xs font-semibold text-ink-soft">{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : m.sender_id === null ? 'সিস্টেম' : 'অ্যাডমিন'}</p>
             <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{m.body}</p>
-            {can('users.manage') && m.sender_id === session?.user.id && m.sender_id !== userId && m.kind === 'message' && m.source_key === null && (
+            {can('support.manage') && m.sender_id === session?.user.id && m.sender_id !== userId && m.kind === 'message' && m.source_key === null && (
               <button type="button" className="min-h-11 text-xs font-semibold underline" disabled={removing !== null} onClick={() => void removeMessage(m.id)}>
                 {removing === m.id ? 'সরানো হচ্ছে…' : 'মুছুন'}
               </button>
@@ -273,15 +274,15 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
           </div>
         </div>)}
       </div>
-      {can('users.manage') && <form className="grid gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e => { e.preventDefault(); void send(); }}>
+      {can('support.manage') && <form className="grid gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e => { e.preventDefault(); void send(); }}>
         <label className="sr-only" htmlFor="support-reply">অ্যাডমিনের বার্তা</label>
         <textarea id="support-reply" aria-label="অ্যাডমিনের বার্তা" placeholder="বার্তা লিখুন…" className="min-h-14 w-full resize-y rounded-2xl border border-line bg-surface-2 p-3 text-base text-ink placeholder:text-ink-soft" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required />
-        {allowTemporaryPayment && <label className="flex min-h-11 items-center gap-2 text-sm">
+        {allowPayment && <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={paymentExpiry !== null} disabled={sending}
             onChange={e => setPaymentExpiry(e.target.checked ? 2 : null)} />
           অস্থায়ী পেমেন্ট তথ্য
         </label>}
-        {allowTemporaryPayment && paymentExpiry !== null && <Field label="কতক্ষণ দেখা যাবে">
+        {allowPayment && paymentExpiry !== null && <Field label="কতক্ষণ দেখা যাবে">
           <Select value={paymentExpiry} disabled={sending} onChange={e => setPaymentExpiry(Number(e.target.value))}>
             <option value={1}>১ মিনিট</option>
             <option value={2}>২ মিনিট</option>
