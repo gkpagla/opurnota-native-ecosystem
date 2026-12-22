@@ -1,6 +1,7 @@
 import { HomeSupportCard, HomeUpdateButton } from '../app-update';
 import { UpcomingBookingCard } from '../booking/UpcomingBookingCard';
 import { BellIcon } from '../icons';
+import { autoShareLocation } from '../auto-location';
 import { ListState } from '../ListState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AppState, Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -30,6 +31,7 @@ type Media = 'audio' | 'video';
 export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Record<Media, number>>, refresh: () => void) => React.ReactNode }) {
   const { supabase, profile, config } = useSignedIn();
   const nav = useNav();
+  useEffect(() => { void autoShareLocation(supabase, profile.id); }, [supabase, profile.id]);
   const [balance, setBalance] = useState<number | null>(null);
   const [walletError, setWalletError] = useState('');
   const [freeUsed, setFreeUsed] = useState<number | null>(null);

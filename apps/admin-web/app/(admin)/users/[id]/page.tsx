@@ -57,7 +57,7 @@ function ListenerLocation({ userId }: { userId: string }) {
   }, [userId]);
   return (
     <Card className="mt-4">
-      <h2 className="text-sm font-bold">Listener location (approx. 1 km)</h2>
+      <h2 className="text-sm font-bold">Approx. location (about 1 km)</h2>
       {loc === undefined ? <p className="mt-1 text-sm text-ink-soft">Loading…</p> : loc === null ? (
         <p className="mt-1 text-sm text-ink-soft">Not shared yet.</p>
       ) : (
@@ -217,7 +217,7 @@ function UserDetail() {
               )}
             </Card>
           </div>
-          {user.role === 'b' && <ListenerLocation key={user.id} userId={user.id} />}
+          {user.role !== 'admin' && <ListenerLocation key={user.id} userId={user.id} />}
           {user.role !== 'admin' && <UserSupportChat key={user.id} userId={user.id} allowTemporaryPayment={user.role === 'a'} />}
           <ReasonDialog
             reasons={pending === "suspend" ? ["ব্যবহারের নীতি লঙ্ঘন", "অ্যাকাউন্টের নিরাপত্তা যাচাই"] : pending === "unsuspend" ? ["পর্যালোচনা সম্পন্ন", "সাময়িক নিষেধাজ্ঞা শেষ"] : pending === "verify" ? ["পরিচয় যাচাই করা হয়েছে"] : ["যাচাইয়ের তথ্য সংশোধন দরকার", "পরিচয়ের তথ্য মেলেনি"]}
