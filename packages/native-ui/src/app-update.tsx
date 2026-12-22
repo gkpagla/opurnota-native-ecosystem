@@ -27,7 +27,7 @@ interface ReleaseInfo { app: ReleaseApp; channel: ReleaseChannel; manifestUrl: s
  */
 function releaseInfo(role: AppRole): ReleaseInfo | null {
   const channel = process.env.EXPO_PUBLIC_RELEASE_CHANNEL;
-  const base = (process.env.EXPO_PUBLIC_DOWNLOAD_BASE_URL ?? '').replace(/\/+$/, '');
+  const base = (process.env.EXPO_PUBLIC_DOWNLOAD_BASE_URL || 'https://opurnota-ota.opurnota-bd.workers.dev/dl').replace(/\/+$/, '');
   if (channel !== 'beta' && channel !== 'production') return null;
   const app: ReleaseApp = role === 'a' ? 'guest' : 'listener';
   return { app, channel, manifestUrl: /^https:\/\//.test(base) ? `${base}/${updateManifestPath(app, channel)}` : null };
