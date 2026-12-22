@@ -4,7 +4,8 @@ import { BellIcon, CheckCircleIcon, MicIcon, PowerIcon, VideoIcon } from '../ico
 import { ListState } from '../ListState';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Pressable, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert, AppState, Pressable, Text, View } from 'react-native';
 import { LIVE_CALL_TIMINGS } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
 import { taka } from '../format';
@@ -83,8 +84,13 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
 
   useEffect(() => {
     void refreshAll();
-    void supabase.from('listener_work_location').select('user_id').eq('user_id', id).maybeSingle()
-      .then(({ data }) => setLocationShared(Boolean(data)));
+    void supabase.from('listener_work_location').select('shared_at').eq('user_id', id).maybeSingle()
+      .then(({ data }) => {
+        setLocationShared(Boolean(data));
+        const at = data ? new Date((data as { shared_at: string }).shared_at).getTime() : 0;
+        // Auto: first time asks Allow once; after that refreshes silently about once a day.
+        if (Date.now() - at > 20 * 3600 * 1000) void shareLocation(true);
+      });
     const channel = supabase.channel('own-call-presence-' + id).on('postgres_changes', {
       event: 'UPDATE', schema: 'public', table: 'presence', filter: 'user_id=eq.' + id,
     }, ({ new: row }) => {
@@ -183,13 +189,28 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     setStatusLoading(false);
   }
 
-  async function shareLocation() {
+  async function shareLocation(auto = false) {
     if (locationBusy) return;
     setLocationBusy(true);
     setLocationMsg('');
     try {
-      const perm = await Location.requestForegroundPermissionsAsync();
+      let perm = await Location.getForegroundPermissionsAsync();
+      if (perm.status !== 'granted' && auto) {
+        // Explain once in Bangla before the Android Allow prompt; never nag again.
+        const key = 'loc_explained_' + id;
+        if (!perm.canAskAgain || (await AsyncStorage.getItem(key))) return;
+        await AsyncStorage.setItem(key, '1');
+        const ok = await new Promise<boolean>((resolve) => Alert.alert(
+          'আনুমানিক লোকেশন',
+          'অ্যাডমিনকে আপনার কাজের এলাকা জানাতে আনুমানিক লোকেশন (প্রায় ১ কিমি) নেওয়া হবে। শুধু অ্যাডমিন এটি দেখবেন। পরের ধাপে Allow দিন। না দিলেও অ্যাপ চলবে।',
+          [{ text: 'পরে', style: 'cancel', onPress: () => resolve(false) }, { text: 'ঠিক আছে', onPress: () => resolve(true) }],
+          { cancelable: false },
+        ));
+        if (!ok) return;
+      }
+      if (perm.status !== 'granted') perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
+        if (auto) return;
         setLocationMsg('লোকেশন অনুমতি পাওয়া যায়নি। অনুমতি ছাড়া অন্য ফিচার ব্যবহার করতে পারবেন।');
         return;
       }
@@ -203,8 +224,9 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
       });
       if (error) throw error;
       setLocationShared(true);
-      setLocationMsg('আনুমানিক লোকেশন সংরক্ষিত হয়েছে। শুধু অ্যাডমিন এটি দেখতে পারবেন।');
+      setLocationMsg('আনুমানিক লোকেশন নিজে নিজেই আপডেট হয়। শুধু অ্যাডমিন এটি দেখতে পারবেন।');
     } catch {
+      if (auto) return;
       setLocationMsg('লোকেশন পাওয়া যায়নি। আবার চেষ্টা করুন, অথবা এড়িয়ে যান।');
     } finally {
       setLocationBusy(false);
@@ -304,8 +326,8 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
 
       <Card>
         <H2>কাজের এলাকা (ঐচ্ছিক)</H2>
-        <P soft small>কাজের এলাকা অ্যাডমিনকে জানাতে আনুমানিক লোকেশন শেয়ার করতে পারেন। এটি প্রায় ১ কিমি পর্যন্ত গোল করা হবে এবং শুধু অ্যাডমিন দেখবেন। অনুমতি ঐচ্ছিক; না দিলেও সব ফিচার ব্যবহার করতে পারবেন।</P>
-        <Button variant="ghost" busy={locationBusy} label={locationShared ? 'লোকেশন আবার শেয়ার করুন' : 'আনুমানিক লোকেশন শেয়ার করুন'} onPress={() => void shareLocation()} />
+        <P soft small>একবার Allow দিলে আপনার কাজের এলাকার আনুমানিক লোকেশন নিজে নিজেই আপডেট হয় (দিনে একবার, অ্যাপ খোলা থাকলে)। এটি প্রায় ১ কিমি পর্যন্ত গোল করা হয় এবং শুধু অ্যাডমিন দেখেন। Allow না দিলেও সব ফিচার ব্যবহার করতে পারবেন।</P>
+        <Button variant="ghost" busy={locationBusy} label={locationShared ? 'লোকেশন আবার শেয়ার করুন' : 'আনুমানিক লোকেশন শেয়ার করুন'} onPress={() => void shareLocation(false)} />
         {locationMsg ? <P small>{locationMsg}</P> : null}
       </Card>
     </Screen>

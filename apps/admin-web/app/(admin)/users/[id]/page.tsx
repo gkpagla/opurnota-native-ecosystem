@@ -49,6 +49,28 @@ export default function UserDetailPage() {
   );
 }
 
+function ListenerLocation({ userId }: { userId: string }) {
+  const [loc, setLoc] = useState<{ latitude: number; longitude: number; shared_at: string } | null | undefined>(undefined);
+  useEffect(() => {
+    void getSupabase().from('listener_work_location').select('latitude,longitude,shared_at').eq('user_id', userId).maybeSingle()
+      .then(({ data }) => setLoc((data as { latitude: number; longitude: number; shared_at: string } | null) ?? null));
+  }, [userId]);
+  return (
+    <Card className="mt-4">
+      <h2 className="text-sm font-bold">Listener location (approx. 1 km)</h2>
+      {loc === undefined ? <p className="mt-1 text-sm text-ink-soft">Loading…</p> : loc === null ? (
+        <p className="mt-1 text-sm text-ink-soft">Not shared yet.</p>
+      ) : (
+        <p className="mt-1 text-sm">
+          {loc.latitude}, {loc.longitude} · {dhakaTime(loc.shared_at)} ·{' '}
+          <a className="font-semibold text-primary-ink underline" target="_blank" rel="noreferrer"
+            href={`https://www.openstreetmap.org/?mlat=${loc.latitude}&mlon=${loc.longitude}#map=13/${loc.latitude}/${loc.longitude}`}>Map</a>
+        </p>
+      )}
+    </Card>
+  );
+}
+
 function UserDetail() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAdminSession();
@@ -195,6 +217,7 @@ function UserDetail() {
               )}
             </Card>
           </div>
+          {user.role === 'b' && <ListenerLocation key={user.id} userId={user.id} />}
           {user.role !== 'admin' && <UserSupportChat key={user.id} userId={user.id} allowTemporaryPayment={user.role === 'a'} />}
           <ReasonDialog
             reasons={pending === "suspend" ? ["ব্যবহারের নীতি লঙ্ঘন", "অ্যাকাউন্টের নিরাপত্তা যাচাই"] : pending === "unsuspend" ? ["পর্যালোচনা সম্পন্ন", "সাময়িক নিষেধাজ্ঞা শেষ"] : pending === "verify" ? ["পরিচয় যাচাই করা হয়েছে"] : ["যাচাইয়ের তথ্য সংশোধন দরকার", "পরিচয়ের তথ্য মেলেনি"]}
