@@ -79,10 +79,22 @@ drop policy if exists support_photos_read on storage.objects;
 create policy support_photos_read on storage.objects for select to authenticated using (
   bucket_id = 'support-photos' and (
     (storage.foldername(name))[1] = (select auth.uid())::text or (select public.admin_can('support.manage'))));
+-- Upload rule for a user's own folder: not blocked and at most 20 uploads per hour (stops filling the bucket with
+-- files that are never sent). Admins with support.manage are not limited.
+create or replace function public.support_photo_upload_ok(p_user uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_user = auth.uid() and not support_private.is_blocked(p_user)
+    and (select count(*) from storage.objects o where o.bucket_id = 'support-photos' and o.owner = auth.uid()
+         and o.created_at > now() - interval '1 hour') < 20;
+$$;
+revoke all on function public.support_photo_upload_ok(uuid) from public, anon;
+grant execute on function public.support_photo_upload_ok(uuid) to authenticated;
+
 drop policy if exists support_photos_insert on storage.objects;
 create policy support_photos_insert on storage.objects for insert to authenticated with check (
   bucket_id = 'support-photos' and (
-    (storage.foldername(name))[1] = (select auth.uid())::text or (select public.admin_can('support.manage'))));
+    ((storage.foldername(name))[1] = (select auth.uid())::text and (select public.support_photo_upload_ok((select auth.uid()))))
+    or (select public.admin_can('support.manage'))));
 
 -- The photo must already be uploaded under <user_id>/<file>. Same blocked-user and permission rules as send_support_message.
 create or replace function public.send_support_photo(p_user_id uuid, p_path text) returns void
@@ -175,8 +187,26 @@ drop trigger if exists admin_push_cash_request on public.cash_requests;
 create trigger admin_push_cash_request after insert on public.cash_requests
   for each row execute function admin_push.on_cash_request();
 
+-- New app payout request (payout.requests, live-sql/18) -> same money push.
+create or replace function admin_push.on_payout_request() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status = 'pending' then
+    perform admin_push.send('payouts.read', 'admin_cash', 'cash', 'নতুন অ্যাপ পেআউট রিকুয়েস্ট', (new.paisa / 100)::text || ' ৳');
+  end if;
+  return new;
+exception when others then return new;
+end $$;
+do $t$ begin
+  if to_regclass('payout.requests') is not null then
+    drop trigger if exists admin_push_payout_request on payout.requests;
+    create trigger admin_push_payout_request after insert on payout.requests
+      for each row execute function admin_push.on_payout_request();
+  end if;
+end $t$;
+
 revoke all on function admin_push.perms(uuid), admin_push.tokens_for(text), admin_push.send(text, text, text, text, text),
-  admin_push.on_support_message(), admin_push.on_cash_request() from public, anon, authenticated;
+  admin_push.on_support_message(), admin_push.on_cash_request(), admin_push.on_payout_request() from public, anon, authenticated;
 revoke all on function public.admin_app_push_register(text), public.admin_app_push_unregister(text),
   public.send_support_photo(uuid, text), public.admin_app_thread(uuid, timestamptz) from public, anon;
 grant execute on function public.admin_app_push_register(text), public.admin_app_push_unregister(text),

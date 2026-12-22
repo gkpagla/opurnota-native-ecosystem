@@ -51,7 +51,8 @@ Deno.serve(async (req) => {
 
   const body = await req.json() as Payload;
   const presence = body.type === 'presence_ping';
-  const tokens = Array.isArray(body.tokens) ? body.tokens.filter((t) => typeof t === 'string').slice(0, presence ? 50 : 5) : [];
+  const isAdmin = body.type === 'admin_support' || body.type === 'admin_cash';
+  const tokens = Array.isArray(body.tokens) ? body.tokens.filter((t) => typeof t === 'string').slice(0, presence || isAdmin ? 50 : 5) : [];
   if (!tokens.length || (!presence && body.type !== 'chat_message' && body.type !== 'admin_support' && body.type !== 'admin_cash' && !body.dispatch_id)) return new Response('ok');
 
   const sa = JSON.parse(Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') ?? '{}') as ServiceAccount;

@@ -60,6 +60,8 @@ const journeys = [
   ['chat', './journeys/10-chat.mjs'],
   ['callblocks', './journeys/11-call-blocks.mjs'],
   ['fullsession', './journeys/12-full-friendly-session.mjs'],
+  // before adminaccess: that journey ends by rolling the access-control migration back
+  ['adminmessenger', './journeys/14-admin-messenger.mjs'],
   ['adminaccess', './journeys/13-admin-access.mjs'],
 ];
 
@@ -179,6 +181,26 @@ $f$`);
   await client.query('CREATE TABLE IF NOT EXISTS auth.mfa_factors(id uuid primary key default gen_random_uuid(), user_id uuid)');
   await client.query(read(liveDir, '20261222210000_admin_access_control.sql'));
   console.log('PASS admin access-control migration applied on top of the full sandbox (after live security.sql)');
+
+  // Supabase platform stand-ins for the Admin app messenger SQL (live-sql/37): Storage, Vault, pg_net (calls are logged, not sent).
+  await client.query(`
+    ALTER TABLE public.support_messages ADD COLUMN IF NOT EXISTS expires_at timestamptz;
+    CREATE SCHEMA storage;
+    CREATE TABLE storage.buckets(id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    CREATE TABLE storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text, name text, owner uuid DEFAULT auth.uid(), created_at timestamptz DEFAULT now());
+    ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+    CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $f$ SELECT (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $f$;
+    GRANT USAGE ON SCHEMA storage TO authenticated; GRANT SELECT, INSERT ON storage.objects TO authenticated;
+    CREATE SCHEMA vault;
+    CREATE TABLE vault.secrets(name text, decrypted_secret text);
+    CREATE VIEW vault.decrypted_secrets AS SELECT * FROM vault.secrets;
+    INSERT INTO vault.secrets VALUES ('opurnota_native_push_url', 'https://push.example.test'), ('opurnota_native_push_secret', 'synthetic');
+    CREATE SCHEMA net;
+    CREATE TABLE net.log(id bigserial PRIMARY KEY, body jsonb);
+    CREATE FUNCTION net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer) RETURNS bigint LANGUAGE sql AS $f$ INSERT INTO net.log(body) VALUES (body) RETURNING id $f$;
+  `);
+  await client.query(read(path.join(repo, 'live-sql'), '37_admin_messenger.sql'));
+  console.log('PASS Admin app messenger SQL (live-sql/37) applied');
 
   // 2. Journeys. Every earlier suite leaves listeners online; start each journey from a quiet directory.
   world = createWorld(client, newClient);
