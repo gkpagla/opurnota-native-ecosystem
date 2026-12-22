@@ -54,3 +54,13 @@ export function BellIcon({ size = 20, color }: P) {
     </View>
   );
 }
+
+export function ChatIcon({ size = 20, color }: P) {
+  const w = Math.max(1.5, size / 11);
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={{ width: size, height: size * 0.74, borderRadius: size * 0.22, borderWidth: w, borderColor: color }} />
+      <View style={{ position: 'absolute', left: size * 0.2, top: size * 0.62, width: size * 0.22, height: size * 0.22, borderLeftWidth: w, borderBottomWidth: w, borderColor: color, transform: [{ rotate: '-45deg' }], backgroundColor: 'transparent' }} />
+    </View>
+  );
+}

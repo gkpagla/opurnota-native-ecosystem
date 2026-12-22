@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { SupportWhatsappCard } from '@/src/components/SupportWhatsappCard';
+import { SupportTelegramCard } from '@/src/components/SupportTelegramCard';
 import { FoundationNotice } from '@/src/components/FoundationNotice';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { loadRuntimeConfig, type MaintenanceSetting } from '@/src/lib/runtime-config';
@@ -114,6 +115,7 @@ function Maintenance() {
           </Card>
 
           <SupportWhatsappCard disabled={disabled} />
+          <SupportTelegramCard disabled={disabled} />
 
           <Card className="grid content-start gap-3">
             <h2 className="text-base font-bold">Terms version</h2>

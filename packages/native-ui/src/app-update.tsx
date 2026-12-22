@@ -1,10 +1,11 @@
+import { ChatIcon } from './icons';
 import { useSignedIn } from './auth';
 import { useNav } from './nav';
 import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import { callNative } from '@opurnota/call-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, AppState, Linking, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Linking, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   readUpdateManifest, updateManifestPath, updateStatus,
@@ -294,27 +295,42 @@ export function HomeSupportCard() {
   const nav = useNav();
   const { supabase } = useSignedIn();
   const [wa, setWa] = useState('');
+  const [tg, setTg] = useState('');
   useEffect(() => {
     void (async () => {
       try {
-        const { data } = await supabase.rpc('support_whatsapp_get');
-        const d = data as { enabled?: boolean; number?: string } | null;
-        setWa(d?.enabled && d.number ? d.number : '');
-      } catch { setWa(''); }
+        const { data } = await supabase.rpc('support_links_get');
+        const d = data as { whatsapp?: { enabled?: boolean; number?: string }; telegram?: { enabled?: boolean; url?: string } } | null;
+        setWa(d?.whatsapp?.enabled && d.whatsapp.number ? d.whatsapp.number : '');
+        const u = d?.telegram?.enabled ? d.telegram.url ?? '' : '';
+        setTg(/^https:\/\/t\.me\//.test(u) ? u : '');
+      } catch { setWa(''); setTg(''); }
     })();
   }, [supabase]);
-  const box = { flex: 1, minHeight: 56, justifyContent: 'center' as const, paddingHorizontal: 10 };
+  const box = { flex: 1, minHeight: 56, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 6, gap: 3 };
+  const label = { color: colors.mint, fontWeight: '800' as const, fontSize: 12, textAlign: 'center' as const };
+  const line = <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 8 }} />;
   return (
     <View style={{ flexDirection: 'row', borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
       <Pressable accessibilityRole="button" onPress={() => nav.setTab('support')} style={box}>
-        <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>লাইভ চ্যাট</Text>
+        <ChatIcon color={colors.mint} />
+        <Text style={label}>লাইভ চ্যাট</Text>
       </Pressable>
       {wa ? (
         <>
-          <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 8 }} />
+          {line}
           <Pressable accessibilityRole="button" onPress={() => void Linking.openURL('https://wa.me/' + wa)} style={box}>
-            <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>হোয়াটসঅ্যাপে সাহায্য</Text>
-            <Text style={{ color: colors.textSoft, fontSize: 11 }}>অ্যাডমিনের সাথে সরাসরি</Text>
+            <Image source={require('../assets/whatsapp.png')} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
+            <Text style={label}>হোয়াটসঅ্যাপ</Text>
+          </Pressable>
+        </>
+      ) : null}
+      {tg ? (
+        <>
+          {line}
+          <Pressable accessibilityRole="button" onPress={() => void Linking.openURL(tg)} style={box}>
+            <Image source={require('../assets/telegram.png')} style={{ width: 22, height: 22 }} accessibilityIgnoresInvertColors />
+            <Text style={label}>টেলিগ্রাম</Text>
           </Pressable>
         </>
       ) : null}
