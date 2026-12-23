@@ -8,6 +8,7 @@ import { whatsappNumber } from '@/src/lib/whatsapp';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { ScreenShareCard } from '@/src/components/ScreenShareCard';
 import { UserSupportChat } from '@/src/components/UserSupportChat';
+import { SeparateUsers } from '@/src/components/SeparateUsers';
 import { WalletCredit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
@@ -218,6 +219,7 @@ function UserDetail() {
               )}
             </Card>
           </div>
+          {user.role !== 'admin' && can('users.manage') && <SeparateUsers key={'sep' + user.id} userId={user.id} nickname={user.nickname} />}
           {user.role !== 'admin' && <ListenerLocation key={user.id} userId={user.id} />}
           {user.role !== 'admin' && can('support.manage') && <ScreenShareCard key={'call' + user.id} userId={user.id} kind="call" />}
           {user.role !== 'admin' && can('support.manage') && <ScreenShareCard key={'ss' + user.id} userId={user.id} />}
