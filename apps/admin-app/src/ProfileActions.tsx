@@ -126,6 +126,50 @@ export function WalletCredit({ user, onDone }: { user: { id: string; nickname: s
   );
 }
 
+/** Separate two users (users.manage): no calls, bookings or chat between them; both get a notice. Lift is audited. */
+export function SeparateUsers({ user, onDone }: { user: { id: string; nickname: string }; onDone: (text: string) => void }) {
+  const [list, setList] = useState<{ id: string; other_name: string; other_phone: string; reason: string }[]>([]);
+  const [phone, setPhone] = useState('');
+  const [pending, setPending] = useState<{ kind: 'sep' } | { kind: 'lift'; id: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const load = () => void supabase.rpc('admin_separations_checked', { p_user: user.id }).then(({ data }) => setList((data as typeof list) ?? []));
+  useEffect(load, [user.id]);
+  async function confirm(reason: string) {
+    if (!pending) return;
+    setBusy(true); setError('');
+    const r = pending.kind === 'sep'
+      ? await supabase.rpc('admin_separate_users_checked', { p_user: user.id, p_other_phone: phone, p_reason: reason })
+      : await supabase.rpc('admin_lift_separation_checked', { p_id: pending.id, p_reason: reason });
+    setBusy(false);
+    if (r.error) { setError(/user_not_found/.test(r.error.message) ? 'এই নম্বরের ইউজার পাওয়া যায়নি।' : /already_separated/.test(r.error.message) ? 'এরা আগে থেকেই আলাদা।' : 'হয়নি। আবার চেষ্টা করুন।'); return; }
+    setPending(null); setPhone(''); load();
+    onDone(pending.kind === 'sep' ? 'দুজনকে আলাদা করা হয়েছে, দুজনকেই নোটিশ গেছে।' : 'আলাদা করা তুলে নেওয়া হয়েছে।');
+  }
+  return (
+    <Card>
+      <Text style={{ fontWeight: '800', color: colors.text }}>দুজনকে আলাদা করুন</Text>
+      <Text style={{ color: colors.muted, fontSize: 12 }}>এই ইউজার ও অন্য ইউজারের মধ্যে কল, বুকিং ও মেসেজ বন্ধ হবে। চলমান কল কাটবে না; আগামী বুকিং বাতিল হয়ে পুরো টাকা ফেরত যাবে।</Text>
+      {list.map((s) => (
+        <View key={s.id} style={{ gap: 4, paddingVertical: 4 }}>
+          <Text style={{ color: colors.text, fontWeight: '600' }}>{s.other_name} · {s.other_phone}</Text>
+          <Btn label="আলাদা করা তুলে নিন" kind="outline" onPress={() => setPending({ kind: 'lift', id: s.id })} />
+        </View>
+      ))}
+      <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="অন্য ইউজারের ফোন নম্বর" placeholderTextColor={colors.muted}
+        style={{ minHeight: 46, borderRadius: 23, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, color: colors.text, backgroundColor: colors.white }} />
+      <Btn label="আলাদা করুন" kind="danger" disabled={phone.replace(/\D/g, '').length < 6} onPress={() => setPending({ kind: 'sep' })} />
+      {pending ? (
+        <ConfirmSheet title={pending.kind === 'sep' ? 'দুজনকে আলাদা করবেন?' : 'আলাদা করা তুলে নেবেন?'}
+          summary={pending.kind === 'sep' ? `${user.nickname} ও ${phone} — দুজনেই নোটিশ পাবেন।` : user.nickname}
+          reasons={pending.kind === 'sep' ? ['হয়রানি/অভিযোগ', 'নিরাপত্তার কারণে'] : ['পর্যালোচনা সম্পন্ন', 'ভুল করে আলাদা করা হয়েছিল']}
+          confirmLabel="নিশ্চিত করুন" danger={pending.kind === 'sep'} busy={busy} error={error}
+          onConfirm={(r) => void confirm(r)} onClose={() => { if (!busy) { setPending(null); setError(''); } }} />
+      ) : null}
+    </Card>
+  );
+}
+
 function uuid() {
   const c = globalThis.crypto as { randomUUID?: () => string } | undefined;
   if (c?.randomUUID) return c.randomUUID();
