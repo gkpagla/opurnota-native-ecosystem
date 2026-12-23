@@ -156,7 +156,7 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
             style={{ minWidth: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 24 }}>🖼️</Text></Pressable> : null}
           <TextInput accessibilityLabel="বার্তা" value={draft} onChangeText={setDraft} maxLength={1000} multiline
             placeholder={topic === 'report' ? 'রিপোর্টের বিবরণ লিখুন' : "বার্তা লিখুন"} placeholderTextColor="#94A3B8"
-            style={{ flex: 1, minHeight: 46, maxHeight: 120, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.white, color: colors.text }} />
+            style={{ flex: 1, minHeight: 46, maxHeight: 120, borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.input, color: colors.text }} />
           <Pressable accessibilityRole="button" accessibilityLabel="বার্তা পাঠান" onPress={() => void send()} disabled={sending || !draft.trim()}
             style={{ minWidth: 64, borderRadius: 14, backgroundColor: colors.brandDark, alignItems: 'center', justifyContent: 'center', opacity: sending || !draft.trim() ? 0.4 : 1 }}>
             <Text style={{ color: colors.white, fontWeight: '700' }}>পাঠান</Text>
