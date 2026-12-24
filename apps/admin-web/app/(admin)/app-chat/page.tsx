@@ -17,6 +17,7 @@ import {
   reviewChatReport,
   saveChatSettings,
   suspendChat,
+  chatReportAction,
   type ChatReportRow,
   type ChatSettingsRow,
   type ChatSummary,
@@ -36,6 +37,7 @@ const TABS: { key: Tab; label: string }[] = [
 
 type Pending =
   | { kind: 'review'; row: ChatReportRow; status: 'actioned' | 'dismissed' }
+  | { kind: 'act'; row: ChatReportRow; action: 'chat_suspend' | 'ban' | 'separate'; target: string; who: string }
   | { kind: 'suspend'; userId: string; name: string; days: number }
   | { kind: 'lift'; userId: string; name: string }
   | { kind: 'settings'; next: ChatSettingsForm };
@@ -92,6 +94,7 @@ function AppChat() {
     setBusy(true); setError('');
     let result;
     if (pending.kind === 'review') result = await reviewChatReport(pending.row.id, pending.status, reason);
+    else if (pending.kind === 'act') result = await chatReportAction(pending.row.id, pending.action, pending.target, reason);
     else if (pending.kind === 'suspend') result = await suspendChat(pending.userId, pending.days, reason);
     else if (pending.kind === 'lift') result = await liftChatSuspension(pending.userId, reason);
     else {
@@ -163,9 +166,18 @@ function AppChat() {
                       {r.review_note && <p className="text-xs text-ink-soft">Review: {r.review_note}</p>}
                       {canManage && (
                         <div className="flex flex-wrap gap-2">
-                          {r.status === 'open' && <Button onClick={() => setPending({ kind: 'review', row: r, status: 'actioned' })}>Took action</Button>}
+                          {r.status === 'open' && (['a', 'b'] as const).map((role) => {
+                            const label = role === 'a' ? 'Guest' : 'Shrota';
+                            const target = r.reported_role === role ? r.reported_id : r.reporter_id;
+                            return (
+                              <span key={role} className="contents">
+                                <Button onClick={() => setPending({ kind: 'act', row: r, action: 'chat_suspend', target, who: label })}>{label} chat 7 din suspend</Button>
+                                <Button variant="danger" onClick={() => setPending({ kind: 'act', row: r, action: 'ban', target, who: label })}>{label} account bondho</Button>
+                              </span>
+                            );
+                          })}
+                          {r.status === 'open' && <Button onClick={() => setPending({ kind: 'act', row: r, action: 'separate', target: r.reported_id, who: 'Both' })}>Dujoner call o message bondho</Button>}
                           {r.status === 'open' && <Button variant="secondary" onClick={() => setPending({ kind: 'review', row: r, status: 'dismissed' })}>Dismiss</Button>}
-                          {!r.reported_suspended_until && <Button variant="danger" onClick={() => setPending({ kind: 'suspend', userId: r.reported_id, name: r.reported_name ?? 'User', days: settings?.suspensionDays ?? 7 })}>Chat suspended</Button>}
                         </div>
                       )}
                     </Card>
@@ -238,10 +250,10 @@ function AppChat() {
       </div>
 
       <ReasonDialog
-        reasons={pending?.kind === "review" ? ["রিপোর্টের তথ্য পর্যালোচনা করা হয়েছে"] : pending?.kind === "suspend" ? ["চ্যাটের নীতি লঙ্ঘন"] : pending?.kind === "lift" ? ["চ্যাট পর্যালোচনা সম্পন্ন"] : ["চ্যাটের সেটিংস হালনাগাদ"]}
+        reasons={pending?.kind === "act" ? ["রিপোর্টের তথ্য যাচাই করে ব্যবস্থা নেওয়া হয়েছে", "নিয়ম ভঙ্গের প্রমাণ পাওয়া গেছে"] : pending?.kind === "review" ? ["রিপোর্টের তথ্য পর্যালোচনা করা হয়েছে"] : pending?.kind === "suspend" ? ["চ্যাটের নীতি লঙ্ঘন"] : pending?.kind === "lift" ? ["চ্যাট পর্যালোচনা সম্পন্ন"] : ["চ্যাটের সেটিংস হালনাগাদ"]}
         open={pending !== null}
-        title={pending?.kind === 'review' ? "Report review" : pending?.kind === 'suspend' ? "Chat suspended" : pending?.kind === 'lift' ? "Lift suspension" : "Change chat price and rules"}
-        summary={pending?.kind === 'review' ? `${pending.row.reported_name ?? "Users"}: ${pending.status === 'actioned' ? 'Action taken' : 'Dismiss'}`
+        title={pending?.kind === 'act' ? (pending.action === 'chat_suspend' ? 'Suspend chat for 7 days' : pending.action === 'ban' ? 'Close the full account' : 'Stop calls and messages between the two') : pending?.kind === 'review' ? "Report review" : pending?.kind === 'suspend' ? "Chat suspended" : pending?.kind === 'lift' ? "Lift suspension" : "Change chat price and rules"}
+        summary={pending?.kind === 'act' ? `${pending.who}: both people get an inbox message and the report is marked Action taken.` : pending?.kind === 'review' ? `${pending.row.reported_name ?? "Users"}: ${pending.status === 'actioned' ? 'Action taken' : 'Dismiss'}`
           : pending?.kind === 'suspend' ? (
             <span className="grid gap-2">
               <span>{pending.name}chat will be off (calls/bookings continue).</span>
@@ -253,7 +265,7 @@ function AppChat() {
           : pending?.kind === 'lift' ? `${pending.name}chat will be turned back on.`
           : pending?.kind === 'settings' ? `Guest ৳${pending.next.guest}, Listener ৳${pending.next.listener}, free ${pending.next.free}/day, ${pending.next.words} words, suspension ${pending.next.days} days.` : ''}
         confirmLabel="Confirm"
-        danger={pending?.kind === 'suspend'}
+        danger={pending?.kind === 'suspend' || pending?.kind === 'act'}
         busy={busy}
         error={error}
         onConfirm={(reason) => void confirm(reason)}
