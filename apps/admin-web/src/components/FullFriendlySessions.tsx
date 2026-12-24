@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
-import { taka } from '@/src/lib/format';
+import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 
