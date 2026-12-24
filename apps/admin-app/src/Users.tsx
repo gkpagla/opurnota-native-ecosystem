@@ -8,7 +8,7 @@ import { Avatar, Btn, Card, Note, roleLabel, taka } from './ui';
 import { useKeyboardLift } from './keyboard';
 import { useAdminCall } from './useAdminCall';
 import { useAdmin } from './session';
-import { AccountActions, ListenerLocation, ScreenShareCard, SeparateUsers, WalletCredit, WhatsAppButtons } from './ProfileActions';
+import { AccountActions, CallChatHistory, ListenerLocation, ScreenShareCard, SeparateUsers, WalletCredit, WhatsAppButtons } from './ProfileActions';
 
 type UserRow = { id: string; nickname: string; role: 'a' | 'b' | 'admin'; is_verified: boolean; balance: number | null; matching_count: number };
 type Profile = {
@@ -144,6 +144,7 @@ export function UserProfilePage({ id, canChat, onBack, onChat }: {
             ))}
           </Card>
           {can('users.manage') && user.role !== 'admin' ? <AccountActions user={user} onDone={done} /> : null}
+          {can('support.manage') && user.role !== 'admin' ? <CallChatHistory userId={user.id} /> : null}
           {can('users.manage') && user.role !== 'admin' ? <SeparateUsers user={user} onDone={done} /> : null}
           {user.role === 'admin' ? <Note text="অ্যাডমিন অ্যাকাউন্ট এখান থেকে বদলানো যায় না।" /> : null}
           {user.role === 'a' && can('wallet.adjust') ? <WalletCredit user={user} onDone={done} /> : null}
