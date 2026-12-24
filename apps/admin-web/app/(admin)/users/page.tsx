@@ -6,7 +6,7 @@ import { BadgeCheck, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { ROLE_NAMES, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
-import { Button, Card, EmptyState, Input, PageHeader, Select } from '@/src/ui/primitives';
+import { Button, Card, EmptyState, Input, PageHeader } from '@/src/ui/primitives';
 
 /** Row shape of the live public.admin_cash_users RPC. */
 interface UserRow {
@@ -36,7 +36,7 @@ function UsersList() {
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [counts, setCounts] = useState<{ all: number; a: number; b: number } | null>(null);
+  const [counts, setCounts] = useState<{ all: number; a: number; b: number; admin: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,8 +44,8 @@ function UsersList() {
       getSupabase()
         .rpc('admin_cash_users', { p_search: search, p_group: g, p_offset: 0 })
         .then(({ data }) => (Array.isArray(data) ? Number((data as UserRow[])[0]?.matching_count ?? 0) : 0));
-    void Promise.all([count(''), count('a'), count('b')]).then(([all, a, b]) => {
-      if (active) setCounts({ all, a, b });
+    void Promise.all([count(''), count('a'), count('b'), count('admin')]).then(([all, a, b, admin]) => {
+      if (active) setCounts({ all, a, b, admin });
     });
     return () => {
       active = false;
@@ -84,12 +84,14 @@ function UsersList() {
             <Input aria-label="Name or ID" placeholder="Search by name or ID" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} />
             <Button type="submit" aria-label="Khujun"><Search size={16} /></Button>
           </form>
-          <Select aria-label="Group" className="w-auto" value={group} onChange={(e) => { setGroup(e.target.value); setOffset(0); }}>
-            <option value="">Shob group{counts ? ` (${counts.all})` : ''}</option>
-            <option value="a">Guest{counts ? ` (${counts.a})` : ''}</option>
-            <option value="b">Listener{counts ? ` (${counts.b})` : ''}</option>
-            <option value="admin">Admin</option>
-          </Select>
+          <div role="group" aria-label="Group" className="flex flex-wrap gap-2">
+            {([['', 'All', counts?.all], ['a', 'Guest', counts?.a], ['b', 'Listener', counts?.b], ['admin', 'Admin', counts?.admin]] as const).map(([value, label, n]) => (
+              <button key={value} type="button" aria-pressed={group === value} onClick={() => { setGroup(value); setOffset(0); }}
+                className={`rounded-xl border px-4 py-2 text-sm font-semibold ${group === value ? 'border-primary bg-primary/10 text-primary-ink' : 'border-line text-ink-soft'}`}>
+                {label}{n === undefined ? '' : ` (${n})`}
+              </button>
+            ))}
+          </div>
         </div>
         {rows === null ? (
           <p role="status" className="p-5 text-sm text-ink-soft">Loading…</p>
