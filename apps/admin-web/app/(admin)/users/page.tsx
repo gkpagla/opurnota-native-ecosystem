@@ -36,6 +36,21 @@ function UsersList() {
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [counts, setCounts] = useState<{ all: number; a: number; b: number } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const count = (g: string) =>
+      getSupabase()
+        .rpc('admin_cash_users', { p_search: search, p_group: g, p_offset: 0 })
+        .then(({ data }) => (Array.isArray(data) ? Number((data as UserRow[])[0]?.matching_count ?? 0) : 0));
+    void Promise.all([count(''), count('a'), count('b')]).then(([all, a, b]) => {
+      if (active) setCounts({ all, a, b });
+    });
+    return () => {
+      active = false;
+    };
+  }, [search]);
 
   useEffect(() => {
     let active = true;
@@ -70,9 +85,9 @@ function UsersList() {
             <Button type="submit" aria-label="Khujun"><Search size={16} /></Button>
           </form>
           <Select aria-label="Group" className="w-auto" value={group} onChange={(e) => { setGroup(e.target.value); setOffset(0); }}>
-            <option value="">Shob group</option>
-            <option value="a">Guest</option>
-            <option value="b">Listener</option>
+            <option value="">Shob group{counts ? ` (${counts.all})` : ''}</option>
+            <option value="a">Guest{counts ? ` (${counts.a})` : ''}</option>
+            <option value="b">Listener{counts ? ` (${counts.b})` : ''}</option>
             <option value="admin">Admin</option>
           </Select>
         </div>
