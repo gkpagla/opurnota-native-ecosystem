@@ -43,7 +43,9 @@ export function LiveMonitoringDetails({ kind }: { kind: 'users' | 'sessions' }) 
   const { can } = useAdminSession();
   const { data, error, now } = useLiveMonitoring(can('users.read'));
   const [role, setRole] = useState<'all' | 'a' | 'b'>('all');
-  const users = (data?.users ?? []).filter(user => role === 'all' || user.role === role);
+  const all = data?.users ?? [];
+  const counts = { all: all.length, a: all.filter(u => u.role === 'a').length, b: all.filter(u => u.role === 'b').length };
+  const users = all.filter(user => role === 'all' || user.role === role);
   return (
     <>
       <PageHeader title={kind === 'users' ? 'Live Users' : 'Live Sessions'} description="Current activity · updates every 10 seconds" />
@@ -57,7 +59,7 @@ export function LiveMonitoringDetails({ kind }: { kind: 'users' | 'sessions' }) 
             {([['all', 'All'], ['a', 'Guest'], ['b', 'Listener']] as const).map(([value, label]) => (
               <button key={value} type="button" aria-pressed={role === value} onClick={() => setRole(value)}
                 className={`rounded-xl border px-4 py-2 text-sm font-semibold ${role === value ? 'border-primary bg-primary/10 text-primary-ink' : 'border-line text-ink-soft'}`}>
-                {label}
+                {label}{data ? ` (${counts[value]})` : ''}
               </button>
             ))}
           </div>
