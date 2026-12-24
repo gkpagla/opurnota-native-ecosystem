@@ -53,11 +53,14 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [fsSelected, setFsSelected] = useState(false);
   const [fsEnabled, setFsEnabled] = useState(false);
   const [fsBusy, setFsBusy] = useState(false);
+  const [fsOffers, setFsOffers] = useState<{ id: string; name: string; seconds: number; listener_paisa: number }[]>([]);
   // Full Friendly Session selection: read now, on pull-to-refresh, when the app returns to the front and every 45 s. A failed read keeps the last value.
   const loadFs = useCallback(async () => {
     const { data, error } = await supabase.rpc('fs_my_state');
     const row = data as { selected?: boolean; enabled?: boolean } | null;
     if (!error && row && typeof row.selected === 'boolean') { setFsSelected(row.selected); setFsEnabled(Boolean(row.enabled)); }
+    const offers = await supabase.rpc('fs_sessions_listener');
+    if (!offers.error && Array.isArray(offers.data)) setFsOffers(offers.data as typeof fsOffers);
   }, [supabase]);
   const setFs = useCallback(async (on: boolean) => {
     setFsBusy(true);
@@ -309,6 +312,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
             <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>Full Friendly Session</Text>
+              {fsOffers[0] ? <Text style={{ color: '#F5C451', fontSize: 12.5, fontWeight: '800' }}>{`${fsOffers[0].name} · ${Math.round(fsOffers[0].seconds / 60)} মিনিট · আপনি পাবেন ${taka(fsOffers[0].listener_paisa)}`}{fsOffers.length > 1 ? ` (আরও ${fsOffers.length - 1}টি অফার)` : ''}</Text> : null}
               <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{fsEnabled ? (isOnline && modes.video ? 'চালু আছে, অনলাইন থাকলে কল পাবেন' : 'চালু আছে। কল পেতে অনলাইনে থাকুন ও ভিডিও চালু রাখুন') : 'বন্ধ আছে। চালু করতে চাপুন'}</Text>
             </View>
             <CheckCircleIcon size={20} color={fsEnabled ? '#F5C451' : colors.muted} on={fsEnabled} />

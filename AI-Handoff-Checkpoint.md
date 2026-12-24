@@ -649,3 +649,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - SQL live-sql/35_fs_listener_toggle.sql (NOT applied; after it, every already selected Listener is OFF until they turn it on). Tested: sandbox-e2e journey 12 (124 checks), typecheck, admin tsc. In-call video chat is a separate thread, untouched.
 ## 2026-12-24 Full Friendly Session: select-all reason fix (Claude)
 - "সবাইকে বাদ দিন" did nothing when the reason was under 3 characters (silent return). Now an inline "কারণ" field and a visible error. Admin web only. Tested: admin tsc.
+
+## 2026-12-24 Listener sees the biggest Full Friendly Session offer (Claude)
+- Listener home card (switch on or off) shows the biggest offer: name, minutes, what the Listener gets (+ "আরও N অফার"). SQL live-sql/36_fs_listener_offers.sql (read-only function, applied on live). Tested: sandbox-e2e journey 12 (125 checks), typecheck.

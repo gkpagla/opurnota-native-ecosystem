@@ -9,6 +9,7 @@ export default async function fullFriendlySession(w) {
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/33_full_friendly_session.sql', import.meta.url)), 'utf8'));
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/34_fs_select_all.sql', import.meta.url)), 'utf8'));
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/35_fs_listener_toggle.sql', import.meta.url)), 'utf8'));
+  await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/36_fs_listener_offers.sql', import.meta.url)), 'utf8'));
   t.check('live-sql/33 applies on top of the sandbox build (both live functions patched)');
   for (const fn of ['support_private.cash_close(uuid,timestamptz)', 'public.cash_confirm_call(uuid)']) {
     const body = (await client.query('SELECT prosrc FROM pg_proc WHERE oid=$1::regprocedure', [fn])).rows[0].prosrc;
@@ -141,6 +142,10 @@ export default async function fullFriendlySession(w) {
   }
 
   const nB = Number((await one("SELECT count(*) n FROM public.profiles WHERE role='b' AND phone NOT LIKE 'deleted:%'")).n);
+  const offers = (await as(l1, (c) => c.query('SELECT public.fs_sessions_listener() o'))).rows[0].o;
+  assert.equal(offers.length, 2); assert.equal(offers[0].listener_paisa, 50000);
+  assert.equal((await as(l2, (c) => c.query('SELECT public.fs_sessions_listener() o'))).rows[0].o.length, 0);
+  t.check('selected Listener sees the offers with their own pay; an unselected Listener sees none');
   const hist = (await as(owner, (c) => c.query('SELECT public.admin_fs_history() h'))).rows[0].h;
   assert.ok(hist.calls.length >= 5 && hist.log.length === 1 && hist.log[0].action === 'on');
   t.check('admin history lists the session calls (charged / refunded / earned) and the Listener ON log');
