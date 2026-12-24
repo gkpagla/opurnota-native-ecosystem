@@ -643,3 +643,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## 2026-12-24 Full Friendly Session: select all / unselect all (Claude)
 - Admin page buttons "সবাইকে যোগ করুন / বাদ দিন" (one audit entry, later Listeners not auto-added). SQL live-sql/34_fs_select_all.sql (new function only, NOT applied). Tested: sandbox-e2e journey 12 (122 checks), admin tsc.
+
+## 2026-12-24 Full Friendly Session: select-all reason fix (Claude)
+- "সবাইকে বাদ দিন" did nothing when the reason was under 3 characters (silent return). Now an inline "কারণ" field and a visible error. Admin web only. Tested: admin tsc.
