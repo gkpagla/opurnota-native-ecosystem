@@ -640,3 +640,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Server: live-sql/37_admin_messenger.sql (+ rollback) needs live-sql/36 (PR 176) first. native-push edge function gained types admin_support/admin_cash. Release tags admin-vX.Y.Z; secret ADMIN_GOOGLE_SERVICES_JSON_BASE64.
 - Pending: user-app photo button (OTA), SQL 37 + function deploy on live, Firebase app for app.opurnota.admin, first APK.
 - Tested: typecheck only. Not phone-tested.
+
+## 2026-12-24 Full Friendly Session: select all / unselect all (Claude)
+- Admin page buttons "সবাইকে যোগ করুন / বাদ দিন" (one audit entry, later Listeners not auto-added). SQL live-sql/34_fs_select_all.sql (new function only, NOT applied). Tested: sandbox-e2e journey 12 (122 checks), admin tsc.

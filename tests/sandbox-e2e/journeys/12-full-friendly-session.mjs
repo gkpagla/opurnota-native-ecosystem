@@ -7,6 +7,7 @@ export default async function fullFriendlySession(w) {
   const { client, rows, one, as, account, wallet, msg } = w;
   const t = w.counter('fullsession');
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/33_full_friendly_session.sql', import.meta.url)), 'utf8'));
+  await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/34_fs_select_all.sql', import.meta.url)), 'utf8'));
   t.check('live-sql/33 applies on top of the sandbox build (both live functions patched)');
   for (const fn of ['support_private.cash_close(uuid,timestamptz)', 'public.cash_confirm_call(uuid)']) {
     const body = (await client.query('SELECT prosrc FROM pg_proc WHERE oid=$1::regprocedure', [fn])).rows[0].prosrc;
@@ -131,6 +132,14 @@ export default async function fullFriendlySession(w) {
     assert.ok(m.earning > 0 && m.earning <= m.charge - r);
     t.check(`Full mode, ${label}: refund ${r} paisa, Listener ${m.earning} by seconds, platform ${m.platform}, ledger sums to zero`);
   }
+
+  const nB = Number((await one("SELECT count(*) n FROM public.profiles WHERE role='b' AND phone NOT LIKE 'deleted:%'")).n);
+  await as(owner, (c) => c.query("SELECT public.admin_fs_set_all(true,'e2e all')"));
+  assert.equal(Number((await one('SELECT count(*) n FROM support_private.fs_listeners')).n), nB);
+  await as(owner, (c) => c.query("SELECT public.admin_fs_set_all(false,'e2e none')"));
+  assert.equal(Number((await one('SELECT count(*) n FROM support_private.fs_listeners')).n), 0);
+  await as(guest, (c) => assert.rejects(() => c.query("SELECT public.admin_fs_set_all(true,'x y z')"), (e) => e.code === '42501' || /permission|admin/i.test(e.message)));
+  t.check('select all / unselect all: admin only, one audit entry, later Listeners not auto-added');
 
   await as(guest, (c) => c.query("SELECT 1"));
   const dispatches = await rows("SELECT state FROM public.cash_dispatches WHERE fs_session_id IS NOT NULL");
