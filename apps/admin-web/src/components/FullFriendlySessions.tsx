@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
-import { taka } from '@/src/lib/format';
+import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 
 type Session = { id: string; name: string; seconds: number; guest_paisa: number; listener_paisa: number; charge_mode: 'full' | 'per_minute'; active: boolean };
-type Listener = { id: string; nickname: string | null; selected: boolean; online: boolean };
+type Listener = { id: string; nickname: string | null; selected: boolean; enabled: boolean; online: boolean };
+type History = { log: { at: string; action: 'on' | 'off'; nickname: string | null }[]; calls: { at: string; state: string; name: string | null; mode: string | null; seconds: number; guest_paisa: number; listener_paisa: number; connected_seconds: number | null; guest: string | null; listener: string | null; charged: number; refunded: number; earned: number }[] };
 type Overview = { sessions: Session[]; listeners: Listener[] };
 const modeLabel = { full: 'Full payment (সংযোগ হলে পুরো টাকা)', per_minute: 'Per minute (ব্যবহৃত মিনিট অনুযায়ী)' } as const;
 
@@ -20,6 +21,7 @@ function Page() {
   const { can } = useAdminSession();
   const manage = can('rates.manage');
   const [data, setData] = useState<Overview>();
+  const [history, setHistory] = useState<History>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null); // session id, or 'new'
@@ -30,6 +32,8 @@ function Page() {
   const load = useCallback(async () => {
     const { data, error } = await getSupabase().rpc('admin_fs_overview');
     if (error) setError('তথ্য লোড হয়নি।'); else { setError(''); setData(data as Overview); }
+    const h = await getSupabase().rpc('admin_fs_history');
+    if (!h.error) setHistory(h.data as History);
   }, []);
   useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000); return () => clearInterval(t); }, [load]);
 
@@ -101,14 +105,24 @@ function Page() {
     </Card>
     <Card className="grid gap-3">
       <h2 className="font-bold">কোন শ্রোতারা এই সেশন পাবেন</h2>
-      <p className="text-sm text-ink-soft">একবার বাছলেই সব সেশনের কল পাবেন। পরে নতুন শ্রোতা এলে নিজে থেকে যোগ হবে না। শুধু এঁদের অ্যাপে কার্ড ও ring যাবে। নির্বাচিত: {(data?.listeners ?? []).filter(l => l.selected).length} জন।</p>
+      <p className="text-sm text-ink-soft">একবার বাছলেই সব সেশনের কল পাবেন। পরে নতুন শ্রোতা এলে নিজে থেকে যোগ হবে না। শুধু এঁদের অ্যাপে কার্ড ও ring যাবে। নির্বাচিত: {(data?.listeners ?? []).filter(l => l.selected).length} জন, নিজে চালু করেছেন: {(data?.listeners ?? []).filter(l => l.selected && l.enabled).length} জন। শ্রোতা নিজে শর্ত মেনে চালু না করলে কল পাবেন না।</p>
       {manage && <label className="grid gap-1">কারণ (সবাইকে যোগ/বাদ দিতে লাগবে)<Input placeholder="যেমন: সবাইকে চালু করা হলো" value={bulkReason} onChange={e => setBulkReason(e.target.value)} /></label>}
       {manage && <div className="flex gap-2"><Button disabled={busy} onClick={() => void setAll(true)}>সবাইকে যোগ করুন</Button><Button variant="secondary" disabled={busy} onClick={() => void setAll(false)}>সবাইকে বাদ দিন</Button></div>}
       <Input placeholder="নাম দিয়ে খুঁজুন" value={search} onChange={e => setSearch(e.target.value)} />
       <div className="divide-y divide-line">{listeners.slice(0, 100).map(l => <div key={l.id} className="flex items-center justify-between gap-2 py-2">
-        <span>{l.nickname || 'শ্রোতা'} {l.selected && l.online ? '● অনলাইন' : ''}</span>
+        <span>{l.nickname || 'শ্রোতা'} {l.selected ? (l.enabled ? '· চালু' : '· বন্ধ') : ''} {l.selected && l.online ? '● অনলাইন' : ''}</span>
         {manage && <Button variant={l.selected ? 'primary' : 'secondary'} disabled={busy} onClick={() => void toggleListener(l)}>{l.selected ? 'নির্বাচিত ✓' : 'যোগ করুন'}</Button>}
       </div>)}</div>
+    </Card>
+    <Card className="grid gap-3">
+      <h2 className="font-bold">ইতিহাস</h2>
+      <h3 className="font-semibold">সেশন কল</h3>
+      <div className="divide-y divide-line">{(history?.calls ?? []).slice(0, 30).map((c, i) => <div key={i} className="py-2 text-sm">
+        <p className="font-semibold">{c.guest || 'গেস্ট'} → {c.listener || 'শ্রোতা'} · {c.name}</p>
+        <p>{dhakaTime(c.at)} · {c.state === 'closed' ? 'শেষ' : 'চলমান'} · {Math.round((c.connected_seconds ?? 0) / 60)}/{c.seconds / 60} মিনিট · গেস্ট দিয়েছে {taka(c.charged)}{c.refunded ? ` (ফেরত ${taka(c.refunded)})` : ''} · শ্রোতা পেয়েছে {taka(c.earned)}</p>
+      </div>)}{history && !history.calls.length && <p className="text-sm">এখনো কোনো সেশন কল হয়নি।</p>}</div>
+      <h3 className="font-semibold">শ্রোতার চালু/বন্ধ</h3>
+      <div className="divide-y divide-line">{(history?.log ?? []).slice(0, 30).map((l, i) => <p key={i} className="py-1 text-sm">{dhakaTime(l.at)} · {l.nickname || 'শ্রোতা'} · {l.action === 'on' ? 'শর্ত মেনে চালু করেছেন' : 'বন্ধ করেছেন'}</p>)}{history && !history.log.length && <p className="text-sm">এখনো কেউ চালু করেননি।</p>}</div>
     </Card>
   </div>;
 }

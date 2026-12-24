@@ -8,6 +8,7 @@ export default async function fullFriendlySession(w) {
   const t = w.counter('fullsession');
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/33_full_friendly_session.sql', import.meta.url)), 'utf8'));
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/34_fs_select_all.sql', import.meta.url)), 'utf8'));
+  await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/35_fs_listener_toggle.sql', import.meta.url)), 'utf8'));
   t.check('live-sql/33 applies on top of the sandbox build (both live functions patched)');
   for (const fn of ['support_private.cash_close(uuid,timestamptz)', 'public.cash_confirm_call(uuid)']) {
     const body = (await client.query('SELECT prosrc FROM pg_proc WHERE oid=$1::regprocedure', [fn])).rows[0].prosrc;
@@ -36,8 +37,14 @@ export default async function fullFriendlySession(w) {
   t.check('every Guest sees the sessions; 0 selected Listeners online = call does not start');
 
   await as(owner, (c) => c.query("SELECT public.admin_fs_set_listener($1,true,'e2e select')", [l1]));
+  assert.equal((await publicList())[0].online, 0);
+  await as(l2, (c) => assert.rejects(() => c.query('SELECT public.fs_set_enabled(true)'), (e) => e.code === '42501'));
+  await as(guest, (c) => assert.rejects(() => c.query('SELECT public.fs_start_session($1,100000)', [full]), msg('No listener available')));
+  t.check('selected but switched OFF = no count, no ring; a Listener who is not selected cannot switch it on');
+  await as(l1, (c) => c.query('SELECT public.fs_set_enabled(true)'));
   assert.equal((await publicList())[0].online, 1);
-  t.check('card shows 1 online after admin selects one online Listener (the other online Listener is not counted)');
+  assert.deepEqual((await as(l1, (c) => c.query('SELECT public.fs_my_state() s'))).rows[0].s, { selected: true, enabled: true });
+  t.check('card shows 1 online after admin selects one online Listener AND the Listener turned it on (the other online Listener is not counted)');
   await as(poor, (c) => assert.rejects(() => c.query('SELECT public.fs_start_session($1,100000)', [full]), msg('Insufficient cash balance')));
   await as(guest, (c) => assert.rejects(() => c.query('SELECT public.fs_start_session($1,90000)', [full]), msg('Call rate changed')));
   t.check('balance below the session price or a changed price blocks the call');
@@ -134,6 +141,9 @@ export default async function fullFriendlySession(w) {
   }
 
   const nB = Number((await one("SELECT count(*) n FROM public.profiles WHERE role='b' AND phone NOT LIKE 'deleted:%'")).n);
+  const hist = (await as(owner, (c) => c.query('SELECT public.admin_fs_history() h'))).rows[0].h;
+  assert.ok(hist.calls.length >= 5 && hist.log.length === 1 && hist.log[0].action === 'on');
+  t.check('admin history lists the session calls (charged / refunded / earned) and the Listener ON log');
   await as(owner, (c) => c.query("SELECT public.admin_fs_set_all(true,'e2e all')"));
   assert.equal(Number((await one('SELECT count(*) n FROM support_private.fs_listeners')).n), nB);
   await as(owner, (c) => c.query("SELECT public.admin_fs_set_all(false,'e2e none')"));

@@ -34,7 +34,7 @@ function FullFriendlyCard() {
   }, [load]);
   if (!list.length) return null;
   const online = list[0]?.online ?? 0;
-  const cheapest = Math.min(...list.map((s) => s.guest_paisa));
+  const biggest = list.reduce((a, b) => (b.guest_paisa > a.guest_paisa ? b : a), list[0]!);
   const pick = (s: FsSession) => {
     setOpen(false);
     Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'} শুরু করবেন?`, [
@@ -50,8 +50,8 @@ function FullFriendlyCard() {
           <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>Full Friendly Session</Text>
-          <Text numberOfLines={1} style={{ color: '#F5C451', fontSize: 11.5, fontWeight: '700' }}>{list.length === 1 ? `${count(Math.round(list[0]!.seconds / 60))} মিনিট • ${taka(list[0]!.guest_paisa)}` : `${taka(cheapest)} থেকে শুরু`}</Text>
+          <Text numberOfLines={1} style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>{biggest.name}</Text>
+          <Text numberOfLines={1} style={{ color: '#F5C451', fontSize: 11.5, fontWeight: '700' }}>{`${count(Math.round(biggest.seconds / 60))} মিনিট • ${taka(biggest.guest_paisa)}`}{list.length > 1 ? ' • আরও অফার' : ''}</Text>
           <Text numberOfLines={1} style={{ color: online > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online > 0 ? `${count(online)} জন অনলাইন` : 'এখন কেউ নেই'}</Text>
         </View>
       </Pressable>
@@ -197,7 +197,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>আয়িং সেশন</Text>
               <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্ণতা অতিথি</Text>
               <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
-              {fsInfo ? <Text style={{ color: '#F5C451', fontWeight: '800', textAlign: 'center' }}>{`Full Friendly Session • ${count(Math.round(fsInfo.seconds / 60))} মিনিট • আপনি পাবেন ${taka(fsInfo.listener_paisa)}`}</Text> : null}
+              {fsInfo ? <Text style={{ color: '#F5C451', fontWeight: '800', textAlign: 'center' }}>{`${fsInfo.name || 'Full Friendly Session'} • ${count(Math.round(fsInfo.seconds / 60))} মিনিট • আপনি পাবেন ${taka(fsInfo.listener_paisa)}`}</Text> : null}
               {topic ? <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>{`বিষয়: ${topic}`}</Text> : null}
               {state.prepError?.id === incoming.dispatch_id ? <Banner text={state.prepError.message} /> : null}
               {state.busy && state.status ? <Text style={{ color: '#E2E8F0' }}>{state.status}</Text> : null}
