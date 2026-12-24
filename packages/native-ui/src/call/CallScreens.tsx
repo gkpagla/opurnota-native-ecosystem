@@ -25,7 +25,7 @@ function FullFriendlyCard() {
   const [open, setOpen] = useState(false);
   const load = useCallback(async () => {
     const { data } = await supabase.rpc('fs_sessions_public');
-    if (Array.isArray(data)) setList(data as FsSession[]);
+    if (Array.isArray(data)) setList([...(data as FsSession[])].sort((a, b) => a.guest_paisa - b.guest_paisa));
   }, [supabase]);
   useEffect(() => {
     void load();
@@ -34,7 +34,7 @@ function FullFriendlyCard() {
   }, [load]);
   if (!list.length) return null;
   const online = list[0]?.online ?? 0;
-  const biggest = list.reduce((a, b) => (b.guest_paisa > a.guest_paisa ? b : a), list[0]!);
+  const biggest = list.reduce((a, b) => (b.guest_paisa < a.guest_paisa ? b : a), list[0]!);
   const pick = (s: FsSession) => {
     setOpen(false);
     Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'} শুরু করবেন?`, [

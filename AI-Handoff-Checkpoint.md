@@ -653,5 +653,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## 2026-12-24 Listener sees the biggest Full Friendly Session offer (Claude)
 - Listener home card (switch on or off) shows the biggest offer: name, minutes, what the Listener gets (+ "আরও N অফার"). SQL live-sql/36_fs_listener_offers.sql (read-only function, applied on live). Tested: sandbox-e2e journey 12 (125 checks), typecheck.
 
+## 2026-12-24 Guest: smallest offer first (Claude)
+- Guest Full Friendly card shows the smallest-price offer; the list is sorted by price, small to large. Listener side unchanged. JS only, OTA.
 ## 2026-12-24 Listener: see all Full Friendly offers (Claude)
 - ListenerHomeScreen: when Full Friendly is ON, a "সব অফার দেখুন" list shows every offer (name, minutes, listener pay). JS only, OTA.
