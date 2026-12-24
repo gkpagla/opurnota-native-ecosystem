@@ -52,6 +52,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [locationShared, setLocationShared] = useState(false);
   const [fsSelected, setFsSelected] = useState(false);
   const [fsEnabled, setFsEnabled] = useState(false);
+  const [fsShowAll, setFsShowAll] = useState(false);
   const [fsBusy, setFsBusy] = useState(false);
   const [fsOffers, setFsOffers] = useState<{ id: string; name: string; seconds: number; listener_paisa: number }[]>([]);
   // Full Friendly Session selection: read now, on pull-to-refresh, when the app returns to the front and every 45 s. A failed read keeps the last value.
@@ -317,6 +318,19 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
             </View>
             <CheckCircleIcon size={20} color={fsEnabled ? '#F5C451' : colors.muted} on={fsEnabled} />
           </Pressable>
+        ) : null}
+        {fsSelected && fsEnabled && fsOffers.length > 0 ? (
+          <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: 'rgba(16,53,66,0.45)', padding: 10, gap: 6 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="সব অফার দেখুন" onPress={() => setFsShowAll((v) => !v)}>
+              <Text style={{ color: '#F5C451', fontWeight: '800', fontSize: 13 }}>{fsShowAll ? 'অফার লুকান ▲' : `সব অফার দেখুন (${fsOffers.length}টি) ▼`}</Text>
+            </Pressable>
+            {fsShowAll ? fsOffers.map((o) => (
+              <View key={o.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ color: '#F8FAFC', fontSize: 12.5, flex: 1 }}>{`${o.name} · ${Math.round(o.seconds / 60)} মিনিট`}</Text>
+                <Text style={{ color: '#F5C451', fontSize: 12.5, fontWeight: '800' }}>{`আপনি পাবেন ${taka(o.listener_paisa)}`}</Text>
+              </View>
+            )) : null}
+          </View>
         ) : null}
         {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
         {statusLoading ? <ListState state="loading" title="প্রস্তুতির অবস্থা দেখা হচ্ছে…" /> : statusError ? <><Banner text={statusError} /><ListState state="error" title="প্রস্তুতির অবস্থা আবার দেখুন" onRetry={() => void loadPresence()} /></> : null}
