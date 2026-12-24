@@ -143,7 +143,7 @@ function Reports({ onMissing }: { onMissing: () => void }) {
   const [status, setStatus] = useState<ReviewStatus | 'all'>('open');
   const { rows, failed, reload } = useLoad<ReportRow>('admin_safety_reports', { p_status: status, p_limit: 200 }, onMissing);
   const [deciding, setDeciding] = useState<{ row: ReportRow; to: Exclude<ReviewStatus, 'open'> } | null>(null);
-  const [acting, setActing] = useState<{ row: ReportRow; action: ReportAction } | null>(null);
+  const [acting, setActing] = useState<{ row: ReportRow; action: ReportAction; target?: string; who?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -168,7 +168,7 @@ function Reports({ onMissing }: { onMissing: () => void }) {
     setBusy(true);
     setError('');
     const { error: rpcError } = await getSupabase().rpc('admin_report_action', {
-      p_report: acting.row.report_id, p_action: acting.action, p_reason: reason,
+      p_report: acting.row.report_id, p_action: acting.action, p_reason: reason, p_target: acting.target ?? null,
     });
     setBusy(false);
     if (rpcError) {
@@ -224,8 +224,16 @@ function Reports({ onMissing }: { onMissing: () => void }) {
                   {row.review_status !== 'reviewing' && <Button variant="ghost" onClick={() => setDeciding({ row, to: 'reviewing' })}>Viewing</Button>}
                   {row.review_status !== 'actioned' && (
                     <>
-                      <Button onClick={() => setActing({ row, action: 'chat_suspend' })}>{roleName(row.reported_role)}-er chat 7 din suspend</Button>
-                      <Button onClick={() => setActing({ row, action: 'ban' })}>{roleName(row.reported_role)}-er account bondho</Button>
+                      {([['a', 'Guest'], ['b', 'Shrota']] as const).map(([role, label]) => {
+                        const target = row.reported_role === role ? row.reported_id : row.reporter_role === role ? row.reporter_id : null;
+                        if (!target) return null;
+                        return (
+                          <span key={role} className="contents">
+                            <Button onClick={() => setActing({ row, action: 'chat_suspend', target, who: label })}>{label} chat 7 din suspend</Button>
+                            <Button onClick={() => setActing({ row, action: 'ban', target, who: label })}>{label} account bondho</Button>
+                          </span>
+                        );
+                      })}
                       <Button onClick={() => setActing({ row, action: 'separate' })}>Dujoner call o message bondho</Button>
                     </>
                   )}
@@ -242,7 +250,7 @@ function Reports({ onMissing }: { onMissing: () => void }) {
         title={acting ? ACTION_TITLE[acting.action] : ''}
         summary={acting && (
           <p>
-            {acting.row.reported_name} — {categoryLabel(acting.row.category)}. {ACTION_NOTE[acting.action]} The report is marked “Action taken”.
+            {acting.who ?? 'Both'} — {categoryLabel(acting.row.category)}. {ACTION_NOTE[acting.action]} The report is marked “Action taken”.
           </p>
         )}
         confirmLabel="Confirm"

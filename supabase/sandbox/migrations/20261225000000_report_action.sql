@@ -1,27 +1,30 @@
 -- Report page "Action taken": one call does the action, tells both people in their inbox, and marks the report actioned.
 -- p_action: 'chat_suspend' (7 days), 'ban' (full account closed), 'separate' (no calls/messages between the two).
--- Rollback: drop function public.admin_report_action(uuid, text, text);
-create or replace function public.admin_report_action(p_report uuid, p_action text, p_reason text)
+-- Rollback: drop function public.admin_report_action(uuid, text, text, uuid);
+create or replace function public.admin_report_action(p_report uuid, p_action text, p_reason text, p_target uuid default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   actor uuid := admin_core.require('users.manage');
   why text := nullif(btrim(p_reason), '');
   rep public.reports%rowtype;
   a uuid; b uuid; r record; n int := 0;
-  to_target text; to_other text;
+  to_target text; to_other text; tgt uuid; oth uuid;
 begin
   if why is null or char_length(why) < 5 or char_length(why) > 500 then raise exception 'Reason required' using errcode = '22023'; end if;
   if p_action not in ('chat_suspend', 'ban', 'separate') then raise exception 'Unknown action' using errcode = '22023'; end if;
   select * into rep from public.reports where id = p_report;
+  tgt := coalesce(p_target, rep.reported_id);
   if not found then raise exception 'Report not found' using errcode = '22023'; end if;
 
+  if tgt not in (rep.reporter_id, rep.reported_id) then raise exception 'Target must be in the report' using errcode = '22023'; end if;
+  oth := case when tgt = rep.reported_id then rep.reporter_id else rep.reported_id end;
   if p_action = 'chat_suspend' then
     insert into chat.suspensions(user_id, starts_at, ends_at, reason, created_by)
-      values (rep.reported_id, chat_private.now(), chat_private.now() + interval '7 days', why, actor);
+      values (tgt, chat_private.now(), chat_private.now() + interval '7 days', why, actor);
     to_target := 'আপনার বিরুদ্ধে অভিযোগের কারণে আপনার চ্যাট ৭ দিনের জন্য স্থগিত করা হলো।';
     to_other  := 'এই রিপোর্টের ভিত্তিতে অপর ব্যবহারকারীর বিরুদ্ধে ব্যবস্থা নেওয়া হয়েছে।';
   elsif p_action = 'ban' then
-    perform public.admin_set_suspended_checked(rep.reported_id, true, why);
+    perform public.admin_set_suspended_checked(tgt, true, why);
     to_target := 'আপনার বিরুদ্ধে অভিযোগের কারণে আপনার অ্যাকাউন্ট বন্ধ করা হলো।';
     to_other  := 'এই রিপোর্টের ভিত্তিতে অপর ব্যবহারকারীর বিরুদ্ধে ব্যবস্থা নেওয়া হয়েছে।';
   else
@@ -40,8 +43,8 @@ begin
     to_other  := to_target;
   end if;
 
-  perform support_private.post(rep.reported_id, null, 'message', to_target);
-  perform support_private.post(rep.reporter_id, null, 'message', to_other);
+  perform support_private.post(tgt, null, 'message', to_target);
+  perform support_private.post(oth, null, 'message', to_other);
 
   insert into safety.report_reviews(report_id, status, note, reviewed_by) values (p_report, 'actioned', why, actor)
   on conflict (report_id) do update set status = 'actioned', note = excluded.note, reviewed_by = excluded.reviewed_by, reviewed_at = now();
@@ -49,5 +52,5 @@ begin
     null, jsonb_build_object('action', p_action, 'cancelledBookings', n), 'rpc');
   return jsonb_build_object('ok', true, 'cancelled_bookings', n);
 end $$;
-revoke all on function public.admin_report_action(uuid, text, text) from public, anon;
-grant execute on function public.admin_report_action(uuid, text, text) to authenticated;
+revoke all on function public.admin_report_action(uuid, text, text, uuid) from public, anon;
+grant execute on function public.admin_report_action(uuid, text, text, uuid) to authenticated;
