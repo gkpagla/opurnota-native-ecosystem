@@ -58,6 +58,15 @@ interface ThresholdRow {
 }
 
 type ReviewStatus = 'open' | 'reviewing' | 'actioned' | 'dismissed';
+type ReportAction = 'chat_suspend' | 'ban' | 'separate';
+const ACTION_TITLE: Record<ReportAction, string> = {
+  chat_suspend: 'Suspend chat for 7 days', ban: 'Close the full account', separate: 'Stop calls and messages between the two',
+};
+const ACTION_NOTE: Record<ReportAction, string> = {
+  chat_suspend: 'The reported person’s chat is stopped for 7 days. Both get an inbox message.',
+  ban: 'The reported person cannot log in (the message shows on the login screen). Both get an inbox message.',
+  separate: 'The two can no longer call or message each other. Both get an inbox message.',
+};
 type Tab = 'reports' | 'review' | 'thresholds';
 
 const STATUS_LABEL: Record<ReviewStatus, string> = {
@@ -134,6 +143,7 @@ function Reports({ onMissing }: { onMissing: () => void }) {
   const [status, setStatus] = useState<ReviewStatus | 'all'>('open');
   const { rows, failed, reload } = useLoad<ReportRow>('admin_safety_reports', { p_status: status, p_limit: 200 }, onMissing);
   const [deciding, setDeciding] = useState<{ row: ReportRow; to: Exclude<ReviewStatus, 'open'> } | null>(null);
+  const [acting, setActing] = useState<{ row: ReportRow; action: ReportAction; target?: string; who?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -150,6 +160,22 @@ function Reports({ onMissing }: { onMissing: () => void }) {
       return;
     }
     setDeciding(null);
+    await reload();
+  }
+
+  async function act(reason: string) {
+    if (!acting) return;
+    setBusy(true);
+    setError('');
+    const { error: rpcError } = await getSupabase().rpc('admin_report_action', {
+      p_report: acting.row.report_id, p_action: acting.action, p_reason: reason, p_target: acting.target ?? null,
+    });
+    setBusy(false);
+    if (rpcError) {
+      setError('Could not save. Try again.');
+      return;
+    }
+    setActing(null);
     await reload();
   }
 
@@ -196,7 +222,21 @@ function Reports({ onMissing }: { onMissing: () => void }) {
               {can('users.manage') && (
                 <div className="flex flex-wrap gap-2">
                   {row.review_status !== 'reviewing' && <Button variant="ghost" onClick={() => setDeciding({ row, to: 'reviewing' })}>Viewing</Button>}
-                  {row.review_status !== 'actioned' && <Button onClick={() => setDeciding({ row, to: 'actioned' })}>Action taken</Button>}
+                  {row.review_status !== 'actioned' && (
+                    <>
+                      {([['a', 'Guest'], ['b', 'Shrota']] as const).map(([role, label]) => {
+                        const target = row.reported_role === role ? row.reported_id : row.reporter_role === role ? row.reporter_id : null;
+                        if (!target) return null;
+                        return (
+                          <span key={role} className="contents">
+                            <Button onClick={() => setActing({ row, action: 'chat_suspend', target, who: label })}>{label} chat 7 din suspend</Button>
+                            <Button onClick={() => setActing({ row, action: 'ban', target, who: label })}>{label} account bondho</Button>
+                          </span>
+                        );
+                      })}
+                      <Button onClick={() => setActing({ row, action: 'separate' })}>Dujoner call o message bondho</Button>
+                    </>
+                  )}
                   {row.review_status !== 'dismissed' && <Button variant="ghost" onClick={() => setDeciding({ row, to: 'dismissed' })}>Cancel</Button>}
                 </div>
               )}
@@ -204,6 +244,22 @@ function Reports({ onMissing }: { onMissing: () => void }) {
           ))}
         </ul>
       )}
+      <ReasonDialog
+        reasons={["রিপোর্টের তথ্য যাচাই করে ব্যবস্থা নেওয়া হয়েছে", "নিয়ম ভঙ্গের প্রমাণ পাওয়া গেছে"]}
+        open={acting !== null}
+        title={acting ? ACTION_TITLE[acting.action] : ''}
+        summary={acting && (
+          <p>
+            {acting.who ?? 'Both'} — {categoryLabel(acting.row.category)}. {ACTION_NOTE[acting.action]} The report is marked “Action taken”.
+          </p>
+        )}
+        confirmLabel="Confirm"
+        danger
+        busy={busy}
+        error={error}
+        onConfirm={(reason) => void act(reason)}
+        onClose={() => { setActing(null); setError(''); }}
+      />
       <ReasonDialog
         reasons={["রিপোর্টের তথ্য পর্যালোচনা করা হয়েছে", "সাপোর্টের মাধ্যমে যাচাই করা হয়েছে"]}
         open={deciding !== null}

@@ -90,6 +90,13 @@ export function LoginScreen({ logo }: { logo?: number }) {
         setError(/invalid login credentials/i.test(authError.message) ? 'ফোন নম্বর বা পিন সঠিক নয়' : authError.message || 'লগইন ব্যর্থ হয়েছে।');
         return;
       }
+      const { data: me } = await supabase.auth.getUser();
+      const { data: closed } = me.user ? await supabase.from('support_threads').select('blocked').eq('user_id', me.user.id).maybeSingle() : { data: null };
+      if (closed?.blocked) {
+        await supabase.auth.signOut();
+        setError('আপনার বিরুদ্ধে অভিযোগের কারণে আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। ভুল মনে হলে সাপোর্টে যোগাযোগ করুন।');
+        return;
+      }
       if (biometricOn && !quick && rememberBiometric) {
         // Optional; if the user cancels the fingerprint prompt they are still signed in.
         await enableQuickLogin(credentials, { display: identityToDisplay(parsed.identity), role }).catch(() => undefined);
