@@ -13,9 +13,9 @@ begin
   if why is null or char_length(why) < 5 or char_length(why) > 500 then raise exception 'Reason required' using errcode = '22023'; end if;
   if p_action not in ('chat_suspend', 'ban', 'separate') then raise exception 'Unknown action' using errcode = '22023'; end if;
   select * into rep from public.reports where id = p_report;
-  tgt := coalesce(p_target, rep.reported_id);
   if not found then raise exception 'Report not found' using errcode = '22023'; end if;
 
+  tgt := coalesce(p_target, rep.reported_id);
   if tgt not in (rep.reporter_id, rep.reported_id) then raise exception 'Target must be in the report' using errcode = '22023'; end if;
   oth := case when tgt = rep.reported_id then rep.reporter_id else rep.reported_id end;
   if p_action = 'chat_suspend' then
