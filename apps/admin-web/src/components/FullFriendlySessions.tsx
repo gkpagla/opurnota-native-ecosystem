@@ -60,6 +60,15 @@ function Page() {
     if (error) setError('পরিবর্তন হয়নি।'); else await load();
   }
 
+  async function setAll(on: boolean) {
+    if (!window.confirm(on ? 'সব শ্রোতাকে যোগ করবেন?' : 'সব শ্রোতাকে বাদ দেবেন?')) return;
+    const reason = window.prompt(on ? 'সবাইকে যোগ করার কারণ' : 'সবাইকে বাদ দেওয়ার কারণ');
+    if (!reason || reason.trim().length < 3) return;
+    setBusy(true);
+    const { error } = await getSupabase().rpc('admin_fs_set_all', { p_on: on, p_reason: reason.trim() });
+    setBusy(false);
+    if (error) setError('পরিবর্তন হয়নি।'); else await load();
+  }
   const listeners = (data?.listeners ?? []).filter(l => !search.trim() || (l.nickname ?? '').toLowerCase().includes(search.trim().toLowerCase()));
   return <div className="grid gap-3">
     <PageHeader title="Full Friendly Session" />
@@ -91,7 +100,8 @@ function Page() {
     </Card>
     <Card className="grid gap-3">
       <h2 className="font-bold">কোন শ্রোতারা এই সেশন পাবেন</h2>
-      <p className="text-sm text-ink-soft">একবার বাছলেই সব সেশনের কল পাবেন। শুধু এঁদের অ্যাপে কার্ড ও ring যাবে। নির্বাচিত: {(data?.listeners ?? []).filter(l => l.selected).length} জন।</p>
+      <p className="text-sm text-ink-soft">একবার বাছলেই সব সেশনের কল পাবেন। পরে নতুন শ্রোতা এলে নিজে থেকে যোগ হবে না। শুধু এঁদের অ্যাপে কার্ড ও ring যাবে। নির্বাচিত: {(data?.listeners ?? []).filter(l => l.selected).length} জন।</p>
+      {manage && <div className="flex gap-2"><Button disabled={busy} onClick={() => void setAll(true)}>সবাইকে যোগ করুন</Button><Button variant="secondary" disabled={busy} onClick={() => void setAll(false)}>সবাইকে বাদ দিন</Button></div>}
       <Input placeholder="নাম দিয়ে খুঁজুন" value={search} onChange={e => setSearch(e.target.value)} />
       <div className="divide-y divide-line">{listeners.slice(0, 100).map(l => <div key={l.id} className="flex items-center justify-between gap-2 py-2">
         <span>{l.nickname || 'শ্রোতা'} {l.selected && l.online ? '● অনলাইন' : ''}</span>
