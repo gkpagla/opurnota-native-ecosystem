@@ -27,6 +27,7 @@ function Page() {
   const [editing, setEditing] = useState<string | null>(null); // session id, or 'new'
   const [form, setForm] = useState({ name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '' });
   const [search, setSearch] = useState('');
+  const [bulkReason, setBulkReason] = useState('');
 
   const load = useCallback(async () => {
     const { data, error } = await getSupabase().rpc('admin_fs_overview');
@@ -57,7 +58,7 @@ function Page() {
   }
   async function toggleListener(l: Listener) {
     const reason = window.prompt(l.selected ? 'বাদ দেওয়ার কারণ' : 'যোগ করার কারণ');
-    if (!reason || reason.trim().length < 3) return;
+    if (!reason || reason.trim().length < 3) { setError('কারণ অন্তত ৩ অক্ষর লিখতে হবে।'); return; }
     setBusy(true);
     const { error } = await getSupabase().rpc('admin_fs_set_listener', { p_user: l.id, p_on: !l.selected, p_reason: reason.trim() });
     setBusy(false);
@@ -65,11 +66,11 @@ function Page() {
   }
 
   async function setAll(on: boolean) {
+    const reason = bulkReason.trim();
+    if (reason.length < 3) { setError('আগে নিচের "কারণ" ঘরে অন্তত ৩ অক্ষর লিখুন, তারপর বাটন চাপুন।'); return; }
     if (!window.confirm(on ? 'সব শ্রোতাকে যোগ করবেন?' : 'সব শ্রোতাকে বাদ দেবেন?')) return;
-    const reason = window.prompt(on ? 'সবাইকে যোগ করার কারণ' : 'সবাইকে বাদ দেওয়ার কারণ');
-    if (!reason || reason.trim().length < 3) return;
-    setBusy(true);
-    const { error } = await getSupabase().rpc('admin_fs_set_all', { p_on: on, p_reason: reason.trim() });
+    setBusy(true); setError('');
+    const { error } = await getSupabase().rpc('admin_fs_set_all', { p_on: on, p_reason: reason });
     setBusy(false);
     if (error) setError('পরিবর্তন হয়নি।'); else await load();
   }
@@ -105,6 +106,7 @@ function Page() {
     <Card className="grid gap-3">
       <h2 className="font-bold">কোন শ্রোতারা এই সেশন পাবেন</h2>
       <p className="text-sm text-ink-soft">একবার বাছলেই সব সেশনের কল পাবেন। পরে নতুন শ্রোতা এলে নিজে থেকে যোগ হবে না। শুধু এঁদের অ্যাপে কার্ড ও ring যাবে। নির্বাচিত: {(data?.listeners ?? []).filter(l => l.selected).length} জন, নিজে চালু করেছেন: {(data?.listeners ?? []).filter(l => l.selected && l.enabled).length} জন। শ্রোতা নিজে শর্ত মেনে চালু না করলে কল পাবেন না।</p>
+      {manage && <label className="grid gap-1">কারণ (সবাইকে যোগ/বাদ দিতে লাগবে)<Input placeholder="যেমন: সবাইকে চালু করা হলো" value={bulkReason} onChange={e => setBulkReason(e.target.value)} /></label>}
       {manage && <div className="flex gap-2"><Button disabled={busy} onClick={() => void setAll(true)}>সবাইকে যোগ করুন</Button><Button variant="secondary" disabled={busy} onClick={() => void setAll(false)}>সবাইকে বাদ দিন</Button></div>}
       <Input placeholder="নাম দিয়ে খুঁজুন" value={search} onChange={e => setSearch(e.target.value)} />
       <div className="divide-y divide-line">{listeners.slice(0, 100).map(l => <div key={l.id} className="flex items-center justify-between gap-2 py-2">

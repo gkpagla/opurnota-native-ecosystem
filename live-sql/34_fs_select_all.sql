@@ -10,7 +10,7 @@ begin
       select id from public.profiles where role = 'b' and phone not like 'deleted:%' on conflict do nothing;
     get diagnostics n = row_count;
   else
-    delete from support_private.fs_listeners; get diagnostics n = row_count;
+    delete from support_private.fs_listeners where true; get diagnostics n = row_count;
   end if;
   perform admin_core.write_audit(actor, 'fs_listener.set_all', 'fs_listeners', 'all', p_reason, null,
     jsonb_build_object('selected', p_on, 'changed', n), 'rpc');
