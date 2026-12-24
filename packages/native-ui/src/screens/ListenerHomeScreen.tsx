@@ -51,11 +51,27 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [refreshing, setRefreshing] = useState(false);
   const [locationShared, setLocationShared] = useState(false);
   const [fsSelected, setFsSelected] = useState(false);
+  const [fsEnabled, setFsEnabled] = useState(false);
+  const [fsBusy, setFsBusy] = useState(false);
   // Full Friendly Session selection: read now, on pull-to-refresh, when the app returns to the front and every 45 s. A failed read keeps the last value.
   const loadFs = useCallback(async () => {
-    const { data, error } = await supabase.rpc('fs_am_selected');
-    if (!error && typeof data === 'boolean') setFsSelected(data);
+    const { data, error } = await supabase.rpc('fs_my_state');
+    const row = data as { selected?: boolean; enabled?: boolean } | null;
+    if (!error && row && typeof row.selected === 'boolean') { setFsSelected(row.selected); setFsEnabled(Boolean(row.enabled)); }
   }, [supabase]);
+  const setFs = useCallback(async (on: boolean) => {
+    setFsBusy(true);
+    const { data, error } = await supabase.rpc('fs_set_enabled', { p_on: on });
+    setFsBusy(false);
+    if (error) Alert.alert('Full Friendly Session', 'পরিবর্তন হয়নি। আবার চেষ্টা করুন।'); else setFsEnabled(data === true);
+  }, [supabase]);
+  const toggleFs = useCallback(() => {
+    if (fsBusy) return;
+    if (fsEnabled) { void setFs(false); return; }
+    Alert.alert('ফুল ফ্রেন্ডলি ভিডিও সেশন',
+      '১. এটি ফুল ফ্রেন্ডলি ভিডিও সেশন।\n২. গেস্ট যেন পুরোপুরি সন্তুষ্ট হন, সেভাবে আন্তরিক থাকতে হবে।\n৩. না বুঝে অন করবেন না। দরকার হলে আগে লাইভ চ্যাট বা হোয়াটসঅ্যাপে জেনে নিন।\n৪. গেস্ট রিপোর্ট করলে যাচাই করার পর আপনার টাকা ফেরত নেওয়া হতে পারে।',
+      [{ text: 'পরে', style: 'cancel' }, { text: 'ওকে, আমি রাজি', onPress: () => void setFs(true) }]);
+  }, [fsBusy, fsEnabled, setFs]);
   useEffect(() => {
     void loadFs();
     const timer = setInterval(() => { if (AppState.currentState === 'active') void loadFs(); }, 45_000);
@@ -288,13 +304,15 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
           })}
         </View>
         {fsSelected ? (
-          <View accessibilityLabel="Full Friendly Session" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, borderWidth: 1.5, borderColor: isOnline && modes.video ? '#F5C451' : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12 }}>
+          <Pressable accessibilityRole="switch" accessibilityLabel="Full Friendly Session" accessibilityState={{ checked: fsEnabled, disabled: fsBusy }} disabled={fsBusy} onPress={toggleFs}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, borderWidth: 1.5, borderColor: fsEnabled ? '#F5C451' : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12, opacity: fsBusy ? 0.5 : 1 }}>
             <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>Full Friendly Session</Text>
-              <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{isOnline && modes.video ? 'অনলাইন থাকলে এই সেশনের কল পাবেন' : 'এই সেশনের কল পেতে অনলাইনে থাকুন ও ভিডিও চালু রাখুন'}</Text>
+              <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{fsEnabled ? (isOnline && modes.video ? 'চালু আছে, অনলাইন থাকলে কল পাবেন' : 'চালু আছে। কল পেতে অনলাইনে থাকুন ও ভিডিও চালু রাখুন') : 'বন্ধ আছে। চালু করতে চাপুন'}</Text>
             </View>
-          </View>
+            <CheckCircleIcon size={20} color={fsEnabled ? '#F5C451' : colors.muted} on={fsEnabled} />
+          </Pressable>
         ) : null}
         {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
         {statusLoading ? <ListState state="loading" title="প্রস্তুতির অবস্থা দেখা হচ্ছে…" /> : statusError ? <><Banner text={statusError} /><ListState state="error" title="প্রস্তুতির অবস্থা আবার দেখুন" onRetry={() => void loadPresence()} /></> : null}

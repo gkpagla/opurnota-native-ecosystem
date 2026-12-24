@@ -643,3 +643,7 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## 2026-12-24 Full Friendly Session: select all / unselect all (Claude)
 - Admin page buttons "সবাইকে যোগ করুন / বাদ দিন" (one audit entry, later Listeners not auto-added). SQL live-sql/34_fs_select_all.sql (new function only, NOT applied). Tested: sandbox-e2e journey 12 (122 checks), admin tsc.
+
+## 2026-12-24 Full Friendly Session: Listener ON/OFF + agreement, big-offer card, admin history (Claude)
+- Selected Listeners get an ON/OFF switch (default OFF) with the 4-line agreement; only selected + ON + online ring and count. Guest card shows the biggest offer (name, minutes, price). Incoming screen shows offer name, minutes, pay. Admin page: ON/OFF per Listener, history of session calls and ON/OFF log.
+- SQL live-sql/35_fs_listener_toggle.sql (NOT applied; after it, every already selected Listener is OFF until they turn it on). Tested: sandbox-e2e journey 12 (124 checks), typecheck, admin tsc. In-call video chat is a separate thread, untouched.
