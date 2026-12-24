@@ -92,6 +92,8 @@ export const saveChatSettings = (s: Pick<ChatSettingsRow, 'guestPricePaisa' | 'l
   });
 export const reviewChatReport = (id: string, status: 'actioned' | 'dismissed', reason: string) =>
   call<null>('admin_chat_review_report', { p_report: id, p_status: status, p_reason: reason });
+export const chatReportAction = (id: string, action: 'chat_suspend' | 'ban' | 'separate', target: string, reason: string) =>
+  call<unknown>('admin_chat_report_action', { p_report: id, p_action: action, p_target: target, p_reason: reason });
 export const suspendChat = (userId: string, days: number, reason: string) => call<number>('admin_chat_suspend', { p_user: userId, p_days: days, p_reason: reason });
 export const liftChatSuspension = (userId: string, reason: string) => call<number>('admin_chat_lift_suspension', { p_user: userId, p_reason: reason });
 
