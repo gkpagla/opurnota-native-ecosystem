@@ -236,3 +236,27 @@ export function ScreenShareCard({ userId }: { userId: string }) {
     </Card>
   );
 }
+
+/** Video call chat history of one user (kept only in our database; users cannot see it after the call). */
+export function CallChatHistory({ userId }: { userId: string }) {
+  const [rows, setRows] = useState<{ id: string; call_key: string; body: string; created_at: string; sender_name: string; recipient_name: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    setBusy(true);
+    const { data } = await supabase.rpc('admin_call_chat_history', { p_user: userId, p_before: null });
+    setRows((data as typeof rows) ?? []); setBusy(false);
+  }
+  return (
+    <Card>
+      <Text style={{ fontWeight: '800', color: colors.text }}>ভিডিও কলের চ্যাট ইতিহাস</Text>
+      {rows === null ? <Btn label="দেখুন" kind="outline" busy={busy} onPress={() => void load()} /> : null}
+      {rows?.length === 0 ? <Text style={{ color: colors.muted }}>কোনো চ্যাট নেই।</Text> : null}
+      {rows?.map((m) => (
+        <View key={m.id} style={{ paddingVertical: 4 }}>
+          <Text style={{ color: colors.muted, fontSize: 11 }}>{m.sender_name} → {m.recipient_name} · {formatDateTime(m.created_at)}</Text>
+          <Text style={{ color: colors.text }}>{m.body}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}

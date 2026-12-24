@@ -12,6 +12,7 @@ import { count, formatDuration, taka } from '../format';
 import { useNav } from '../nav';
 import { Banner, Button, Card, H2, P, Row, Screen } from '../ui';
 import { getBookingAdapter, slotHolds } from './adapter';
+import { VideoCallChat } from '../call/CallChat';
 import { DemoBanner, at, clock, countdown, mediaLabel, useNow } from './common';
 
 /**
@@ -222,6 +223,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
           <View style={{ position: 'absolute', right: 8, bottom: 8, width: 90, height: 120 }}>
             <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: 0 }} zOrderMediaOverlay />
           </View>
+          {joined.me && joined.other ? <VideoCallChat callKey={`booking:${booking.id}`} myId={profile.id} /> : null}
         </View>
       ) : null}
       <Card dark>
