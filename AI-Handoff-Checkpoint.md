@@ -652,3 +652,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## 2026-12-24 Listener sees the biggest Full Friendly Session offer (Claude)
 - Listener home card (switch on or off) shows the biggest offer: name, minutes, what the Listener gets (+ "আরও N অফার"). SQL live-sql/36_fs_listener_offers.sql (read-only function, applied on live). Tested: sandbox-e2e journey 12 (125 checks), typecheck.
+
+## 2026-12-24 Ring screen shows which Full Friendly Session offer (Claude)
+- native_push.notify_offer() now sends `caller` = "<offer> · N মিনিট · আপনি পাবেন ৳X" for Full Friendly Session offers (the 1.0.4 APK already shows `caller` on the full-screen call screen and notification). Normal calls send nothing new. SQL live-sql/37 applied on live; dry-run in a rolled-back transaction on live showed the exact push body. No APK/OTA needed.
