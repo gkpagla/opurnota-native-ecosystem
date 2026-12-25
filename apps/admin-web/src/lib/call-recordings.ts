@@ -4,7 +4,11 @@ import { getSupabase } from './supabase';
 
 export type RecordingMediaFilter = 'both' | 'audio' | 'video';
 
-export interface RecordingSettings { enabled: boolean; selectedUsers: string[]; mediaFilter: RecordingMediaFilter; notice: string; updatedAt: string }
+export interface RecordingProfile { id: string; nickname: string; role: 'a' | 'b'; avatar: string | null }
+export interface RecordingSettings {
+  enabled: boolean; selectedUsers: string[]; mediaFilter: RecordingMediaFilter; notice: string; updatedAt: string;
+  allGuests: boolean; allListeners: boolean; selectedProfiles: RecordingProfile[];
+}
 export interface RecordingRow {
   id: string; media: 'audio' | 'video'; status: 'starting' | 'recording' | 'uploaded' | 'failed' | 'deleted';
   startedAt: string; endedAt: string | null; deleteAfter: string | null; error: string | null;
@@ -19,9 +23,18 @@ export async function loadSettings(): Promise<RecordingSettings> {
   if (error) throw new Error(error.message);
   return data as RecordingSettings;
 }
-export async function saveSettings(enabled: boolean, selectedUsers: string[], mediaFilter: RecordingMediaFilter, notice: string) {
-  const { error } = await getSupabase().rpc('admin_set_call_recording_settings', { p_enabled: enabled, p_selected_users: selectedUsers, p_media_filter: mediaFilter, p_notice: notice });
+export type SettingsInput = Pick<RecordingSettings, 'enabled' | 'selectedUsers' | 'mediaFilter' | 'notice' | 'allGuests' | 'allListeners'>;
+export async function saveSettings(v: SettingsInput) {
+  const { error } = await getSupabase().rpc('admin_set_call_recording_settings', {
+    p_enabled: v.enabled, p_selected_users: v.selectedUsers, p_media_filter: v.mediaFilter, p_notice: v.notice,
+    p_all_guests: v.allGuests, p_all_listeners: v.allListeners,
+  });
   if (error) throw new Error(error.message);
+}
+export async function findProfiles(search: string, role: '' | 'a' | 'b'): Promise<RecordingProfile[]> {
+  const { data, error } = await getSupabase().rpc('admin_call_recording_profiles', { p_search: search, p_role: role });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as RecordingProfile[];
 }
 export async function loadRecordings(): Promise<RecordingRow[]> {
   const { data, error } = await getSupabase().rpc('admin_call_recordings_checked', { p_limit: 100 });
@@ -42,12 +55,4 @@ export async function downloadRecording(row: RecordingRow, file = 0) {
   a.download = 'call-' + row.media + '-' + row.id + '-' + file + '.mp4';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-export async function searchRecordingUsers(query: string): Promise<Array<{ id: string; nickname: string; role: string }>> {
-  const { data, error } = await getSupabase().rpc('admin_cash_users', {
-    p_search: query, p_group: '', p_offset: 0,
-  });
-  if (error) throw new Error(error.message);
-  return (data ?? []).filter((user: { role: string }) => user.role === 'a' || user.role === 'b');
 }

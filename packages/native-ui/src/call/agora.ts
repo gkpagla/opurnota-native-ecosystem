@@ -121,6 +121,13 @@ export class AgoraSession {
     this.recording.start(this.params.channel, this.remoteUid, this.params.media === 'video');
   }
 
+  /** Admin switched recording off / removed this person: stop and discard this phone's file. */
+  stopRecording() {
+    const recording = this.recording;
+    this.recording = null;
+    void recording?.stop(false);
+  }
+
   renewToken(token: string) { this.engine?.renewToken(token); }
   setMuted(muted: boolean) { this.engine?.muteLocalAudioStream(muted); }
   setRemoteSoundOff(off: boolean) { this.engine?.muteAllRemoteAudioStreams(off); }

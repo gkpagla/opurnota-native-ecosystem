@@ -685,3 +685,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Apps: notice shown on the call screen, confirm after 2 s, capture retried until both confirmed. Upload fix: engine is released only after the recorder finished writing (was released at once = empty file); upload errors go to the recording row.
 - Admin: notice box on Call Recordings. Worker: `/fail` route.
 - Tested: typecheck only. Pending: apply SQL 46, deploy worker + admin, OTA, then 2-phone test.
+
+## Call recording: scope pages + mid-call start — 2026-12-25
+- `live-sql/47_call_recording_scope.sql` (+rollback, NOT applied): all Guests / all Listeners / chosen profiles, profile finder with photo, eligibility used by notice/ack/capture. Needs 44-46.
+- Admin: /call-recordings (settings + 2 cards), /call-recordings/profiles (select all / guests / listeners / multi-select with photo cards), /call-recordings/list (record cards + download).
+- Apps: loop for the whole call (every 3-8 s): fixed red "● এই কল রেকর্ড হচ্ছে" + admin text, then confirm, then capture. Admin adding someone mid-call starts recording; switching Off hides the label and drops the phone file.
+- Tested: typecheck only.
