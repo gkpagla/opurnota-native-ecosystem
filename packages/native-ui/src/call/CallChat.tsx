@@ -36,7 +36,7 @@ export function VideoCallChat({ callKey, myId }: { callKey: string; myId: string
     const body = text.trim();
     if (!body) return;
     setNote('');
-    const id = `${Date.now().toString(16).padStart(12, '0')}-0000-4000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
+    const id = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
     const { data, error } = await supabase.rpc('call_chat_send', { p_call: callKey, p_client_id: id, p_body: body });
     const r = data as { ok: boolean; error?: string } | null;
     if (error || !r) { setNote(/chat_suspended/.test(error?.message ?? '') ? 'আপনার চ্যাট সাময়িক বন্ধ আছে।' : /too_long/.test(error?.message ?? '') ? 'মেসেজ অনেক বড়।' : 'পাঠানো যায়নি।'); return; }
