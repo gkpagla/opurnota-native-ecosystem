@@ -667,3 +667,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## 2026-12-25 Fix: admin Full Friendly text boxes reset while typing (Claude)
 - The page's 15 s auto-refresh overwrote the terms boxes with the saved value. Boxes now fill only on first load.
+
+## Admin User Chat History
+- Added users.manage-only search, conversation cards and paginated read-only chat and call-chat history. Checked schema and permission wiring. Local clone blocked by TLS. CI, applying live-sql/admin_user_chat_history.sql and admin deployment pending.
