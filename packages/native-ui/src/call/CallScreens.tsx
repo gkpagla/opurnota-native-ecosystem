@@ -23,7 +23,20 @@ function FullFriendlyCard() {
   const { state, startCall } = useCall();
   const [list, setList] = useState<FsSession[]>([]);
   const [open, setOpen] = useState(false);
+  const [direct, setDirect] = useState(false);
+  const [people, setPeople] = useState<{ id: string; nickname: string | null }[]>([]);
+  const [target, setTarget] = useState<{ id: string; nickname: string | null } | null>(null);
+  const openCard = async () => {
+    setTarget(null);
+    setOpen(true);
+    if (direct) {
+      const r = await supabase.rpc('fs_direct_listeners');
+      setPeople(!r.error && Array.isArray(r.data) ? (r.data as { id: string; nickname: string | null }[]) : []);
+    }
+  };
   const load = useCallback(async () => {
+    const d = await supabase.rpc('fs_can_direct');
+    if (!d.error) setDirect(d.data === true);
     const { data } = await supabase.rpc('fs_sessions_public');
     if (Array.isArray(data)) setList([...(data as FsSession[])].sort((a, b) => a.guest_paisa - b.guest_paisa));
   }, [supabase]);
@@ -45,12 +58,12 @@ function FullFriendlyCard() {
     } catch { /* default text */ }
     Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'}\n\n${note}\n\nশুরু করবেন?`, [
       { text: 'না', style: 'cancel' },
-      { text: 'শুরু করুন', onPress: () => void startCall('video', undefined, false, { id: s.id, guest_paisa: s.guest_paisa }) },
+      { text: 'শুরু করুন', onPress: () => void startCall('video', undefined, false, { id: s.id, guest_paisa: s.guest_paisa, listener: target?.id }) },
     ]);
   };
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Full Friendly Session" disabled={state.busy || online === 0} onPress={() => setOpen(true)}
+      <Pressable accessibilityRole="button" accessibilityLabel="Full Friendly Session" disabled={state.busy || online === 0} onPress={() => void openCard()}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.deep, borderColor: '#F5C451', borderWidth: 1.5, borderRadius: 18, padding: 12, opacity: state.busy || online === 0 ? 0.55 : 1 }}>
         <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(245,196,81,0.18)', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
@@ -64,7 +77,21 @@ function FullFriendlyCard() {
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
           <View style={{ backgroundColor: colors.deep, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
-            <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>সেশন বেছে নিন</Text>
+            {direct && !target ? (
+              <>
+                <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>শ্রোতা বেছে নিন</Text>
+                {people.length === 0 ? <Text style={{ color: colors.textSoft }}>এখন কোনো শ্রোতা অনলাইনে নেই।</Text> : null}
+                {people.map((p) => (
+                  <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
+                    <Text style={{ color: '#F8FAFC', fontWeight: '800', flex: 1 }}>{p.nickname || 'শ্রোতা'}</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`${p.nickname ?? 'শ্রোতা'} কে কল করুন`} onPress={() => setTarget(p)} style={{ backgroundColor: '#F5C451', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
+                      <Text style={{ color: '#1B1B1B', fontWeight: '800' }}>কল</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </>
+            ) : <>
+            <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>{target ? `${target.nickname ?? 'শ্রোতা'} এর জন্য সেশন বেছে নিন` : 'সেশন বেছে নিন'}</Text>
             {list.map((s) => (
               <Pressable key={s.id} accessibilityRole="button" onPress={() => void pick(s)} style={{ borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
                 <Text style={{ color: '#F8FAFC', fontWeight: '800' }}>{s.name}</Text>
@@ -72,6 +99,7 @@ function FullFriendlyCard() {
                 <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা' : 'ব্যবহৃত মিনিট অনুযায়ী'}</Text>
               </Pressable>
             ))}
+            </>}
           </View>
         </Pressable>
       </Modal>
