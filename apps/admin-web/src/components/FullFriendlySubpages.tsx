@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { RequirePermission } from './AdminShell';
 import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
-import { Button, Card, Notice, PageHeader } from '@/src/ui/primitives';
+import { useAdminSession } from '@/src/lib/admin-session';
+import { Button, Card, Input, Notice, PageHeader } from '@/src/ui/primitives';
 import type { History, Overview } from './FullFriendlySessions';
 
 // Sub-pages of Full Friendly Session. Data loads once on open and on the refresh button (no polling).
@@ -121,6 +122,58 @@ export function FullFriendlyConnected() {
         <p className="text-ink-soft">{dhakaTime(c.at)} · কানেক্ট ছিল {minutes(c.connected_seconds ?? 0)} / {c.seconds / 60} মিনিট</p>
         <p className="text-ink-soft">গেস্ট দিয়েছে {taka(c.charged)}{c.refunded ? ` (ফেরত ${taka(c.refunded)})` : ''} · শ্রোতা পেয়েছে {taka(c.earned)}</p>
       </div>)}{!loading && !past.length && <p className="text-sm text-ink-soft">এখনো কোনো কানেক্ট ইতিহাস নেই।</p>}</div>
+    </Card>
+  </Shell>;
+}
+
+type Guest = { id: string; nickname: string | null; phone: string | null; allowed?: boolean; added_at?: string };
+
+export function FullFriendlyDirect() {
+  const { can } = useAdminSession();
+  const manage = can('rates.manage');
+  const [list, setList] = useState<Guest[]>([]);
+  const [found, setFound] = useState<Guest[]>([]);
+  const [q, setQ] = useState('');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await getSupabase().rpc('admin_fs_direct_list');
+    setLoading(false);
+    if (error) setError('তথ্য লোড হয়নি।'); else { setError(''); setList((data as Guest[]) ?? []); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function search() {
+    const { data, error } = await getSupabase().rpc('admin_fs_search_guests', { p_q: q });
+    if (error) setError('খোঁজা হয়নি।'); else { setError(''); setFound((data as Guest[]) ?? []); }
+  }
+  async function set(g: Guest, on: boolean) {
+    if (reason.trim().length < 3) { setError('কারণ লিখুন (অন্তত ৩ অক্ষর)।'); return; }
+    setBusy(true);
+    const { error } = await getSupabase().rpc('admin_fs_set_direct', { p_user: g.id, p_on: on, p_reason: reason.trim() });
+    setBusy(false);
+    if (error) { setError('হয়নি। আবার চেষ্টা করুন।'); return; }
+    setError('');
+    await load();
+    if (q.trim().length >= 2) await search();
+  }
+  const row = (g: Guest, on: boolean) => <div key={g.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2 px-4 py-3">
+    <span><span className="font-semibold text-ink">{g.nickname || 'Guest'}</span> <span className="text-sm text-ink-soft">{g.phone}</span></span>
+    {manage && <Button variant={on ? 'secondary' : 'primary'} disabled={busy} onClick={() => void set(g, !on)}>{on ? 'বাদ দিন' : 'অনুমতি দিন'}</Button>}
+  </div>;
+  return <Shell title="সরাসরি কল পারমিশন" description="এই Guest রা Full Friendly কার্ডে চালু ও অনলাইন শ্রোতাদের তালিকা দেখে একজনকে বেছে শুধু তাঁকেই কল দিতে পারবেন। বাকি Guest আগের মতো random।" load={() => void load()} loading={loading} error={error}>
+    <Card className="grid gap-3">
+      <h2 className="font-bold">Guest খুঁজে অনুমতি দিন</h2>
+      {manage && <label className="grid gap-1">কারণ (অনুমতি দিতে/বাদ দিতে লাগবে)<Input placeholder="যেমন: VIP Guest" value={reason} onChange={e => setReason(e.target.value)} /></label>}
+      <div className="flex gap-2"><Input placeholder="নাম বা ফোন নম্বর" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void search(); }} /><Button variant="secondary" onClick={() => void search()}>খুঁজুন</Button></div>
+      <div className="grid gap-2">{found.map(g => row(g, g.allowed === true))}</div>
+    </Card>
+    <Card className="grid gap-2">
+      <h2 className="font-bold">অনুমতি পাওয়া Guest ({list.length})</h2>
+      {list.map(g => row(g, true))}
+      {!loading && !list.length && <p className="text-sm text-ink-soft">এখনো কাউকে দেওয়া হয়নি।</p>}
     </Card>
   </Shell>;
 }

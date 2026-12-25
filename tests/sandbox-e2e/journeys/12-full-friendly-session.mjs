@@ -10,6 +10,7 @@ export default async function fullFriendlySession(w) {
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/34_fs_select_all.sql', import.meta.url)), 'utf8'));
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/35_fs_listener_toggle.sql', import.meta.url)), 'utf8'));
   await client.query(fs.readFileSync(fileURLToPath(new URL('../../../live-sql/36_fs_listener_offers.sql', import.meta.url)), 'utf8'));
+  await client.query(fs.readFileSync(fileURLToPath(new URL("../../../live-sql/42_fs_direct_call.sql", import.meta.url)), "utf8"));
   t.check('live-sql/33 applies on top of the sandbox build (both live functions patched)');
   for (const fn of ['support_private.cash_close(uuid,timestamptz)', 'public.cash_confirm_call(uuid)']) {
     const body = (await client.query('SELECT prosrc FROM pg_proc WHERE oid=$1::regprocedure', [fn])).rows[0].prosrc;
@@ -155,6 +156,32 @@ export default async function fullFriendlySession(w) {
   assert.equal(Number((await one('SELECT count(*) n FROM support_private.fs_listeners')).n), 0);
   await as(guest, (c) => assert.rejects(() => c.query("SELECT public.admin_fs_set_all(true,'x y z')"), (e) => e.code === '42501' || /permission|admin/i.test(e.message)));
   t.check('select all / unselect all: admin only, one audit entry, later Listeners not auto-added');
+
+  // Direct call (admin-permitted Guest picks one Listener)
+  await w.fund(guest, 200_000);
+  await as(owner, (c) => c.query("SELECT public.admin_fs_set_listener($1,true,'e2e direct')", [l1]));
+  await as(owner, (c) => c.query("SELECT public.admin_fs_set_listener($1,true,'e2e direct')", [l2]));
+  await as(l1, (c) => c.query('SELECT public.fs_set_enabled(true)'));
+  await as(l2, (c) => c.query('SELECT public.fs_set_enabled(true)'));
+  assert.equal((await as(guest, (c) => c.query('SELECT public.fs_can_direct() v'))).rows[0].v, false);
+  await as(guest, (c) => assert.rejects(() => c.query('SELECT public.fs_start_direct($1,100000,$2)', [full, l1]), (e) => e.code === '42501'));
+  await as(guest, (c) => assert.rejects(() => c.query('SELECT public.fs_direct_listeners()'), (e) => e.code === '42501'));
+  await as(guest, (c) => assert.rejects(() => c.query("SELECT public.admin_fs_set_direct($1,true,'x y z')", [guest]), (e) => e.code === '42501' || /permission|admin/i.test(e.message)));
+  await as(owner, (c) => c.query("SELECT public.admin_fs_set_direct($1,true,'e2e vip')", [guest]));
+  assert.equal((await as(guest, (c) => c.query('SELECT public.fs_can_direct() v'))).rows[0].v, true);
+  assert.equal((await as(owner, (c) => c.query('SELECT public.admin_fs_direct_list() v'))).rows[0].v.length, 1);
+  assert.equal((await as(owner, (c) => c.query("SELECT public.admin_fs_search_guests('') v"))).rows[0].v.length, 0);
+  const people = (await as(guest, (c) => c.query('SELECT public.fs_direct_listeners() v'))).rows[0].v;
+  assert.equal(people.length, 2);
+  const dd = (await as(guest, (c) => c.query('SELECT public.fs_start_direct($1,100000,$2) id', [full, l1]))).rows[0].id;
+  const offered = await rows('SELECT listener_id FROM public.cash_offers WHERE dispatch_id=$1', [dd]);
+  assert.equal(offered.length, 1); assert.equal(offered[0].listener_id, l1);
+  assert.equal((await one('SELECT fs_session_id IS NOT NULL ok FROM public.cash_dispatches WHERE id=$1', [dd])).ok, true);
+  t.check('permitted Guest: sees the Listener list, one direct call rings only the chosen Listener; others are refused');
+  await client.query("SELECT support_private.cash_close($1, clock_timestamp())", [dd]);
+  await as(owner, (c) => c.query("SELECT public.admin_fs_set_direct($1,false,'e2e off')", [guest]));
+  await as(guest, (c) => assert.rejects(() => c.query('SELECT public.fs_start_direct($1,100000,$2)', [full, l1]), (e) => e.code === '42501'));
+  t.check('permission removed: direct call refused again');
 
   await as(guest, (c) => c.query("SELECT 1"));
   const dispatches = await rows("SELECT state FROM public.cash_dispatches WHERE fs_session_id IS NOT NULL");
