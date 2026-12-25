@@ -11,7 +11,7 @@ import { Avatar, Note, roleLabel } from './ui';
 import { useKeyboardLift } from './keyboard';
 import { useAdminCall } from './useAdminCall';
 
-type Msg = { id: string; side: 'user' | 'admin' | 'system'; admin_name: string | null; kind: string; body: string; created_at: string; attachment_path: string | null };
+type Msg = { id: string; side: 'user' | 'admin' | 'system'; admin_name: string | null; kind: string; body: string; created_at: string; attachment_path: string | null; seen_at?: string | null };
 
 function PhotoViewer({ url, onClose }: { url: string; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
@@ -200,6 +200,8 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
           const mine = item.side === 'admin';
           const next = msgs[index + 1]; // older message (the list is inverted)
           const newDay = !next || dayKey(next.created_at) !== dayKey(item.created_at);
+          const lastAdminId = msgs.find((m) => m.side === 'admin')?.id;
+          const seen = mine && item.id === lastAdminId && !!item.seen_at && item.seen_at >= item.created_at;
           const card = KIND_TITLE[item.kind] !== undefined && !item.attachment_path;
           return (
             <View style={{ gap: 6 }}>
@@ -230,6 +232,7 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
                     </View>
                   </View>
                 )}
+                {seen ? <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>দেখেছে · {clockTime(item.seen_at as string)}</Text> : null}
               </View>
             </View>
           );
