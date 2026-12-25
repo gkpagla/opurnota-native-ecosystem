@@ -6,7 +6,7 @@ const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
 const cors = (env: Env, origin: string | null) => ({
   'Access-Control-Allow-Origin': origin === env.ADMIN_ORIGIN ? origin : 'null',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', Vary: 'Origin',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', Vary: 'Origin',
 });
 const json = (env: Env, req: Request, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(env, req.headers.get('Origin')) } });
@@ -27,10 +27,12 @@ async function user(env: Env, jwt: string) {
   return r.ok;
 }
 
+const recordingKey = (id: string, index: number) => 'rec/' + id + '/' + index + '.mp4';
+
 async function sweep(env: Env) {
   const rows = (await rpc(env, 'call_rec_pending', {})) as Array<{ id: string; files: Array<{ key: string }> }>;
   for (const row of rows) {
-    const keys = row.files.map(file => file.key);
+    const keys = [0, 1].map(index => recordingKey(row.id, index));
     if (keys.length) await env.REC_BUCKET.delete(keys);
     await rpc(env, 'call_rec_mark', {
       p_id: row.id, p_status: 'deleted', p_files: [], p_error: null,
@@ -46,6 +48,36 @@ export default {
     if (!jwt || !(await user(env, jwt))) return json(env, req, { error: 'auth' }, 401);
     const url = new URL(req.url);
     try {
+      if (req.method === 'POST' && url.pathname === '/capture') {
+        const { callId } = await req.json() as { callId?: string };
+        if (!callId || !UUID.test(callId)) return json(env, req, { error: 'bad_request' }, 400);
+        const id = await rpc(env, 'call_rec_capture', { p_call: callId }, jwt);
+        return json(env, req, { id });
+      }
+      if (req.method === 'PUT' && url.pathname === '/upload') {
+        const id = url.searchParams.get('id') ?? '';
+        const slot = url.searchParams.get('file');
+        const size = Number(req.headers.get('Content-Length'));
+        if (!UUID.test(id) || (slot !== '0' && slot !== '1') || !req.body ||
+          !Number.isSafeInteger(size) || size <= 0 || size > 90 * 1024 * 1024) {
+          return json(env, req, { error: 'bad_upload' }, 400);
+        }
+        if (!await rpc(env, 'call_rec_can_upload', { p_id: id }, jwt)) {
+          return json(env, req, { error: 'forbidden' }, 403);
+        }
+        const key = recordingKey(id, Number(slot));
+        await env.REC_BUCKET.put(key, req.body, {
+          onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'video/mp4' },
+        });
+        const objects = await Promise.all([0, 1].map(index => env.REC_BUCKET.head(recordingKey(id, index))));
+        if (objects.every(object => object !== null)) {
+          await rpc(env, 'call_rec_mark', {
+            p_id: id, p_status: 'uploaded',
+            p_files: objects.map(object => ({ key: object!.key, size: object!.size })), p_error: null,
+          });
+        }
+        return json(env, req, { ok: true });
+      }
       if (req.method === 'GET' && url.pathname === '/download') {
         const id = url.searchParams.get('id') ?? '';
         const n = Number(url.searchParams.get('file') ?? 0);

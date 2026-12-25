@@ -464,6 +464,24 @@ export function CallProvider({ children }: { children: ReactNode }) {
         if (provider.provider !== 'agora') {
           throw new Error('এই সেশনটি অ্যাপে সংযুক্ত করা যায়নি। ওয়েবসাইট থেকে সেশন শুরু করুন।');
         }
+        let recordingRequested = false;
+        const maybeRecord = async () => {
+          const endpoint = process.env.EXPO_PUBLIC_CALL_RECORDER_URL?.trim().replace(/\/+$/, '');
+          if (!endpoint || role !== 'caller' || recordingRequested || !audioLive || !videoLive || isStopped()) return;
+          recordingRequested = true;
+          const { data } = await supabase.auth.getSession();
+          const token = data.session?.access_token;
+          if (!token || isStopped()) return;
+          const result = await fetch(endpoint + '/capture', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ callId: call }),
+          });
+          if (!result.ok || isStopped()) return;
+          const target = await result.json() as { id?: string };
+          if (target.id && !isStopped()) session.startRecording({ id: target.id, endpoint, token });
+        };
+
         const session = new AgoraSession(
           { appId: provider.appId, token: provider.token, channel: call, uid: provider.uid, media },
           {
@@ -481,8 +499,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
               }
             },
             onAudioRoute: route => { setState({ speakerOn: route === 3 || route === 4 }); },
-            onRemoteAudio: (live) => { audioLive = live; if (live) { setState({ status: 'অডিও ও ভিডিও সংযোগ যাচাই হচ্ছে…' }); void meter(); } },
-            onRemoteVideo: (live) => { videoLive = live || media !== 'video'; setState({ remoteVideoReady: live }); if (live) void meter(); },
+            onRemoteAudio: (live) => { audioLive = live; if (live) { setState({ status: 'অডিও ও ভিডিও সংযোগ যাচাই হচ্ছে…' }); void meter(); void maybeRecord().catch(() => undefined); } },
+            onRemoteVideo: (live) => { videoLive = live || media !== 'video'; setState({ remoteVideoReady: live }); if (live) { void meter(); void maybeRecord().catch(() => undefined); } },
             onRemoteLeft: (quit) => {
               audioLive = false;
               if (media === 'video') videoLive = false;
@@ -508,7 +526,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       void supabase.removeChannel(channel);
       stopMedia();
     };
-  }, [state.callId, state.active, state.media, supabase, userId, config.apiBaseUrl, finish, stopMedia, setState]);
+  }, [state.callId, state.active, state.media, supabase, userId, role, config.apiBaseUrl, finish, stopMedia, setState]);
 
   useEffect(() => () => stopMedia(), [stopMedia]);
 

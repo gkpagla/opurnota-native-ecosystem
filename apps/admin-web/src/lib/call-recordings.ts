@@ -37,7 +37,7 @@ export async function downloadRecording(row: RecordingRow, file = 0) {
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
-  a.download = `call-${row.media}-${row.id}.${row.media === 'video' ? 'mp4' : 'm4a'}`;
+  a.download = 'call-' + row.media + '-' + row.id + '-' + file + '.mp4';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

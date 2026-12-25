@@ -37,12 +37,13 @@ language sql security definer set search_path = '' as $$
     ended_at = case when p_status in ('uploaded','failed') then coalesce(ended_at, now()) else ended_at end,
     uploaded_at = case when p_status = 'uploaded' then coalesce(uploaded_at, now()) else uploaded_at end,
     delete_after = case when p_status = 'uploaded' then coalesce(uploaded_at, now()) + interval '1 hour' else delete_after end
-  where id = p_id;
+  where id = p_id and (status = 'starting' or p_status = 'deleted');
 $$;
 create or replace function public.call_rec_pending() returns setof call_rec.recordings
 language sql stable security definer set search_path = '' as $$
   select * from call_rec.recordings
-  where status = 'uploaded' and delete_after <= now();
+  where (status = 'uploaded' and delete_after <= now())
+    or (status = 'starting' and started_at <= now() - interval '5 hours');
 $$;
 revoke all on function public.call_rec_mark(uuid, text, jsonb, text) from public, anon, authenticated;
 revoke all on function public.call_rec_pending() from public, anon, authenticated;
@@ -107,3 +108,31 @@ grant execute on function public.admin_call_recording_settings() to authenticate
 grant execute on function public.admin_set_call_recording_settings(boolean, uuid[]) to authenticated;
 grant execute on function public.admin_call_recordings_checked(integer) to authenticated;
 grant execute on function public.admin_call_recording_download(uuid) to authenticated;
+
+-- Only the guest device in a selected, connected instant call can reserve a recording.
+create or replace function public.call_rec_capture(p_call uuid) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare recording_id uuid;
+begin
+  insert into call_rec.recordings(call_id, media, guest_id, listener_id)
+    select d.call_id, d.media, d.caller_id, d.listener_id
+    from public.cash_dispatches d join public.calls c on c.id = d.call_id
+    cross join call_rec.settings s
+    where d.call_id = p_call and d.caller_id = auth.uid()
+      and d.state = 'connected' and c.ended_at is null and s.enabled
+      and (d.caller_id = any(s.selected_users) or d.listener_id = any(s.selected_users))
+    on conflict (call_id) do nothing
+    returning id into recording_id;
+  return recording_id;
+end $$;
+
+create or replace function public.call_rec_can_upload(p_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from call_rec.recordings
+    where id = p_id and guest_id = auth.uid() and status = 'starting'
+      and started_at > now() - interval '5 hours'
+  );
+$$;
+revoke all on function public.call_rec_capture(uuid), public.call_rec_can_upload(uuid) from public, anon;
+grant execute on function public.call_rec_capture(uuid), public.call_rec_can_upload(uuid) to authenticated;

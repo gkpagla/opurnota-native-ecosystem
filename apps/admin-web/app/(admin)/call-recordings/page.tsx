@@ -44,14 +44,14 @@ function CallRecordings() {
     } finally { setBusy(false); }
   }
 
-  async function download(row: RecordingRow) {
+  async function download(row: RecordingRow, index: number) {
     setNote(null);
-    try { await downloadRecording(row); } catch { setNote({ tone: 'danger', text: 'Download failed. The file may already be deleted.' }); }
+    try { await downloadRecording(row, index); } catch { setNote({ tone: 'danger', text: 'Download failed. The file may already be deleted.' }); }
   }
 
   return (
     <>
-      <PageHeader title="Call Recordings" description="Test setup. Call capture is pending. Files are deleted from the server 1 hour after upload." />
+      <PageHeader title="Call Recordings" description="Test setup for selected users on instant calls. Files are deleted from the server 1 hour after upload." />
       <div className="grid gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
         {!recorderConfigured && <Notice tone="danger">Recorder service address is not set (NEXT_PUBLIC_CALL_RECORDER_URL). Downloads are unavailable.</Notice>}
@@ -92,7 +92,7 @@ function CallRecordings() {
                       <td className="p-2">{when(r.startedAt)}</td>
                       <td className="p-2"><Badge>{r.media === 'video' ? 'Video' : 'Audio'}</Badge></td>
                       <td className="p-2">{r.status}{r.status === 'uploaded' && r.deleteAfter ? ` · deletes ${when(r.deleteAfter)}` : ''}{r.error ? ` · ${r.error}` : ''}</td>
-                      <td className="p-2">{r.status === 'uploaded' && <Button variant="secondary" onClick={() => void download(r)}>Download</Button>}</td>
+                      <td className="p-2">{r.status === 'uploaded' && r.files.map((file, index) => <Button key={file.key} variant="secondary" onClick={() => void download(r, index)}>{index === 0 ? 'Guest' : 'Listener'} download</Button>)}</td>
                     </tr>
                   ))}
                 </tbody>
