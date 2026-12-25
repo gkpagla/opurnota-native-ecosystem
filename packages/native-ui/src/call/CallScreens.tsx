@@ -241,9 +241,9 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
                 </View>
               ) : null}
               {state.recordingNotice ? (
-                <View style={{ backgroundColor: 'rgba(0,0,0,0.7)', padding: 10, borderRadius: 10, margin: 8 }}>
-                  <Text style={{ color: '#FF4D4D', fontSize: 14, fontWeight: '800' }}>● এই কল রেকর্ড হচ্ছে</Text>
-                  <Text style={{ color: '#FFFFFF', fontSize: 13, marginTop: 4 }}>{state.recordingNotice}</Text>
+                <View style={{ backgroundColor: 'rgba(15,23,42,0.55)', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, margin: 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ color: '#FCA5A5', fontSize: 10 }}>●</Text>
+                  <Text style={{ color: '#E2E8F0', fontSize: 12, flexShrink: 1 }}>{state.recordingNotice}</Text>
                 </View>
               ) : null}
               {state.media === 'video' && state.callId ? <VideoCallChat callKey={`call:${state.callId}`} myId={profile.id} /> : null}
