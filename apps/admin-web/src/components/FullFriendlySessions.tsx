@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
@@ -30,12 +30,13 @@ function Page() {
   const [bulkReason, setBulkReason] = useState('');
   const [terms, setTerms] = useState({ listener: '', guest: '', reason: '' });
   const [termsMsg, setTermsMsg] = useState('');
+  const termsLoaded = useRef(false); // fill the boxes once; the 15 s refresh must never overwrite what is being typed
 
   const load = useCallback(async () => {
     const { data, error } = await getSupabase().rpc('admin_fs_overview');
     if (error) setError('তথ্য লোড হয়নি।'); else { setError(''); setData(data as Overview); }
     const tr = await getSupabase().rpc('fs_terms');
-    if (!tr.error && tr.data) { const t = tr.data as { listener?: string | null; guest?: string | null }; setTerms(v => ({ ...v, listener: t.listener ?? '', guest: t.guest ?? '' })); }
+    if (!tr.error && tr.data && !termsLoaded.current) { termsLoaded.current = true; const t = tr.data as { listener?: string | null; guest?: string | null }; setTerms(v => ({ ...v, listener: t.listener ?? '', guest: t.guest ?? '' })); }
     const h = await getSupabase().rpc('admin_fs_history');
     if (!h.error) setHistory(h.data as History);
   }, []);

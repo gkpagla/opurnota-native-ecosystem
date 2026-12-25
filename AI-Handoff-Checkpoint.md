@@ -664,3 +664,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## 2026-12-25 Admin-editable Full Friendly terms (Claude)
 - SQL live-sql/41: support_private.fs_terms (1 row), fs_terms() read for apps, admin_fs_save_terms (rates.manage, reason, audit). Empty = app default text.
 - Listener agreement dialog and Guest start dialog fetch fs_terms on open (fallback to built-in text on error). Admin page Full Friendly Session has a "শর্তাবলী / নিয়ম" card. Apps by OTA, admin by web deploy.
+
+## 2026-12-25 Fix: admin Full Friendly text boxes reset while typing (Claude)
+- The page's 15 s auto-refresh overwrote the terms boxes with the saved value. Boxes now fill only on first load.
