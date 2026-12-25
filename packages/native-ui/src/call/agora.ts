@@ -58,6 +58,8 @@ export interface AgoraSessionEvents {
  * One Agora call. Channel = call id, uid from the server token (1 or 2); the peer has the other uid,
  * exactly as the live web client does.
  */
+let releasePreviousEngine: (() => void) | undefined;
+
 export class AgoraSession {
   private engine: IRtcEngine | null = null;
   private recording: LocalCallRecording | null = null;
@@ -71,6 +73,7 @@ export class AgoraSession {
   }
 
   join() {
+    releasePreviousEngine?.();
     const engine = createAgoraRtcEngine();
     this.engine = engine;
     engine.initialize({ appId: this.params.appId, channelProfile: ChannelProfileType.ChannelProfileCommunication });
@@ -132,18 +135,23 @@ export class AgoraSession {
   switchCamera() { this.engine?.switchCamera(); }
 
   leave() {
-    try { this.recording?.stop(); } catch { /* Recording must not interrupt call cleanup. */ }
+    const recording = this.recording;
     this.recording = null;
     callNative?.setProximity(false);
     callNative?.setCallMediaActive(false, false);
     const engine = this.engine;
     this.engine = null;
     if (!engine) return;
-    try {
-      engine.leaveChannel();
-      engine.release();
-    } catch {
-      // Engine already released.
-    }
+    const release = () => {
+      if (releasePreviousEngine !== release) return;
+      releasePreviousEngine = undefined;
+      try { engine.release(); } catch { /* Engine already released. */ }
+    };
+    releasePreviousEngine?.();
+    releasePreviousEngine = release;
+    const stopped = recording?.stop();
+    try { engine.leaveChannel(); } catch { /* Engine already released. */ }
+    if (stopped) void stopped.then(release, release);
+    else release();
   }
 }
