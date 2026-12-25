@@ -89,7 +89,7 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
 }
 
 /** Deduct from a Guest or Listener wallet: admin_wallet_debit (wallet.adjust + reason + audit, idempotent, never below zero). */
-export export function WalletDebit({ userId, nickname, onDone }: { userId: string; nickname: string; onDone: () => void }) {
+export function WalletDebit({ userId, nickname, onDone }: { userId: string; nickname: string; onDone: () => void }) {
   const [amount, setAmount] = useState('');
   const [paisa, setPaisa] = useState<number | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
