@@ -7,6 +7,7 @@ revoke all on schema call_rec from public, anon, authenticated;
 create table if not exists call_rec.settings (
   id boolean primary key default true check (id),
   enabled boolean not null default false,
+  selected_users uuid[] not null default '{}',
   updated_by uuid, updated_at timestamptz not null default now()
 );
 insert into call_rec.settings (id) values (true) on conflict do nothing;
@@ -55,16 +56,23 @@ create or replace function public.admin_call_recording_settings() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform admin_core.require('settings.manage');
-  return (select jsonb_build_object('enabled', enabled, 'updatedAt', updated_at) from call_rec.settings);
+  return (select jsonb_build_object('enabled', enabled, 'selectedUsers', selected_users, 'updatedAt', updated_at) from call_rec.settings);
 end $$;
 
-create or replace function public.admin_set_call_recording_settings(p_enabled boolean) returns void
+create or replace function public.admin_set_call_recording_settings(p_enabled boolean, p_selected_users uuid[]) returns void
 language plpgsql security definer set search_path = '' as $$
 declare actor uuid := admin_core.require('settings.manage');
 begin
-  update call_rec.settings set enabled = p_enabled, updated_by = actor, updated_at = now();
+  if p_enabled and coalesce(cardinality(p_selected_users), 0) = 0 then
+    raise exception 'Select at least one user' using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(p_selected_users) as selected(id)
+    where not exists (select 1 from public.profiles p where p.id = selected.id and p.role in ('a', 'b'))) then
+    raise exception 'Unknown selected user' using errcode = '22023';
+  end if;
+  update call_rec.settings set enabled = p_enabled, selected_users = coalesce(p_selected_users, '{}'::uuid[]), updated_by = actor, updated_at = now();
   perform admin_core.write_audit(actor, 'call_recording.settings', 'call_recording', 'settings', 'Update recording switch', '{}'::jsonb,
-    jsonb_build_object('enabled', p_enabled), 'rpc');
+    jsonb_build_object('enabled', p_enabled, 'selectedUsers', p_selected_users), 'rpc');
 end $$;
 
 create or replace function public.admin_call_recordings_checked(p_limit integer default 100) returns jsonb
@@ -92,10 +100,10 @@ begin
 end $$;
 
 revoke all on function public.admin_call_recording_settings() from public, anon;
-revoke all on function public.admin_set_call_recording_settings(boolean) from public, anon;
+revoke all on function public.admin_set_call_recording_settings(boolean, uuid[]) from public, anon;
 revoke all on function public.admin_call_recordings_checked(integer) from public, anon;
 revoke all on function public.admin_call_recording_download(uuid) from public, anon;
 grant execute on function public.admin_call_recording_settings() to authenticated;
-grant execute on function public.admin_set_call_recording_settings(boolean) to authenticated;
+grant execute on function public.admin_set_call_recording_settings(boolean, uuid[]) to authenticated;
 grant execute on function public.admin_call_recordings_checked(integer) to authenticated;
 grant execute on function public.admin_call_recording_download(uuid) to authenticated;

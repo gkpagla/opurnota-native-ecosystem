@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
-import { Badge, Button, Card, EmptyState, Notice, PageHeader, Switch } from '@/src/ui/primitives';
-import { downloadRecording, loadRecordings, loadSettings, recorderConfigured, saveSettings, type RecordingRow, type RecordingSettings } from '@/src/lib/call-recordings';
+import { Badge, Button, Card, EmptyState, Input, Notice, PageHeader, Switch } from '@/src/ui/primitives';
+import { downloadRecording, loadRecordings, loadSettings, recorderConfigured, saveSettings, searchRecordingUsers, type RecordingRow, type RecordingSettings } from '@/src/lib/call-recordings';
 
 export default function CallRecordingsPage() {
   return <RequirePermission permission="settings.manage"><CallRecordings /></RequirePermission>;
@@ -14,6 +14,9 @@ const when = (v: string | null) => (v ? new Date(v).toLocaleString('en-GB', { ti
 function CallRecordings() {
   const [settings, setSettings] = useState<RecordingSettings | null>(null);
   const [enabled, setEnabled] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<Awaited<ReturnType<typeof searchRecordingUsers>>>([]);
   const [rows, setRows] = useState<RecordingRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
@@ -21,7 +24,7 @@ function CallRecordings() {
   const refresh = useCallback(async () => {
     try {
       const s = await loadSettings();
-      setSettings(s); setEnabled(s.enabled);
+      setSettings(s); setEnabled(s.enabled); setSelected(s.selectedUsers);
       setRows(await loadRecordings());
     } catch {
       setNote({ tone: 'danger', text: 'Could not load. The recording database update may not be applied yet.' });
@@ -33,7 +36,7 @@ function CallRecordings() {
     if (busy) return;
     setBusy(true); setNote(null);
     try {
-      await saveSettings(enabled);
+      await saveSettings(enabled, selected);
       setNote({ tone: 'ok', text: 'Saved.' });
       await refresh();
     } catch {
@@ -54,7 +57,26 @@ function CallRecordings() {
         {!recorderConfigured && <Notice tone="danger">Recorder service address is not set (NEXT_PUBLIC_CALL_RECORDER_URL). Downloads are unavailable.</Notice>}
         <Card className="grid max-w-2xl gap-3">
           <Switch checked={enabled} onChange={setEnabled} label="Recording On" disabled={busy} />
-          <div><Button onClick={() => void save()} disabled={busy}>Save</Button></div>
+          <form className="flex gap-2" onSubmit={async event => {
+            event.preventDefault();
+            try { setMatches(await searchRecordingUsers(query.trim())); }
+            catch { setNote({ tone: 'danger', text: 'Could not load users.' }); }
+          }}>
+            <Input aria-label="User name or ID" placeholder="User name or ID" value={query} onChange={event => setQuery(event.target.value)} required />
+            <Button type="submit">Find user</Button>
+          </form>
+          {matches.map(user => <label key={user.id} className="flex items-center gap-2">
+            <input type="checkbox" checked={selected.includes(user.id)} onChange={event => {
+              const checked = event.target.checked;
+              setSelected(ids => checked ? [...ids, user.id] : ids.filter(id => id !== user.id));
+            }} />
+            {user.nickname} · {user.role === 'a' ? 'Guest' : 'Listener'}
+          </label>)}
+          {selected.map(id => <div key={id} className="flex flex-wrap items-center gap-2 text-sm">
+            <span>{matches.find(user => user.id === id)?.nickname || id}</span>
+            <Button type="button" variant="secondary" onClick={() => setSelected(ids => ids.filter(value => value !== id))}>Remove</Button>
+          </div>)}
+          <div><Button onClick={() => void save()} disabled={busy || (enabled && selected.length === 0)}>Save</Button></div>
           {settings && <p className="text-xs text-ink-soft">Last saved {when(settings.updatedAt)}</p>}
         </Card>
         <Card>

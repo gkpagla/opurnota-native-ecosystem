@@ -674,3 +674,4 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Call recording test setup
 - Admin controls, private R2 downloads and timed cleanup scaffolding. Device-side audio/video capture and end-to-end test calls pending. No production rollout.
+- Admin can save a selected-user list. Capture eligibility and native failure isolation require the recorder and device tests.
