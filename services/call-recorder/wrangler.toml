@@ -1,0 +1,17 @@
+# Test Worker for private R2 downloads and expiry.
+name = "opurnota-call-recorder"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[r2_buckets]]
+binding = "REC_BUCKET"
+bucket_name = "opurnota-call-recordings"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+SUPABASE_URL = "https://vjtiidrjhlscirhwcufa.supabase.co"
+ADMIN_ORIGIN = "https://opurnota-admin-native.opurnota-bd.workers.dev"

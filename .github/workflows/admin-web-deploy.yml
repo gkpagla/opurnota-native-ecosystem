@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
+      NEXT_PUBLIC_CALL_RECORDER_URL: https://opurnota-call-recorder.opurnota-bd.workers.dev
       NEXT_PUBLIC_SUPABASE_URL: https://vjtiidrjhlscirhwcufa.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_gz4bCajzkBw8QlYd_4zf_A_cG8oUoIK
       NEXT_PUBLIC_OPURNOTA_ENV: production

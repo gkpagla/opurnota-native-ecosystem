@@ -11,6 +11,8 @@ import createAgoraRtcEngine, {
 } from 'react-native-agora';
 import { callNative } from '@opurnota/call-native';
 
+import { LocalCallRecording, type RecordingTarget } from './local-call-recording';
+
 export type MediaKind = 'audio' | 'video';
 
 const wantedFor = (media: MediaKind): Permission[] => media === 'video'
@@ -58,6 +60,7 @@ export interface AgoraSessionEvents {
  */
 export class AgoraSession {
   private engine: IRtcEngine | null = null;
+  private recording: LocalCallRecording | null = null;
   readonly remoteUid: number;
 
   constructor(
@@ -112,6 +115,12 @@ export class AgoraSession {
     if (result < 0) throw new Error('সেশনে যোগ দেওয়া যায়নি। আবার চেষ্টা করুন।');
   }
 
+  startRecording(target: RecordingTarget) {
+    if (!this.engine || this.recording) return;
+    this.recording = new LocalCallRecording(this.engine, target);
+    this.recording.start(this.params.channel, this.remoteUid, this.params.media === 'video');
+  }
+
   renewToken(token: string) { this.engine?.renewToken(token); }
   setMuted(muted: boolean) { this.engine?.muteLocalAudioStream(muted); }
   setRemoteSoundOff(off: boolean) { this.engine?.muteAllRemoteAudioStreams(off); }
@@ -123,6 +132,8 @@ export class AgoraSession {
   switchCamera() { this.engine?.switchCamera(); }
 
   leave() {
+    try { this.recording?.stop(); } catch { /* Recording must not interrupt call cleanup. */ }
+    this.recording = null;
     callNative?.setProximity(false);
     callNative?.setCallMediaActive(false, false);
     const engine = this.engine;
