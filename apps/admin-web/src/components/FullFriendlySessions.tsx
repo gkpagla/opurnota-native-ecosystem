@@ -96,12 +96,14 @@ function Page() {
       const sel = (data?.listeners ?? []).filter(l => l.selected);
       const enabled = sel.filter(l => l.enabled);
       const live = enabled.filter(l => l.online);
+      const connected = (history?.calls ?? []).filter(c => c.state === 'connected').length;
       const items = [
+        { href: '/full-friendly-session/connected', icon: '📹', title: 'লাইভ কানেক্ট সেশন', value: connected, note: 'এখন যেসব সেশনে কথা চলছে, সাথে কানেক্ট ইতিহাস', tone: 'from-rose-500/15' },
         { href: '/full-friendly-session/live', icon: '🟢', title: 'এখন লাইভ কে কে', value: live.length, note: 'চালু আছেন ও অনলাইনে', tone: 'from-emerald-500/15' },
         { href: '/full-friendly-session/enabled', icon: '✅', title: 'কে কে চালু করেছেন', value: enabled.length, note: `নির্বাচিত ${sel.length} জনের মধ্যে`, tone: 'from-sky-500/15' },
         { href: '/full-friendly-session/history', icon: '🕘', title: 'ইতিহাস', value: history?.calls.length ?? 0, note: 'সেশন কল ও চালু/বন্ধের তালিকা', tone: 'from-amber-500/15' },
       ];
-      return <div className="grid gap-3 sm:grid-cols-3">{items.map(it => <Link key={it.href} href={it.href} className={`group rounded-3xl border border-line bg-gradient-to-br ${it.tone} to-surface p-5 shadow-card transition hover:-translate-y-0.5 hover:border-primary`}>
+      return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{items.map(it => <Link key={it.href} href={it.href} className={`group rounded-3xl border border-line bg-gradient-to-br ${it.tone} to-surface p-5 shadow-card transition hover:-translate-y-0.5 hover:border-primary`}>
         <div className="flex items-center justify-between"><span className="text-2xl">{it.icon}</span><span className="text-sm text-ink-soft group-hover:text-primary">খুলুন →</span></div>
         <p className="mt-3 text-3xl font-bold tracking-tight text-ink">{it.value}</p>
         <p className="font-semibold text-ink">{it.title}</p>

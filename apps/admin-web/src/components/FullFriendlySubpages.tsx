@@ -89,3 +89,38 @@ export function FullFriendlyHistory() {
     </Card>
   </Shell>;
 }
+
+function minutes(sec: number) { return `${Math.floor(sec / 60)} মি ${sec % 60} সে`; }
+
+export function FullFriendlyConnected() {
+  const { data, error, loading, load } = useFs('history');
+  const calls = ((data as History | undefined)?.calls ?? []);
+  const live = calls.filter(c => c.state === 'connected');
+  const past = calls.filter(c => c.state !== 'connected' && c.state !== 'ringing' && (c.connected_seconds ?? 0) > 0);
+  const now = Date.now();
+  return <Shell title="লাইভ কানেক্ট সেশন" description="এই মুহূর্তে যেসব Full Friendly Session কানেক্ট আছে এবং আগের কানেক্ট ইতিহাস।" load={load} loading={loading} error={error}>
+    <Card className="grid gap-3">
+      <h2 className="font-bold">এখন কানেক্ট আছে ({live.length})</h2>
+      <div className="grid gap-2 md:grid-cols-2">{live.map((c, i) => {
+        const elapsed = Math.max(0, Math.round((now - new Date(c.at).getTime()) / 1000));
+        const left = Math.max(0, c.seconds - elapsed);
+        return <div key={i} className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm">
+          <p className="flex items-center gap-2 font-bold text-ink"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />{c.name || 'সেশন'} · {c.seconds / 60} মিনিট</p>
+          <p className="mt-1 text-ink">{c.guest || 'গেস্ট'} → {c.listener || 'শ্রোতা'}</p>
+          <p className="text-ink-soft">শুরু {dhakaTime(c.at)} · চলছে {minutes(elapsed)} · বাকি প্রায় {minutes(left)}</p>
+          <p className="text-ink-soft">গেস্ট {taka(c.guest_paisa)} · শ্রোতা পাবেন {taka(c.listener_paisa)} · {c.mode === 'full' ? 'Full payment' : 'Per minute'}</p>
+        </div>;
+      })}</div>
+      {!loading && !live.length && <p className="text-sm text-ink-soft">এই মুহূর্তে কোনো সেশন কানেক্ট নেই।</p>}
+    </Card>
+    <Card className="grid gap-3">
+      <h2 className="font-bold">History ({past.length})</h2>
+      <p className="text-sm text-ink-soft">যেসব সেশন কানেক্ট হয়ে শেষ হয়েছে।</p>
+      <div className="grid gap-2">{past.map((c, i) => <div key={i} className="rounded-2xl border border-line bg-surface-2 p-3 text-sm">
+        <p className="font-semibold text-ink">{c.guest || 'গেস্ট'} → {c.listener || 'শ্রোতা'} · {c.name}</p>
+        <p className="text-ink-soft">{dhakaTime(c.at)} · কানেক্ট ছিল {minutes(c.connected_seconds ?? 0)} / {c.seconds / 60} মিনিট</p>
+        <p className="text-ink-soft">গেস্ট দিয়েছে {taka(c.charged)}{c.refunded ? ` (ফেরত ${taka(c.refunded)})` : ''} · শ্রোতা পেয়েছে {taka(c.earned)}</p>
+      </div>)}{!loading && !past.length && <p className="text-sm text-ink-soft">এখনো কোনো কানেক্ট ইতিহাস নেই।</p>}</div>
+    </Card>
+  </Shell>;
+}
