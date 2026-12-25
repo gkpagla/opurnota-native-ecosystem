@@ -16,11 +16,20 @@ begin
   end if;
   if p_user is null and p_term='' then
     select jsonb_agg(u) into items from (
-      select id, nickname, role, avatar_url from public.profiles
-      where role in ('a','b') and (p_role='' or role=p_role)
-        and (p_search='' or strpos(lower(nickname),lower(p_search))>0
-             or strpos(id::text,lower(p_search))>0)
-      order by nickname,id limit 51 offset greatest(0,p_offset)
+      select p.id, p.nickname, p.role, p.avatar_url from public.profiles p
+      left join (
+        select uid, max(t) last_at from (
+          select c.guest_id uid, max(m.created_at) t from chat.conversations c join chat.messages m on m.conversation_id=c.id group by c.guest_id
+          union all
+          select c.listener_id, max(m.created_at) from chat.conversations c join chat.messages m on m.conversation_id=c.id group by c.listener_id
+          union all select sender_id, max(created_at) from call_chat.messages group by sender_id
+          union all select recipient_id, max(created_at) from call_chat.messages group by recipient_id
+        ) x group by uid
+      ) l on l.uid=p.id
+      where p.role in ('a','b') and (p_role='' or p.role=p_role)
+        and (p_search='' or strpos(lower(p.nickname),lower(p_search))>0
+             or strpos(p.id::text,lower(p_search))>0)
+      order by l.last_at desc nulls last, p.nickname, p.id limit 51 offset greatest(0,p_offset)
     ) u;
     return jsonb_build_object('items',coalesce(items,'[]'::jsonb));
   end if;
