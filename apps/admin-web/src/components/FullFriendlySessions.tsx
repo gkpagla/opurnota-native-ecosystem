@@ -28,10 +28,14 @@ function Page() {
   const [form, setForm] = useState({ name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '' });
   const [search, setSearch] = useState('');
   const [bulkReason, setBulkReason] = useState('');
+  const [terms, setTerms] = useState({ listener: '', guest: '', reason: '' });
+  const [termsMsg, setTermsMsg] = useState('');
 
   const load = useCallback(async () => {
     const { data, error } = await getSupabase().rpc('admin_fs_overview');
     if (error) setError('তথ্য লোড হয়নি।'); else { setError(''); setData(data as Overview); }
+    const tr = await getSupabase().rpc('fs_terms');
+    if (!tr.error && tr.data) { const t = tr.data as { listener?: string | null; guest?: string | null }; setTerms(v => ({ ...v, listener: t.listener ?? '', guest: t.guest ?? '' })); }
     const h = await getSupabase().rpc('admin_fs_history');
     if (!h.error) setHistory(h.data as History);
   }, []);
@@ -55,6 +59,14 @@ function Page() {
     });
     setBusy(false);
     if (error) setError('সেভ হয়নি।'); else { setEditing(null); await load(); }
+  }
+  async function saveTerms() {
+    if (terms.reason.trim().length < 3) { setTermsMsg('কারণ লিখুন (অন্তত ৩ অক্ষর)।'); return; }
+    setBusy(true);
+    const { error } = await getSupabase().rpc('admin_fs_save_terms', { p_listener: terms.listener, p_guest: terms.guest, p_reason: terms.reason.trim() });
+    setBusy(false);
+    setTermsMsg(error ? 'সেভ হয়নি। আবার চেষ্টা করুন।' : 'সেভ হয়েছে। এখন থেকে অ্যাপে এই লেখা দেখাবে।');
+    if (!error) setTerms(v => ({ ...v, reason: '' }));
   }
   async function toggleListener(l: Listener) {
     const reason = window.prompt(l.selected ? 'বাদ দেওয়ার কারণ' : 'যোগ করার কারণ');
@@ -113,6 +125,15 @@ function Page() {
         <span>{l.nickname || 'শ্রোতা'} {l.selected ? (l.enabled ? '· চালু' : '· বন্ধ') : ''} {l.selected && l.online ? '● অনলাইন' : ''}</span>
         {manage && <Button variant={l.selected ? 'primary' : 'secondary'} disabled={busy} onClick={() => void toggleListener(l)}>{l.selected ? 'নির্বাচিত ✓' : 'যোগ করুন'}</Button>}
       </div>)}</div>
+    </Card>
+    <Card className="grid gap-3">
+      <h2 className="font-bold">শর্তাবলী / নিয়ম</h2>
+      <p className="text-sm text-ink-soft">শ্রোতা চালু করার সময় এবং Guest সেশন শুরুর সময় এই লেখা দেখাবে। ফাঁকা রাখলে অ্যাপের আগের লেখাই চলবে।</p>
+      <label className="grid gap-1">শ্রোতার চুক্তির লেখা<textarea className="min-h-32 rounded-xl border border-line bg-transparent p-2" maxLength={1200} value={terms.listener} onChange={e => setTerms(v => ({ ...v, listener: e.target.value }))} disabled={!manage} /></label>
+      <label className="grid gap-1">Guest এর নিয়ম (দাম ও টাকা কাটার লাইনের নিচে দেখাবে)<textarea className="min-h-24 rounded-xl border border-line bg-transparent p-2" maxLength={1200} value={terms.guest} onChange={e => setTerms(v => ({ ...v, guest: e.target.value }))} disabled={!manage} /></label>
+      {manage && <><label className="grid gap-1">কারণ<Input placeholder="যেমন: নিয়ম বদলানো হলো" value={terms.reason} onChange={e => setTerms(v => ({ ...v, reason: e.target.value }))} /></label>
+      <Button disabled={busy} onClick={() => void saveTerms()}>সেভ করুন</Button></>}
+      {termsMsg && <Notice tone={termsMsg.startsWith('সেভ হয়েছে') ? 'ok' : 'danger'}>{termsMsg}</Notice>}
     </Card>
     <Card className="grid gap-3">
       <h2 className="font-bold">ইতিহাস</h2>

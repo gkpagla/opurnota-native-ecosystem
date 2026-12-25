@@ -69,13 +69,18 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     setFsBusy(false);
     if (error) Alert.alert('Full Friendly Session', 'পরিবর্তন হয়নি। আবার চেষ্টা করুন।'); else setFsEnabled(data === true);
   }, [supabase]);
-  const toggleFs = useCallback(() => {
+  const toggleFs = useCallback(async () => {
     if (fsBusy) return;
     if (fsEnabled) { void setFs(false); return; }
-    Alert.alert('ফুল ফ্রেন্ডলি ভিডিও সেশন',
-      '১. এটি ফুল ফ্রেন্ডলি ভিডিও সেশন।\n২. গেস্ট যেন পুরোপুরি সন্তুষ্ট হন, সেভাবে আন্তরিক থাকতে হবে।\n৩. না বুঝে অন করবেন না। দরকার হলে আগে লাইভ চ্যাট বা হোয়াটসঅ্যাপে জেনে নিন।\n৪. গেস্ট রিপোর্ট করলে যাচাই করার পর আপনার টাকা ফেরত নেওয়া হতে পারে।',
+    let body = '১. এটি ফুল ফ্রেন্ডলি ভিডিও সেশন।\n২. গেস্ট যেন পুরোপুরি সন্তুষ্ট হন, সেভাবে আন্তরিক থাকতে হবে।\n৩. না বুঝে অন করবেন না। দরকার হলে আগে লাইভ চ্যাট বা হোয়াটসঅ্যাপে জেনে নিন।\n৪. গেস্ট রিপোর্ট করলে যাচাই করার পর আপনার টাকা ফেরত নেওয়া হতে পারে।';
+    try {
+      const t = await supabase.rpc('fs_terms');
+      const txt = (t.data as { listener?: string | null } | null)?.listener;
+      if (!t.error && txt) body = txt;
+    } catch { /* default text */ }
+    Alert.alert('ফুল ফ্রেন্ডলি ভিডিও সেশন', body,
       [{ text: 'পরে', style: 'cancel' }, { text: 'ওকে, আমি রাজি', onPress: () => void setFs(true) }]);
-  }, [fsBusy, fsEnabled, setFs]);
+  }, [fsBusy, fsEnabled, setFs, supabase]);
   useEffect(() => {
     void loadFs();
     const timer = setInterval(() => { if (AppState.currentState === 'active') void loadFs(); }, 45_000);
@@ -308,7 +313,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
           })}
         </View>
         {fsSelected ? (
-          <Pressable accessibilityRole="switch" accessibilityLabel="Full Friendly Session" accessibilityState={{ checked: fsEnabled, disabled: fsBusy }} disabled={fsBusy} onPress={toggleFs}
+          <Pressable accessibilityRole="switch" accessibilityLabel="Full Friendly Session" accessibilityState={{ checked: fsEnabled, disabled: fsBusy }} disabled={fsBusy} onPress={() => void toggleFs()}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, borderWidth: 1.5, borderColor: fsEnabled ? '#F5C451' : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12, opacity: fsBusy ? 0.5 : 1 }}>
             <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
             <View style={{ flex: 1 }}>

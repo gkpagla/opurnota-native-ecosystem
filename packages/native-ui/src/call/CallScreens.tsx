@@ -35,9 +35,15 @@ function FullFriendlyCard() {
   if (!list.length) return null;
   const online = list[0]?.online ?? 0;
   const biggest = list.reduce((a, b) => (b.guest_paisa < a.guest_paisa ? b : a), list[0]!);
-  const pick = (s: FsSession) => {
+  const pick = async (s: FsSession) => {
     setOpen(false);
-    Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'} ব্যালেন্সে পুরো টাকা না থাকলে কল যাবে না। শুরু করবেন?`, [
+    let note = 'ব্যালেন্সে পুরো টাকা না থাকলে কল যাবে না।';
+    try {
+      const t = await supabase.rpc('fs_terms');
+      const txt = (t.data as { guest?: string | null } | null)?.guest;
+      if (!t.error && txt) note = txt;
+    } catch { /* default text */ }
+    Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'}\n\n${note}\n\nশুরু করবেন?`, [
       { text: 'না', style: 'cancel' },
       { text: 'শুরু করুন', onPress: () => void startCall('video', undefined, false, { id: s.id, guest_paisa: s.guest_paisa }) },
     ]);
@@ -60,7 +66,7 @@ function FullFriendlyCard() {
           <View style={{ backgroundColor: colors.deep, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
             <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>সেশন বেছে নিন</Text>
             {list.map((s) => (
-              <Pressable key={s.id} accessibilityRole="button" onPress={() => pick(s)} style={{ borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
+              <Pressable key={s.id} accessibilityRole="button" onPress={() => void pick(s)} style={{ borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
                 <Text style={{ color: '#F8FAFC', fontWeight: '800' }}>{s.name}</Text>
                 <Text style={{ color: '#F5C451', fontWeight: '700' }}>{count(Math.round(s.seconds / 60))} মিনিট • {taka(s.guest_paisa)}</Text>
                 <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা' : 'ব্যবহৃত মিনিট অনুযায়ী'}</Text>
