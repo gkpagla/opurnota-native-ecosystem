@@ -54,6 +54,12 @@ export default {
         const id = await rpc(env, 'call_rec_capture', { p_call: callId }, jwt);
         return json(env, req, { id });
       }
+      if (req.method === 'POST' && url.pathname === '/fail') {
+        const { id, error } = await req.json() as { id?: string; error?: string };
+        if (!id || !UUID.test(id)) return json(env, req, { error: 'bad_request' }, 400);
+        await rpc(env, 'call_rec_fail', { p_id: id, p_error: String(error ?? '').slice(0, 120) }, jwt);
+        return json(env, req, { ok: true });
+      }
       if (req.method === 'PUT' && url.pathname === '/upload') {
         const id = url.searchParams.get('id') ?? '';
         const slot = url.searchParams.get('file');

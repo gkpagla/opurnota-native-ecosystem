@@ -40,12 +40,14 @@ export interface CallState {
   remoteVideoReady: boolean;
   agoraUid: number | null;
   remoteUid: number | null;
+  /** Admin-written text shown to BOTH people when this call is being recorded. Empty = not recorded. */
+  recordingNotice: string;
 }
 
 const initial: CallState = {
   busy: false, status: '', receipt: '', media: null, requestId: null, callId: null, active: false, incoming: null,
   prepError: null, freeRemaining: null, muted: false, soundOff: false, speakerOn: false, cameraOff: false,
-  remoteVideoReady: false, agoraUid: null, remoteUid: null,
+  remoteVideoReady: false, agoraUid: null, remoteUid: null, recordingNotice: '',
 };
 
 interface CallContextValue {
@@ -110,7 +112,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     peerRef.current = null;
     setState({
       active: false, callId: null, requestId: null, incoming: null, muted: false, cameraOff: false, soundOff: false,
-      speakerOn: false, remoteVideoReady: false, freeRemaining: null, agoraUid: null, remoteUid: null,
+      speakerOn: false, remoteVideoReady: false, freeRemaining: null, agoraUid: null, remoteUid: null, recordingNotice: '',
       status: message || 'সেশন শেষ হচ্ছে…',
     });
     try {
@@ -469,17 +471,33 @@ export function CallProvider({ children }: { children: ReactNode }) {
           const endpoint = process.env.EXPO_PUBLIC_CALL_RECORDER_URL?.trim().replace(/\/+$/, '');
           if (!endpoint || recordingRequested || !audioLive || !videoLive || isStopped()) return;
           recordingRequested = true;
-          const { data } = await supabase.auth.getSession();
-          const token = data.session?.access_token;
-          if (!token || isStopped()) return;
-          const result = await fetch(endpoint + '/capture', {
-            method: 'POST',
-            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ callId: call }),
-          });
-          if (!result.ok || isStopped()) return;
-          const target = await result.json() as { id?: string };
-          if (target.id && !isStopped()) session.startRecording({ id: target.id, endpoint, token, slot: role === 'caller' ? 1 : 0 });
+          // 1) Server says whether THIS call is recorded and gives the admin's text; empty = no recording at all.
+          const { data: info } = await supabase.rpc('call_rec_notice', { p_call: call });
+          const notice = (info as { enabled?: boolean; notice?: string } | null);
+          if (!notice?.enabled || !notice.notice?.trim() || isStopped()) return;
+          // 2) Show it, give it time to be read, then confirm to the server that this person saw it.
+          setState({ recordingNotice: notice.notice });
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          if (isStopped()) return;
+          const { data: acked } = await supabase.rpc('call_rec_ack', { p_call: call });
+          if (acked !== true) return;
+          // 3) The server hands out a recording only after BOTH people confirmed; retry until then.
+          for (let attempt = 0; attempt < 40 && !isStopped(); attempt += 1) {
+            const { data } = await supabase.auth.getSession();
+            const token = data.session?.access_token;
+            if (!token) return;
+            const result = await fetch(endpoint + '/capture', {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ callId: call }),
+            }).catch(() => null);
+            const target = result?.ok ? await result.json().catch(() => null) as { id?: string | null } | null : null;
+            if (target?.id) {
+              if (!isStopped()) session.startRecording({ id: target.id, endpoint, token, slot: role === 'caller' ? 1 : 0 });
+              return;
+            }
+            await new Promise(resolve => setTimeout(resolve, 3000));
+          }
         };
 
         const session = new AgoraSession(

@@ -240,6 +240,11 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
                   <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: 0 }} zOrderMediaOverlay />
                 </View>
               ) : null}
+              {state.recordingNotice ? (
+                <View style={{ backgroundColor: 'rgba(0,0,0,0.65)', padding: 10, borderRadius: 10, margin: 8 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 13 }}>{state.recordingNotice}</Text>
+                </View>
+              ) : null}
               {state.media === 'video' && state.callId ? <VideoCallChat callKey={`call:${state.callId}`} myId={profile.id} /> : null}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
