@@ -1,7 +1,7 @@
 'use client';
 
 import { ReasonShortcuts } from '@/src/ui/ReasonDialog';
-import { InboxMessageCard } from '@/src/components/InboxMessageCard';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat, Textarea } from '@/src/ui/primitives';
@@ -132,7 +132,11 @@ function Broadcast() {
           {r.status === 'scheduled' && <Button variant="secondary" onClick={() => void cancel(r.id)}>Cancel</Button>}
         </div>)}
       </Card>
-      <InboxMessageCard />
+      <Card className="grid content-start gap-3">
+        <h2 className="text-lg font-bold">ইনবক্স মেসেজ</h2>
+        <p className="text-sm text-ink-soft">সব Guest বা সব Listener-এর ইনবক্সে একটি টেক্সট পাঠান।</p>
+        <Link href="/broadcast/inbox" className="font-bold text-brand underline">Open page</Link>
+      </Card>
     </div>
   </>;
 }
