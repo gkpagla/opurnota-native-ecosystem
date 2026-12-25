@@ -477,7 +477,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           while (!isStopped() && !finished) {
             const { data: info } = await supabase.rpc('call_rec_notice', { p_call: call });
             const notice = info as { enabled?: boolean; notice?: string } | null;
-            const on = Boolean(notice?.enabled && notice.notice?.trim());
+            const on = Boolean(notice?.enabled && /রেকর্ড|record/i.test(notice.notice ?? ''));
             if (on && !shown) {
               // Fixed "recording" label + admin text on screen first; only then confirm to the server.
               setState({ recordingNotice: notice!.notice! });
