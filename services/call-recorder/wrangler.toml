@@ -1,0 +1,21 @@
+# Call recorder (TEST). Starts/stops Agora Cloud Recording into private R2, serves downloads to permitted admins,
+# and deletes files 1 hour after upload. Setup: README.md. Not deployed by any workflow yet.
+name = "opurnota-call-recorder"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[r2_buckets]]
+binding = "REC_BUCKET"
+bucket_name = "opurnota-call-recordings"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+SUPABASE_URL = "https://vjtiidrjhlscirhwcufa.supabase.co"
+R2_BUCKET = "opurnota-call-recordings"
+# Agora Cloud Recording region of the Agora project: CN, AP, EU or NA (must match the R2 storage region setting)
+AGORA_REGION = "AP"
+ADMIN_ORIGIN = "https://opurnota-admin-native.opurnota-bd.workers.dev"

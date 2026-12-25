@@ -671,3 +671,8 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Admin User Chat History
 - Added users.manage-only search, conversation cards and paginated read-only chat and call-chat history. Checked schema and permission wiring. Local clone blocked by TLS. CI, applying live-sql/admin_user_chat_history.sql and admin deployment pending.
 - Added keyword search across saved app and in-call messages with one result per conversation, matching previews, and links to the matching message page.
+
+## Call recording test (draft, off) — 2026-12-25
+- Added: `live-sql/44_call_recordings.sql` (+rollback; NOT applied), `services/call-recorder` Worker (Agora Cloud Recording -> private R2, 1h delete cron, admin download), admin page /call-recordings, `CallRecordingNotice` in the call screen (dormant unless EXPO_PUBLIC_CALL_RECORDER_URL set).
+- Rules built in: server refuses recording while switch Off or notice empty; starts only after BOTH people confirmed they saw the admin notice. No notice text hardcoded.
+- Tested: typecheck only. NOT tested: any real call, Agora vendor 11 (S3-compatible) to R2, download, 1h deletion. Instant calls only; booking calls not covered. Setup list: services/call-recorder/README.md.

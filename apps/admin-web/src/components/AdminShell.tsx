@@ -60,6 +60,7 @@ const NAV: NavItem[] = [
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
   { href: '/otp', label: 'SMS OTP', Icon: MessageSquareLock, permission: 'settings.manage' },
   { href: '/agora', label: 'Agora settings', Icon: PhoneCall, permission: 'settings.manage' },
+  { href: '/call-recordings', label: 'Call Recordings', Icon: PhoneCall, permission: 'settings.manage' },
   { href: '/maintenance', label: 'Maintenance', Icon: Wrench, permission: 'settings.manage' },
   { href: '/policies', label: 'Terms & Policies', Icon: FileText, permission: 'settings.manage' },
   { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, permission: 'users.read' },
