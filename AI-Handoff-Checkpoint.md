@@ -685,3 +685,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Apps: notice shown on the call screen, confirm after 2 s, capture retried until both confirmed. Upload fix: engine is released only after the recorder finished writing (was released at once = empty file); upload errors go to the recording row.
 - Admin: notice box on Call Recordings. Worker: `/fail` route.
 - Tested: typecheck only. Pending: apply SQL 46, deploy worker + admin, OTA, then 2-phone test.
+
+## 2026-12-25 Admin Full Friendly: 3 top cards + sub-pages (Claude)
+- /full-friendly-session now shows 3 cards (live now, enabled, history) that open /live, /enabled, /history. History card moved out of the main page. No SQL: uses admin_fs_overview / admin_fs_history. Sub-pages load once + refresh button (no polling). Admin web only.
