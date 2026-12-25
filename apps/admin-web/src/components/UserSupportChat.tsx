@@ -57,6 +57,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   const [resolving, setResolving] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const [selected, setSelected] = useState<Deposit | null>(null);
+  const [seenAt, setSeenAt] = useState<string | null>(null);
   const [method, setMethod] = useState<keyof typeof METHODS>('bkash');
   const [reference, setReference] = useState('');
   const [verified, setVerified] = useState(false);
@@ -64,15 +65,18 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   const [busy, setBusy] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const canReadPayments = can('payouts.read');
+  const lastAdminId = [...messages].reverse().find(m => m.sender_id !== null && m.sender_id !== userId)?.id;
   const canReview = can('payouts.manage');
 
   const load = useCallback(async () => {
     const db = getSupabase();
-    const [m, d] = await Promise.all([
+    const [m, d, th] = await Promise.all([
       selectMessages(db, userId, null),
       canReadPayments ? db.from('cash_requests').select('id,paisa,status,created_at')
         .eq('user_id', userId).eq('kind', 'deposit').order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [], error: null }),
+      db.from('support_threads').select('user_seen_at').eq('user_id', userId).maybeSingle(),
     ]);
+    setSeenAt((th.data as { user_seen_at: string | null } | null)?.user_seen_at ?? null);
     setLoading(false);
     if (m.error) setError('চ্যাট লোড হয়নি। আবার চেষ্টা করুন।');
     else {
@@ -291,6 +295,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
               </button>
             )}
             <p className="mt-1 text-right text-[11px] text-ink-soft">{dhakaTime(m.created_at)}</p>
+            {seenAt && m.id === lastAdminId && seenAt >= m.created_at && <p className="text-right text-[11px] text-ink-soft">দেখেছে · {dhakaTime(seenAt)}</p>}
           </div>
         </div>)}
       </div>
