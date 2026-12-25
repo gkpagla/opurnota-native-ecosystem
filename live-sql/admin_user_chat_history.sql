@@ -26,10 +26,9 @@ begin
   end if;
 
   if p_user is not null then
-  select nickname into selected_name from public.profiles
-    where id=p_user and role in ('a','b');
-  if not found then raise exception 'Unknown user'; end if;
-  select nickname into peer_name from public.profiles where id=p_peer;
+    select nickname into selected_name from public.profiles where id=p_user and role in ('a','b');
+    if not found then raise exception 'Unknown user'; end if;
+    select nickname into peer_name from public.profiles where id=p_peer;
   end if;
 
   with history as (
@@ -53,7 +52,12 @@ begin
     select coalesce((select ((position_no-1)/50)*50 from ranked where id=p_anchor limit 1),page_offset) as value
   ), page as (
     select r.id,r.sender_id,r.source,r.created_at,r.total,r.peer,
-      case when p_peer is null then left(r.body,120) else r.body end body,
+      case
+        when p_user is null then substring(r.body from greatest(1,strpos(lower(r.body),lower(p_term))-48)
+          for char_length(p_term)+96)
+        when p_peer is null then left(r.body,120)
+        else r.body
+      end body,
       p.nickname,p.role,p.avatar_url,r.guest,r.listener,g.nickname as guest_name,l.nickname as listener_name
     from ranked r join public.profiles p on p.id=r.peer
     join public.profiles g on g.id=r.guest
@@ -62,7 +66,7 @@ begin
     order by r.created_at desc,r.id desc,r.source
     limit 51 offset (select value from offset_for_page)
   )
-  select jsonb_agg(page order by created_at desc,id desc,source)  , (select value from offset_for_page) into items,page_offset from page;
+  select jsonb_agg(page order by created_at desc,id desc,source), (select value from offset_for_page) into items,page_offset from page;
   return jsonb_build_object('name',selected_name,'peer',peer_name,'page',page_offset/50,'items',coalesce(items,'[]'::jsonb));
 end;
 $$;
