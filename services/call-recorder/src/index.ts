@@ -62,7 +62,7 @@ export default {
           !Number.isSafeInteger(size) || size <= 0 || size > 90 * 1024 * 1024) {
           return json(env, req, { error: 'bad_upload' }, 400);
         }
-        if (!await rpc(env, 'call_rec_can_upload', { p_id: id }, jwt)) {
+        if (!await rpc(env, 'call_rec_can_upload', { p_id: id, p_slot: Number(slot) }, jwt)) {
           return json(env, req, { error: 'forbidden' }, 403);
         }
         const key = recordingKey(id, Number(slot));

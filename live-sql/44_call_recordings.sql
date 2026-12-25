@@ -109,7 +109,7 @@ grant execute on function public.admin_set_call_recording_settings(boolean, uuid
 grant execute on function public.admin_call_recordings_checked(integer) to authenticated;
 grant execute on function public.admin_call_recording_download(uuid) to authenticated;
 
--- Only the guest device in a selected, connected instant call can reserve a recording.
+-- Both parties in a selected, connected instant call share one recording row.
 create or replace function public.call_rec_capture(p_call uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare recording_id uuid;
@@ -118,21 +118,31 @@ begin
     select d.call_id, d.media, d.caller_id, d.listener_id
     from public.cash_dispatches d join public.calls c on c.id = d.call_id
     cross join call_rec.settings s
-    where d.call_id = p_call and d.caller_id = auth.uid()
+    where d.call_id = p_call and auth.uid() in (d.caller_id, d.listener_id)
       and d.state = 'connected' and c.ended_at is null and s.enabled
       and (d.caller_id = any(s.selected_users) or d.listener_id = any(s.selected_users))
     on conflict (call_id) do nothing
     returning id into recording_id;
+  if recording_id is null then
+    select r.id into recording_id from call_rec.recordings r
+    join public.cash_dispatches d on d.call_id = r.call_id
+    join public.calls c on c.id = d.call_id
+    cross join call_rec.settings s
+    where r.call_id = p_call and auth.uid() in (r.guest_id, r.listener_id)
+      and d.state = 'connected' and c.ended_at is null and r.status = 'starting'
+      and s.enabled and (r.guest_id = any(s.selected_users) or r.listener_id = any(s.selected_users));
+  end if;
   return recording_id;
 end $$;
 
-create or replace function public.call_rec_can_upload(p_id uuid) returns boolean
+create or replace function public.call_rec_can_upload(p_id uuid, p_slot int) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from call_rec.recordings
-    where id = p_id and guest_id = auth.uid() and status = 'starting'
+    where id = p_id and status = 'starting'
+      and ((p_slot = 0 and listener_id = auth.uid()) or (p_slot = 1 and guest_id = auth.uid()))
       and started_at > now() - interval '5 hours'
   );
 $$;
-revoke all on function public.call_rec_capture(uuid), public.call_rec_can_upload(uuid) from public, anon;
-grant execute on function public.call_rec_capture(uuid), public.call_rec_can_upload(uuid) to authenticated;
+revoke all on function public.call_rec_capture(uuid), public.call_rec_can_upload(uuid, int) from public, anon;
+grant execute on function public.call_rec_capture(uuid), public.call_rec_can_upload(uuid, int) to authenticated;

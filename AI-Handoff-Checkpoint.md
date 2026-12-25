@@ -675,4 +675,4 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## Call recording test setup
 - Admin controls, private R2 downloads and timed cleanup scaffolding. Device-side audio/video capture and end-to-end test calls pending. No production rollout.
 - Admin can save a selected-user list. Capture eligibility and native failure isolation require the recorder and device tests.
-- Added selected instant-call capture on Guest Android and private R2 upload. Audio/video, failure isolation, downloads and expiry need two-phone testing before deployment.
+- Added selected instant-call remote stream capture on both Android devices and private R2 upload. Audio/video, failure isolation, downloads and expiry need two-phone testing before deployment.

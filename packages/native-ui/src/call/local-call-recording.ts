@@ -8,6 +8,7 @@ export interface RecordingTarget {
   id: string;
   endpoint: string;
   token: string;
+  slot: number;
 }
 
 export class LocalCallRecording {
@@ -15,11 +16,11 @@ export class LocalCallRecording {
 
   constructor(private readonly engine: IRtcEngine, private readonly target: RecordingTarget) {}
 
-  start(channel: string, uids: number[], video: boolean) {
+  start(channel: string, uid: number, video: boolean) {
     const directory = FileSystem.cacheDirectory;
     if (!directory) return;
     try {
-      for (const uid of uids) {
+      {
         const uri = directory + 'call-' + this.target.id + '-' + uid + '.mp4';
         const recorder = this.engine.createMediaRecorder({ channelId: channel, uid, type: RecorderStreamType.Rtc });
         this.files.push({ recorder, uri });
@@ -48,10 +49,10 @@ export class LocalCallRecording {
 
   private async finish(uris: string[], upload: boolean) {
     try {
-      if (upload && uris.length === 2) {
-        for (const [index, uri] of uris.entries()) {
+      if (upload && uris.length === 1) {
+        for (const uri of uris) {
           const result = await FileSystem.uploadAsync(
-            this.target.endpoint + '/upload?id=' + this.target.id + '&file=' + index, uri,
+            this.target.endpoint + '/upload?id=' + this.target.id + '&file=' + this.target.slot, uri,
             { httpMethod: 'PUT', headers: { Authorization: 'Bearer ' + this.target.token, 'Content-Type': 'video/mp4' } },
           );
           if (result.status < 200 || result.status >= 300) break;

@@ -118,7 +118,7 @@ export class AgoraSession {
   startRecording(target: RecordingTarget) {
     if (!this.engine || this.recording) return;
     this.recording = new LocalCallRecording(this.engine, target);
-    this.recording.start(this.params.channel, [this.params.uid, this.remoteUid], this.params.media === 'video');
+    this.recording.start(this.params.channel, this.remoteUid, this.params.media === 'video');
   }
 
   renewToken(token: string) { this.engine?.renewToken(token); }

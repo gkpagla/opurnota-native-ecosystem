@@ -467,7 +467,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         let recordingRequested = false;
         const maybeRecord = async () => {
           const endpoint = process.env.EXPO_PUBLIC_CALL_RECORDER_URL?.trim().replace(/\/+$/, '');
-          if (!endpoint || role !== 'caller' || recordingRequested || !audioLive || !videoLive || isStopped()) return;
+          if (!endpoint || recordingRequested || !audioLive || !videoLive || isStopped()) return;
           recordingRequested = true;
           const { data } = await supabase.auth.getSession();
           const token = data.session?.access_token;
@@ -479,7 +479,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           });
           if (!result.ok || isStopped()) return;
           const target = await result.json() as { id?: string };
-          if (target.id && !isStopped()) session.startRecording({ id: target.id, endpoint, token });
+          if (target.id && !isStopped()) session.startRecording({ id: target.id, endpoint, token, slot: role === 'caller' ? 1 : 0 });
         };
 
         const session = new AgoraSession(
