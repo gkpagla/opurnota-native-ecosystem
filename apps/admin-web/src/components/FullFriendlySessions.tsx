@@ -1,16 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 
-type Session = { id: string; name: string; seconds: number; guest_paisa: number; listener_paisa: number; charge_mode: 'full' | 'per_minute'; active: boolean };
-type Listener = { id: string; nickname: string | null; selected: boolean; enabled: boolean; online: boolean };
-type History = { log: { at: string; action: 'on' | 'off'; nickname: string | null }[]; calls: { at: string; state: string; name: string | null; mode: string | null; seconds: number; guest_paisa: number; listener_paisa: number; connected_seconds: number | null; guest: string | null; listener: string | null; charged: number; refunded: number; earned: number }[] };
-type Overview = { sessions: Session[]; listeners: Listener[] };
+export type Session = { id: string; name: string; seconds: number; guest_paisa: number; listener_paisa: number; charge_mode: 'full' | 'per_minute'; active: boolean };
+export type Listener = { id: string; nickname: string | null; selected: boolean; enabled: boolean; online: boolean };
+export type History = { log: { at: string; action: 'on' | 'off'; nickname: string | null }[]; calls: { at: string; state: string; name: string | null; mode: string | null; seconds: number; guest_paisa: number; listener_paisa: number; connected_seconds: number | null; guest: string | null; listener: string | null; charged: number; refunded: number; earned: number }[] };
+export type Overview = { sessions: Session[]; listeners: Listener[] };
 const modeLabel = { full: 'Full payment (সংযোগ হলে পুরো টাকা)', per_minute: 'Per minute (ব্যবহৃত মিনিট অনুযায়ী)' } as const;
 
 export function FullFriendlySessions() {
@@ -91,6 +92,22 @@ function Page() {
   return <div className="grid gap-3">
     <PageHeader title="Full Friendly Session" />
     {error && <Notice tone="danger">{error}</Notice>}
+    {(() => {
+      const sel = (data?.listeners ?? []).filter(l => l.selected);
+      const enabled = sel.filter(l => l.enabled);
+      const live = enabled.filter(l => l.online);
+      const items = [
+        { href: '/full-friendly-session/live', icon: '🟢', title: 'এখন লাইভ কে কে', value: live.length, note: 'চালু আছেন ও অনলাইনে', tone: 'from-emerald-500/15' },
+        { href: '/full-friendly-session/enabled', icon: '✅', title: 'কে কে চালু করেছেন', value: enabled.length, note: `নির্বাচিত ${sel.length} জনের মধ্যে`, tone: 'from-sky-500/15' },
+        { href: '/full-friendly-session/history', icon: '🕘', title: 'ইতিহাস', value: history?.calls.length ?? 0, note: 'সেশন কল ও চালু/বন্ধের তালিকা', tone: 'from-amber-500/15' },
+      ];
+      return <div className="grid gap-3 sm:grid-cols-3">{items.map(it => <Link key={it.href} href={it.href} className={`group rounded-3xl border border-line bg-gradient-to-br ${it.tone} to-surface p-5 shadow-card transition hover:-translate-y-0.5 hover:border-primary`}>
+        <div className="flex items-center justify-between"><span className="text-2xl">{it.icon}</span><span className="text-sm text-ink-soft group-hover:text-primary">খুলুন →</span></div>
+        <p className="mt-3 text-3xl font-bold tracking-tight text-ink">{it.value}</p>
+        <p className="font-semibold text-ink">{it.title}</p>
+        <p className="text-xs text-ink-soft">{it.note}</p>
+      </Link>)}</div>;
+    })()}
     <Card className="grid gap-3">
       <h2 className="font-bold">সেশন তালিকা</h2>
       <p className="text-sm text-ink-soft">Guest ভিডিও কলে এই সেশনগুলো দেখবে। টাকা কাটার নিয়ম যখন বদলাবেন, তখন থেকে নতুন কলে সেটাই চলবে। চলমান কল আগের নিয়মেই শেষ হবে।</p>
@@ -135,16 +152,6 @@ function Page() {
       {manage && <><label className="grid gap-1">কারণ<Input placeholder="যেমন: নিয়ম বদলানো হলো" value={terms.reason} onChange={e => setTerms(v => ({ ...v, reason: e.target.value }))} /></label>
       <Button disabled={busy} onClick={() => void saveTerms()}>সেভ করুন</Button></>}
       {termsMsg && <Notice tone={termsMsg.startsWith('সেভ হয়েছে') ? 'ok' : 'danger'}>{termsMsg}</Notice>}
-    </Card>
-    <Card className="grid gap-3">
-      <h2 className="font-bold">ইতিহাস</h2>
-      <h3 className="font-semibold">সেশন কল</h3>
-      <div className="divide-y divide-line">{(history?.calls ?? []).slice(0, 30).map((c, i) => <div key={i} className="py-2 text-sm">
-        <p className="font-semibold">{c.guest || 'গেস্ট'} → {c.listener || 'শ্রোতা'} · {c.name}</p>
-        <p>{dhakaTime(c.at)} · {c.state === 'closed' ? 'শেষ' : 'চলমান'} · {Math.round((c.connected_seconds ?? 0) / 60)}/{c.seconds / 60} মিনিট · গেস্ট দিয়েছে {taka(c.charged)}{c.refunded ? ` (ফেরত ${taka(c.refunded)})` : ''} · শ্রোতা পেয়েছে {taka(c.earned)}</p>
-      </div>)}{history && !history.calls.length && <p className="text-sm">এখনো কোনো সেশন কল হয়নি।</p>}</div>
-      <h3 className="font-semibold">শ্রোতার চালু/বন্ধ</h3>
-      <div className="divide-y divide-line">{(history?.log ?? []).slice(0, 30).map((l, i) => <p key={i} className="py-1 text-sm">{dhakaTime(l.at)} · {l.nickname || 'শ্রোতা'} · {l.action === 'on' ? 'শর্ত মেনে চালু করেছেন' : 'বন্ধ করেছেন'}</p>)}{history && !history.log.length && <p className="text-sm">এখনো কেউ চালু করেননি।</p>}</div>
     </Card>
   </div>;
 }
