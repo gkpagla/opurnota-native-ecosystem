@@ -657,3 +657,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Guest Full Friendly card shows the smallest-price offer; the list is sorted by price, small to large. Listener side unchanged. JS only, OTA.
 ## 2026-12-24 Listener: see all Full Friendly offers (Claude)
 - ListenerHomeScreen: when Full Friendly is ON, a "সব অফার দেখুন" list shows every offer (name, minutes, listener pay). JS only, OTA.
+
+## 2026-12-25 Guest: balance line in Full Friendly confirm dialog (Claude)
+- Start dialog now says "ব্যালেন্সে পুরো টাকা না থাকলে কল যাবে না।" before "শুরু করবেন?". JS only, OTA.
