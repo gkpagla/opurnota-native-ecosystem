@@ -670,3 +670,4 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Admin User Chat History
 - Added users.manage-only search, conversation cards and paginated read-only chat and call-chat history. Checked schema and permission wiring. Local clone blocked by TLS. CI, applying live-sql/admin_user_chat_history.sql and admin deployment pending.
+- Added keyword search across saved app and in-call messages with one result per conversation, matching previews, and links to the matching message page.
