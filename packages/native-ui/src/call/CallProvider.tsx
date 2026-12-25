@@ -471,32 +471,42 @@ export function CallProvider({ children }: { children: ReactNode }) {
           const endpoint = process.env.EXPO_PUBLIC_CALL_RECORDER_URL?.trim().replace(/\/+$/, '');
           if (!endpoint || recordingRequested || !audioLive || !videoLive || isStopped()) return;
           recordingRequested = true;
-          // 1) Server says whether THIS call is recorded and gives the admin's text; empty = no recording at all.
-          const { data: info } = await supabase.rpc('call_rec_notice', { p_call: call });
-          const notice = (info as { enabled?: boolean; notice?: string } | null);
-          if (!notice?.enabled || !notice.notice?.trim() || isStopped()) return;
-          // 2) Show it, give it time to be read, then confirm to the server that this person saw it.
-          setState({ recordingNotice: notice.notice });
-          await new Promise(resolve => setTimeout(resolve, 2000));
-          if (isStopped()) return;
-          const { data: acked } = await supabase.rpc('call_rec_ack', { p_call: call });
-          if (acked !== true) return;
-          // 3) The server hands out a recording only after BOTH people confirmed; retry until then.
-          for (let attempt = 0; attempt < 40 && !isStopped(); attempt += 1) {
-            const { data } = await supabase.auth.getSession();
-            const token = data.session?.access_token;
-            if (!token) return;
-            const result = await fetch(endpoint + '/capture', {
-              method: 'POST',
-              headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ callId: call }),
-            }).catch(() => null);
-            const target = result?.ok ? await result.json().catch(() => null) as { id?: string | null } | null : null;
-            if (target?.id) {
-              if (!isStopped()) session.startRecording({ id: target.id, endpoint, token, slot: role === 'caller' ? 1 : 0 });
-              return;
+          // Runs for the whole call, so an admin adding this person MID-call starts recording within seconds.
+          let shown = false; let recording = false; let finished = false;
+          const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+          while (!isStopped() && !finished) {
+            const { data: info } = await supabase.rpc('call_rec_notice', { p_call: call });
+            const notice = info as { enabled?: boolean; notice?: string } | null;
+            const on = Boolean(notice?.enabled && notice.notice?.trim());
+            if (on && !shown) {
+              // Fixed "recording" label + admin text on screen first; only then confirm to the server.
+              setState({ recordingNotice: notice!.notice! });
+              shown = true;
+              await sleep(2000);
+              if (isStopped()) return;
+              const { data: acked } = await supabase.rpc('call_rec_ack', { p_call: call });
+              if (acked !== true) { shown = false; setState({ recordingNotice: '' }); }
+            } else if (!on && shown) {
+              // Switched Off / person removed mid-call: hide the label and drop the phone recording.
+              setState({ recordingNotice: '' });
+              if (recording) { session.stopRecording(); finished = true; }
+              shown = false;
+            } else if (on && shown && !recording) {
+              const { data } = await supabase.auth.getSession();
+              const token = data.session?.access_token;
+              if (!token) return;
+              const result = await fetch(endpoint + '/capture', {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ callId: call }),
+              }).catch(() => null);
+              const target = result?.ok ? await result.json().catch(() => null) as { id?: string | null } | null : null;
+              if (target?.id && !isStopped()) {
+                session.startRecording({ id: target.id, endpoint, token, slot: role === 'caller' ? 1 : 0 });
+                recording = true;
+              }
             }
-            await new Promise(resolve => setTimeout(resolve, 3000));
+            await sleep(shown && !recording ? 3000 : 8000);
           }
         };
 
