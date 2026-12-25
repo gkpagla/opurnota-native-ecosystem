@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
-import { Badge, Button, Card, EmptyState, Field, Notice, PageHeader, Switch, Textarea } from '@/src/ui/primitives';
+import { Badge, Button, Card, EmptyState, Notice, PageHeader, Switch } from '@/src/ui/primitives';
 import { downloadRecording, loadRecordings, loadSettings, recorderConfigured, saveSettings, type RecordingRow, type RecordingSettings } from '@/src/lib/call-recordings';
 
 export default function CallRecordingsPage() {
@@ -14,8 +14,6 @@ const when = (v: string | null) => (v ? new Date(v).toLocaleString('en-GB', { ti
 function CallRecordings() {
   const [settings, setSettings] = useState<RecordingSettings | null>(null);
   const [enabled, setEnabled] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [reason, setReason] = useState('');
   const [rows, setRows] = useState<RecordingRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
@@ -23,7 +21,7 @@ function CallRecordings() {
   const refresh = useCallback(async () => {
     try {
       const s = await loadSettings();
-      setSettings(s); setEnabled(s.enabled); setNotice(s.notice);
+      setSettings(s); setEnabled(s.enabled);
       setRows(await loadRecordings());
     } catch {
       setNote({ tone: 'danger', text: 'Could not load. The recording database update may not be applied yet.' });
@@ -35,13 +33,11 @@ function CallRecordings() {
     if (busy) return;
     setBusy(true); setNote(null);
     try {
-      await saveSettings(enabled, notice, reason);
-      setReason('');
+      await saveSettings(enabled);
       setNote({ tone: 'ok', text: 'Saved.' });
       await refresh();
-    } catch (e) {
-      const m = e instanceof Error ? e.message : '';
-      setNote({ tone: 'danger', text: m.includes('notice_required') ? 'Write the user notice text before switching recording On.' : m.includes('reason_required') ? 'Reason is required.' : 'Not saved.' });
+    } catch {
+      setNote({ tone: 'danger', text: 'Not saved.' });
     } finally { setBusy(false); }
   }
 
@@ -50,23 +46,15 @@ function CallRecordings() {
     try { await downloadRecording(row); } catch { setNote({ tone: 'danger', text: 'Download failed. The file may already be deleted.' }); }
   }
 
-  const noticeEmpty = notice.trim() === '';
   return (
     <>
-      <PageHeader title="Call Recordings" description="Test feature. Recording starts only when both people have seen the notice below. Files are deleted from the server 1 hour after upload." />
+      <PageHeader title="Call Recordings" description="Test setup. Call capture is pending. Files are deleted from the server 1 hour after upload." />
       <div className="grid gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
         {!recorderConfigured && <Notice tone="danger">Recorder service address is not set (NEXT_PUBLIC_CALL_RECORDER_URL). Downloads are unavailable.</Notice>}
         <Card className="grid max-w-2xl gap-3">
           <Switch checked={enabled} onChange={setEnabled} label="Recording On" disabled={busy} />
-          <Field label="Notice shown to users before recording" hint="Both Guest and Listener see exactly this text. Recording cannot be On while this is empty.">
-            <Textarea rows={4} value={notice} onChange={(e) => setNotice(e.target.value)} maxLength={600} />
-          </Field>
-          <Field label="Reason for this change (audit log)">
-            <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </Field>
-          {enabled && noticeEmpty && <Notice tone="danger">Notice text is empty, so recording cannot be turned On.</Notice>}
-          <div><Button onClick={() => void save()} disabled={busy || reason.trim() === '' || (enabled && noticeEmpty)}>Save</Button></div>
+          <div><Button onClick={() => void save()} disabled={busy}>Save</Button></div>
           {settings && <p className="text-xs text-ink-soft">Last saved {when(settings.updatedAt)}</p>}
         </Card>
         <Card>

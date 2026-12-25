@@ -12,7 +12,6 @@ import { useCall } from './CallProvider';
 import { TopicPicker, useSessionTopic } from '../v3-screens';
 import { useCaptureProtection } from './screen-protection';
 import { VideoCallChat } from './CallChat';
-import { CallRecordingNotice } from './CallRecordingNotice';
 
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
 
@@ -241,7 +240,6 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
                   <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: 0 }} zOrderMediaOverlay />
                 </View>
               ) : null}
-              {state.callId ? <CallRecordingNotice callId={state.callId} /> : null}
               {state.media === 'video' && state.callId ? <VideoCallChat callKey={`call:${state.callId}`} myId={profile.id} /> : null}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>

@@ -2,7 +2,10 @@
   "name": "@opurnota/call-recorder",
   "private": true,
   "type": "module",
-  "scripts": { "deploy": "wrangler deploy" },
-  "dependencies": { "agora-token": "2.0.5" },
-  "devDependencies": { "wrangler": "^4.0.0" }
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
 }
