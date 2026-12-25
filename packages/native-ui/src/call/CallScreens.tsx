@@ -37,7 +37,7 @@ function FullFriendlyCard() {
   const biggest = list.reduce((a, b) => (b.guest_paisa < a.guest_paisa ? b : a), list[0]!);
   const pick = (s: FsSession) => {
     setOpen(false);
-    Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'} শুরু করবেন?`, [
+    Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'} ব্যালেন্সে পুরো টাকা না থাকলে কল যাবে না। শুরু করবেন?`, [
       { text: 'না', style: 'cancel' },
       { text: 'শুরু করুন', onPress: () => void startCall('video', undefined, false, { id: s.id, guest_paisa: s.guest_paisa }) },
     ]);
