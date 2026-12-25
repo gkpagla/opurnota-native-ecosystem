@@ -126,6 +126,49 @@ export function WalletCredit({ user, onDone }: { user: { id: string; nickname: s
   );
 }
 
+/** Deduct money from a Guest/Listener wallet (wallet.adjust). One request id per attempt; server refuses to go below zero. */
+export function WalletDebit({ user, onDone }: { user: { id: string; nickname: string }; onDone: (text: string) => void }) {
+  const [amount, setAmount] = useState('');
+  const [paisa, setPaisa] = useState<number | null>(null);
+  const requestId = useRef<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [local, setLocal] = useState('');
+  async function debit(reason: string) {
+    if (paisa === null) return;
+    if (!requestId.current) requestId.current = uuid();
+    setBusy(true); setError('');
+    const { error: e } = await supabase.rpc('admin_wallet_debit', { p_id: requestId.current, p_user: user.id, p_paisa: paisa, p_reason: reason.slice(0, 200) });
+    setBusy(false);
+    if (e) {
+      if (e.code === '42501') { requestId.current = null; setError('অনুমতি নেই, অথবা ২-ধাপ যাচাইসহ লগইন দরকার।'); }
+      else if (/Insufficient/i.test(e.message)) { requestId.current = null; setError('ব্যালেন্সে এত টাকা নেই।'); }
+      else setError('টাকা কাটা নিশ্চিত হয়নি। একই তথ্য দিয়ে আবার চেষ্টা করুন।');
+      return;
+    }
+    requestId.current = null; setPaisa(null); setAmount('');
+    onDone(`${taka(paisa)} কাটা হয়েছে (অডিট লগে লেখা হয়েছে)।`);
+  }
+  return (
+    <Card>
+      <Text style={{ fontWeight: '800', color: colors.text }}>ওয়ালেট থেকে টাকা কাটুন</Text>
+      <TextInput value={amount} onChangeText={setAmount} editable={!requestId.current} keyboardType="decimal-pad" placeholder="পরিমাণ (টাকা)" placeholderTextColor={colors.muted}
+        style={{ minHeight: 46, borderRadius: 23, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, color: colors.text, backgroundColor: colors.white }} />
+      {local ? <Note tone="error" text={local} /> : null}
+      <Btn label="টাকা কাটুন" kind="outline" onPress={() => {
+        const v = parseTaka(amount);
+        if (v === null || v <= 0 || v > 100_000_000) { setLocal('পরিমাণ ঠিকভাবে লিখুন।'); return; }
+        setLocal(''); setPaisa(v);
+      }} />
+      {paisa !== null ? (
+        <ConfirmSheet title="ওয়ালেট থেকে টাকা কাটবেন?" summary={`${user.nickname}-এর ওয়ালেট থেকে ${taka(paisa)} কাটা হবে। এটি ফেরানো যাবে না।`}
+          reasons={['ভুলে বেশি জমা সংশোধন', 'ম্যানুয়াল ব্যালেন্স সংশোধন']} confirmLabel={`${taka(paisa)} কাটুন`} danger busy={busy} error={error}
+          onConfirm={(r) => void debit(r)} onClose={() => { if (!busy) { setPaisa(null); setError(''); } }} />
+      ) : null}
+    </Card>
+  );
+}
+
 /** Separate two users (users.manage): no calls, bookings or chat between them; both get a notice. Lift is audited. */
 export function SeparateUsers({ user, onDone }: { user: { id: string; nickname: string }; onDone: (text: string) => void }) {
   const [list, setList] = useState<{ id: string; other_name: string; other_phone: string; reason: string }[]>([]);

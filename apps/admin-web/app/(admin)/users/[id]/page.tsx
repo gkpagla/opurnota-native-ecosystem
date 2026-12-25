@@ -10,7 +10,7 @@ import { ScreenShareCard } from '@/src/components/ScreenShareCard';
 import { UserSupportChat } from '@/src/components/UserSupportChat';
 import { CallChatHistory } from '@/src/components/CallChatHistory';
 import { SeparateUsers } from '@/src/components/SeparateUsers';
-import { WalletCredit } from '@/src/components/WalletCredit';
+import { WalletCredit, WalletDebit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
@@ -217,6 +217,9 @@ function UserDetail() {
                   <p className="text-xs text-ink-soft">পেমেন্ট রিকুয়েস্ট থাকলে নিচের চ্যাট থেকে অনুমোদন দিন। একই পেমেন্ট আবার Add money দিয়ে যোগ করবেন না।</p>
                   <WalletCredit userId={user.id} nickname={user.nickname} onDone={() => void load()} />
                 </>
+              )}
+              {user.role !== 'admin' && can('wallet.adjust') && (
+                <WalletDebit userId={user.id} nickname={user.nickname} onDone={() => void load()} />
               )}
             </Card>
           </div>
