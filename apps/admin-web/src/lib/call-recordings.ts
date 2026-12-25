@@ -2,7 +2,9 @@
 
 import { getSupabase } from './supabase';
 
-export interface RecordingSettings { enabled: boolean; selectedUsers: string[]; updatedAt: string }
+export type RecordingMediaFilter = 'both' | 'audio' | 'video';
+
+export interface RecordingSettings { enabled: boolean; selectedUsers: string[]; mediaFilter: RecordingMediaFilter; updatedAt: string }
 export interface RecordingRow {
   id: string; media: 'audio' | 'video'; status: 'starting' | 'recording' | 'uploaded' | 'failed' | 'deleted';
   startedAt: string; endedAt: string | null; deleteAfter: string | null; error: string | null;
@@ -17,8 +19,8 @@ export async function loadSettings(): Promise<RecordingSettings> {
   if (error) throw new Error(error.message);
   return data as RecordingSettings;
 }
-export async function saveSettings(enabled: boolean, selectedUsers: string[]) {
-  const { error } = await getSupabase().rpc('admin_set_call_recording_settings', { p_enabled: enabled, p_selected_users: selectedUsers });
+export async function saveSettings(enabled: boolean, selectedUsers: string[], mediaFilter: RecordingMediaFilter) {
+  const { error } = await getSupabase().rpc('admin_set_call_recording_settings', { p_enabled: enabled, p_selected_users: selectedUsers, p_media_filter: mediaFilter });
   if (error) throw new Error(error.message);
 }
 export async function loadRecordings(): Promise<RecordingRow[]> {

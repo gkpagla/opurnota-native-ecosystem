@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { Badge, Button, Card, EmptyState, Input, Notice, PageHeader, Switch } from '@/src/ui/primitives';
-import { downloadRecording, loadRecordings, loadSettings, recorderConfigured, saveSettings, searchRecordingUsers, type RecordingRow, type RecordingSettings } from '@/src/lib/call-recordings';
+import { downloadRecording, loadRecordings, loadSettings, recorderConfigured, saveSettings, searchRecordingUsers, type RecordingMediaFilter, type RecordingRow, type RecordingSettings } from '@/src/lib/call-recordings';
 
 export default function CallRecordingsPage() {
   return <RequirePermission permission="settings.manage"><CallRecordings /></RequirePermission>;
@@ -13,6 +13,7 @@ const when = (v: string | null) => (v ? new Date(v).toLocaleString('en-GB', { ti
 
 function CallRecordings() {
   const [settings, setSettings] = useState<RecordingSettings | null>(null);
+  const [mediaFilter, setMediaFilter] = useState<RecordingMediaFilter>('both');
   const [enabled, setEnabled] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
@@ -24,7 +25,7 @@ function CallRecordings() {
   const refresh = useCallback(async () => {
     try {
       const s = await loadSettings();
-      setSettings(s); setEnabled(s.enabled); setSelected(s.selectedUsers);
+      setSettings(s); setEnabled(s.enabled); setSelected(s.selectedUsers); setMediaFilter(s.mediaFilter ?? 'both');
       setRows(await loadRecordings());
     } catch {
       setNote({ tone: 'danger', text: 'Could not load. The recording database update may not be applied yet.' });
@@ -36,7 +37,7 @@ function CallRecordings() {
     if (busy) return;
     setBusy(true); setNote(null);
     try {
-      await saveSettings(enabled, selected);
+      await saveSettings(enabled, selected, mediaFilter);
       setNote({ tone: 'ok', text: 'Saved.' });
       await refresh();
     } catch {
@@ -57,6 +58,15 @@ function CallRecordings() {
         {!recorderConfigured && <Notice tone="danger">Recorder service address is not set (NEXT_PUBLIC_CALL_RECORDER_URL). Downloads are unavailable.</Notice>}
         <Card className="grid max-w-2xl gap-3">
           <Switch checked={enabled} onChange={setEnabled} label="Recording On" disabled={busy} />
+          <label className="grid gap-1 text-sm font-semibold">
+            Call type to record
+            <select className="rounded-xl border border-line bg-surface p-2" value={mediaFilter}
+              onChange={event => setMediaFilter(event.target.value as RecordingMediaFilter)} disabled={busy}>
+              <option value="both">Audio and video calls</option>
+              <option value="audio">Audio calls only</option>
+              <option value="video">Video calls only</option>
+            </select>
+          </label>
           <form className="flex gap-2" onSubmit={async event => {
             event.preventDefault();
             try { setMatches(await searchRecordingUsers(query.trim())); }

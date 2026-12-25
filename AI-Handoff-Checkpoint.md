@@ -676,3 +676,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Admin controls, private R2 downloads and timed cleanup scaffolding. Device-side audio/video capture and end-to-end test calls pending. No production rollout.
 - Admin can save a selected-user list. Capture eligibility and native failure isolation require the recorder and device tests.
 - Added selected instant-call remote stream capture on both Android devices and private R2 upload. Audio/video, failure isolation, downloads and expiry need two-phone testing before deployment.
+
+## Call recording media filter
+- Admin can choose audio calls, video calls or both. SQL 45 filters recording at capture and defaults to both for existing settings. Admin web deploy required.
