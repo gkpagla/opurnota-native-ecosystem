@@ -1,19 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { RequirePermission } from '@/src/components/AdminShell';
-import { Button, Card, Field, Notice, PageHeader, Select, Textarea } from '@/src/ui/primitives';
+import { Button, Card, Field, Notice, Select, Textarea } from '@/src/ui/primitives';
 import { getSupabase } from '@/src/lib/supabase';
 
 // profiles.role: 'a' = Guest, 'b' = Listener.
 type Group = 'a' | 'b';
 const NAME: Record<Group, string> = { a: 'All Guests', b: 'All Listeners' };
 
-export default function InboxMessagePage() {
-  return <RequirePermission permission="notices.manage"><InboxMessage /></RequirePermission>;
-}
-
-function InboxMessage() {
+export function InboxMessageCard() {
   const [group, setGroup] = useState<Group>('a');
   const [body, setBody] = useState('');
   const [count, setCount] = useState<number | null>(null);
@@ -39,9 +34,9 @@ function InboxMessage() {
     setBody(''); setCount(null);
   }
 
-  return <>
-    <PageHeader title="Inbox message" description="Send one text to the inbox of all Guests or all Listeners. Blocked or suspended users are skipped. It cannot be undone." />
-    <Card className="grid max-w-xl content-start gap-4">
+  return <Card className="grid content-start gap-4">
+    <h2 className="text-lg font-bold">ইনবক্স মেসেজ</h2>
+    <p className="text-sm text-ink-soft">সব Guest বা সব Listener-এর ইনবক্সে একটি টেক্সট। Blocked/suspended বাদ। পাঠালে ফেরানো যায় না.</p>
       <Field label="Recipient">
         <Select value={group} onChange={e => { setGroup(e.target.value as Group); setCount(null); }}>
           <option value="a">{NAME.a}</option><option value="b">{NAME.b}</option>
@@ -60,6 +55,5 @@ function InboxMessage() {
             </div>
           </div>}
       {note && <Notice tone={note.tone}>{note.text}</Notice>}
-    </Card>
-  </>;
+  </Card>;
 }

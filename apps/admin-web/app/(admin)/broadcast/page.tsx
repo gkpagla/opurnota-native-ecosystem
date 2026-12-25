@@ -1,6 +1,7 @@
 'use client';
 
 import { ReasonShortcuts } from '@/src/ui/ReasonDialog';
+import { InboxMessageCard } from '@/src/components/InboxMessageCard';
 import { useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat, Textarea } from '@/src/ui/primitives';
@@ -131,6 +132,7 @@ function Broadcast() {
           {r.status === 'scheduled' && <Button variant="secondary" onClick={() => void cancel(r.id)}>Cancel</Button>}
         </div>)}
       </Card>
+      <InboxMessageCard />
     </div>
   </>;
 }
