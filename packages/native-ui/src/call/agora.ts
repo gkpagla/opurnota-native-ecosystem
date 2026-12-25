@@ -132,18 +132,24 @@ export class AgoraSession {
   switchCamera() { this.engine?.switchCamera(); }
 
   leave() {
-    try { this.recording?.stop(); } catch { /* Recording must not interrupt call cleanup. */ }
+    const recording = this.recording;
     this.recording = null;
     callNative?.setProximity(false);
     callNative?.setCallMediaActive(false, false);
     const engine = this.engine;
     this.engine = null;
     if (!engine) return;
-    try {
-      engine.leaveChannel();
-      engine.release();
-    } catch {
-      // Engine already released.
-    }
+    const release = () => {
+      try {
+        engine.leaveChannel();
+        engine.release();
+      } catch {
+        // Engine already released.
+      }
+    };
+    if (!recording) { release(); return; }
+    // Silence our side right away, but keep the engine alive until the recorder has finished writing its file.
+    try { engine.muteLocalAudioStream(true); engine.muteLocalVideoStream(true); } catch { /* Engine already released. */ }
+    void recording.stop().then(release, release);
   }
 }

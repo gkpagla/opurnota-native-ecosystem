@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
-import { Badge, Button, Card, EmptyState, Input, Notice, PageHeader, Switch } from '@/src/ui/primitives';
+import { Badge, Button, Card, EmptyState, Input, Notice, PageHeader, Switch, Textarea } from '@/src/ui/primitives';
 import { downloadRecording, loadRecordings, loadSettings, recorderConfigured, saveSettings, searchRecordingUsers, type RecordingMediaFilter, type RecordingRow, type RecordingSettings } from '@/src/lib/call-recordings';
 
 export default function CallRecordingsPage() {
@@ -15,6 +15,7 @@ function CallRecordings() {
   const [settings, setSettings] = useState<RecordingSettings | null>(null);
   const [mediaFilter, setMediaFilter] = useState<RecordingMediaFilter>('both');
   const [enabled, setEnabled] = useState(false);
+  const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<Awaited<ReturnType<typeof searchRecordingUsers>>>([]);
@@ -25,7 +26,7 @@ function CallRecordings() {
   const refresh = useCallback(async () => {
     try {
       const s = await loadSettings();
-      setSettings(s); setEnabled(s.enabled); setSelected(s.selectedUsers); setMediaFilter(s.mediaFilter ?? 'both');
+      setSettings(s); setEnabled(s.enabled); setSelected(s.selectedUsers); setMediaFilter(s.mediaFilter ?? 'both'); setNotice(s.notice ?? '');
       setRows(await loadRecordings());
     } catch {
       setNote({ tone: 'danger', text: 'Could not load. The recording database update may not be applied yet.' });
@@ -37,11 +38,12 @@ function CallRecordings() {
     if (busy) return;
     setBusy(true); setNote(null);
     try {
-      await saveSettings(enabled, selected, mediaFilter);
+      await saveSettings(enabled, selected, mediaFilter, notice);
       setNote({ tone: 'ok', text: 'Saved.' });
       await refresh();
-    } catch {
-      setNote({ tone: 'danger', text: 'Not saved.' });
+    } catch (e) {
+      const m = e instanceof Error ? e.message : '';
+      setNote({ tone: 'danger', text: m.includes('notice text') ? 'Write the notice text before turning recording On.' : m.includes('at least one user') ? 'Select at least one user.' : 'Not saved. ' + m.slice(0, 120) });
     } finally { setBusy(false); }
   }
 
@@ -67,6 +69,11 @@ function CallRecordings() {
               <option value="video">Video calls only</option>
             </select>
           </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Notice shown to both people during a recorded call
+            <Textarea rows={4} maxLength={600} value={notice} onChange={event => setNotice(event.target.value)} disabled={busy} />
+            <span className="text-xs font-normal text-ink-soft">Both Guest and Listener see exactly this text. Recording cannot be On while this is empty.</span>
+          </label>
           <form className="flex gap-2" onSubmit={async event => {
             event.preventDefault();
             try { setMatches(await searchRecordingUsers(query.trim())); }
@@ -86,7 +93,7 @@ function CallRecordings() {
             <span>{matches.find(user => user.id === id)?.nickname || id}</span>
             <Button type="button" variant="secondary" onClick={() => setSelected(ids => ids.filter(value => value !== id))}>Remove</Button>
           </div>)}
-          <div><Button onClick={() => void save()} disabled={busy || (enabled && selected.length === 0)}>Save</Button></div>
+          <div><Button onClick={() => void save()} disabled={busy || (enabled && (selected.length === 0 || notice.trim() === ''))}>Save</Button></div>
           {settings && <p className="text-xs text-ink-soft">Last saved {when(settings.updatedAt)}</p>}
         </Card>
         <Card>

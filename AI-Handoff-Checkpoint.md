@@ -679,3 +679,9 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Call recording media filter
 - Admin can choose audio calls, video calls or both. SQL 45 filters recording at capture and defaults to both for existing settings. Admin web deploy required.
+
+## Call recording notice + upload fix — 2026-12-25
+- `live-sql/46_call_recording_notice.sql` (+rollback, NOT applied): admin notice text; recording only when switch On + notice non-empty + BOTH people confirmed (call_rec_notice / call_rec_ack / call_rec_capture); call_rec_fail keeps failure reason on the row. 44/45 updates got the missing `where id` (live blocks UPDATE without WHERE).
+- Apps: notice shown on the call screen, confirm after 2 s, capture retried until both confirmed. Upload fix: engine is released only after the recorder finished writing (was released at once = empty file); upload errors go to the recording row.
+- Admin: notice box on Call Recordings. Worker: `/fail` route.
+- Tested: typecheck only. Pending: apply SQL 46, deploy worker + admin, OTA, then 2-phone test.

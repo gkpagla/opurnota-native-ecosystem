@@ -71,7 +71,7 @@ begin
     where not exists (select 1 from public.profiles p where p.id = selected.id and p.role in ('a', 'b'))) then
     raise exception 'Unknown selected user' using errcode = '22023';
   end if;
-  update call_rec.settings set enabled = p_enabled, selected_users = coalesce(p_selected_users, '{}'::uuid[]), updated_by = actor, updated_at = now();
+  update call_rec.settings set enabled = p_enabled, selected_users = coalesce(p_selected_users, '{}'::uuid[]), updated_by = actor, updated_at = now() where id;
   perform admin_core.write_audit(actor, 'call_recording.settings', 'call_recording', 'settings', 'Update recording switch', '{}'::jsonb,
     jsonb_build_object('enabled', p_enabled, 'selectedUsers', p_selected_users), 'rpc');
 end $$;
