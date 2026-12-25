@@ -688,3 +688,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## 2026-12-25 Admin Full Friendly: 3 top cards + sub-pages (Claude)
 - /full-friendly-session now shows 3 cards (live now, enabled, history) that open /live, /enabled, /history. History card moved out of the main page. No SQL: uses admin_fs_overview / admin_fs_history. Sub-pages load once + refresh button (no polling). Admin web only.
+
+## 2026-12-25 Admin Full Friendly: Live Connect Session page (Claude)
+- 4th card "লাইভ কানেক্ট সেশন" -> /full-friendly-session/connected: sessions with state 'connected' now (guest, listener, session, elapsed/left, rates) + a History card of past connected sessions. Uses admin_fs_history, no SQL, no polling.
