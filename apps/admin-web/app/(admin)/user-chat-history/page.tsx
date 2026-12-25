@@ -17,6 +17,10 @@ interface Person {
 
 interface Message extends Person {
   peer: string;
+  guest: string;
+  listener: string;
+  guest_name: string;
+  listener_name: string;
   sender_id: string;
   source: 'chat' | 'call';
   created_at: string;
@@ -25,6 +29,7 @@ interface Message extends Person {
 }
 
 interface HistoryResult {
+  page?: number;
   name?: string;
   peer?: string;
   items: (Person | Message)[];
@@ -46,10 +51,19 @@ function History() {
   return <HistoryView key={params.toString()} query={params.toString()} />;
 }
 
+function Highlight({ body, term }: { body: string; term: string }) {
+  if (!term) return <>{body}</>;
+  const offset = body.toLowerCase().indexOf(term.toLowerCase());
+  if (offset < 0) return <>{body}</>;
+  return <>{body.slice(0, offset)}<mark className="bg-yellow-200 text-black">{body.slice(offset, offset + term.length)}</mark>{body.slice(offset + term.length)}</>;
+}
+
 function HistoryView({ query }: { query: string }) {
   const params = new URLSearchParams(query);
   const user = params.get('user');
   const peer = user && params.get('peer');
+  const term = (params.get('term') ?? '').trim();
+  const anchor = params.get('anchor');
   const search = params.get('q') ?? '';
   const role = params.get('role') ?? '';
   const pageKey = peer ? 'messages' : user ? 'contacts' : 'page';
@@ -73,6 +87,7 @@ function HistoryView({ query }: { query: string }) {
     async function fetchHistory() {
       const result = await getSupabase().rpc('admin_user_chat_history', {
         p_user: user, p_peer: peer, p_search: search.trim(), p_role: role, p_offset: page * size,
+        p_term: user ? '' : term, p_anchor: anchor,
       });
       if (!active) return;
       if (result.error || !Array.isArray(result.data?.items)) setError(true);
@@ -80,11 +95,16 @@ function HistoryView({ query }: { query: string }) {
     }
     void fetchHistory().catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [user, peer, search, role, page, retry]);
+  }, [user, peer, search, role, page, retry, term, anchor]);
 
+  useEffect(() => {
+    if (data && anchor) document.getElementById('message-' + anchor)?.scrollIntoView({ block: 'center' });
+  }, [data, anchor]);
+
+  const currentPage = data?.page ?? page;
   const rows = data?.items.slice(0, size) ?? [];
   if (peer) rows.reverse();
-  const back = peer ? href({ peer: '', messages: '' }) : href({ user: '', contacts: '' });
+  const back = peer ? href({ peer: '', messages: '', anchor: '' }) : href({ user: '', contacts: '' });
   const control = 'rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold';
 
   return (
@@ -94,7 +114,11 @@ function HistoryView({ query }: { query: string }) {
       </Link>}
       <PageHeader title={user && data ? [data.name, data.peer].filter(Boolean).join(' · ') : 'User Chat History'}
         description={peer ? 'Read-only · Bangladesh time' : user ? 'Conversations' : 'Guests and listeners'} />
-      {!user && (
+      {!user && <form action={path} method="get" className="flex gap-2">
+        <Input name="term" defaultValue={term} required aria-label="Search messages" placeholder="Search messages" />
+        <Button type="submit">Search chats</Button>
+      </form>}
+      {!user && !term && (
         <form action={path} method="get" className="flex flex-wrap gap-2">
           <div className="min-w-0 flex-1">
             <Input name="q" defaultValue={search} aria-label="Name or ID" placeholder="Name or ID" />
@@ -107,17 +131,26 @@ function HistoryView({ query }: { query: string }) {
       )}
       {error ? <div role="alert">Could not load history. <Button onClick={() => setRetry(retry + 1)}>Retry</Button></div>
         : !data ? <p role="status">Loading…</p>
-        : !rows.length ? <Card>{user ? 'No saved messages' : 'No matching users'}</Card>
+        : !rows.length ? <Card>{user ? 'No saved messages' : term ? 'No matching conversations' : 'No matching users'}</Card>
         : <div className={peer ? 'grid gap-3' : 'grid gap-3 md:grid-cols-2'}>
           {rows.map(row => {
+            if (!user && term && 'body' in row) {
+              return <Link key={row.source + row.id} href={href({ user: row.guest, peer: row.listener, anchor: row.id, page: '' })}>
+                <Card>
+                  <b>{row.guest_name} · {row.listener_name}</b>
+                  <p className="whitespace-pre-wrap break-words"><Highlight body={row.body} term={term} /></p>
+                  <small>{dhakaTime(row.created_at)} · {row.total} matches</small>
+                </Card>
+              </Link>;
+            }
             if (peer && 'sender_id' in row) {
               const own = row.sender_id === user;
               return (
-                <article key={row.source + row.id} className={own
+                <article id={'message-' + row.id} key={row.source + row.id} className={own
                   ? 'max-w-[85%] justify-self-end rounded-2xl bg-primary p-3 text-on-primary'
                   : 'max-w-[85%] justify-self-start rounded-2xl border border-line bg-surface p-3'}>
                   <b className="text-sm">{own ? data.name : data.peer}</b>
-                  <p className="whitespace-pre-wrap break-words">{row.body}</p>
+                  <p className="whitespace-pre-wrap break-words"><Highlight body={row.body} term={term} /></p>
                   <small>{row.source === 'call' && 'In-call · '}{dhakaTime(row.created_at)}</small>
                 </article>
               );
@@ -143,8 +176,8 @@ function HistoryView({ query }: { query: string }) {
           })}
         </div>}
       {data && <nav className="flex justify-between gap-2" aria-label="History pages">
-        {page > 0 && <Link className={control} href={href({ [pageKey]: String(page - 1) })}>{peer ? 'Newer messages' : 'Previous'}</Link>}
-        {data.items.length > size && <Link className={control} href={href({ [pageKey]: String(page + 1) })}>{peer ? 'Older messages' : 'Next'}</Link>}
+        {currentPage > 0 && <Link className={control} href={href({ [pageKey]: String(currentPage - 1), anchor: '' })}>{peer ? 'Newer messages' : 'Previous'}</Link>}
+        {data.items.length > size && <Link className={control} href={href({ [pageKey]: String(currentPage + 1), anchor: '' })}>{peer ? 'Older messages' : 'Next'}</Link>}
       </nav>}
     </div>
   );
