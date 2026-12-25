@@ -1,0 +1,3 @@
+import { FullFriendlyHistory } from '@/src/components/FullFriendlySubpages';
+
+export default function Page() { return <FullFriendlyHistory />; }
