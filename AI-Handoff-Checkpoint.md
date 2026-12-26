@@ -700,3 +700,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 ## 2026-12-25 Full Friendly: permitted Guests call one chosen Listener (Claude)
 - SQL live-sql/42 (additive): fs_direct_guests, fs_can_direct, fs_direct_listeners, fs_start_direct (rings only the chosen online selected+ON Listener; same charge rules), admin_fs_direct_list/search_guests/set_direct/direct_status (rates.manage + reason + audit). Server enforces permission.
 - Guest app: if permitted, the Full Friendly card opens a Listener list, then the package list, then the call. Not permitted = unchanged random. Admin: Full Friendly page card "সরাসরি কল পারমিশন" (/full-friendly-session/direct). Only Full Friendly is touched. Sandbox journey 12 extended (127 checks pass).
+
+## Everyone story room
+Guest and Listener home chat, separate daily quota, platform charges, seven-day expiry. Reviewed existing rates and wallet RPC. Pending CI, sandbox billing and phone tests. Apply everyone_story.sql before admin configuration.
