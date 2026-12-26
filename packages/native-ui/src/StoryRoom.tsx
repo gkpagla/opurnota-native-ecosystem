@@ -159,61 +159,81 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
   const unread = expanded || seen === null ? 0
     : rows.filter(m => m.sender !== profile.id && Date.parse(m.sent_at) > seen).length;
   const latest = rows[0];
+  const bn = (n: number) => String(n).replace(/\d/g, d => digits[Number(d)] ?? d);
   const room = (
     <View style={styles.room}>
       <Pressable onPress={() => expand(!expanded)} accessibilityRole="button"
         accessibilityLabel={expanded ? 'ছোট করুন' : 'খুলুন'} style={styles.header}>
-        <View style={styles.dot} />
+        <View style={styles.dotHalo}><View style={styles.dot} /></View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>সবাই মিলে গল্প</Text>
-          {!expanded && latest ? <Text numberOfLines={1} style={styles.preview}>{latest.nickname}: {latest.body}</Text> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={styles.title}>সবাই মিলে গল্প</Text>
+            <View style={styles.livePill}><Text style={styles.liveText}>লাইভ</Text></View>
+          </View>
+          {latest ? <Text numberOfLines={1} style={styles.preview}>{latest.nickname}: {latest.body}</Text> : null}
         </View>
-        {unread > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 99 ? '৯৯+' : String(unread).replace(/\d/g, d => digits[Number(d)] ?? d)}</Text></View> : null}
-        <Text style={{ color: colors.mint, fontSize: 16 }}>{expanded ? '▴' : '▾'}</Text>
+        {unread > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 99 ? '৯৯+' : bn(unread)}</Text></View> : null}
+        <View style={styles.chevron}><Text style={{ color: colors.mint, fontSize: 15, fontWeight: '800' }}>{expanded ? '︿' : '﹀'}</Text></View>
       </Pressable>
       {expanded && (
-        <View style={{ gap: 6 }}>
-      <FlatList inverted nestedScrollEnabled style={{ height: 290 }} data={rows} keyExtractor={m => m.id}
-        keyboardShouldPersistTaps="handled"
-        ListFooterComponent={rows.length >= 40 ?
-          <Pressable onPress={() => void history()}><Text style={styles.small}>আগের মেসেজ দেখুন</Text></Pressable> : undefined}
-        renderItem={({ item }) => (
-          <Pressable onLongPress={() => setPicker(picker === item.id ? null : item.id)} style={[styles.bubble, item.sender === profile.id && { backgroundColor: '#18464A' }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={styles.avatar} /> :
-                <Text style={[styles.avatar, styles.small]}>{item.nickname?.slice(0, 1) || 'অ'}</Text>}
-              <Text style={{ color: colors.gold, flex: 1, fontSize: 12, fontWeight: '700' }}>{item.nickname}</Text>
+        <View>
+          <View style={styles.line} />
+          <FlatList inverted nestedScrollEnabled style={{ height: 330 }} contentContainerStyle={{ padding: 12, gap: 12 }}
+            data={rows} keyExtractor={m => m.id} keyboardShouldPersistTaps="handled"
+            ListFooterComponent={rows.length >= 40 ?
+              <Pressable onPress={() => void history()}><Text style={styles.small}>আগের মেসেজ দেখুন</Text></Pressable> : undefined}
+            renderItem={({ item }) => {
+              const guest = item.role === 'a';
+              const tone = guest ? colors.gold : colors.mint;
+              const time = new Date(item.sent_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+              return (
+                <View style={{ flexDirection: guest ? 'row-reverse' : 'row', alignItems: 'flex-start', gap: 8 }}>
+                  {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={styles.avatarImg} /> :
+                    <View style={[styles.avatarBox, { borderColor: tone, backgroundColor: guest ? 'rgba(242,201,107,0.15)' : 'rgba(45,212,191,0.15)' }]}>
+                      <Text style={{ color: tone, fontWeight: '800', fontSize: 14 }}>{item.nickname?.slice(0, 1) || 'অ'}</Text></View>}
+                  <View style={{ flexShrink: 1, maxWidth: '80%', alignItems: guest ? 'flex-end' : 'flex-start', gap: 4 }}>
+                    <View style={{ flexDirection: guest ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={{ color: tone, fontWeight: '800', fontSize: 13 }}>{item.nickname}</Text>
+                      <View style={styles.rolePill}><Text style={styles.metaText}>{guest ? 'Guest' : 'শ্রোতা'}</Text></View>
+                      <Text style={styles.metaText}>• {time}</Text>
+                    </View>
+                    <Pressable onLongPress={() => setPicker(picker === item.id ? null : item.id)}
+                      style={[styles.bubble, { borderColor: guest ? 'rgba(242,201,107,0.55)' : 'rgba(45,212,191,0.3)' }, item.sender === profile.id && { backgroundColor: '#18464A' }]}>
+                      <Text style={{ color: '#F5FAFA', fontSize: 15 }}>{item.body}</Text>
+                    </Pressable>
+                    <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+                      {emojis.map(emoji => {
+                        const reaction = item.reactions[emoji];
+                        if (!reaction && picker !== item.id) return null;
+                        return (
+                          <Pressable key={emoji} accessibilityRole="button" accessibilityState={{ selected: !!reaction?.mine }}
+                            onPress={() => void react(item, emoji)}
+                            style={{ padding: 5, borderRadius: 12, backgroundColor: reaction?.mine ? '#286767' : '#203849' }}>
+                            <Text style={{ color: 'white' }}>{emoji}{reaction ? ' ' + reaction.count : ''}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </View>
+              );
+            }} />
+          {!!typing && <Text style={styles.small}>{typing}</Text>}
+          <View style={styles.line} />
+          <View style={{ padding: 12, gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ color: colors.gold, fontSize: 13, fontWeight: '700' }}>{profile.role === 'b' ? 'আজ ফ্রি বাকি ' + bn(feed.left) + 'টি · এরপর ' : ''}{money(feed.price)} / মেসেজ</Text>
+              <Text style={{ color: colors.coral, fontSize: 13, fontWeight: '700' }}>নম্বর ও লিংক নিষিদ্ধ</Text>
             </View>
-            <Text style={[styles.small, { textAlign: 'left' }]}>{item.role === 'a' ? 'Guest' : 'শ্রোতা'} · {new Date(item.sent_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}</Text>
-            <Text style={{ color: '#F5FAFA', fontSize: 14 }}>{item.body}</Text>
-            <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
-              {emojis.map(emoji => {
-                const reaction = item.reactions[emoji];
-                if (!reaction && picker !== item.id) return null;
-                return (
-                  <Pressable key={emoji} accessibilityRole="button" accessibilityState={{ selected: !!reaction?.mine }}
-                    onPress={() => void react(item, emoji)}
-                    style={{ padding: 5, borderRadius: 12, backgroundColor: reaction?.mine ? '#286767' : '#203849' }}>
-                    <Text style={{ color: 'white' }}>{emoji}{reaction ? ' ' + reaction.count : ''}</Text>
-                  </Pressable>
-                );
-              })}
+            {!!error && <Text style={{ color: '#FFB09D', fontSize: 12 }}>{error}</Text>}
+            <View style={styles.inputRow}>
+              <TextInput value={draft} onChangeText={value => { setDraft(value); setError(''); if (value) announce.current(); }}
+                editable={!busy} maxLength={1000} placeholder="লিখুন…" placeholderTextColor="#7FA3A8"
+                onSubmitEditing={() => void send()} style={{ flex: 1, color: 'white', fontSize: 15, paddingVertical: 10 }} />
+              <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="পাঠান"
+                style={styles.send} onPress={() => void send()}><Text style={{ color: '#062024', fontSize: 18, fontWeight: '800' }}>{busy ? '…' : '➤'}</Text></Pressable>
             </View>
-          </Pressable>
-        )} />
-      {!!typing && <Text style={styles.small}>{typing}</Text>}
-      {!!error && <Text style={{ color: '#FFB09D', fontSize: 12 }}>{error}</Text>}
-      <View style={styles.inputRow}>
-        <TextInput value={draft} onChangeText={value => { setDraft(value); setError(''); if (value) announce.current(); }}
-          editable={!busy} maxLength={1000} placeholder="লিখুন…" placeholderTextColor="#A5C5C9"
-          onSubmitEditing={() => void send()} style={{ flex: 1, color: 'white', padding: 6 }} />
-        <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="পাঠান"
-          style={styles.send} onPress={() => void send()}><Text>{busy ? '…' : '➤'}</Text></Pressable>
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={styles.small}>{profile.role === 'b' ? 'আজ ফ্রি বাকি ' + feed.left + 'টি · এরপর ' : ''}{money(feed.price)}/মেসেজ</Text>
-        <Text style={styles.small}>নম্বর ও লিংক নিষিদ্ধ</Text>
-      </View>
+          </View>
         </View>
       )}
     </View>
@@ -222,16 +242,24 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
 }
 
 const styles = StyleSheet.create({
-  room: { backgroundColor: '#0D262C', borderWidth: 1, borderColor: '#23545A', borderRadius: 20, padding: 8, gap: 6 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 4 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#2DD4BF' },
-  preview: { color: '#9BC0C8', fontSize: 12, marginTop: 2 },
-  badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: 'white', fontSize: 11, fontWeight: '700' },
-  title: { fontSize: 15, fontWeight: '800', color: colors.gold },
+  room: { backgroundColor: '#0B1F24', borderWidth: 1, borderColor: '#23545A', borderRadius: 22, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  dotHalo: { width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(45,212,191,0.22)', alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#2DD4BF' },
+  livePill: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(45,212,191,0.6)', backgroundColor: 'rgba(45,212,191,0.12)', paddingHorizontal: 9, paddingVertical: 2 },
+  liveText: { color: '#2DD4BF', fontSize: 11, fontWeight: '700' },
+  preview: { color: '#9BC0C8', fontSize: 13, marginTop: 3 },
+  badge: { minWidth: 26, height: 26, paddingHorizontal: 7, borderRadius: 13, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: 'white', fontSize: 13, fontWeight: '800' },
+  chevron: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#12343A', borderWidth: 1, borderColor: '#23545A', alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 17, fontWeight: '800', color: colors.gold },
+  line: { height: 1, backgroundColor: 'rgba(255,255,255,0.09)' },
   small: { color: '#98DAD3', fontSize: 11, textAlign: 'center' },
-  avatar: { width: 22, height: 22, lineHeight: 22, borderRadius: 11, backgroundColor: '#285058' },
-  bubble: { gap: 4, padding: 8, backgroundColor: '#102032', marginVertical: 4, borderRadius: 13 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.deep, borderRadius: 14 },
-  send: { width: 40, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.mint, borderRadius: 13 },
+  metaText: { color: '#8CB2BA', fontSize: 11 },
+  rolePill: { borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)', paddingHorizontal: 7, paddingVertical: 1 },
+  avatarBox: { width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  avatarImg: { width: 34, height: 34, borderRadius: 17 },
+  bubble: { paddingHorizontal: 14, paddingVertical: 9, backgroundColor: '#122E35', borderWidth: 1, borderRadius: 18 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#08171B', borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', borderRadius: 999, paddingLeft: 16, paddingRight: 5, paddingVertical: 4 },
+  send: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.mint, borderRadius: 20 },
 });
