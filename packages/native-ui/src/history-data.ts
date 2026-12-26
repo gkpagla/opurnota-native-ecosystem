@@ -22,14 +22,14 @@ export function dhakaBounds({ from, to }: DateRange) {
 export type CallMediaFilter = 'all' | 'audio' | 'video';
 export type CallStatusFilter = 'all' | 'completed' | 'not_connected' | 'pending';
 export type CallStatus = 'ringing' | 'live' | 'completed' | 'not_connected';
-const CALL_COLS = 'id,media,state,expires_at,accepted_at,media_at,free_seconds,stop_at,paid_seconds,closed_at';
+const CALL_COLS = 'id,media,state,expires_at,accepted_at,media_at,free_seconds,stop_at,paid_seconds,closed_at,listener_id';
 type CallRow = {
   id: string; media: string; state: 'ringing' | 'connected' | 'closed'; expires_at: string; accepted_at: string | null;
-  media_at: string | null; free_seconds: number | null; stop_at: string | null; paid_seconds: number | null; closed_at: string | null;
+  media_at: string | null; free_seconds: number | null; stop_at: string | null; paid_seconds: number | null; closed_at: string | null; listener_id: string | null;
 };
 export type CallItem = {
   id: string; media: string; status: CallStatus; at: string; connectedSeconds: number | null;
-  freeAllocated: number; freeUsed: number | null; paidSeconds: number | null; chargePaisa: number | null;
+  freeAllocated: number; freeUsed: number | null; paidSeconds: number | null; chargePaisa: number | null; listenerId: string | null;
 };
 
 function micros(value: string) {
@@ -78,7 +78,7 @@ export async function fetchCalls(db: SupabaseClient, userId: string,
     const allocated = c.free_seconds ?? 0;
     const settled = status === 'completed' || status === 'not_connected';
     return {
-      id: c.id, media: c.media, status,
+      id: c.id, media: c.media, status, listenerId: c.listener_id,
       at: c.media_at ?? c.accepted_at ?? new Date(Date.parse(c.expires_at) - 30_000).toISOString(),
       connectedSeconds: elapsed, freeAllocated: allocated,
       freeUsed: elapsed === null ? null : Math.min(elapsed, allocated),

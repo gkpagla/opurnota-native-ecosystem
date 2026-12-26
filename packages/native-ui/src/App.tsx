@@ -190,7 +190,7 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'payout' && bookingOn) return <PayoutScreen />;
   if (route.name === 'listener-profile' && bookingOn) return <ListenerProfileEditor />;
   // Safety backend (rating/report/block) exists only on sandbox/staging so far.
-  if (route.name === 'safety-center' && bookingOn) return <SafetyCenterScreen />;
+  if (route.name === 'safety-center') return <SafetyCenterScreen />;
   if (route.name === 'report-user' && bookingOn) return <ReportUserScreen userId={route.userId} nickname={route.nickname} />;
   // Paid chat: sandbox/staging only and only when the server flag chat.paid_messages is on.
   if (route.name === 'messages' && chatOn) return <MessagesScreen />;
@@ -238,7 +238,7 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsO
   account.push({ key: 'help', label: 'সহায়তা ও সাধারণ প্রশ্ন', glyph: '?', active: route.name === 'help',
     onPress: () => { nav.setTab('home'); nav.push({ name: 'help' }); } });
   if (has('support')) account.push(tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'));
-  if (bookingOn) account.push(page('safety-center', 'রেটিং ও ব্লক তালিকা', '★', 'পরীক্ষামূলক'));
+  account.push(page('safety-center', 'রেটিং ও ব্লক তালিকা', '★'));
   account.push(page('safety', 'নিরাপত্তা নির্দেশনা', '⛨'));
   account.push(page('about', 'আমাদের সম্পর্কে', 'i'));
   for (const doc of ['terms', 'privacy', 'refund'] as const) {
