@@ -222,7 +222,7 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
           <View style={styles.line} />
           <View style={{ padding: 12, gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ color: colors.gold, fontSize: 13, fontWeight: '700' }}>{profile.role === 'b' ? 'আজ ফ্রি বাকি ' + bn(feed.left) + 'টি · এরপর ' : ''}{money(feed.price)} / মেসেজ</Text>
+              <Text style={{ color: colors.gold, fontSize: 13, fontWeight: '700' }}>{profile.role === 'b' && feed.left > 0 ? 'আজ ফ্রি বাকি ' + bn(feed.left) + 'টি · এরপর ' : ''}{money(feed.price)} / মেসেজ</Text>
               <Text style={{ color: colors.coral, fontSize: 13, fontWeight: '700' }}>নম্বর ও লিংক নিষিদ্ধ</Text>
             </View>
             {!!error && <Text style={{ color: '#FFB09D', fontSize: 12 }}>{error}</Text>}
