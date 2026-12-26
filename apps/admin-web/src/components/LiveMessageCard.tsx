@@ -29,11 +29,11 @@ export function LiveMessageCard() {
     if (count === null) return;
     setBusy(true); setNote(null);
     const { data: n, error } = await getSupabase().rpc('admin_live_message_checked', {
-      p_group: group, p_id: crypto.randomUUID(), p_body: body.trim(), p_expected: count,
+      p_group: group, p_id: crypto.randomUUID(), p_body: body.trim(), p_expected: count ?? 0,
     });
     setBusy(false);
-    if (error) { setNote({ tone: 'danger', text: error.message === 'Recipient count changed' ? 'Live সংখ্যা বদলে গেছে, আবার Review করুন।' : error.message }); setCount(null); return; }
-    setNote({ tone: 'ok', text: `${n as number} জনের ইনবক্সে গেছে।` });
+    if (error) { setNote({ tone: 'danger', text: error.message === 'No live users' ? 'এখন কেউ live নেই।' : error.message }); setCount(null); return; }
+    setNote({ tone: 'ok', text: `${n as number} জন ke pathano hoyeche` });
     setBody(''); setCount(null);
   }
 
@@ -53,9 +53,9 @@ export function LiveMessageCard() {
     {count === null
       ? <Button disabled={busy || !body.trim()} onClick={() => void review()}>Review</Button>
       : <div className="grid gap-3">
-          <Notice tone="danger">{count} জন {NAME[group]} কে পাঠানো হবে। পাঠালে ফেরানো যায় না।</Notice>
+          <Notice tone="danger">এখন {count} জন {NAME[group]} আছে। Send দিলে যারা ঐ মুহূর্তে live, তাদের কাছে যাবে। পাঠালে ফেরানো যায় না।</Notice>
           <div className="flex gap-2">
-            <Button disabled={busy || count < 1} onClick={() => void send()}>Confirm and send</Button>
+            <Button disabled={busy} onClick={() => void send()}>Confirm and send</Button>
             <Button variant="secondary" disabled={busy} onClick={() => setCount(null)}>Cancel</Button>
           </div>
         </div>}

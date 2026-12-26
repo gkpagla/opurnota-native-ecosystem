@@ -1,5 +1,5 @@
 -- Live message: inbox text to users who are live right now (same definition as admin_live_monitoring).
--- p_group: 'a' = live Guests, 'b' = live Listeners, 'all' = both. p_id null = only count.
+-- Sends to whoever is live at the moment of sending; p_expected is ignored. p_group: 'a' = live Guests, 'b' = live Listeners, 'all' = both. p_id null = only count.
 alter table support_private.group_messages drop constraint if exists group_messages_audience_check;
 alter table support_private.group_messages add constraint group_messages_audience_check
   check (audience in ('a','b','live_a','live_b','live_all'));
@@ -25,8 +25,11 @@ begin
       and not support_private.is_blocked(p.id)
     order by p.id) into recipients;
   if p_id is null then return cardinality(recipients); end if;
-  if body is null or char_length(body) not between 1 and 1000 or p_expected is null or p_expected < 1 then
+  if body is null or char_length(body) not between 1 and 1000 then
     raise exception 'Invalid message' using errcode = '22023';
+  end if;
+  if cardinality(recipients) < 1 and not exists (select 1 from support_private.group_messages where id = p_id) then
+    raise exception 'No live users' using errcode = 'P0001';
   end if;
   insert into support_private.group_messages(id, actor_id, audience, body_hash)
     values (p_id, actor, aud, md5(body)) on conflict (id) do nothing;
@@ -36,9 +39,6 @@ begin
       raise exception 'Request ID already used' using errcode = '22023';
     end if;
     return prior.recipient_count;
-  end if;
-  if cardinality(recipients) <> p_expected then
-    raise exception 'Recipient count changed' using errcode = 'P0001';
   end if;
   foreach recipient in array recipients loop
     perform support_private.post(recipient, actor, 'message', body, 'group-message:' || p_id::text || ':' || recipient::text);
