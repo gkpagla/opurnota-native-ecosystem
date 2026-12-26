@@ -292,33 +292,9 @@ export function AppUpdateGate({ role, children }: { role: AppRole; children: Rea
   );
 }
 
-/** Unread admin messages for the signed-in user (live via realtime on their support thread). */
-export function useSupportUnread(): number {
-  const { supabase, profile } = useSignedIn();
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const { data } = await supabase.from('support_threads').select('user_unread').eq('user_id', profile.id).maybeSingle();
-        const v = (data as { user_unread?: unknown } | null)?.user_unread;
-        if (alive) setN(v === true ? 1 : Math.max(0, Number(v) || 0));
-      } catch { /* keep last value */ }
-    };
-    void load();
-    const ch = supabase.channel('support-unread-' + profile.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_threads', filter: 'user_id=eq.' + profile.id }, () => { void load(); })
-      .subscribe();
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void load(); });
-    return () => { alive = false; sub.remove(); void supabase.removeChannel(ch); };
-  }, [supabase, profile.id]);
-  return n;
-}
-
 export function HomeSupportCard() {
   const nav = useNav();
   const { supabase } = useSignedIn();
-  const unread = useSupportUnread();
   const [wa, setWa] = useState('');
   const [tg, setTg] = useState('');
   useEffect(() => {
@@ -337,13 +313,9 @@ export function HomeSupportCard() {
   const line = <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 8 }} />;
   return (
     <View style={{ flexDirection: 'row', borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
-      <Pressable accessibilityRole="button" onPress={() => nav.setTab('support')} style={[box, unread ? { borderWidth: 2, borderColor: '#F43F5E', borderRadius: 14 } : null]}>
-        <View>
-          <ChatIcon color={colors.mint} />
-          {unread ? <View style={{ position: 'absolute', top: -6, right: -12, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-            <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{unread}</Text></View> : null}
-        </View>
-        <Text style={label}>{unread ? 'নতুন মেসেজ এসেছে' : 'লাইভ চ্যাট'}</Text>
+      <Pressable accessibilityRole="button" onPress={() => nav.setTab('support')} style={box}>
+        <ChatIcon color={colors.mint} />
+        <Text style={label}>লাইভ চ্যাট</Text>
       </Pressable>
       {wa ? (
         <>

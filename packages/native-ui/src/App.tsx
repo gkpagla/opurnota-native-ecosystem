@@ -30,7 +30,7 @@ import { LoginPermissions } from './call/LoginPermissions';
 import { NotificationRouting } from './call/NotificationRouting';
 import { useBroadcastRegistration } from './call/push';
 import { CallOverlay } from './call/CallScreens';
-import { AppUpdateGate, useSupportUnread } from './app-update';
+import { AppUpdateGate } from './app-update';
 import { ListenerPresenceKeeper } from './screens/ListenerHomeScreen';
 import { V3Provider, useV3 } from './v3';
 import { LiveBookingAdapter } from './booking/live-adapter';
@@ -150,7 +150,6 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
   const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
   const chatOn = useChatOn();
   const v3 = useV3();
-  const supportUnread = useSupportUnread();
   const rewardsOn = role === 'b' ? v3.flag('opportunity.centre_enabled') : v3.flag('opportunity.referral_rewards_enabled');
   const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));
 
@@ -168,7 +167,7 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
         envLabel={bookingOn ? 'পরীক্ষামূলক সংস্করণ (স্যান্ডবক্স)' : undefined}
         footer={`Opurnota © 2026 · v${appVersion}`}
         onSignOut={() => void signOut()}
-        sections={menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsOn, supportUnread, nav })}
+        sections={menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsOn, nav })}
       />
     </View>
   );
@@ -201,8 +200,8 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
 
 const tabGlyph: Record<TabKey, string> = { home: '⌂', booking: '◷', wallet: '৳', support: '✉', profile: '◉' };
 
-function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsOn, supportUnread, nav }: {
-  supportUnread: number; rewardsOn: boolean; role: AppRole; route: SignedInRoute; tab: TabKey; available: TabKey[]; bookingOn: boolean; chatOn: boolean; nav: ReturnType<typeof useNav>;
+function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsOn, nav }: {
+  rewardsOn: boolean; role: AppRole; route: SignedInRoute; tab: TabKey; available: TabKey[]; bookingOn: boolean; chatOn: boolean; nav: ReturnType<typeof useNav>;
 }): DrawerSection[] {
   const onTab = route.name === 'tab';
   const tabItem = (key: TabKey, label = tabLabels[key]): DrawerItem => ({
@@ -238,7 +237,7 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsO
   const account: DrawerItem[] = [tabItem('profile', 'প্রোফাইল ও সেটিংস')];
   account.push({ key: 'help', label: 'সহায়তা ও সাধারণ প্রশ্ন', glyph: '?', active: route.name === 'help',
     onPress: () => { nav.setTab('home'); nav.push({ name: 'help' }); } });
-  if (has('support')) { const it = tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'); if (supportUnread) it.badge = '● ' + supportUnread + ' নতুন'; account.push(it); }
+  if (has('support')) account.push(tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'));
   account.push(page('safety-center', 'রেটিং ও ব্লক তালিকা', '★'));
   account.push(page('safety', 'নিরাপত্তা নির্দেশনা', '⛨'));
   account.push(page('about', 'আমাদের সম্পর্কে', 'i'));
