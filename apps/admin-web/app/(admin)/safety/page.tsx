@@ -437,7 +437,7 @@ function Thresholds({ onMissing }: { onMissing: () => void }) {
   );
 }
 
-/** Row of public.admin_call_feedback (live-sql/51_call_feedback.sql). Private: never shown to the other person, not part of any rating. */
+/** Row of public.admin_call_feedback (live-sql/52_call_feedback.sql). Private: never shown to the other person, not part of any rating. */
 interface FeedbackRow {
   created_at: string; kind: 'liked' | 'disliked'; dispatch_id: string;
   from_id: string; from_name: string | null; from_role: 'a' | 'b' | null;

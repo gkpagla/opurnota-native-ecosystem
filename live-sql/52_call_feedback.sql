@@ -1,7 +1,7 @@
 -- After-call feedback ("ভালো লেগেছে" / "ভালো লাগেনি"), both sides. Additive: new table + 2 new functions only.
 -- Saved privately: only admin reads it. Never shown to the other person, never part of any star rating or public average.
 -- One answer per person per connected call, within 7 days of the call ending.
--- Rollback: live-sql/51_call_feedback_rollback.sql
+-- Rollback: live-sql/52_call_feedback_rollback.sql
 begin;
 create schema if not exists safety;
 create table if not exists safety.call_feedback (

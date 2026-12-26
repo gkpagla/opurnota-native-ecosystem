@@ -60,7 +60,7 @@ export const safetyApi = {
   setCallBlock: (s: SupabaseClient, userId: string, audio: boolean, video: boolean) =>
     call<void>(s, 'safety_set_call_block', { p_user: userId, p_audio: audio, p_video: video }),
   myCallBlocks: (s: SupabaseClient) => call<CallBlockRow[]>(s, 'safety_my_call_blocks'),
-  /** Private after-call answer, only admin sees it (live-sql/51). kind: liked | disliked. */
+  /** Private after-call answer, only admin sees it (live-sql/52). kind: liked | disliked. */
   callFeedback: (s: SupabaseClient, dispatchId: string, kind: 'liked' | 'disliked') =>
     call<void>(s, 'safety_call_feedback', { p_dispatch: dispatchId, p_kind: kind }),
   canInteract: (s: SupabaseClient, otherId: string) => call<boolean>(s, 'safety_can_interact', { p_other: otherId }),
