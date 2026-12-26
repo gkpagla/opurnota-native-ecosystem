@@ -1,7 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, FlatList, Image, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppState, FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSignedIn } from './auth';
 import { colors } from './theme';
 
@@ -22,10 +21,12 @@ function blocked(text: string) {
     || /\d{7}/.test(ascii.replace(/[\s.()+-]/g, ''));
 }
 
-export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean; onPaid: () => void }) {
+export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void }) {
   const { supabase, profile } = useSignedIn();
   const [feed, setFeed] = useState<Feed>();
   const [expanded, expand] = useState(false);
+  const [seen, setSeen] = useState<number | null>(null);
+  const channelName = useRef('everyone_story_' + Math.random().toString(36).slice(2, 9)).current;
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,7 +79,8 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
   useEffect(() => {
     if (!active) return;
     void refresh();
-    const channel = supabase.channel('everyone_story');
+    let channel: ReturnType<typeof supabase.channel>;
+    try { channel = supabase.channel(channelName); } catch { return; }
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending: ReturnType<typeof setTimeout> | undefined;
     let last = 0;
@@ -91,11 +93,10 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
       setTyping(payload.name.slice(0, 30) + ' লিখছেন…');
       clearTimeout(timer);
       timer = setTimeout(() => setTyping(''), 2400);
-    }).subscribe(status => {
-      if (status === 'SUBSCRIBED') {
-        void refresh();
-      }
     });
+    try {
+      channel.subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
+    } catch { /* polling keeps it working */ }
     announce.current = () => {
       if (Date.now() - last < 1600) return;
       last = Date.now();
@@ -107,9 +108,15 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
       clearTimeout(timer);
       clearTimeout(pending);
       announce.current = () => {};
-      void supabase.removeChannel(channel);
+      try { void supabase.removeChannel(channel); } catch { /* ignore */ }
     };
-  }, [active, profile.id, profile.nickname, refresh, updateReaction, supabase]);
+  }, [active, profile.id, profile.nickname, refresh, updateReaction, supabase, channelName]);
+
+  const newest = feed?.messages.reduce((t, m) => Math.max(t, Date.parse(m.sent_at)), 0) ?? 0;
+  useEffect(() => {
+    if (!feed?.ready) return;
+    if (seen === null || expanded) setSeen(newest);
+  }, [feed?.ready, expanded, newest, seen]);
 
   async function send() {
     const text = draft.trim();
@@ -149,19 +156,26 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
     if (!result.error) setOlder(list => [...list, ...(result.data as Feed).messages]);
   }
 
+  const unread = expanded || seen === null ? 0
+    : rows.filter(m => m.sender !== profile.id && Date.parse(m.sent_at) > seen).length;
+  const latest = rows[0];
   const room = (
     <View style={styles.room}>
       <Pressable onPress={() => expand(!expanded)} accessibilityRole="button"
-        accessibilityLabel={expanded ? 'ছোট করুন' : 'ফুল স্ক্রিন করুন'} style={styles.header}>
+        accessibilityLabel={expanded ? 'ছোট করুন' : 'খুলুন'} style={styles.header}>
+        <View style={styles.dot} />
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>সবাই মিলে গল্প</Text>
+          {!expanded && latest ? <Text numberOfLines={1} style={styles.preview}>{latest.nickname}: {latest.body}</Text> : null}
         </View>
-        <Text style={{ color: colors.mint, fontSize: 21 }}>{expanded ? '×' : '⤢'}</Text>
+        {unread > 0 ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 99 ? '৯৯+' : String(unread).replace(/\d/g, d => digits[Number(d)] ?? d)}</Text></View> : null}
+        <Text style={{ color: colors.mint, fontSize: 16 }}>{expanded ? '▴' : '▾'}</Text>
       </Pressable>
-      {expanded && <Text style={styles.small}>ব্যালেন্স {money(feed.balance)}</Text>}
-      <FlatList inverted nestedScrollEnabled style={{ flex: 1 }} data={rows} keyExtractor={m => m.id}
+      {expanded && (
+        <View style={{ gap: 6 }}>
+      <FlatList inverted nestedScrollEnabled style={{ height: 290 }} data={rows} keyExtractor={m => m.id}
         keyboardShouldPersistTaps="handled"
-        ListFooterComponent={expanded && rows.length >= 40 ?
+        ListFooterComponent={rows.length >= 40 ?
           <Pressable onPress={() => void history()}><Text style={styles.small}>আগের মেসেজ দেখুন</Text></Pressable> : undefined}
         renderItem={({ item }) => (
           <Pressable onLongPress={() => setPicker(picker === item.id ? null : item.id)} style={[styles.bubble, item.sender === profile.id && { backgroundColor: '#18464A' }]}>
@@ -196,25 +210,24 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
         <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="পাঠান"
           style={styles.send} onPress={() => void send()}><Text>{busy ? '…' : '➤'}</Text></Pressable>
       </View>
-      <Text style={styles.small}>{profile.role === 'b' ? 'আজ ফ্রি বাকি ' + feed.left + 'টি · এরপর ' : ''}{money(feed.price)}/মেসেজ</Text>
-      <Text style={styles.small}>নম্বর ও লিংক নিষিদ্ধ</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={styles.small}>{profile.role === 'b' ? 'আজ ফ্রি বাকি ' + feed.left + 'টি · এরপর ' : ''}{money(feed.price)}/মেসেজ</Text>
+        <Text style={styles.small}>নম্বর ও লিংক নিষিদ্ধ</Text>
+      </View>
+        </View>
+      )}
     </View>
   );
-  return (
-    <View style={{ flex: standalone ? undefined : 1, height: standalone ? 480 : undefined, minHeight: 450 }}>
-      {!expanded && <View style={StyleSheet.absoluteFill}>{room}</View>}
-      <Modal visible={expanded} onRequestClose={() => expand(false)} animationType="slide">
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.deep }}>
-          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{expanded && room}</KeyboardAvoidingView>
-        </SafeAreaView>
-      </Modal>
-    </View>
-  );
+  return room;
 }
 
 const styles = StyleSheet.create({
-  room: { flex: 1, backgroundColor: '#0D262C', borderWidth: 1, borderColor: '#23545A', borderRadius: 20, padding: 8, gap: 6 },
+  room: { backgroundColor: '#0D262C', borderWidth: 1, borderColor: '#23545A', borderRadius: 20, padding: 8, gap: 6 },
   header: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 4 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#2DD4BF' },
+  preview: { color: '#9BC0C8', fontSize: 12, marginTop: 2 },
+  badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: 'white', fontSize: 11, fontWeight: '700' },
   title: { fontSize: 15, fontWeight: '800', color: colors.gold },
   small: { color: '#98DAD3', fontSize: 11, textAlign: 'center' },
   avatar: { width: 22, height: 22, lineHeight: 22, borderRadius: 11, backgroundColor: '#285058' },
