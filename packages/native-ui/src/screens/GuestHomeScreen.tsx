@@ -1,3 +1,4 @@
+import { StoryRoom } from '../StoryRoom';
 import { HomeSupportCard, HomeUpdateButton } from '../app-update';
 import { UpcomingBookingCard } from '../booking/UpcomingBookingCard';
 import { BellIcon } from '../icons';
@@ -111,14 +112,15 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
       </View>}>
       <HomeUpdateButton role="a" callBusy={callState.busy || callState.active || Boolean(callState.incoming)} />
       <HomeSupportCard />
-      <View style={{ borderRadius: 26, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 15, overflow: 'hidden', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flex: 1, borderRadius: 20, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 8, overflow: 'hidden', gap: 8 }}>
         <View style={{ position: 'absolute', right: -40, top: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(45,212,191,0.14)' }} />
         <View style={{ position: 'absolute', left: -36, bottom: -44, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(244,147,122,0.14)' }} />
-        <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, backgroundColor: 'rgba(11,25,38,0.65)', borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', paddingHorizontal: 12, paddingVertical: 4 }}>
+        <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, backgroundColor: 'rgba(11,25,38,0.65)', borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', paddingHorizontal: 5, paddingVertical: 4 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.mint }} />
-          <Text style={{ color: colors.mint, fontSize: 12, fontWeight: '600' }}>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : `${count(listeners.length)} জন শ্রোতা এখন অনলাইন`}</Text>
+          <Text style={{ color: colors.mint, flexShrink: 1, fontSize: 11, fontWeight: '600' }}>{listenerLoading ? 'শ্রোতার তালিকা লোড হচ্ছে…' : `${count(listeners.length)} জন শ্রোতা এখন অনলাইন`}</Text>
         </View>
-        <Text style={{ color: colors.gold, fontSize: 25, fontWeight: '800' }}>এখনই মন খুলে কথা বলুন</Text>
+        <Text style={{ color: colors.gold, fontSize: 18, fontWeight: '800' }}>এখনই মন খুলে কথা বলুন</Text>
         <Text style={{ color: 'rgba(248,250,252,0.85)', fontSize: 13, lineHeight: 19 }}>সম্পূর্ণ নিরাপদ ও গোপনীয় পরিবেশে আপনার মনের কথা শেয়ার করুন। যিনি আগে রিং ধরবেন তাঁর সাথেই সংযুক্ত হবেন।</Text>
         {callSlot ? callSlot(rates, () => void refreshAll()) : <GuestCallButtons balancePaisa={balance} online={listenerLoading ? null : { audio: listeners.filter((l) => l.accepts_audio).length, video: listeners.filter((l) => l.accepts_video).length }} />}
         <Text style={{ color: colors.onDeep, fontSize: 12 }}>{hasFreeOffer ? 'ফ্রি অফারের কল করতে ব্যালান্সে টাকা লাগবে না।' : freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</Text>
@@ -126,6 +128,8 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
         {walletError ? <Text style={{ color: '#FDE68A', fontSize: 12 }}>{walletError}</Text> : null}
       </View>
 
+        <StoryRoom onPaid={loadWallet} />
+      </View>
       {bookingOn ? <UpcomingBookingCard /> : null}
       {bookingOn ? <SlotTicker /> : null}
 

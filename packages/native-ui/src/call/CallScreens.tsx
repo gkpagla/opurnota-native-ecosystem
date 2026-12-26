@@ -65,14 +65,14 @@ function FullFriendlyCard() {
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel="Full Friendly Session" disabled={state.busy || online === 0} onPress={() => void openCard()}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.deep, borderColor: '#F5C451', borderWidth: 1.5, borderRadius: 18, padding: 12, opacity: state.busy || online === 0 ? 0.55 : 1 }}>
+        style={{ alignItems: 'center', gap: 4, backgroundColor: colors.deep, borderColor: '#F5C451', borderWidth: 1.5, borderRadius: 18, padding: 7, opacity: state.busy || online === 0 ? 0.55 : 1 }}>
         <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(245,196,81,0.18)', alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>{biggest.name}</Text>
-          <Text numberOfLines={1} style={{ color: '#F5C451', fontSize: 11.5, fontWeight: '700' }}>{`${count(Math.round(biggest.seconds / 60))} মিনিট • ${taka(biggest.guest_paisa)}`}{list.length > 1 ? ' • আরও অফার' : ''}</Text>
-          <Text numberOfLines={1} style={{ color: online > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online > 0 ? `${count(online)} জন অনলাইন` : 'এখন কেউ নেই'}</Text>
+        <View style={{ alignSelf: 'stretch' }}>
+          <Text style={{ textAlign: 'center', color: '#F8FAFC', fontSize: 13, fontWeight: '800' }}>{biggest.name}</Text>
+          <Text style={{ textAlign: 'center', color: '#F5C451', fontSize: 11.5, fontWeight: '700' }}>{`${count(Math.round(biggest.seconds / 60))} মিনিট • ${taka(biggest.guest_paisa)}`}{list.length > 1 ? ' • আরও অফার' : ''}</Text>
+          <Text style={{ textAlign: 'center', color: online > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online > 0 ? `${count(online)} জন অনলাইন` : 'এখন কেউ নেই'}</Text>
         </View>
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
@@ -114,19 +114,19 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
   const isFree = useGuestFreeOffer();
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ gap: 8 }}>
         {(['audio', 'video'] as const).map((m) => {
           const rate = rates[m];
           return (
             <Pressable key={m} accessibilityRole="button" accessibilityLabel={mediaName[m] + " শুরু করুন"} disabled={state.busy || !rate} onPress={() => void startCall(m, undefined, isFree(m))}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.deep, borderColor: m === 'audio' ? colors.mint : colors.coral, borderWidth: 1.5, borderRadius: 18, padding: 12, opacity: state.busy || !rate ? 0.5 : 1 }}>
+              style={{ alignItems: 'center', gap: 4, backgroundColor: colors.deep, borderColor: m === 'audio' ? colors.mint : colors.coral, borderWidth: 1.5, borderRadius: 18, padding: 7, opacity: state.busy || !rate ? 0.5 : 1 }}>
               <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: m === 'audio' ? 'rgba(45,212,191,0.16)' : 'rgba(244,147,122,0.2)', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 16 }}>{m === 'audio' ? '✆' : '▶'}</Text>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text numberOfLines={1} style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '800' }}>{m === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</Text>
-                <Text numberOfLines={1} style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 11.5, fontWeight: '700' }}>{isFree(m) ? 'ফ্রি' : rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
-                {online ? <Text numberOfLines={1} style={{ color: online[m] > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online[m] > 0 ? `${count(online[m])} জন অনলাইন` : 'এখন কেউ নেই'}</Text> : null}
+              <View style={{ alignSelf: 'stretch' }}>
+                <Text style={{ textAlign: 'center', color: '#F8FAFC', fontSize: 13, fontWeight: '800' }}>{m === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</Text>
+                <Text style={{ textAlign: 'center', color: m === 'audio' ? colors.mint : colors.coral, fontSize: 11.5, fontWeight: '700' }}>{isFree(m) ? 'ফ্রি' : rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
+                {online ? <Text style={{ textAlign: 'center', color: online[m] > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online[m] > 0 ? `${count(online[m])} জন অনলাইন` : 'এখন কেউ নেই'}</Text> : null}
               </View>
             </Pressable>
           );
