@@ -1,5 +1,6 @@
 'use client';
 
+import { getSupabase } from '@/src/lib/supabase';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
@@ -15,6 +16,21 @@ function Hub() {
   const [enabled, setEnabled] = useState(false);
   const [mediaFilter, setMediaFilter] = useState<RecordingMediaFilter>('both');
   const [notice, setNotice] = useState('');
+  const [hours, setHours] = useState('');
+  const [savingHours, setSavingHours] = useState(false);
+  const validHours = /^\d+$/.test(hours) && Number(hours) >= 1 && Number(hours) <= 2147483647;
+
+  async function saveHours() {
+    if (!validHours || savingHours) return;
+    setSavingHours(true);
+    try {
+      const { error } = await getSupabase().rpc('admin_recording_retention', { p_hours: Number(hours) });
+      if (error) throw new Error(error.message);
+      setNote({ tone: 'ok', text: 'Retention saved for future uploads.' });
+    } catch (error) {
+      setNote({ tone: 'danger', text: error instanceof Error ? error.message : 'Could not save retention.' });
+    } finally { setSavingHours(false); }
+  }
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
@@ -23,6 +39,9 @@ function Hub() {
     try {
       const s = await loadSettings();
       setSettings(s); setEnabled(s.enabled); setMediaFilter(s.mediaFilter ?? 'both'); setNotice(s.notice ?? '');
+      const retention = await getSupabase().rpc('admin_recording_retention');
+      if (retention.error) throw new Error(retention.error.message);
+      setHours(String(retention.data));
       setCount((await loadRecordings()).length);
     } catch { setNote({ tone: 'danger', text: 'Could not load. The recording database update may not be applied yet.' }); }
   }, []);
@@ -46,7 +65,7 @@ function Hub() {
 
   return (
     <>
-      <PageHeader title="Call Recordings" description="Test setup on instant calls. Files are deleted from the server 1 hour after upload." />
+      <PageHeader title="Call Recordings" description="Manage recording settings for instant calls." />
       <div className="grid max-w-2xl gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
         {!recorderConfigured && <Notice tone="danger">Recorder service address is not set (NEXT_PUBLIC_CALL_RECORDER_URL). Downloads are unavailable.</Notice>}
@@ -63,6 +82,13 @@ function Hub() {
           </Card></Link>
         </div>
         <Card className="grid gap-3">
+          <label className="grid gap-1 text-sm font-semibold">
+            Keep new uploads for (hours)
+            <input type="number" min="1" step="1" value={hours} disabled={savingHours}
+              className="rounded-xl border border-line bg-surface p-2"
+              onChange={event => setHours(event.target.value)} />
+          </label>
+          <div><Button disabled={!settings || !validHours || savingHours} onClick={() => void saveHours()}>Save retention</Button></div>
           <Switch checked={enabled} onChange={setEnabled} label="Recording On" disabled={busy} />
           <label className="grid gap-1 text-sm font-semibold">
             Call type to record
