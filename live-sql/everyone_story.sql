@@ -22,17 +22,17 @@ alter table chat.story_reactions enable row level security;
 revoke all on chat.story_reactions from public,anon,authenticated;
 
 create function chat_private.story_counts(p_message uuid, p_viewer uuid)
-returns jsonb language sql stable set search_path='' as $
+returns jsonb language sql stable set search_path='' as $$
   select coalesce(jsonb_object_agg(emoji,jsonb_build_object('count',total,'mine',mine)), '{}'::jsonb)
   from (
     select emoji,count(*) total,bool_or(actor=p_viewer) mine
     from chat.story_reactions where message_id=p_message group by emoji
   ) counts
-$;
+$$;
 revoke all on function chat_private.story_counts(uuid,uuid) from public,anon,authenticated;
 
 create function public.story_react(p_message uuid,p_emoji text)
-returns void language plpgsql security definer set search_path='' as $
+returns void language plpgsql security definer set search_path='' as $$
 declare me public.profiles := chat_private.member();
 begin
   if chat_private.suspended_until(me.id) is not null then raise exception 'chat_suspended'; end if;
@@ -46,16 +46,16 @@ begin
   end if;
   perform realtime.send(jsonb_build_object('message',p_message),'reaction','everyone_story',false);
 end;
-$;
+$$;
 
 create function public.story_reactions_for(p_message uuid)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare me public.profiles := chat_private.member();
 begin
   return (select chat_private.story_counts(id,me.id) from chat.story_messages
     where id=p_message and sent_at>now()-interval '7 days');
 end;
-$;
+$$;
 revoke all on function public.story_react(uuid,text),public.story_reactions_for(uuid) from public,anon;
 grant execute on function public.story_react(uuid,text),public.story_reactions_for(uuid) to authenticated;
 
