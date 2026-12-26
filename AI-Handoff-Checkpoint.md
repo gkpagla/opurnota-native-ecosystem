@@ -703,3 +703,5 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 
 ## Everyone story room
 Guest and Listener home chat, separate daily quota, platform charges, seven-day expiry, free group reactions. Reviewed existing rates and wallet RPC. Pending CI, sandbox billing and phone tests. Apply everyone_story.sql before admin configuration.
+
+Group chat production SQL applied. Removed room presence counter. Keep StoryRoom on main with video chat auto-open. Verify combined OTA on devices.
