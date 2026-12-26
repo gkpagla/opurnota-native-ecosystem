@@ -30,6 +30,8 @@ export interface CallState {
   lastPeer: string | null;
   /** Dispatch id of that call, for the 5-star button. */
   lastSession: string | null;
+  /** Paid seconds of that call (0 = free call: star rating is not possible). */
+  lastPaid: number | null;
   media: MediaKind | null;
   requestId: string | null;
   callId: string | null;
@@ -49,7 +51,7 @@ export interface CallState {
 }
 
 const initial: CallState = {
-  busy: false, status: '', receipt: '', lastPeer: null, lastSession: null, media: null, requestId: null, callId: null, active: false, incoming: null,
+  busy: false, status: '', receipt: '', lastPeer: null, lastSession: null, lastPaid: null, media: null, requestId: null, callId: null, active: false, incoming: null,
   prepError: null, freeRemaining: null, muted: false, soundOff: false, speakerOn: false, cameraOff: false,
   remoteVideoReady: false, agoraUid: null, remoteUid: null, recordingNotice: '',
 };
@@ -142,7 +144,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           .eq('call_id', callId).eq('state', 'closed').maybeSingle();
         if (settled) {
           const row = settled as { id: string; paid_seconds: number };
-          setState({ lastSession: row.id });
+          setState({ lastSession: row.id, lastPaid: row.paid_seconds });
           if (role === 'caller' && row.paid_seconds === 0) {
             setState({ receipt: 'পেইড সময় ০ সেকেন্ড, চার্জ ৳০।' });
           } else {
@@ -263,7 +265,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const expected = fsSession ? fsSession.guest_paisa : rates[kind];
     if (stateRef.current.busy || preparing.current || !expected) return;
     preparing.current = true;
-    setState({ busy: true, receipt: '', lastPeer: null, lastSession: null, media: kind, status: 'ক্যামেরা ও মাইক প্রস্তুত হচ্ছে…' });
+    setState({ busy: true, receipt: '', lastPeer: null, lastSession: null, lastPaid: null, media: kind, status: 'ক্যামেরা ও মাইক প্রস্তুত হচ্ছে…' });
     try {
       if (!(await ensureCallPermissions(kind))) throw new Error(kind === 'video' ? 'ভিডিও সেশনের জন্য ক্যামেরা ও মাইকের অনুমতি দিন।' : 'সেশনের জন্য মাইকের অনুমতি দিন।');
       setState({ status: 'সেশন রিকোয়েস্ট পাঠানো হচ্ছে…' });

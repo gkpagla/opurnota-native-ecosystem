@@ -245,7 +245,7 @@ export function BlockedList() {
  * ভালো লেগেছে / ভালো লাগেনি / পরে জানাবো / block calls. Guest "ভালো লেগেছে" = 5 stars; every other
  * like / dislike is a private note only the admin sees (never shown to the other person, never in a rating).
  */
-export function AfterCallCard({ peerId, sessionId, role }: { peerId: string; sessionId: string | null; role: 'guest' | 'listener' }) {
+export function AfterCallCard({ peerId, sessionId, paidSeconds, role }: { peerId: string; sessionId: string | null; paidSeconds?: number | null; role: 'guest' | 'listener' }) {
   const { supabase } = useSignedIn();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -257,9 +257,11 @@ export function AfterCallCard({ peerId, sessionId, role }: { peerId: string; ses
     if (!sessionId) return;
     setBusy(true); setError(null);
     try {
-      if (guest && kind === 'liked') await safetyApi.rateSession(supabase, 'instant', sessionId, 5, null);
+      // Stars need a paid call. A free call's "liked" is saved as the private note instead (no star claim).
+      const stars = guest && kind === 'liked' && (paidSeconds ?? 0) > 0;
+      if (stars) await safetyApi.rateSession(supabase, 'instant', sessionId, 5, null);
       else await safetyApi.callFeedback(supabase, sessionId, kind);
-      setThanks(guest && kind === 'liked' ? 'ধন্যবাদ! ৫ স্টার জমা হয়েছে।' : 'ধন্যবাদ! জানিয়ে দেওয়া হয়েছে।');
+      setThanks(stars ? 'ধন্যবাদ! ৫ স্টার জমা হয়েছে।' : 'ধন্যবাদ! জানিয়ে দেওয়া হয়েছে।');
     } catch (e) {
       setError((e as Error).message);
     } finally {

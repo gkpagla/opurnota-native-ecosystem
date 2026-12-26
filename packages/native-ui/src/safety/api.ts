@@ -38,8 +38,8 @@ export interface OnlineListenerRow {
 /** Server error text → message for the person (Bengali, like the rest of the app). */
 export function safetyErrorText(error: { message?: string; code?: string } | null): string {
   const m = error?.message ?? '';
-  if (error?.code === '23505') return m.includes('rated') ? 'এই সেশনে রেটিং দেওয়া হয়ে গেছে।' : 'আজ এই ব্যবহারকারীকে আগেই রিপোর্ট করেছেন। আমরা দেখছি।';
   if (error?.code === '23505' && m.includes('Already sent')) return 'আপনার উত্তর আগেই জমা হয়েছে।';
+  if (error?.code === '23505') return m.includes('rated') ? 'এই সেশনে রেটিং দেওয়া হয়ে গেছে।' : 'আজ এই ব্যবহারকারীকে আগেই রিপোর্ট করেছেন। আমরা দেখছি।';
   if (error?.code === '42883' || error?.code === 'PGRST202') return 'এই সুবিধা এখনো চালু হয়নি।';
   if (m.includes('window')) return 'রেটিং দেওয়ার সময় (৭ দিন) শেষ।';
   if (error?.code === '42501') return 'এই কাজটি এখন করা যাচ্ছে না।';

@@ -135,7 +135,7 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
       <FullFriendlyCard />
       {!state.busy && state.status ? <P light small>{state.status}</P> : null}
       {state.receipt ? <P light small bold>{state.receipt}</P> : null}
-      {!state.busy && state.lastPeer ? <AfterCallCard key={state.lastSession ?? state.lastPeer} peerId={state.lastPeer} sessionId={state.lastSession} role="guest" /> : null}
+      {!state.busy && state.lastPeer ? <AfterCallCard key={state.lastPeer} peerId={state.lastPeer} sessionId={state.lastSession} paidSeconds={state.lastPaid} role="guest" /> : null}
       {balancePaisa === 0 && !isFree('audio') && !isFree('video') ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
     </View>
   );
