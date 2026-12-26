@@ -1,5 +1,8 @@
 # Opurnota handoff
 
+## Group chat allowance
+Added settings.manage daily Listener group quota. Pending CI and sandbox save verification after everyone_story.sql.
+
 ## Admin support message removal
 
 Admins with `users.manage` can remove their own support replies. The RPC redacts the body and reuses the existing expiry policy. Production migration and admin deployment are pending. Shared tests passed in the existing workspace checkout. Verify the branch in CI and verify that the recipient chat hides the message on reload before deployment.

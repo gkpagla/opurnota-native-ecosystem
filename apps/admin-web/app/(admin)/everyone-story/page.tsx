@@ -1,0 +1,54 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { RequirePermission } from '@/src/components/AdminShell';
+import { getSupabase } from '@/src/lib/supabase';
+import { Button, Card, Notice, PageHeader } from '@/src/ui/primitives';
+
+export default function StorySettings() {
+  return <RequirePermission permission="settings.manage"><Allowance /></RequirePermission>;
+}
+
+function Allowance() {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  async function sync(limit?: number) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const { data, error } = await getSupabase().rpc('admin_story_limit', { p_limit: limit ?? null });
+      if (error) throw new Error(error.message);
+      setValue(data == null ? '' : String(data));
+      setFailed(false);
+      if (limit !== undefined) setMessage('দৈনিক লিমিট সেভ হয়েছে।');
+    } catch {
+      setFailed(true);
+      setMessage(limit === undefined ? 'লিমিট লোড করা যায়নি।' : 'সেভ করা যায়নি।');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => { void sync(); }, []);
+
+  return (
+    <>
+      <PageHeader title="সবাই মিলে গল্প" description="প্রত্যেক শ্রোতার জন্য দৈনিক গ্রুপ চ্যাটের ফ্রি মেসেজ নির্ধারণ করুন।" />
+      <Card className="grid max-w-lg gap-4">
+        <label className="grid gap-2">
+          দৈনিক ফ্রি SMS
+          <input type="number" min="0" step="1" value={value} disabled={busy}
+            className="rounded-xl border border-line bg-surface p-3"
+            onChange={event => { setValue(event.target.value); setMessage(''); }} />
+        </label>
+        <p className="text-sm text-ink-soft">প্রথমবার সেভ করলে গ্রুপ চ্যাট চালু হবে। ০ দিলে প্রথম মেসেজ থেকেই শ্রোতার নিয়মিত চার্জ কাটবে।</p>
+        <Button disabled={busy || !/^\d+$/.test(value) || Number(value) > 2147483647}
+          onClick={() => void sync(Number(value))}>সেভ করুন</Button>
+        {message && <Notice tone={failed ? 'danger' : 'ok'}>{message}</Notice>}
+      </Card>
+    </>
+  );
+}
