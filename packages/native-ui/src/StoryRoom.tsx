@@ -137,7 +137,7 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
       <FlatList inverted nestedScrollEnabled style={{ flex: 1 }} data={rows} keyExtractor={m => m.id}
         keyboardShouldPersistTaps="handled"
         ListFooterComponent={expanded && rows.length >= 40 ?
-          <Pressable onPress={() => void history()}><Text style={styles.small}>আগের মেসেজ দেখুন</Text></Pressable> : null}
+          <Pressable onPress={() => void history()}><Text style={styles.small}>আগের মেসেজ দেখুন</Text></Pressable> : undefined}
         renderItem={({ item }) => (
           <View style={[styles.bubble, item.sender === profile.id && { backgroundColor: '#18464A' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
