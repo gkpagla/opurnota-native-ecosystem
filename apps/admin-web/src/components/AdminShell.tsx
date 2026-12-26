@@ -26,6 +26,7 @@ import {
   X,
   MessageSquareLock,
   MessagesSquare,
+  ThumbsUp,
   MessageCircle,
   PhoneCall,
 } from 'lucide-react';
@@ -64,6 +65,7 @@ const NAV: NavItem[] = [
   { href: '/maintenance', label: 'Maintenance', Icon: Wrench, permission: 'settings.manage' },
   { href: '/policies', label: 'Terms & Policies', Icon: FileText, permission: 'settings.manage' },
   { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, permission: 'users.read' },
+  { href: '/call-feedback', label: 'Call feedback', Icon: ThumbsUp, permission: 'users.read' },
   { href: '/support', label: 'সাপোর্ট চ্যাট', Icon: MessageCircle, permission: 'support.manage' },
   { href: '/user-chat-history', label: 'User Chat History', Icon: MessageSquareLock, permission: 'users.manage' },
   { href: '/everyone-story', label: 'সবাই মিলে গল্প', Icon: MessagesSquare, permission: 'settings.manage' },
