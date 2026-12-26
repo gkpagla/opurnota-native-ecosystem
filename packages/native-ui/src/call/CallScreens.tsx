@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { QuickCallBlock } from '../safety/SafetyPanels';
+import { AfterCallCard } from '../safety/SafetyPanels';
 import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
 import { callNative } from '@opurnota/call-native';
 import { RtcSurfaceView } from 'react-native-agora';
@@ -135,12 +135,6 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
       <FullFriendlyCard />
       {!state.busy && state.status ? <P light small>{state.status}</P> : null}
       {state.receipt ? <P light small bold>{state.receipt}</P> : null}
-      {!state.busy && state.lastPeer ? (
-        <View style={{ gap: 6, backgroundColor: colors.deep, borderRadius: 14, padding: 10 }}>
-          <P light small>এই শ্রোতার সাথে কথা কেমন লাগলো?</P>
-          <QuickCallBlock userId={state.lastPeer} />
-        </View>
-      ) : null}
       {balancePaisa === 0 && !isFree('audio') && !isFree('video') ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
     </View>
   );
@@ -210,15 +204,32 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const live = Boolean(state.callId && state.active);
   const elapsed = useElapsed(live && state.remoteUid !== null);
   const visible = Boolean(incoming || waiting || live);
+  // After a connected call (never for calls that did not connect: lastPeer is only set when one did) the calling
+  // screen stays open with the feedback options. Media is already stopped at this point (finish() ran).
+  const { supabase } = useSignedIn();
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const [peerKind, setPeerKind] = useState<{ id: string; ok: boolean } | null>(null);
+  useEffect(() => { if (visible || !state.lastPeer) setDismissedFor(null); }, [visible, state.lastPeer]);
+  useEffect(() => {
+    const id = state.lastPeer;
+    if (!id) return;
+    let alive = true;
+    // Admin calls are not a Guest/Listener call: skip the card for them.
+    void supabase.from('profiles').select('role').eq('id', id).maybeSingle().then(({ data }) => {
+      if (alive) setPeerKind({ id, ok: ['a', 'b'].includes((data as { role?: string } | null)?.role ?? '') });
+    });
+    return () => { alive = false; };
+  }, [supabase, state.lastPeer]);
+  const showAfter = Boolean(!visible && !state.busy && state.lastPeer && state.lastPeer !== dismissedFor && peerKind?.id === state.lastPeer && peerKind.ok);
   const topic = useSessionTopic(incoming?.dispatch_id ?? null);
   const fsInfo = useFsInfo(incoming?.dispatch_id ?? null);
   const locked = useDeviceLocked();
-  const captureReady = useCaptureProtection('call', visible || locked);
-  if ((visible || locked) && !captureReady) return null;
+  const captureReady = useCaptureProtection('call', visible || showAfter || locked);
+  if ((visible || showAfter || locked) && !captureReady) return null;
 
   // Over the lock screen only the session screen may show. Anything else (wallet, payout, tabs)
   // stays behind an opaque cover until the phone is unlocked.
-  if (locked && !visible) {
+  if (locked && !visible && !showAfter) {
     return (
       <Modal visible animationType="none" onRequestClose={() => undefined} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: colors.deep, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
@@ -230,7 +241,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   }
 
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent>
+    <Modal visible={visible || showAfter} animationType="fade" onRequestClose={() => { if (showAfter) setDismissedFor(state.lastPeer); }} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: colors.deep, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
         {incoming ? (
           <View style={{ flex: 1, justifyContent: 'space-between' }}>
@@ -291,6 +302,11 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               {state.media === 'video' && <RoundButton label="ক্যামেরা ঘোরান" onPress={call.switchCamera} />}
             </View>
             <RoundButton label="সেশন শেষ করুন" danger onPress={() => void call.finish(true)} />
+          </View>
+        ) : showAfter && state.lastPeer ? (
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <AfterCallCard key={state.lastPeer} peerId={state.lastPeer} sessionId={state.lastSession} paidSeconds={state.lastPaid}
+              role={role === 'a' ? 'guest' : 'listener'} onClose={() => setDismissedFor(state.lastPeer)} />
           </View>
         ) : null}
       </View>

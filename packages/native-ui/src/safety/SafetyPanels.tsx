@@ -240,8 +240,67 @@ export function BlockedList() {
   );
 }
 
+/**
+ * After-call card, both sides. One button; tapping it opens four options (stacked, narrow-column safe):
+ * ভালো লেগেছে / ভালো লাগেনি / পরে জানাবো / block calls. Guest "ভালো লেগেছে" = 5 stars; every other
+ * like / dislike is a private note only the admin sees (never shown to the other person, never in a rating).
+ */
+export function AfterCallCard({ peerId, sessionId, paidSeconds, role, onClose }: { peerId: string; sessionId: string | null; paidSeconds?: number | null; role: 'guest' | 'listener'; onClose?: () => void }) {
+  const { supabase } = useSignedIn();
+  // On the calling screen (onClose given) the options show directly; a choice closes it after a short thank-you.
+  const [open, setOpen] = useState(Boolean(onClose));
+  const [hidden, setHidden] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [thanks, setThanks] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const guest = role === 'guest';
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    if (!onClose || (!thanks && !blocked)) return;
+    const t = setTimeout(onClose, 1800);
+    return () => clearTimeout(t);
+  }, [thanks, blocked, onClose]);
+  async function answer(kind: 'liked' | 'disliked') {
+    if (!sessionId) return;
+    setBusy(true); setError(null);
+    try {
+      // Stars need a paid call. A free call's "liked" is saved as the private note instead (no star claim).
+      const stars = guest && kind === 'liked' && (paidSeconds ?? 0) > 0;
+      if (stars) await safetyApi.rateSession(supabase, 'instant', sessionId, 5, null);
+      else await safetyApi.callFeedback(supabase, sessionId, kind);
+      setThanks(stars ? 'ধন্যবাদ! ৫ স্টার জমা হয়েছে।' : 'ধন্যবাদ! জানিয়ে দেওয়া হয়েছে।');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (hidden) return null;
+  if (!open) {
+    return (
+      <View style={{ backgroundColor: colors.deep, borderRadius: 14, padding: 10 }}>
+        <Button variant="outline" label={guest ? 'এই শ্রোতার সাথে কেমন লাগলো?' : 'এই অতিথির সাথে কেমন লাগলো?'} onPress={() => setOpen(true)} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 6, backgroundColor: colors.deep, borderRadius: 14, padding: 10 }}>
+      {thanks ? <P light small bold>{thanks}</P> : (
+        <>
+          {sessionId ? <Button label="আমার খুব ভালো লেগেছে" busy={busy} onPress={() => void answer('liked')} /> : null}
+          {sessionId ? <Button variant="outline" label="ভালো লাগেনি" busy={busy} onPress={() => void answer('disliked')} /> : null}
+          <Button variant="outline" label="পরে জানাবো" onPress={() => (onClose ? onClose() : setHidden(true))} />
+        </>
+      )}
+      {error ? <Banner text={error} /> : null}
+      <QuickCallBlock userId={peerId} onDone={() => setBlocked(true)} label={guest ? 'উনার কাছে আর কল না যাক' : 'উনার আর কল না আসুক'}
+        doneText={guest ? 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না।' : 'ব্লক করা হয়েছে। উনার আর কল আপনার কাছে আসবে না।'} />
+    </View>
+  );
+}
+
 /** One-tap "no more random calls to this Listener" (audio + video). Chat is not touched. Unblock: Rating & block list. */
-export function QuickCallBlock({ userId, label = 'আর কল না যাক', onDone }: { userId: string; label?: string; onDone?: () => void }) {
+export function QuickCallBlock({ userId, label = 'আর কল না যাক', doneText = 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না।', onDone }: { userId: string; label?: string; doneText?: string; onDone?: () => void }) {
   const { supabase } = useSignedIn();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -258,7 +317,7 @@ export function QuickCallBlock({ userId, label = 'আর কল না যাক
       setBusy(false);
     }
   }
-  if (done) return <P soft small>ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না। পরে "রেটিং ও ব্লক তালিকা" থেকে খুলতে পারবেন।</P>;
+  if (done) return <P soft small>{`${doneText} পরে "রেটিং ও ব্লক তালিকা" থেকে খুলতে পারবেন।`}</P>;
   return (
     <View style={{ gap: 6 }}>
       <Button variant="danger" label={label} busy={busy} onPress={() => void go()} />
