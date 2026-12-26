@@ -22,7 +22,10 @@ export function VideoCallChat({ callKey, myId }: { callKey: string; myId: string
     if (!rows.length) return;
     last.current = rows[rows.length - 1]!.created_at;
     setMsgs((m) => [...m, ...rows.filter((r) => !m.some((x) => x.id === r.id))]);
-    if (!openRef.current) setUnseen((n) => n + rows.filter((r) => r.sender_id !== myId).length);
+    if (!openRef.current) {
+      const incoming = rows.filter((r) => r.sender_id !== myId).length;
+      if (incoming > 0) setOpen(true);  // new message from the other person: open the box so it is seen
+    }
   }, [supabase, callKey, myId]);
 
   useEffect(() => {
