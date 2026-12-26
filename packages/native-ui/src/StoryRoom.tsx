@@ -29,7 +29,6 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [online, setOnline] = useState(0);
   const [typing, setTyping] = useState('');
   const [picker, setPicker] = useState<string | null>(null);
   const reacting = useRef(false);
@@ -79,7 +78,7 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
   useEffect(() => {
     if (!active) return;
     void refresh();
-    const channel = supabase.channel('everyone_story', { config: { presence: { key: profile.id } } });
+    const channel = supabase.channel('everyone_story');
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending: ReturnType<typeof setTimeout> | undefined;
     let last = 0;
@@ -87,8 +86,6 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
       if (!pending) pending = setTimeout(() => { pending = undefined; void refresh(); }, 350);
     }).on('broadcast', { event: 'reaction' }, ({ payload }) => {
       if (typeof payload?.message === 'string') void updateReaction(payload.message);
-    }).on('presence', { event: 'sync' }, () => {
-      setOnline(Object.keys(channel.presenceState()).length);
     }).on('broadcast', { event: 'typing' }, ({ payload }) => {
       if (typeof payload?.name !== 'string') return;
       setTyping(payload.name.slice(0, 30) + ' লিখছেন…');
@@ -96,7 +93,6 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
       timer = setTimeout(() => setTyping(''), 2400);
     }).subscribe(status => {
       if (status === 'SUBSCRIBED') {
-        void channel.track({ online: true });
         void refresh();
       }
     });
@@ -159,7 +155,6 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
         accessibilityLabel={expanded ? 'ছোট করুন' : 'ফুল স্ক্রিন করুন'} style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>সবাই মিলে গল্প</Text>
-          <Text style={styles.small}>● {online} জন অনলাইন</Text>
         </View>
         <Text style={{ color: colors.mint, fontSize: 21 }}>{expanded ? '×' : '⤢'}</Text>
       </Pressable>
