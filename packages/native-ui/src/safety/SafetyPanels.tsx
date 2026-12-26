@@ -241,23 +241,25 @@ export function BlockedList() {
 }
 
 /**
- * After-call card, both sides. One button; tapping it opens the options. Narrow-column safe: buttons stack.
- * Guest: 5 stars / later / block. Listener: later / block (no rating backend for Listeners yet).
- * "Later" closes the card; rating and block stay in "রেটিং ও ব্লক তালিকা".
+ * After-call card, both sides. One button; tapping it opens four options (stacked, narrow-column safe):
+ * ভালো লেগেছে / ভালো লাগেনি / পরে জানাবো / block calls. Guest "ভালো লেগেছে" = 5 stars; every other
+ * like / dislike is a private note only the admin sees (never shown to the other person, never in a rating).
  */
 export function AfterCallCard({ peerId, sessionId, role }: { peerId: string; sessionId: string | null; role: 'guest' | 'listener' }) {
   const { supabase } = useSignedIn();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [thanks, setThanks] = useState(false);
+  const [thanks, setThanks] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  async function love() {
+  const guest = role === 'guest';
+  async function answer(kind: 'liked' | 'disliked') {
     if (!sessionId) return;
     setBusy(true); setError(null);
     try {
-      await safetyApi.rateSession(supabase, 'instant', sessionId, 5, null);
-      setThanks(true);
+      if (guest && kind === 'liked') await safetyApi.rateSession(supabase, 'instant', sessionId, 5, null);
+      else await safetyApi.callFeedback(supabase, sessionId, kind);
+      setThanks(guest && kind === 'liked' ? 'ধন্যবাদ! ৫ স্টার জমা হয়েছে।' : 'ধন্যবাদ! জানিয়ে দেওয়া হয়েছে।');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -265,7 +267,6 @@ export function AfterCallCard({ peerId, sessionId, role }: { peerId: string; ses
     }
   }
   if (hidden) return null;
-  const guest = role === 'guest';
   if (!open) {
     return (
       <View style={{ backgroundColor: colors.deep, borderRadius: 14, padding: 10 }}>
@@ -275,20 +276,22 @@ export function AfterCallCard({ peerId, sessionId, role }: { peerId: string; ses
   }
   return (
     <View style={{ gap: 6, backgroundColor: colors.deep, borderRadius: 14, padding: 10 }}>
-      {thanks ? <P light small bold>ধন্যবাদ! ৫ স্টার জমা হয়েছে।</P> : (
+      {thanks ? <P light small bold>{thanks}</P> : (
         <>
-          {guest && sessionId ? <Button label="আমার খুব ভালো লেগেছে" busy={busy} onPress={() => void love()} /> : null}
+          {sessionId ? <Button label="আমার খুব ভালো লেগেছে" busy={busy} onPress={() => void answer('liked')} /> : null}
+          {sessionId ? <Button variant="outline" label="ভালো লাগেনি" busy={busy} onPress={() => void answer('disliked')} /> : null}
           <Button variant="outline" label="পরে জানাবো" onPress={() => setHidden(true)} />
         </>
       )}
       {error ? <Banner text={error} /> : null}
-      <QuickCallBlock userId={peerId} who={guest ? 'শ্রোতার' : 'অতিথির'} />
+      <QuickCallBlock userId={peerId} label={guest ? 'আর কল না যাক' : 'উনার আর কল না আসুক'}
+        doneText={guest ? 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না।' : 'ব্লক করা হয়েছে। উনার আর কল আপনার কাছে আসবে না।'} />
     </View>
   );
 }
 
 /** One-tap "no more random calls to this Listener" (audio + video). Chat is not touched. Unblock: Rating & block list. */
-export function QuickCallBlock({ userId, label = 'আর কল না যাক', who = 'শ্রোতার', onDone }: { userId: string; label?: string; who?: string; onDone?: () => void }) {
+export function QuickCallBlock({ userId, label = 'আর কল না যাক', doneText = 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না।', onDone }: { userId: string; label?: string; doneText?: string; onDone?: () => void }) {
   const { supabase } = useSignedIn();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -305,7 +308,7 @@ export function QuickCallBlock({ userId, label = 'আর কল না যাক
       setBusy(false);
     }
   }
-  if (done) return <P soft small>{`ব্লক করা হয়েছে। এই ${who} কাছে আর কল যাবে না। পরে "রেটিং ও ব্লক তালিকা" থেকে খুলতে পারবেন।`}</P>;
+  if (done) return <P soft small>{`${doneText} পরে "রেটিং ও ব্লক তালিকা" থেকে খুলতে পারবেন।`}</P>;
   return (
     <View style={{ gap: 6 }}>
       <Button variant="danger" label={label} busy={busy} onPress={() => void go()} />

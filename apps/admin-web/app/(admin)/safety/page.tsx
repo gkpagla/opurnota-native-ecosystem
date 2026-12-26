@@ -67,7 +67,7 @@ const ACTION_NOTE: Record<ReportAction, string> = {
   ban: 'The reported person cannot log in (the message shows on the login screen). Both get an inbox message.',
   separate: 'The two can no longer call or message each other. Both get an inbox message.',
 };
-type Tab = 'reports' | 'review' | 'thresholds';
+type Tab = 'reports' | 'review' | 'feedback' | 'thresholds';
 
 const STATUS_LABEL: Record<ReviewStatus, string> = {
   open: "New", reviewing: "Viewing", actioned: "Action taken", dismissed: "Cancelled (no reason)",
@@ -89,7 +89,7 @@ export default function SafetyPage() {
 function Safety() {
   const [tab, setTab] = useState<Tab>('reports');
   const [missing, setMissing] = useState(false);
-  const tabs: [Tab, string][] = [['reports', "Report list"], ['review', "Review list"], ['thresholds', 'Thresholds']];
+  const tabs: [Tab, string][] = [['reports', "Report list"], ['review', "Review list"], ['feedback', 'Call feedback'], ['thresholds', 'Thresholds']];
   return (
     <>
       <PageHeader
@@ -116,6 +116,7 @@ function Safety() {
       </div>
       {tab === 'reports' && <Reports onMissing={() => setMissing(true)} />}
       {tab === 'review' && <ReviewQueue onMissing={() => setMissing(true)} />}
+      {tab === 'feedback' && <CallFeedback onMissing={() => setMissing(true)} />}
       {tab === 'thresholds' && <Thresholds onMissing={() => setMissing(true)} />}
     </>
   );
@@ -432,6 +433,46 @@ function Thresholds({ onMissing }: { onMissing: () => void }) {
         onConfirm={(reason) => void save(reason)}
         onClose={() => { setConfirming(false); setError(''); }}
       />
+    </Card>
+  );
+}
+
+/** Row of public.admin_call_feedback (live-sql/51_call_feedback.sql). Private: never shown to the other person, not part of any rating. */
+interface FeedbackRow {
+  created_at: string; kind: 'liked' | 'disliked'; dispatch_id: string;
+  from_id: string; from_name: string | null; from_role: 'a' | 'b' | null;
+  about_id: string; about_name: string | null; about_role: 'a' | 'b' | null;
+}
+
+function CallFeedback({ onMissing }: { onMissing: () => void }) {
+  const [kind, setKind] = useState<'all' | 'liked' | 'disliked'>('all');
+  const { rows, failed } = useLoad<FeedbackRow>('admin_call_feedback', { p_kind: kind, p_limit: 200 }, onMissing);
+  return (
+    <Card>
+      <p className="mb-3 text-sm text-ink-soft">Answers people gave after a call ("liked" / "did not like"). Only admin sees this. It is not a star rating and does not change anyone's public rating.</p>
+      <Field label="Show">
+        <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <option value="all">All</option>
+          <option value="liked">Liked</option>
+          <option value="disliked">Did not like</option>
+        </Select>
+      </Field>
+      {failed && <Notice tone="danger">Could not load the feedback.</Notice>}
+      {rows === null ? (
+        <p role="status" className="text-sm text-ink-soft">Loading…</p>
+      ) : rows.length === 0 ? (
+        <EmptyState>No feedback yet.</EmptyState>
+      ) : (
+        <ul className="mt-3 grid gap-2">
+          {rows.map((r) => (
+            <li key={`${r.dispatch_id}-${r.from_id}`} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface-2 p-3 text-sm">
+              <Badge tone={r.kind === 'liked' ? 'ok' : 'danger'}>{r.kind === 'liked' ? 'Liked' : 'Did not like'}</Badge>
+              <span><b>{r.from_name ?? '?'}</b> ({roleName(r.from_role)}) → <b>{r.about_name ?? '?'}</b> ({roleName(r.about_role)})</span>
+              <span className="text-ink-soft">{dhakaTime(r.created_at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

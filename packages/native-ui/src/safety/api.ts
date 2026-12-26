@@ -39,6 +39,8 @@ export interface OnlineListenerRow {
 export function safetyErrorText(error: { message?: string; code?: string } | null): string {
   const m = error?.message ?? '';
   if (error?.code === '23505') return m.includes('rated') ? 'এই সেশনে রেটিং দেওয়া হয়ে গেছে।' : 'আজ এই ব্যবহারকারীকে আগেই রিপোর্ট করেছেন। আমরা দেখছি।';
+  if (error?.code === '23505' && m.includes('Already sent')) return 'আপনার উত্তর আগেই জমা হয়েছে।';
+  if (error?.code === '42883' || error?.code === 'PGRST202') return 'এই সুবিধা এখনো চালু হয়নি।';
   if (m.includes('window')) return 'রেটিং দেওয়ার সময় (৭ দিন) শেষ।';
   if (error?.code === '42501') return 'এই কাজটি এখন করা যাচ্ছে না।';
   return 'সমস্যা হয়েছে, আবার চেষ্টা করুন।';
@@ -58,6 +60,9 @@ export const safetyApi = {
   setCallBlock: (s: SupabaseClient, userId: string, audio: boolean, video: boolean) =>
     call<void>(s, 'safety_set_call_block', { p_user: userId, p_audio: audio, p_video: video }),
   myCallBlocks: (s: SupabaseClient) => call<CallBlockRow[]>(s, 'safety_my_call_blocks'),
+  /** Private after-call answer, only admin sees it (live-sql/51). kind: liked | disliked. */
+  callFeedback: (s: SupabaseClient, dispatchId: string, kind: 'liked' | 'disliked') =>
+    call<void>(s, 'safety_call_feedback', { p_dispatch: dispatchId, p_kind: kind }),
   canInteract: (s: SupabaseClient, otherId: string) => call<boolean>(s, 'safety_can_interact', { p_other: otherId }),
   /** Use instead of live online_listeners_by_media() so blocked Listeners never show. */
   onlineListeners: (s: SupabaseClient) => call<OnlineListenerRow[]>(s, 'safety_online_listeners_by_media'),

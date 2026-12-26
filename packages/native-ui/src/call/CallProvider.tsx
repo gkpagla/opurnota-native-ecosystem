@@ -142,7 +142,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
           .eq('call_id', callId).eq('state', 'closed').maybeSingle();
         if (settled) {
           const row = settled as { id: string; paid_seconds: number };
-          if (role === 'caller') setState({ lastSession: row.id });
+          setState({ lastSession: row.id });
           if (role === 'caller' && row.paid_seconds === 0) {
             setState({ receipt: 'পেইড সময় ০ সেকেন্ড, চার্জ ৳০।' });
           } else {
