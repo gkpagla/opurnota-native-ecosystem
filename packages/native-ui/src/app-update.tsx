@@ -306,11 +306,14 @@ export function useSupportUnread(): number {
       } catch { /* keep last value */ }
     };
     void load();
-    const ch = supabase.channel('support-unread-' + profile.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_threads', filter: 'user_id=eq.' + profile.id }, () => { void load(); })
-      .subscribe();
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      ch = supabase.channel('support-unread-' + profile.id + '-' + Math.random().toString(36).slice(2))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'support_threads', filter: 'user_id=eq.' + profile.id }, () => { void load(); })
+        .subscribe();
+    } catch { ch = null; /* a badge must never crash the app */ }
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void load(); });
-    return () => { alive = false; sub.remove(); void supabase.removeChannel(ch); };
+    return () => { alive = false; sub.remove(); try { if (ch) void supabase.removeChannel(ch); } catch { /* ignore */ } };
   }, [supabase, profile.id]);
   return n;
 }
