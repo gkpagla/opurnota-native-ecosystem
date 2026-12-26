@@ -5,7 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSignedIn } from './auth';
 import { colors } from './theme';
 
+const emojis = ['👍','❤️','😂','😮','😢','😡'];
 type Message = {
+  reactions: Record<string, { count: number; mine: boolean }>;
   id: string; sender: string; nickname: string; role: 'a' | 'b';
   avatar_url: string | null; sent_at: string; body: string;
 };
@@ -29,6 +31,8 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
   const [busy, setBusy] = useState(false);
   const [online, setOnline] = useState(0);
   const [typing, setTyping] = useState('');
+  const [picker, setPicker] = useState<string | null>(null);
+  const reacting = useRef(false);
   const [older, setOlder] = useState<Message[]>([]);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const retry = useRef<{ id: string; text: string } | null>(null);
@@ -42,6 +46,30 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
     if (request !== sequence.current) return;
     if (!result.error) setFeed(result.data as Feed);
   }, [supabase]);
+
+  const updateReaction = useCallback(async (id: string) => {
+    const { data, error } = await supabase.rpc('story_reactions_for', { p_message: id });
+    if (error || !data) return;
+    const update = (m: Message) => m.id === id ? { ...m, reactions: data as Message['reactions'] } : m;
+    setFeed(current => current && { ...current, messages: current.messages.map(update) });
+    setOlder(list => list.map(update));
+  }, [supabase]);
+
+  async function react(item: Message, emoji: string) {
+    if (reacting.current) return;
+    reacting.current = true;
+    setPicker(null);
+    setError('');
+    try {
+      const { error } = await supabase.rpc('story_react', {
+        p_message: item.id, p_emoji: item.reactions[emoji]?.mine ? null : emoji,
+      });
+      if (error) setError('রিঅ্যাকশন দেওয়া যায়নি।');
+      else await updateReaction(item.id);
+    } finally {
+      reacting.current = false;
+    }
+  }
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => setActive(state === 'active'));
@@ -57,6 +85,8 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
     let last = 0;
     channel.on('broadcast', { event: 'refresh' }, () => {
       if (!pending) pending = setTimeout(() => { pending = undefined; void refresh(); }, 350);
+    }).on('broadcast', { event: 'reaction' }, ({ payload }) => {
+      if (typeof payload?.message === 'string') void updateReaction(payload.message);
     }).on('presence', { event: 'sync' }, () => {
       setOnline(Object.keys(channel.presenceState()).length);
     }).on('broadcast', { event: 'typing' }, ({ payload }) => {
@@ -83,7 +113,7 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
       announce.current = () => {};
       void supabase.removeChannel(channel);
     };
-  }, [active, profile.id, profile.nickname, refresh, supabase]);
+  }, [active, profile.id, profile.nickname, refresh, updateReaction, supabase]);
 
   async function send() {
     const text = draft.trim();
@@ -139,7 +169,7 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
         ListFooterComponent={expanded && rows.length >= 40 ?
           <Pressable onPress={() => void history()}><Text style={styles.small}>আগের মেসেজ দেখুন</Text></Pressable> : undefined}
         renderItem={({ item }) => (
-          <View style={[styles.bubble, item.sender === profile.id && { backgroundColor: '#18464A' }]}>
+          <Pressable onLongPress={() => setPicker(picker === item.id ? null : item.id)} style={[styles.bubble, item.sender === profile.id && { backgroundColor: '#18464A' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={styles.avatar} /> :
                 <Text style={[styles.avatar, styles.small]}>{item.nickname?.slice(0, 1) || 'অ'}</Text>}
@@ -147,7 +177,20 @@ export function StoryRoom({ standalone = false, onPaid }: { standalone?: boolean
             </View>
             <Text style={styles.small}>{item.role === 'a' ? 'Guest' : 'শ্রোতা'} · {new Date(item.sent_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}</Text>
             <Text style={{ color: '#F5FAFA', fontSize: 14 }}>{item.body}</Text>
-          </View>
+            <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+              {emojis.map(emoji => {
+                const reaction = item.reactions[emoji];
+                if (!reaction && picker !== item.id) return null;
+                return (
+                  <Pressable key={emoji} accessibilityRole="button" accessibilityState={{ selected: !!reaction?.mine }}
+                    onPress={() => void react(item, emoji)}
+                    style={{ padding: 5, borderRadius: 12, backgroundColor: reaction?.mine ? '#286767' : '#203849' }}>
+                    <Text style={{ color: 'white' }}>{emoji}{reaction ? ' ' + reaction.count : ''}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Pressable>
         )} />
       {!!typing && <Text style={styles.small}>{typing}</Text>}
       {!!error && <Text style={{ color: '#FFB09D', fontSize: 12 }}>{error}</Text>}

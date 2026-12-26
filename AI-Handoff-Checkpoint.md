@@ -702,4 +702,4 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Guest app: if permitted, the Full Friendly card opens a Listener list, then the package list, then the call. Not permitted = unchanged random. Admin: Full Friendly page card "সরাসরি কল পারমিশন" (/full-friendly-session/direct). Only Full Friendly is touched. Sandbox journey 12 extended (127 checks pass).
 
 ## Everyone story room
-Guest and Listener home chat, separate daily quota, platform charges, seven-day expiry. Reviewed existing rates and wallet RPC. Pending CI, sandbox billing and phone tests. Apply everyone_story.sql before admin configuration.
+Guest and Listener home chat, separate daily quota, platform charges, seven-day expiry, free group reactions. Reviewed existing rates and wallet RPC. Pending CI, sandbox billing and phone tests. Apply everyone_story.sql before admin configuration.
