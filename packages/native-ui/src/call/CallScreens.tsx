@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { QuickCallBlock } from '../safety/SafetyPanels';
 import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
 import { callNative } from '@opurnota/call-native';
 import { RtcSurfaceView } from 'react-native-agora';
@@ -134,6 +135,12 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
       <FullFriendlyCard />
       {!state.busy && state.status ? <P light small>{state.status}</P> : null}
       {state.receipt ? <P light small bold>{state.receipt}</P> : null}
+      {!state.busy && state.lastPeer ? (
+        <View style={{ gap: 6, backgroundColor: colors.deep, borderRadius: 14, padding: 10 }}>
+          <P light small>এই শ্রোতার সাথে কথা কেমন লাগলো?</P>
+          <QuickCallBlock userId={state.lastPeer} />
+        </View>
+      ) : null}
       {balancePaisa === 0 && !isFree('audio') && !isFree('video') ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
     </View>
   );

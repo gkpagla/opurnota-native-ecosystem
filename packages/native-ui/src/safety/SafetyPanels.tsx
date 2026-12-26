@@ -239,3 +239,30 @@ export function BlockedList() {
     </Card>
   );
 }
+
+/** One-tap "no more random calls to this Listener" (audio + video). Chat is not touched. Unblock: Rating & block list. */
+export function QuickCallBlock({ userId, label = 'আর কল না যাক', onDone }: { userId: string; label?: string; onDone?: () => void }) {
+  const { supabase } = useSignedIn();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function go() {
+    setBusy(true); setError(null);
+    try {
+      await safetyApi.setCallBlock(supabase, userId, true, true);
+      setDone(true);
+      onDone?.();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (done) return <P soft small>ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না। পরে "রেটিং ও ব্লক তালিকা" থেকে খুলতে পারবেন।</P>;
+  return (
+    <View style={{ gap: 6 }}>
+      <Button variant="danger" label={label} busy={busy} onPress={() => void go()} />
+      {error ? <Banner text={error} /> : null}
+    </View>
+  );
+}

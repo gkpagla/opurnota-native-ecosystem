@@ -11,6 +11,7 @@ import {
 import { colors } from '../theme';
 import { Text } from 'react-native';
 import { useNav } from '../nav';
+import { QuickCallBlock } from '../safety/SafetyPanels';
 import { Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
 
 const callStatus: Record<string, string> = {
@@ -94,8 +95,13 @@ function CallsTab() {
           c.paidSeconds !== null ? `পেইড: ${formatDuration(c.paidSeconds)}` : '',
           settled ? 'কাটা হয়েছে' : 'নিষ্পত্তি হয়নি',
         ].filter(Boolean).join(' · ');
-        return <Row key={c.id} left={c.media === 'video' ? 'ভিডিও সেশন' : c.media === 'audio' ? 'অডিও সেশন' : 'সেশন'} sub={details}
-          right={settled ? (c.chargePaisa ? `−${taka(c.chargePaisa)}` : taka(0)) : '—'} />;
+        return (
+          <View key={c.id} style={{ gap: 6 }}>
+            <Row left={c.media === 'video' ? 'ভিডিও সেশন' : c.media === 'audio' ? 'অডিও সেশন' : 'সেশন'} sub={details}
+              right={settled ? (c.chargePaisa ? `−${taka(c.chargePaisa)}` : taka(0)) : '—'} />
+            {c.listenerId && c.status === 'completed' ? <QuickCallBlock userId={c.listenerId} label="ব্লক" /> : null}
+          </View>
+        );
       })}
       {hasMore && <Button variant="outline" label="আরও দেখুন" busy={loading} onPress={() => void load(true)} />}
     </Card>
