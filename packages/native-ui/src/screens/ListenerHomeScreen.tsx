@@ -21,7 +21,6 @@ import { BreakCard, RewardsCard } from '../v3-screens';
 import { RingReadinessCard } from '../call/RingReadinessCard';
 import { ensureCallPermissions } from '../call/agora';
 import { useCall } from '../call/CallProvider';
-import { AfterCallCard } from '../safety/SafetyPanels';
 
 type Modes = { audio: boolean; video: boolean };
 
@@ -273,7 +272,6 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     <Screen deep title="অপূর্ণতা" subtitle={`${profile.nickname || 'বন্ধু'} • শ্রোতা`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
       right={<HeaderIcon glyph={<BellIcon color={colors.white} />} label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />}>
       {bookingOn ? <UpcomingBookingCard /> : null}
-      {!callState.busy && callState.lastPeer ? <AfterCallCard key={callState.lastPeer} peerId={callState.lastPeer} sessionId={callState.lastSession} role="listener" /> : null}
       <HomeUpdateButton role="b" callBusy={callState.busy || callState.active || Boolean(callState.incoming)} />
       <HomeSupportCard />
       <StoryRoom standalone onPaid={loadWallet} />

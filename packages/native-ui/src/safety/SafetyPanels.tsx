@@ -245,14 +245,21 @@ export function BlockedList() {
  * ভালো লেগেছে / ভালো লাগেনি / পরে জানাবো / block calls. Guest "ভালো লেগেছে" = 5 stars; every other
  * like / dislike is a private note only the admin sees (never shown to the other person, never in a rating).
  */
-export function AfterCallCard({ peerId, sessionId, paidSeconds, role }: { peerId: string; sessionId: string | null; paidSeconds?: number | null; role: 'guest' | 'listener' }) {
+export function AfterCallCard({ peerId, sessionId, paidSeconds, role, onClose }: { peerId: string; sessionId: string | null; paidSeconds?: number | null; role: 'guest' | 'listener'; onClose?: () => void }) {
   const { supabase } = useSignedIn();
-  const [open, setOpen] = useState(false);
+  // On the calling screen (onClose given) the options show directly; a choice closes it after a short thank-you.
+  const [open, setOpen] = useState(Boolean(onClose));
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [thanks, setThanks] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const guest = role === 'guest';
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    if (!onClose || (!thanks && !blocked)) return;
+    const t = setTimeout(onClose, 1800);
+    return () => clearTimeout(t);
+  }, [thanks, blocked, onClose]);
   async function answer(kind: 'liked' | 'disliked') {
     if (!sessionId) return;
     setBusy(true); setError(null);
@@ -282,11 +289,11 @@ export function AfterCallCard({ peerId, sessionId, paidSeconds, role }: { peerId
         <>
           {sessionId ? <Button label="আমার খুব ভালো লেগেছে" busy={busy} onPress={() => void answer('liked')} /> : null}
           {sessionId ? <Button variant="outline" label="ভালো লাগেনি" busy={busy} onPress={() => void answer('disliked')} /> : null}
-          <Button variant="outline" label="পরে জানাবো" onPress={() => setHidden(true)} />
+          <Button variant="outline" label="পরে জানাবো" onPress={() => (onClose ? onClose() : setHidden(true))} />
         </>
       )}
       {error ? <Banner text={error} /> : null}
-      <QuickCallBlock userId={peerId} label={guest ? 'উনার কাছে আর কল না যাক' : 'উনার আর কল না আসুক'}
+      <QuickCallBlock userId={peerId} onDone={() => setBlocked(true)} label={guest ? 'উনার কাছে আর কল না যাক' : 'উনার আর কল না আসুক'}
         doneText={guest ? 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না।' : 'ব্লক করা হয়েছে। উনার আর কল আপনার কাছে আসবে না।'} />
     </View>
   );

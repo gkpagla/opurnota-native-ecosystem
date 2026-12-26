@@ -301,7 +301,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     preparing.current = true;
     Vibration.cancel();
     callNative?.stopRinging();
-    setState(accept ? { busy: true, receipt: '', prepError: null } : { busy: true });
+    setState(accept ? { busy: true, receipt: '', prepError: null, lastPeer: null, lastSession: null, lastPaid: null } : { busy: true });
     let reserved = false;
     const token = accept ? randomId() : null;
     try {
