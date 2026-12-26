@@ -184,7 +184,7 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
                 <Text style={[styles.avatar, styles.small]}>{item.nickname?.slice(0, 1) || 'অ'}</Text>}
               <Text style={{ color: colors.gold, flex: 1, fontSize: 12, fontWeight: '700' }}>{item.nickname}</Text>
             </View>
-            <Text style={styles.small}>{item.role === 'a' ? 'Guest' : 'শ্রোতা'} · {new Date(item.sent_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}</Text>
+            <Text style={[styles.small, { textAlign: 'left' }]}>{item.role === 'a' ? 'Guest' : 'শ্রোতা'} · {new Date(item.sent_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}</Text>
             <Text style={{ color: '#F5FAFA', fontSize: 14 }}>{item.body}</Text>
             <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
               {emojis.map(emoji => {
