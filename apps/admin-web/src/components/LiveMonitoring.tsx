@@ -35,6 +35,11 @@ export function LiveMonitoringCard() {
           </div>
         ))}
       </div>
+      {can('notices.manage') && (
+        <Link href="/live/message" className="mt-4 block rounded-2xl border border-line bg-surface-2 p-3 font-semibold text-primary-ink">
+          লাইভ মেসেজ পাঠান →
+        </Link>
+      )}
     </Card>
   );
 }
@@ -53,6 +58,13 @@ export function LiveMonitoringDetails({ kind }: { kind: 'users' | 'sessions' }) 
         <Link href="/" className="text-sm font-semibold text-primary-ink">← Dashboard</Link>
         <LiveLabel />
       </div>
+      {kind === 'users' && can('notices.manage') && (
+        <Card>
+          <h3 className="text-lg font-bold">লাইভ মেসেজ পাঠান</h3>
+          <p className="my-2 text-sm text-ink-soft">Live Guest, Live Listener বা Live সবাইকে ইনবক্সে মেসেজ।</p>
+          <Link href="/live/message" className="font-bold text-primary-ink underline">Open page →</Link>
+        </Card>
+      )}
       <Card>
         {kind === 'users' && (
           <div role="group" aria-label="Filter live users" className="mb-4 flex flex-wrap gap-2">
