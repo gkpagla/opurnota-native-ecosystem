@@ -284,7 +284,7 @@ export function AfterCallCard({ peerId, sessionId, role }: { peerId: string; ses
         </>
       )}
       {error ? <Banner text={error} /> : null}
-      <QuickCallBlock userId={peerId} label={guest ? 'আর কল না যাক' : 'উনার আর কল না আসুক'}
+      <QuickCallBlock userId={peerId} label={guest ? 'উনার কাছে আর কল না যাক' : 'উনার আর কল না আসুক'}
         doneText={guest ? 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না।' : 'ব্লক করা হয়েছে। উনার আর কল আপনার কাছে আসবে না।'} />
     </View>
   );
