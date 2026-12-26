@@ -28,6 +28,8 @@ export interface CallState {
   receipt: string;
   /** Listener of the call that just ended (Guest side), for the "block" card. */
   lastPeer: string | null;
+  /** Dispatch id of that call, for the 5-star button. */
+  lastSession: string | null;
   media: MediaKind | null;
   requestId: string | null;
   callId: string | null;
@@ -47,7 +49,7 @@ export interface CallState {
 }
 
 const initial: CallState = {
-  busy: false, status: '', receipt: '', lastPeer: null, media: null, requestId: null, callId: null, active: false, incoming: null,
+  busy: false, status: '', receipt: '', lastPeer: null, lastSession: null, media: null, requestId: null, callId: null, active: false, incoming: null,
   prepError: null, freeRemaining: null, muted: false, soundOff: false, speakerOn: false, cameraOff: false,
   remoteVideoReady: false, agoraUid: null, remoteUid: null, recordingNotice: '',
 };
@@ -133,13 +135,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
         if (error) ({ error } = await supabase.rpc('cash_end_call', args));
         if (error) throw error;
       }
-      setState({ status: message || 'সেশন শেষ হয়েছে।', lastPeer: role === 'caller' && callId ? peerId : null });
+      setState({ status: message || 'সেশন শেষ হয়েছে।', lastPeer: callId ? peerId : null });
       settledListeners.current.forEach((fn) => fn());
       if (callId) {
         const { data: settled } = await supabase.from('cash_dispatches').select('id,paid_seconds')
           .eq('call_id', callId).eq('state', 'closed').maybeSingle();
         if (settled) {
           const row = settled as { id: string; paid_seconds: number };
+          if (role === 'caller') setState({ lastSession: row.id });
           if (role === 'caller' && row.paid_seconds === 0) {
             setState({ receipt: 'পেইড সময় ০ সেকেন্ড, চার্জ ৳০।' });
           } else {
@@ -260,7 +263,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const expected = fsSession ? fsSession.guest_paisa : rates[kind];
     if (stateRef.current.busy || preparing.current || !expected) return;
     preparing.current = true;
-    setState({ busy: true, receipt: '', lastPeer: null, media: kind, status: 'ক্যামেরা ও মাইক প্রস্তুত হচ্ছে…' });
+    setState({ busy: true, receipt: '', lastPeer: null, lastSession: null, media: kind, status: 'ক্যামেরা ও মাইক প্রস্তুত হচ্ছে…' });
     try {
       if (!(await ensureCallPermissions(kind))) throw new Error(kind === 'video' ? 'ভিডিও সেশনের জন্য ক্যামেরা ও মাইকের অনুমতি দিন।' : 'সেশনের জন্য মাইকের অনুমতি দিন।');
       setState({ status: 'সেশন রিকোয়েস্ট পাঠানো হচ্ছে…' });

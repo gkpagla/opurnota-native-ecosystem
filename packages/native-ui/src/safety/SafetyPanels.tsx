@@ -240,8 +240,55 @@ export function BlockedList() {
   );
 }
 
+/**
+ * After-call card, both sides. One button; tapping it opens the options. Narrow-column safe: buttons stack.
+ * Guest: 5 stars / later / block. Listener: later / block (no rating backend for Listeners yet).
+ * "Later" closes the card; rating and block stay in "রেটিং ও ব্লক তালিকা".
+ */
+export function AfterCallCard({ peerId, sessionId, role }: { peerId: string; sessionId: string | null; role: 'guest' | 'listener' }) {
+  const { supabase } = useSignedIn();
+  const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [thanks, setThanks] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function love() {
+    if (!sessionId) return;
+    setBusy(true); setError(null);
+    try {
+      await safetyApi.rateSession(supabase, 'instant', sessionId, 5, null);
+      setThanks(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (hidden) return null;
+  const guest = role === 'guest';
+  if (!open) {
+    return (
+      <View style={{ backgroundColor: colors.deep, borderRadius: 14, padding: 10 }}>
+        <Button variant="outline" label={guest ? 'এই শ্রোতার সাথে কেমন লাগলো?' : 'এই অতিথির সাথে কেমন লাগলো?'} onPress={() => setOpen(true)} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 6, backgroundColor: colors.deep, borderRadius: 14, padding: 10 }}>
+      {thanks ? <P light small bold>ধন্যবাদ! ৫ স্টার জমা হয়েছে।</P> : (
+        <>
+          {guest && sessionId ? <Button label="আমার খুব ভালো লেগেছে" busy={busy} onPress={() => void love()} /> : null}
+          <Button variant="outline" label="পরে জানাবো" onPress={() => setHidden(true)} />
+        </>
+      )}
+      {error ? <Banner text={error} /> : null}
+      <QuickCallBlock userId={peerId} who={guest ? 'শ্রোতার' : 'অতিথির'} />
+    </View>
+  );
+}
+
 /** One-tap "no more random calls to this Listener" (audio + video). Chat is not touched. Unblock: Rating & block list. */
-export function QuickCallBlock({ userId, label = 'আর কল না যাক', onDone }: { userId: string; label?: string; onDone?: () => void }) {
+export function QuickCallBlock({ userId, label = 'আর কল না যাক', who = 'শ্রোতার', onDone }: { userId: string; label?: string; who?: string; onDone?: () => void }) {
   const { supabase } = useSignedIn();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -258,7 +305,7 @@ export function QuickCallBlock({ userId, label = 'আর কল না যাক
       setBusy(false);
     }
   }
-  if (done) return <P soft small>ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না। পরে "রেটিং ও ব্লক তালিকা" থেকে খুলতে পারবেন।</P>;
+  if (done) return <P soft small>{`ব্লক করা হয়েছে। এই ${who} কাছে আর কল যাবে না। পরে "রেটিং ও ব্লক তালিকা" থেকে খুলতে পারবেন।`}</P>;
   return (
     <View style={{ gap: 6 }}>
       <Button variant="danger" label={label} busy={busy} onPress={() => void go()} />
