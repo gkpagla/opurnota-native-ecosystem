@@ -250,9 +250,7 @@ export function RewardsCard() {
   const { flag } = useV3();
   const centre = flag('opportunity.centre_enabled');
   const cash = flag('opportunity.cash_rewards_enabled') || flag('opportunity.referral_rewards_enabled');
-  const referral = flag('opportunity.referral_rewards_enabled');
   const [sum, setSum] = useState<{ held: number; kyc: number; released: number } | null>(null);
-  const [code, setCode] = useState<string | null>(null);
 
   useEffect(() => {
     if (!centre || !cash) return;
@@ -260,8 +258,7 @@ export function RewardsCard() {
       const row = (Array.isArray(data) ? data[0] : null) as { held_paisa?: number; awaiting_kyc_paisa?: number; released_paisa?: number } | null;
       if (row) setSum({ held: Number(row.held_paisa ?? 0), kyc: Number(row.awaiting_kyc_paisa ?? 0), released: Number(row.released_paisa ?? 0) });
     });
-    if (referral) void supabase.rpc('v3_my_referral_code').then(({ data }) => { if (typeof data === 'string') setCode(data); });
-  }, [supabase, centre, cash, referral]);
+  }, [supabase, centre, cash]);
 
   if (!centre || !cash || !sum) return null;
   return (
@@ -271,36 +268,7 @@ export function RewardsCard() {
       <Row left="অপেক্ষায়" right={taka(sum.held)} />
       {sum.kyc > 0 && <Row left="KYC যাচাইয়ের অপেক্ষায়" right={taka(sum.kyc)} />}
       <Row left="ওয়ালেটে পাঠানো হয়েছে" right={taka(sum.released)} />
-      {code ? <Row left="আমার রেফারেল কোড" right={code} /> : null}
     </Card>
   );
 }
 
-/** Guest enters a listener's referral code once (D5). Hidden while referral rewards are off. */
-export function ReferralClaimCard() {
-  const { supabase } = useSignedIn();
-  const { flag } = useV3();
-  const [code, setCode] = useState('');
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  const [busy, setBusy] = useState(false);
-  if (!flag('opportunity.referral_rewards_enabled')) return null;
-  const claim = async () => {
-    setBusy(true); setError('');
-    const { error: e } = await supabase.rpc('v3_claim_referral', { p_code: code.trim() });
-    setBusy(false);
-    if (e) setError(v3ErrorText(e)); else setDone(true);
-  };
-  return (
-    <Card>
-      <H2>রেফারেল কোড</H2>
-      {done ? <Banner tone="success" text="কোড যোগ হয়েছে। ধন্যবাদ!" /> : (
-        <>
-          <Field label="শ্রোতার দেওয়া কোড" value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={20} />
-          {error ? <Banner text={error} /> : null}
-          <Button label="কোড দিন" onPress={() => void claim()} disabled={!code.trim()} busy={busy} />
-        </>
-      )}
-    </Card>
-  );
-}

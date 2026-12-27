@@ -8,7 +8,7 @@ import { useBiometricSetting } from '../security';
 import { changeAccountPin } from '../supabase';
 import { colors } from '../theme';
 import { Banner, Button, Card, Chip, Field, H2, LinkText, P, Screen } from '../ui';
-import { CategoryEditor, ReferralClaimCard } from '../v3-screens';
+import { CategoryEditor } from '../v3-screens';
 
 const digits = (v: string) => v.replace(/\D/g, '');
 
@@ -131,7 +131,7 @@ export function ProfileScreen() {
         <LinkText label="লগইন অপশন: আঙুলের ছাপ / পাসকি" onPress={() => nav.push({ name: 'login-options' })} />
       </Card>
 
-      {profile.role === 'b' ? <CategoryEditor /> : <ReferralClaimCard />}
+      {profile.role === 'b' ? <CategoryEditor /> : null}
 
       {profile.role === 'b' ? (
         <Card>

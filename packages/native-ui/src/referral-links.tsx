@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Linking } from 'react-native';
+import { parseReferPath } from './refer';
 
-const key = 'opurnota.referral.pending.v1';
+const key = 'opurnota.refer.pending.v2';
 const Context = createContext({ code: '', clear: async () => {} });
 
-/** Only a referral hint is persisted. The authenticated RPC validates attribution. */
+/** Keeps the 6-digit code from an invite link (opurnota.app/r/<code>[/listener]) until it is linked to the new account. */
 export function ReferralLinkProvider({ role, children }: { role: 'a' | 'b'; children: ReactNode }) {
   const [code, setCode] = useState('');
   useEffect(() => {
@@ -14,19 +15,20 @@ export function ReferralLinkProvider({ role, children }: { role: 'a' | 'b'; chil
     const link = (value: string) => {
       try {
         const url = new URL(value);
-        if (url.protocol !== 'https:' || url.hostname !== 'opurnota.app' || url.port) return;
-        const intended = url.searchParams.get('role');
-        if (intended && intended !== role) return;
-        const ref = (url.searchParams.get('ref') ?? '').toUpperCase();
-        if (!/^[A-F0-9]{32}$/.test(ref)) return;
+        // The website itself (opurnota.app, or its test address) or an https link to opurnota.app opened in the APK.
+        const here = typeof location !== 'undefined' ? location.hostname : '';
+        const sameSite = Boolean(here) && url.hostname === here;
+        if (!sameSite && (url.protocol !== 'https:' || url.hostname !== 'opurnota.app' || url.port)) return;
+        const parsed = parseReferPath(url.pathname);
+        if (!parsed || parsed.role !== role) return;
         received = true;
-        if (active) setCode(ref);
-        void AsyncStorage.setItem(key, JSON.stringify({ role, code: ref })).catch(() => {});
+        if (active) setCode(parsed.code);
+        void AsyncStorage.setItem(key, JSON.stringify({ role, code: parsed.code })).catch(() => {});
       } catch { /* Ignore unrelated links. */ }
     };
     void AsyncStorage.getItem(key).then(raw => {
       if (!raw || received || !active) return;
-      try { const saved = JSON.parse(raw); if (saved.role === role && /^[A-F0-9]{32}$/.test(saved.code)) setCode(saved.code); } catch {}
+      try { const saved = JSON.parse(raw); if (saved.role === role && /^\d{6}$/.test(saved.code)) setCode(saved.code); } catch {}
     }).catch(() => {});
     void Linking.getInitialURL().then(url => { if (url) link(url); }).catch(() => {});
     const event = Linking.addEventListener('url', ({ url }) => link(url));

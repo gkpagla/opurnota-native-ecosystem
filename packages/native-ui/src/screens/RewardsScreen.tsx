@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSignedIn } from '../auth';
 import { taka } from '../format';
 import { Banner, Button, Card, Field, H2, P, Row, Screen } from '../ui';
-import { ReferralClaimCard } from '../v3-screens';
 import { useV3, v3ErrorText } from '../v3';
 
 type Task = { task_id: string; title_bn: string; instructions_bn: string; proof_kind: string; requires_usage_consent: boolean; my_status: string | null; my_rejection_reason: string | null };
@@ -12,16 +11,14 @@ const statusText: Record<string, string> = {
   started: 'শুরু করেছেন', submitted: 'যাচাইয়ের অপেক্ষায়', approved: 'অনুমোদিত', rejected: 'বাতিল', appealed: 'আপিল করা হয়েছে',
 };
 
-/** "রিওয়ার্ড ও টাস্ক": reward balance, tasks and referral. Guests only see the referral code box. */
+/** "রিওয়ার্ড ও টাস্ক": Listener reward balance and tasks. (Refer income has its own page: ReferScreen.) */
 export function RewardsScreen() {
   const { supabase, profile } = useSignedIn();
   const { flag } = useV3();
   const centre = flag('opportunity.centre_enabled');
   const cash = flag('opportunity.cash_rewards_enabled') || flag('opportunity.referral_rewards_enabled');
-  const referral = flag('opportunity.referral_rewards_enabled');
   const isListener = profile.role === 'b';
   const [sum, setSum] = useState<Sum | null>(null);
-  const [code, setCode] = useState<string | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [proof, setProof] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
@@ -34,9 +31,8 @@ export function RewardsScreen() {
       const r = (Array.isArray(data) ? data[0] : null) as { held_paisa?: number; awaiting_kyc_paisa?: number; released_paisa?: number } | null;
       if (r) setSum({ held: Number(r.held_paisa ?? 0), kyc: Number(r.awaiting_kyc_paisa ?? 0), released: Number(r.released_paisa ?? 0) });
     }
-    if (referral) { const { data } = await supabase.rpc('v3_my_referral_code'); if (typeof data === 'string') setCode(data); }
     if (centre) { const { data } = await supabase.rpc('v3_opportunity_tasks'); setTasks((data as Task[] | null) ?? []); }
-  }, [supabase, isListener, centre, cash, referral]);
+  }, [supabase, isListener, centre, cash]);
   useEffect(() => { void load(); }, [load]);
 
   const act = async (id: string, fn: () => PromiseLike<{ error: { message?: string } | null }>) => {
@@ -48,8 +44,8 @@ export function RewardsScreen() {
 
   if (!isListener) {
     return (
-      <Screen title="রিওয়ার্ড ও রেফারেল">
-        {referral ? <ReferralClaimCard /> : <Card><P soft>এই সুবিধা এখন চালু নেই।</P></Card>}
+      <Screen title="রিওয়ার্ড ও টাস্ক">
+        <Card><P soft>এই সুবিধা এখন চালু নেই।</P></Card>
       </Screen>
     );
   }
@@ -65,7 +61,6 @@ export function RewardsScreen() {
           <Row left="ওয়ালেটে পাঠানো হয়েছে" right={taka(sum.released)} />
         </Card>
       ) : null}
-      {code ? <Card><H2>আমার রেফারেল কোড</H2><P soft small>গেস্টকে এই কোড দিন।</P><Row left="কোড" right={code} /></Card> : null}
       {centre ? (
         <Card>
           <H2>টাস্ক</H2>
