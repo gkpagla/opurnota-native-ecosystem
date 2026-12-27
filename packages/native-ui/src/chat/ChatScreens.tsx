@@ -1,7 +1,7 @@
 import { ListState } from '../ListState';
 import { useCaptureProtection } from '../call/screen-protection';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { checkChatMessage, countWords } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
@@ -28,9 +28,8 @@ function useChatStatus(on = true) {
   useEffect(() => {
     if (!on) return;
     void reload();
-    const timer = setInterval(() => { if (AppState.currentState === 'active') void reload(); }, 30_000);
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void reload(); });
-    return () => { clearInterval(timer); sub.remove(); };
+    const timer = setInterval(() => void reload(), 30_000);
+    return () => clearInterval(timer);
   }, [on, reload]);
   return { status, reload };
 }
@@ -133,13 +132,11 @@ export function MessagesScreen() {
 
   useEffect(() => {
     void load();
-    let debounce: ReturnType<typeof setTimeout> | undefined;
     const channel = supabase.channel('chat-list-' + profile.id)
-      .on('postgres_changes', { event: '*', schema: 'chat', table: 'conversations' }, () => { clearTimeout(debounce); debounce = setTimeout(() => void load(), 1500); })
+      .on('postgres_changes', { event: '*', schema: 'chat', table: 'conversations' }, () => void load())
       .subscribe();
-    const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 30_000);
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void load(); });
-    return () => { sub.remove(); clearInterval(timer); clearTimeout(debounce); void supabase.removeChannel(channel); };
+    const timer = setInterval(() => void load(), 30_000);
+    return () => { clearInterval(timer); void supabase.removeChannel(channel); };
   }, [supabase, profile.id, load]);
 
   const chats = rows.filter((r) => r.status !== 'declined');
@@ -452,9 +449,8 @@ export function OnlinePeopleStrip({ title }: { title: string }) {
     if (!on) return;
     let alive = true;
     const load = () => chatApi.contacts(supabase).then((l) => { if (alive) setPeople(l.filter((c) => c.online)); }).catch(() => undefined);
-    void load(); const t = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 30000);
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void load(); });
-    return () => { alive = false; clearInterval(t); sub.remove(); };
+    void load(); const t = setInterval(load, 20000);
+    return () => { alive = false; clearInterval(t); };
   }, [on, supabase]);
   if (!on) return null;
   return (

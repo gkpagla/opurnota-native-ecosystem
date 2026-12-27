@@ -75,7 +75,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
 
   useEffect(() => {
     void refreshAll();
-    const timer = setInterval(() => { if (AppState.currentState === 'active') { void loadListeners(); void loadFree(); } }, 30000);
+    const timer = setInterval(() => { void loadListeners(); void loadFree(); }, 15000);
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void loadListeners(); });
     const channel = supabase.channel('cash-rates-home').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'cash_rates' }, () => void loadRates()).subscribe();
     return () => { clearInterval(timer); sub.remove(); void supabase.removeChannel(channel); };
