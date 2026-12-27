@@ -57,7 +57,7 @@ const NAV: NavItem[] = [
   { href: '/payouts', label: 'Deposit Wallet', Icon: Banknote, permission: 'payouts.read' },
   { href: '/app-payouts', label: 'App payouts', Icon: Wallet, permission: 'payouts.read' },
   { href: '/reports', label: 'Reports & settlement', Icon: ChartColumn, permission: 'finance.read' },
-  { href: '/referral-tree', label: 'রেফারেল ও আয়', Icon: Gift, permission: 'rewards.read' },
+  { href: '/referral-tree', label: 'রেফার সিস্টেম', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
   { href: '/otp', label: 'SMS OTP', Icon: MessageSquareLock, permission: 'settings.manage' },
   { href: '/agora', label: 'Agora settings', Icon: PhoneCall, permission: 'settings.manage' },

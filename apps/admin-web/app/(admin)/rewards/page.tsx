@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
-import { Referrals } from '@/src/components/rewards/Referrals';
 import { RewardLedger } from '@/src/components/rewards/RewardLedger';
 import { RewardSettingsForm } from '@/src/components/rewards/RewardSettingsForm';
 import { TaskRewards } from '@/src/components/rewards/TaskRewards';
@@ -12,7 +11,6 @@ import { cx, Notice, PageHeader } from '@/src/ui/primitives';
 const TABS = [
   { id: 'ledger', label: "Reward" },
   { id: 'tasks', label: "Task" },
-  { id: 'referrals', label: "Referral" },
   { id: 'settings', label: "Settings" },
 ] as const;
 
@@ -34,8 +32,8 @@ function Rewards() {
   return (
     <>
       <PageHeader
-        title="Rewards and referrals"
-        description="Task and referral rewards wait in a separate balance. When the waiting period ends, they move once to the main wallet. The reason for each change is written to the audit log."
+        title="Rewards"
+        description="Task rewards wait in a separate balance. When the waiting period ends, they move once to the main wallet. The reason for each change is written to the audit log."
       />
       <div className="grid gap-4">
         <Notice tone="primary">
@@ -58,7 +56,6 @@ function Rewards() {
         </div>
         {tab === 'ledger' && <RewardLedger canManage={canManage} />}
         {tab === 'tasks' && <TaskRewards canManage={canManage} />}
-        {tab === 'referrals' && <Referrals canManage={canManage} />}
         {tab === 'settings' && <RewardSettingsForm canManage={canManage} />}
       </div>
     </>

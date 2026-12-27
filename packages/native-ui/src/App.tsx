@@ -1,5 +1,5 @@
 import { OnboardingGate } from './screens/OnboardingGate';
-import { ReferralScreen } from './screens/ReferralScreen';
+import { ReferAutoClaim, ReferScreen } from './screens/ReferScreen';
 import { ReferralLinkProvider } from './referral-links';
 import { RewardsScreen } from './screens/RewardsScreen';
 import { HelpScreen } from './screens/HelpScreen';
@@ -151,7 +151,7 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
   const chatOn = useChatOn();
   const v3 = useV3();
   const supportUnread = useSupportUnread();
-  const rewardsOn = role === 'b' ? v3.flag('opportunity.centre_enabled') : v3.flag('opportunity.referral_rewards_enabled');
+  const rewardsOn = role === 'b' && v3.flag('opportunity.centre_enabled');
   const available = (Object.keys(tabLabels) as TabKey[]).filter((k) => (k === 'profile' || k === 'home' || tabs?.[k]) && (k !== 'booking' || bookingOn));
 
   return (
@@ -160,6 +160,7 @@ function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs'];
         {role === 'a' ? <GuestFreeOfferProvider key={profile?.id}><Page route={route} tab={tab} tabs={tabs} bookingOn={bookingOn} /></GuestFreeOfferProvider>
           : <Page route={route} tab={tab} tabs={tabs} bookingOn={bookingOn} />}
       </View>
+      <ReferAutoClaim />
       {role === 'b' ? <><ListenerPresenceKeeper /><ListenerAppPopup /></> : null}
       <SideDrawer
         logo={logo}
@@ -181,7 +182,7 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
   if (route.name === 'announcements') return <AnnouncementsScreen />;
   if (route.name === 'help') return <HelpScreen />;
-  if (route.name === 'referral-tree') return <ReferralScreen />;
+  if (route.name === 'referral-tree') return <ReferScreen />;
   if (route.name === 'rewards') return <RewardsScreen />;
   if (route.name === 'history') return <HistoryScreen />;
   if (route.name === 'login-options') return <LoginOptionsScreen />;
@@ -222,7 +223,7 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsO
     main.push({ key: 'messages', label: "বার্তা", glyph: '✉', badge: 'পরীক্ষামূলক', active: route.name === 'messages' || route.name === 'chat-thread',
       onPress: () => { nav.setTab('home'); nav.push({ name: 'messages' }); } });
   }
-  main.push(page('referral-tree', 'রেফারেল ও আয়', '♧'));
+  main.push(page('referral-tree', 'রেফার করে আয়', '♧'));
   if (rewardsOn) main.push(page('rewards', 'রিওয়ার্ড ও টাস্ক', '★'));
   main.push(page('history', 'সেশন ও ওয়ালেটের ইতিহাস', '↻'));
   main.push(page('announcements', 'নোটিশ বোর্ড', '✦'));
