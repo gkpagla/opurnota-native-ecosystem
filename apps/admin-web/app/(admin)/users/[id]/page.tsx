@@ -10,6 +10,7 @@ import { ScreenShareCard } from '@/src/components/ScreenShareCard';
 import { UserSupportChat } from '@/src/components/UserSupportChat';
 import { CallChatHistory } from '@/src/components/CallChatHistory';
 import { SeparateUsers } from '@/src/components/SeparateUsers';
+import { UserBlocks } from '@/src/components/UserBlocks';
 import { WalletCredit, WalletDebit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
@@ -224,6 +225,7 @@ function UserDetail() {
             </Card>
           </div>
           {user.role !== 'admin' && can('users.manage') && <SeparateUsers key={'sep' + user.id} userId={user.id} nickname={user.nickname} />}
+          {user.role !== 'admin' && can('users.manage') && <UserBlocks key={'blk' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('support.manage') && <CallChatHistory key={'cch' + user.id} userId={user.id} />}
           {user.role !== 'admin' && <ListenerLocation key={user.id} userId={user.id} />}
           {user.role !== 'admin' && can('support.manage') && <ScreenShareCard key={'call' + user.id} userId={user.id} kind="call" />}
