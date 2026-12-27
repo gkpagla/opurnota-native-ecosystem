@@ -28,8 +28,9 @@ function useChatStatus(on = true) {
   useEffect(() => {
     if (!on) return;
     void reload();
-    const timer = setInterval(() => { if (AppState.currentState === 'active') void reload(); }, 60_000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void reload(); }, 30_000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void reload(); });
+    return () => { clearInterval(timer); sub.remove(); };
   }, [on, reload]);
   return { status, reload };
 }
@@ -136,8 +137,9 @@ export function MessagesScreen() {
     const channel = supabase.channel('chat-list-' + profile.id)
       .on('postgres_changes', { event: '*', schema: 'chat', table: 'conversations' }, () => { clearTimeout(debounce); debounce = setTimeout(() => void load(), 1500); })
       .subscribe();
-    const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 45_000);
-    return () => { clearInterval(timer); clearTimeout(debounce); void supabase.removeChannel(channel); };
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 30_000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void load(); });
+    return () => { sub.remove(); clearInterval(timer); clearTimeout(debounce); void supabase.removeChannel(channel); };
   }, [supabase, profile.id, load]);
 
   const chats = rows.filter((r) => r.status !== 'declined');
@@ -450,8 +452,9 @@ export function OnlinePeopleStrip({ title }: { title: string }) {
     if (!on) return;
     let alive = true;
     const load = () => chatApi.contacts(supabase).then((l) => { if (alive) setPeople(l.filter((c) => c.online)); }).catch(() => undefined);
-    void load(); const t = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 40000);
-    return () => { alive = false; clearInterval(t); };
+    void load(); const t = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 30000);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void load(); });
+    return () => { alive = false; clearInterval(t); sub.remove(); };
   }, [on, supabase]);
   if (!on) return null;
   return (
