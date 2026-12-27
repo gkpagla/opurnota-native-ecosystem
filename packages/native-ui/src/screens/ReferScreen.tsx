@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
-import { normalizeBanglaDigits, parseTaka } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
 import { count, formatDateTime, taka } from '../format';
 import { cleanCode, referError, referLink, type ReferHistoryRow, type ReferInfo } from '../refer';
 import { useReferralLink } from '../referral-links';
-import { randomId } from '../supabase';
-import { Banner, Button, Card, Chip, ChipRow, Field, H2, LinkText, P, Row, Screen } from '../ui';
+import { Banner, Button, Card, Field, H2, LinkText, P, Row, Screen } from '../ui';
 
 /** GK may drop the monthly example; set to false to hide it. */
 const SHOW_MONTHLY_EXAMPLE = true;
-const methods = [['bkash', 'বিকাশ'], ['nagad', 'নগদ'], ['rocket', 'রকেট']] as const;
 
 async function copyOrShare(text: string) {
   if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -33,10 +30,6 @@ export function ReferScreen() {
   const [notice, setNotice] = useState('');
   const [code, setCode] = useState(pending.code);
   const [busy, setBusy] = useState(false);
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<(typeof methods)[number][0]>('bkash');
-  const [account, setAccount] = useState('');
-  const attempt = useRef<{ key: string; id: string } | undefined>(undefined);
 
   useEffect(() => { if (pending.code) setCode(pending.code); }, [pending.code]);
 
@@ -74,24 +67,6 @@ export function ReferScreen() {
     setBusy(false);
     if (e) { setError(referError(e)); return; }
     setCode(''); await pending.clear(); setNotice('রেফার যুক্ত হয়েছে।'); await load();
-  }
-
-  async function withdraw() {
-    if (!info || busy) return;
-    const value = parseTaka(amount);
-    const acct = normalizeBanglaDigits(account.trim());
-    if (value === null || value < 10000 || value > 100000000) { setError('উত্তোলন কমপক্ষে ৳১০০ হতে হবে।'); return; }
-    if (value > (info.withdrawable_paisa ?? 0)) { setError('রেফার থেকে পাওয়া টাকার চেয়ে বেশি তোলা যাবে না।'); return; }
-    if (!/^\d{6,20}$/.test(acct)) { setError('সঠিক অ্যাকাউন্ট নম্বর লিখুন।'); return; }
-    const key = JSON.stringify([value, method, acct]);
-    if (attempt.current?.key !== key) attempt.current = { key, id: randomId() };
-    setBusy(true); setError(''); setNotice('');
-    const { error: e } = await supabase.rpc('refer_withdraw', { p_id: attempt.current.id, p_paisa: value, p_method: method, p_account: acct });
-    setBusy(false);
-    if (e) { setError(referError(e)); return; }
-    attempt.current = undefined; setAmount(''); setAccount('');
-    setNotice('উত্তোলনের রিকোয়েস্ট পাঠানো হয়েছে। বিস্তারিত অ্যাডমিনের সাথে চ্যাটে দেখুন।');
-    await load();
   }
 
   const listener = info?.role === 'b';
@@ -145,15 +120,7 @@ export function ReferScreen() {
           </> : <P soft>কেউ আপনাকে রেফার করেননি।</P>}
         </Card>
 
-        {!listener ? <Card>
-          <H2>রেফার আয় উত্তোলন</H2>
-          <Row left="এখন তোলা যাবে" right={taka(info.withdrawable_paisa ?? 0)} />
-          <P soft small>শুধু রেফার থেকে পাওয়া টাকা তোলা যায়। টাকা যোগ করে রাখা ব্যালেন্স তোলা যায় না।</P>
-          <Field label="পরিমাণ (৳, কমপক্ষে ১০০)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={10} />
-          <ChipRow>{methods.map(([k, label]) => <Chip key={k} label={label} active={method === k} onPress={() => setMethod(k)} />)}</ChipRow>
-          <Field label="অ্যাকাউন্ট নম্বর" value={account} onChangeText={setAccount} keyboardType="number-pad" maxLength={20} />
-          <Button label="উত্তোলনের রিকোয়েস্ট পাঠান" busy={busy} disabled={!amount || !account} onPress={() => void withdraw()} />
-        </Card> : <Card><P soft small>রেফারের আয় আপনার ওয়ালেটে যোগ হয় এবং অন্য আয়ের মতোই উত্তোলন করা যায়।</P></Card>}
+        <Card><P soft small>{listener ? 'রেফারের আয় সঙ্গে সঙ্গে আপনার মূল ওয়ালেটে যোগ হয়। অন্য আয়ের মতোই সাধারণ নিয়মে উত্তোলন করা যায়।' : 'রেফারের আয় সঙ্গে সঙ্গে আপনার মূল ব্যালেন্সে যোগ হয়। আলাদা কোনো রিকোয়েস্ট লাগে না। কলে খরচ করতে পারবেন।'}</P></Card>
       </>
       <Card>
         <H2>রেফার আয়ের ইতিহাস</H2>

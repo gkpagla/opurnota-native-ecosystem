@@ -718,3 +718,9 @@ Group chat production SQL applied. Removed room presence counter. Keep StoryRoom
 - Admin web `/referral-tree` is now "রেফার সিস্টেম": rate/on-off, who brought whom (edit/remove with reason), bonus list with platform income (admin only), reverse a bonus.
 - Tested: typecheck; SQL on a local Postgres with stub tables (claim rules, role rule, bonus math, idempotence, guest withdraw, admin edit/reverse); web build run in Chromium with a mocked server: Guest and Listener signed-in homes open, refer page, link -> registration -> account created page; worker redirect returns the real 1.0.4 APK. Not tested: admin page in a browser, real phone, SQL on live.
 - Pending: GK pastes SQL 54, merge, OTA (both apps), web deploy (worker has the /get routes), admin deploy.
+
+## 2026-12-27 Refer: link code locked, phone box fits, no Guest withdraw (Claude)
+- Registration: a refer code that came from an invite link is locked (cannot be edited); a wrong code in a link is dropped with a short note and never blocks sign-up. Typing by hand stays for people without a link. Applies to Guest and Listener links.
+- Phone number box no longer runs off the screen (minWidth 0); checked at 360 px.
+- GK: refer bonus goes straight into the main wallet, no withdrawal request. Guest withdraw card removed; `live-sql/55_refer_no_guest_withdraw.sql` drops `refer_withdraw` (not applied yet).
+- Tested: typecheck; web build in Chromium (mocked server) at 360 px: locked code, wrong-code link, sign-up, signed-in Guest/Listener homes and refer page. Needs OTA (both apps) + web deploy.
