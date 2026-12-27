@@ -47,6 +47,8 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [onBreak, setOnBreak] = useState(false);
   const [nextBooking, setNextBooking] = useState<{ startsAt: number; endsAt: number; media: string } | null>(null);
   const joined = useRef(false);
+  // Time of the last own toggle: older realtime echoes arriving after it must not flip the switch back.
+  const lastToggleAt = useRef(0);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -134,6 +136,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     }, ({ new: row }) => {
       const r = row as { is_busy?: boolean; is_online?: boolean; accepts_audio?: boolean; accepts_video?: boolean };
       if (typeof r.is_busy === 'boolean') setIsBusy(r.is_busy);
+      if (Date.now() - lastToggleAt.current < 6000) return; // stale echo of an earlier write
       if (typeof r.is_online === 'boolean') {
         setIsOnline(r.is_online);
         presenceCache.value = { online: r.is_online, busy: Boolean(r.is_busy), modes: { audio: r.accepts_audio ?? true, video: r.accepts_video ?? true } };
@@ -155,9 +158,9 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     let retry: ReturnType<typeof setTimeout> | undefined;
     const ping = async () => {
       if (AppState.currentState !== 'active') return;
-      // Also re-send the chosen modes, so what the screen shows is always what the server uses.
+      // Only last_seen: never write the modes here, a stale screen value would undo the Listener's switch.
       const { data, error } = await supabase.from('presence').update({
-        last_seen: new Date().toISOString(), accepts_audio: modesRef.current.audio, accepts_video: modesRef.current.video,
+        last_seen: new Date().toISOString(),
       }).eq('user_id', id).eq('is_online', true).select('user_id').maybeSingle();
       if (!active) return;
       setPresenceFresh(!error && Boolean(data));
@@ -200,9 +203,11 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     }
     setStatusLoading(true);
     setStatusError('');
+    lastToggleAt.current = Date.now();
     const { data, error } = await supabase.from('presence').update({
       is_online: nextOnline, accepts_audio: next.audio, accepts_video: next.video, last_seen: new Date().toISOString(),
     }).eq('user_id', id).eq('is_busy', false).select('user_id').maybeSingle();
+    lastToggleAt.current = Date.now();
     if (error || !data) setStatusError('স্ট্যাটাস পরিবর্তন করা যায়নি।');
     else { setIsOnline(nextOnline); setModes(next); }
     setStatusLoading(false);
