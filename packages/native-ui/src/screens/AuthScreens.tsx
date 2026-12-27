@@ -181,15 +181,21 @@ export function RegisterScreen() {
   useEffect(() => { if (referralLink.code) setReferralCode(referralLink.code); }, [referralLink.code]);
   const { supabase, role } = useApp();
   const [referrerName, setReferrerName] = useState('');
+  const [badLink, setBadLink] = useState(false);
+  // A code that came from an invite link is locked: nobody can edit it. A wrong code in a link never blocks registration.
+  const fromLink = referralLink.code !== '' && referralCode === referralLink.code;
   useEffect(() => {
     let alive = true;
     setReferrerName('');
     if (referralCode.length !== 6) return undefined;
-    void supabase.rpc('refer_preview', { p_code: referralCode }).then(({ data }) => {
+    void supabase.rpc('refer_preview', { p_code: referralCode }).then(({ data, error: previewError }) => {
+      if (!alive) return;
       const d = data as { valid?: boolean; name?: string } | null;
-      if (alive && d?.valid && d.name) setReferrerName(d.name);
+      if (d?.valid && d.name) setReferrerName(d.name);
+      else if (!previewError && d?.valid === false && fromLink) { setBadLink(true); setReferralCode(''); void referralLink.clear(); }
     }, () => undefined);
     return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, referralCode]);
   const nav = useNav();
   const auth = useAuthConfig(supabase, role);
@@ -334,7 +340,9 @@ export function RegisterScreen() {
       <Card>
         <PhoneField value={phone.value} onChange={phone.setValue} international={auth.international_enabled} />
         {referrerName ? <Banner tone="success" text={`✓ ${referrerName} আপনাকে আমন্ত্রণ জানিয়েছেন। রেফার যুক্ত হয়ে যাবে।`} /> : null}
-        <Field label="রেফার কোড (থাকলে)" value={referralCode} onChangeText={(v) => setReferralCode(cleanCode(v))} keyboardType="number-pad" maxLength={6} />
+        {badLink ? <Banner tone="info" text="লিংকের রেফার কোডটি সঠিক নয়। চাইলে রেফার ছাড়াই অ্যাকাউন্ট খুলতে পারেন।" /> : null}
+        <Field label={fromLink ? 'রেফার কোড (লিংক থেকে যুক্ত, বদলানো যাবে না)' : 'রেফার কোড (থাকলে)'} value={referralCode} editable={!fromLink}
+          onChangeText={(v) => { if (!fromLink) setReferralCode(cleanCode(v)); }} keyboardType="number-pad" maxLength={6} />
         <Field label="ডাকনাম" value={nickname} onChangeText={setNickname} placeholder="যেমন: রাহাত" maxLength={30} />
         <View style={{ gap: 6 }}>
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>জন্ম তারিখ (১৮+ হতে হবে)</Text>

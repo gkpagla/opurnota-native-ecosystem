@@ -59,7 +59,7 @@ export function PhoneField({ value, onChange, international, label = 'ফোন 
           placeholder={isBd ? '01712345678' : country ? 'নম্বর' : '+44 7911 123456'}
           placeholderTextColor="#94A3B8"
           maxLength={isBd && !international ? 14 : 20}
-          style={[getStyles().input, { flex: 1 }, error ? { borderColor: colors.danger } : null]}
+          style={[getStyles().input, { flex: 1, minWidth: 0 }, error ? { borderColor: colors.danger } : null]}
         />
       </View>
       {error ? <Text style={getStyles().fieldError}>{error}</Text> : null}
