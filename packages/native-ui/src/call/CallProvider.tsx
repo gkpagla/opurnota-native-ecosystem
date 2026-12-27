@@ -361,6 +361,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     let connected = false;
     let audioLive = false;
     let videoLive = media !== 'video';
+    let serverMedia = false;
     let pulling = false;
     const seen = new Set<string>();
 
@@ -401,7 +402,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         return;
       }
       // First heartbeat waits for live remote media; afterwards keep it going while Agora is connected, so a remote track flapping (mute, camera off, video stall) does not stop it and get the call closed by the server.
-      if (now - heartbeat < 2500 || !connected || (deadline === null && (!audioLive || (!videoLive && now - callStart < 8000)))) return;
+      if (now - heartbeat < 2500 || !connected || (deadline === null && !serverMedia && (!audioLive || (!videoLive && now - callStart < 8000)))) return;
       checking = true;
       heartbeat = now;
       try {
@@ -432,6 +433,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
         const d = dispatch.data as { state: string; media_at: string | null; free_seconds: number; fs_session_id?: string | null } | null;
         if (d?.fs_session_id) fsCall = true;
         if (d?.state === 'closed') { await finish(false, 'সেশন শেষ হয়েছে।'); return; }
+        // Server already saw the other side's live media: this side must beat too, even if its own remote-audio flag flapped, or the server closes the call after 30 s.
+        if (d?.media_at) serverMedia = true;
         if (d?.media_at && freeEnd === null) {
           freeEnd = Date.parse(d.media_at) + d.free_seconds * 1000;
           setState({ freeRemaining: Math.max(0, Math.ceil((freeEnd - Date.now()) / 1000)) });
