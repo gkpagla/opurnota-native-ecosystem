@@ -487,21 +487,21 @@ export function CallProvider({ children }: { children: ReactNode }) {
           while (!isStopped() && !finished) {
             const { data: info } = await supabase.rpc('call_rec_notice', { p_call: call });
             const notice = info as { enabled?: boolean; notice?: string } | null;
-            const on = Boolean(notice?.enabled && /রেকর্ড|record/i.test(notice.notice ?? ''));
-            if (on && !shown) {
+            const text = notice?.enabled && typeof notice.notice === 'string' ? notice.notice.trim() : '';
+            if (text && !shown) {
               // Fixed "recording" label + admin text on screen first; only then confirm to the server.
-              setState({ recordingNotice: notice!.notice! });
+              setState({ recordingNotice: text });
               shown = true;
               await sleep(2000);
               if (isStopped()) return;
               const { data: acked } = await supabase.rpc('call_rec_ack', { p_call: call });
               if (acked !== true) { shown = false; setState({ recordingNotice: '' }); }
-            } else if (!on && shown) {
+            } else if (!text && shown) {
               // Switched Off / person removed mid-call: hide the label and drop the phone recording.
               setState({ recordingNotice: '' });
               if (recording) { session.stopRecording(); finished = true; }
               shown = false;
-            } else if (on && shown && !recording) {
+            } else if (text && shown && !recording) {
               const { data } = await supabase.auth.getSession();
               const token = data.session?.access_token;
               if (!token) return;
