@@ -1,7 +1,7 @@
 import { ListState } from '../ListState';
 import { useCaptureProtection } from '../call/screen-protection';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { checkChatMessage, countWords } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
@@ -19,18 +19,43 @@ export function useChatOn() {
   return v3.flag('chat.paid_messages');
 }
 
-function useChatStatus(on = true) {
+/** Runs `fn` now, then every `ms` while the app is in the foreground, and again when the app comes back. Stops when minimised or unmounted. */
+function usePoll(fn: () => void | Promise<unknown>, ms: number, on = true) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    if (!on) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const run = () => { try { void Promise.resolve(ref.current()).catch(() => undefined); } catch { /* ignore */ } };
+    const start = () => { if (!timer) timer = setInterval(run, ms); };
+    const stop = () => { if (timer) { clearInterval(timer); timer = undefined; } };
+    if (AppState.currentState === 'active') { run(); start(); }
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { run(); start(); } else stop(); });
+    return () => { stop(); sub.remove(); };
+  }, [on, ms]);
+}
+
+/** Same request asked twice at once shares one network call. */
+const inflight = new WeakMap<object, Map<string, Promise<unknown>>>();
+function shared<T>(client: object, key: string, make: () => Promise<T>): Promise<T> {
+  let m = inflight.get(client);
+  if (!m) { m = new Map(); inflight.set(client, m); }
+  const hit = m.get(key) as Promise<T> | undefined;
+  if (hit) return hit;
+  const p = make().finally(() => { m!.delete(key); });
+  m.set(key, p);
+  return p;
+}
+
+/** poll = seconds between checks (0 = no timer: loads once and when reload() is called). */
+function useChatStatus(on = true, pollMs = 0) {
   const { supabase } = useSignedIn();
   const [status, setStatus] = useState<ChatStatus | null>(null);
   const reload = useCallback(async () => {
-    try { setStatus(await chatApi.status(supabase)); } catch { /* keep last */ }
+    try { setStatus(await shared(supabase, 'status', () => chatApi.status(supabase))); } catch { /* keep last */ }
   }, [supabase]);
-  useEffect(() => {
-    if (!on) return;
-    void reload();
-    const timer = setInterval(() => void reload(), 30_000);
-    return () => clearInterval(timer);
-  }, [on, reload]);
+  usePoll(reload, pollMs || 3_600_000, on && pollMs > 0);
+  useEffect(() => { if (on && pollMs === 0) void reload(); }, [on, pollMs, reload]);
   return { status, reload };
 }
 
@@ -51,7 +76,7 @@ function suspendedText(until: string) {
 export function ChatHomeCard() {
   const on = useChatOn();
   const nav = useNav();
-  const { status } = useChatStatus(on);
+  const { status } = useChatStatus(on, 30_000);
   if (!on || !status) return null;
   const busy = status.unread > 0 || status.requests > 0;
   return (
@@ -123,20 +148,19 @@ export function MessagesScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [list, people] = await Promise.all([chatApi.conversations(supabase), chatApi.contacts(supabase)]);
+      const [list, people] = await Promise.all([shared(supabase, 'conversations', () => chatApi.conversations(supabase)), shared(supabase, 'contacts', () => chatApi.contacts(supabase))]);
       setRows(list); setContacts(people); setError('');
     } catch (e) { setError(chatErrorText(e)); }
     setLoading(false);
     void reloadStatus();
   }, [supabase, reloadStatus]);
 
+  usePoll(load, 30_000);
   useEffect(() => {
-    void load();
     const channel = supabase.channel('chat-list-' + profile.id)
       .on('postgres_changes', { event: '*', schema: 'chat', table: 'conversations' }, () => void load())
       .subscribe();
-    const timer = setInterval(() => void load(), 30_000);
-    return () => { clearInterval(timer); void supabase.removeChannel(channel); };
+    return () => { void supabase.removeChannel(channel); };
   }, [supabase, profile.id, load]);
 
   const chats = rows.filter((r) => r.status !== 'declined');
@@ -445,13 +469,9 @@ export function OnlinePeopleStrip({ title }: { title: string }) {
   const on = useChatOn();
   const { supabase } = useSignedIn();
   const [people, setPeople] = useState<ContactRow[]>([]);
-  useEffect(() => {
-    if (!on) return;
-    let alive = true;
-    const load = () => chatApi.contacts(supabase).then((l) => { if (alive) setPeople(l.filter((c) => c.online)); }).catch(() => undefined);
-    void load(); const t = setInterval(load, 20000);
-    return () => { alive = false; clearInterval(t); };
-  }, [on, supabase]);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  usePoll(() => shared(supabase, 'contacts', () => chatApi.contacts(supabase)).then((l) => { if (alive.current) setPeople(l.filter((c) => c.online)); }), 30_000, on);
   if (!on) return null;
   return (
     <View style={{ gap: 8 }}>
