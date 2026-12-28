@@ -60,6 +60,7 @@ const journeys = [
   ['chat', './journeys/10-chat.mjs'],
   ['callblocks', './journeys/11-call-blocks.mjs'],
   ['fullsession', './journeys/12-full-friendly-session.mjs'],
+  ['fsswitch', './journeys/15-fs-independent-switch.mjs'],
   // before adminaccess: that journey ends by rolling the access-control migration back
   ['adminmessenger', './journeys/14-admin-messenger.mjs'],
   ['adminaccess', './journeys/13-admin-access.mjs'],

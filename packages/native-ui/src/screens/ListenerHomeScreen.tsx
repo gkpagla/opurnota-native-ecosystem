@@ -66,15 +66,36 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     const offers = await supabase.rpc('fs_sessions_listener');
     if (!offers.error && Array.isArray(offers.data)) setFsOffers(offers.data as typeof fsOffers);
   }, [supabase]);
+  // Friendly is its own switch: it never changes the audio / video switches. "Online" = audio OR video OR Friendly, so turning
+  // Friendly ON from offline makes her online for Friendly only (both accepts flags off), and OFF with audio+video off makes her offline.
   const setFs = useCallback(async (on: boolean) => {
     setFsBusy(true);
     const { data, error } = await supabase.rpc('fs_set_enabled', { p_on: on });
+    if (error) { setFsBusy(false); Alert.alert('Full Friendly Session', 'পরিবর্তন হয়নি। আবার চেষ্টা করুন।'); return; }
+    const enabled = data === true;
+    const wantOnline = enabled || modes.audio || modes.video;
+    if (wantOnline !== isOnline) {
+      const patch: Record<string, unknown> = { is_online: wantOnline, last_seen: new Date().toISOString() };
+      if (wantOnline && !isOnline) { patch.accepts_audio = false; patch.accepts_video = false; }
+      const upd = await supabase.from('presence').update(patch).eq('user_id', id).eq('is_busy', false).select('user_id').maybeSingle();
+      if (upd.error || !upd.data) {
+        // Keep switch and status in step: undo the switch if the status could not follow.
+        await supabase.rpc('fs_set_enabled', { p_on: !enabled });
+        setFsBusy(false);
+        Alert.alert('Full Friendly Session', 'স্ট্যাটাস পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।');
+        return;
+      }
+      setIsOnline(wantOnline);
+      if (wantOnline && !isOnline) setModes({ audio: false, video: false });
+    }
     setFsBusy(false);
-    if (error) Alert.alert('Full Friendly Session', 'পরিবর্তন হয়নি। আবার চেষ্টা করুন।'); else setFsEnabled(data === true);
-  }, [supabase]);
+    setFsEnabled(enabled);
+  }, [supabase, id, isOnline, modes.audio, modes.video]);
   const toggleFs = useCallback(async () => {
-    if (fsBusy) return;
+    if (fsBusy || isBusy) return;
     if (fsEnabled) { void setFs(false); return; }
+    if (!canTakeCalls) { setStatusError('অ্যাপ থেকে সেশন গ্রহণের সুবিধা পরের আপডেটে আসছে। সেশন পেতে এখন ওয়েবসাইটে প্রস্তুত হন।'); return; }
+    if (!(await ensureCallPermissions('video'))) { setStatusError('ফ্রেন্ডলি সেশন পেতে ক্যামেরা ও মাইকের অনুমতি দিন।'); return; }
     let body = '১. এটি ফুল ফ্রেন্ডলি ভিডিও সেশন।\n২. গেস্ট যেন পুরোপুরি সন্তুষ্ট হন, সেভাবে আন্তরিক থাকতে হবে।\n৩. না বুঝে অন করবেন না। দরকার হলে আগে লাইভ চ্যাট বা হোয়াটসঅ্যাপে জেনে নিন।\n৪. গেস্ট রিপোর্ট করলে যাচাই করার পর আপনার টাকা ফেরত নেওয়া হতে পারে।';
     try {
       const t = await supabase.rpc('fs_terms');
@@ -83,7 +104,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     } catch { /* default text */ }
     Alert.alert('ফুল ফ্রেন্ডলি ভিডিও সেশন', body,
       [{ text: 'পরে', style: 'cancel' }, { text: 'ওকে, আমি রাজি', onPress: () => void setFs(true) }]);
-  }, [fsBusy, fsEnabled, setFs, supabase]);
+  }, [fsBusy, isBusy, fsEnabled, canTakeCalls, setFs, supabase]);
   useEffect(() => {
     void loadFs();
     const timer = setInterval(() => { if (AppState.currentState === 'active') void loadFs(); }, 45_000);
@@ -191,7 +212,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   async function toggle(media: 'audio' | 'video') {
     if (statusLoading || isBusy) return;
     const next: Modes = isOnline ? { ...modes, [media]: !modes[media] } : { audio: media === 'audio', video: media === 'video' };
-    const nextOnline = next.audio || next.video;
+    const nextOnline = next.audio || next.video || fsEnabled;
     if (nextOnline && !canTakeCalls) {
       setStatusError('অ্যাপ থেকে সেশন গ্রহণের সুবিধা পরের আপডেটে আসছে। সেশন পেতে এখন ওয়েবসাইটে প্রস্তুত হন।');
       return;
@@ -228,7 +249,11 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
     const { error } = await supabase.from('presence').update({ is_online: false, last_seen: new Date().toISOString() })
       .eq('user_id', id).eq('is_busy', false);
     if (error) setStatusError('স্ট্যাটাস পরিবর্তন করা যায়নি।');
-    else setIsOnline(false);
+    else {
+      setIsOnline(false);
+      // Offline means all three switches off, so Friendly does not stay switched on behind an offline status.
+      if (fsEnabled) { const r = await supabase.rpc('fs_set_enabled', { p_on: false }); if (!r.error) setFsEnabled(r.data === true); }
+    }
     setStatusLoading(false);
   }
 
@@ -326,7 +351,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>Full Friendly Session</Text>
               {fsOffers[0] ? <Text style={{ color: '#F5C451', fontSize: 12.5, fontWeight: '800' }}>{`${fsOffers[0].name} · ${Math.round(fsOffers[0].seconds / 60)} মিনিট · আপনি পাবেন ${taka(fsOffers[0].listener_paisa)}`}{fsOffers.length > 1 ? ` (আরও ${fsOffers.length - 1}টি অফার)` : ''}</Text> : null}
-              <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{fsEnabled ? (isOnline && modes.video ? 'চালু আছে, অনলাইন থাকলে কল পাবেন' : 'চালু আছে। কল পেতে অনলাইনে থাকুন ও ভিডিও চালু রাখুন') : 'বন্ধ আছে। চালু করতে চাপুন'}</Text>
+              <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{fsEnabled ? (isOnline ? 'চালু আছে, ফ্রেন্ডলি সেশনের কল পাবেন' : 'চালু আছে। কল পেতে অনলাইনে থাকুন') : 'বন্ধ আছে। চালু করতে চাপুন'}</Text>
             </View>
             <CheckCircleIcon size={20} color={fsEnabled ? '#F5C451' : colors.muted} on={fsEnabled} />
           </Pressable>
