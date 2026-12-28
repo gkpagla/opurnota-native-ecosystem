@@ -25,3 +25,19 @@ export const loadAgora = () => request({ action: 'settings' });
 export const saveAgora = (appId: string, certificate: string) =>
   request({ action: 'save', appId: appId.trim().toLowerCase(), certificate: certificate.trim().toLowerCase() });
 export const disableAgora = () => request({ action: 'disable' });
+
+export interface AgoraAccount { app_id: string; label: string; saved_at: string; is_active: boolean }
+
+export async function listAgoraAccounts(): Promise<AgoraAccount[]> {
+  const { data, error } = await getSupabase().rpc('admin_agora_accounts');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as AgoraAccount[];
+}
+export async function activateAgoraAccount(appId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('admin_agora_activate', { p_app_id: appId });
+  if (error) throw new Error(error.message);
+}
+export async function renameAgoraAccount(appId: string, label: string): Promise<void> {
+  const { error } = await getSupabase().rpc('admin_agora_set_label', { p_app_id: appId, p_label: label });
+  if (error) throw new Error(error.message);
+}
