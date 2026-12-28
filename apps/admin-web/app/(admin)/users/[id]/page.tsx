@@ -225,7 +225,7 @@ function UserDetail() {
                 <p className="text-sm text-ink-soft">Admin accounts cannot be changed here. See the Staff roles page.</p>
               ) : (
                 <>
-                  {user.status === 'active' && <Button variant="danger" onClick={() => setPending('suspend')}>Suspend</Button>}
+                  {user.status === 'active' && user.role !== 'b' && <Button variant="danger" onClick={() => setPending('suspend')}>Suspend</Button>}
                   {user.status === 'suspended' && <Button onClick={() => setPending('unsuspend')}>Reactivate</Button>}
                   <Button variant="secondary" onClick={() => setPending(user.is_verified ? 'unverify' : 'verify')}>
                     {user.is_verified ? "Withdraw verification" : "Mark as verified"}

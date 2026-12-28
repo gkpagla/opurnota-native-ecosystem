@@ -75,7 +75,7 @@ export function ListenerMoneyHistory({ userId, card, onBack }: { userId: string;
           {rows.map((r, i) => (
             <li key={i} className="flex items-center gap-3 py-2 text-sm">
               <div className="min-w-0 flex-1"><p className="truncate font-semibold">{r.label || MONEY_TITLES[card]}</p><p className="text-[11px] text-ink-soft">{dhakaTime(r.at)}</p></div>
-              <span className={`font-bold tabular-nums ${r.paisa < 0 ? 'text-red-700' : 'text-green-700'}`}>{r.paisa < 0 ? '−' : '+'}{taka(Math.abs(r.paisa))}</span>
+              <span className={`font-bold tabular-nums ${card === 'pending' ? 'text-amber-700' : card === 'paid' ? 'text-green-700' : r.paisa < 0 ? 'text-red-700' : 'text-green-700'}`}>{card === 'pending' || card === 'paid' ? '' : r.paisa < 0 ? '−' : '+'}{taka(Math.abs(r.paisa))}</span>
             </li>
           ))}
         </ul>
