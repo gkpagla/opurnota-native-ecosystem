@@ -25,6 +25,7 @@ import {
   type ChatViolationRow,
 } from '@/src/lib/chat';
 import { Badge, Button, Card, cx, EmptyState, Field, Input, Notice, PageHeader, Stat } from '@/src/ui/primitives';
+import { ChatGiftCard } from '@/src/components/ChatGiftCard';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
 type Tab = 'reports' | 'suspensions' | 'violations' | 'settings';
@@ -247,6 +248,7 @@ function AppChat() {
             {settings && <p className="text-xs text-ink-soft">Last change: {dhakaTime(settings.updatedAt)}</p>}
           </Card>
         )}
+        {tab === 'settings' && <ChatGiftCard disabled={!canRates} />}
       </div>
 
       <ReasonDialog

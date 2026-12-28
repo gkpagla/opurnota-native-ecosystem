@@ -1,7 +1,7 @@
 import { ListState } from '../ListState';
 import { useCaptureProtection } from '../call/screen-protection';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { checkChatMessage, countWords } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
@@ -11,7 +11,13 @@ import { randomId } from '../supabase';
 import { colors } from '../theme';
 import { Banner, Button, Card, Chip, ChipRow, H2, P, Screen, SectionTitle } from '../ui';
 import { useV3 } from '../v3';
+import { useCall } from '../call/CallProvider';
 import { CHAT_REPORT_CATEGORIES, chatApi, chatErrorText, type ChatMessage, type ChatStatus, type ContactRow, type ConversationRow } from './api';
+
+/** useCall without throwing when the screen is used outside CallProvider. */
+function useCallOptional() {
+  try { return useCall(); } catch { return null; }
+}
 
 /** Paid chat shows only on sandbox/staging builds and only when the server turns chat.paid_messages on. */
 export function useChatOn() {
@@ -63,6 +69,7 @@ function useChatStatus(on = true, pollMs = 0) {
 export function priceLine(s: ChatStatus): string {
   if (s.role === 'a') return `প্রতি মেসেজ ${taka(s.guestPricePaisa)}`;
   if (s.freeLeft > 0) return `আজ ফ্রি বাকি ${count(s.freeLeft)}/${count(s.listenerFreePerDay)}`;
+  if ((s.giftLeft ?? 0) > 0) return `উপহারের এসএমএস বাকি ${count(s.giftLeft ?? 0)}`;
   return `আজকের ফ্রি শেষ · প্রতি মেসেজ ${taka(s.listenerPricePaisa)}`;
 }
 
@@ -250,6 +257,9 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState<{ text: string; tone: 'error' | 'info' } | null>(null);
   const [menu, setMenu] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [tried, setTried] = useState(false);
+  const call = useCallOptional();
   const [reportFor, setReportFor] = useState<ChatMessage | null | undefined>(undefined);
   const scroller = useRef<ScrollViewInstance>(null);
 
@@ -284,7 +294,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
   const active = conv?.status === 'active';
   const suspended = Boolean(status?.suspendedUntil);
   const blockedByMe = Boolean(conv?.message_blocked_by_me);
-  const cost = status ? (role === 'a' ? taka(status.guestPricePaisa) : status.freeLeft > 0 ? 'ফ্রি' : taka(status.listenerPricePaisa)) : '';
+  const cost = status ? (role === 'a' ? taka(status.guestPricePaisa) : status.freeLeft > 0 || (status.giftLeft ?? 0) > 0 ? 'ফ্রি' : taka(status.listenerPricePaisa)) : '';
 
   async function send(retry?: Pending) {
     const body = retry ? retry.body : draft.trim();
@@ -331,12 +341,43 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
     try { await chatApi.close(supabase, conversationId); await loadConv(); } catch (e) { setNotice({ tone: 'error', text: chatErrorText(e) }); }
   }
 
+  const callIcons = role === 'a' && active && call ? (['audio', 'video'] as const).map((media) => {
+    const on = media === 'audio' ? status?.callAudioOn : status?.callVideoOn;
+    const rate = call.rates[media];
+    if (!on || !rate) return null;
+    const label = media === 'audio' ? 'অডিও কল' : 'ভিডিও কল';
+    return (
+      <Pressable key={media} accessibilityRole="button" accessibilityLabel={`${nickname} কে ${label}`} hitSlop={6} disabled={call.state.busy}
+        onPress={() => Alert.alert(label, `নিয়মিত ফি ${taka(rate)}/মিনিট। শ্রোতা অনলাইনে না থাকলে কল যাবে না।`, [
+          { text: 'বাতিল', style: 'cancel' },
+          { text: 'কল করুন', onPress: () => { setTried(true); setNotice(null); void call.startCall(media, otherId); } },
+        ])}
+        style={{ minWidth: 46, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft, opacity: call.state.busy ? 0.4 : 1 }}>
+        <Text style={{ fontSize: 17 }}>{media === 'audio' ? '📞' : '🎥'}</Text>
+        <Text style={{ fontSize: 9, color: colors.brandDark, fontWeight: '700' }}>{taka(rate)}/মি.</Text>
+      </Pressable>
+    );
+  }) : null;
+  const callMsg = tried && call && !call.state.busy && !call.state.media ? call.state.status : '';
+  async function sendGift(n: number) {
+    setGiftOpen(false);
+    try {
+      const r = await chatApi.gift(supabase, conversationId, randomId(), n);
+      if (r.ok) { setNotice({ tone: 'info', text: `${count(n)}টি এসএমএস উপহার পাঠানো হয়েছে।` }); await load(); }
+      else setNotice({ tone: 'error', text: `ব্যালেন্স কম। এর জন্য ${taka(r.needPaisa)} লাগবে। টাকা যোগ করুন।` });
+      void reloadStatus();
+    } catch (e) { setNotice({ tone: 'error', text: chatErrorText(e) }); }
+  }
+
   const body = (
     <Screen fill title={nickname} subtitle={status ? priceLine(status) : undefined} onBack={() => nav.back()}
-      right={<Pressable accessibilityRole="button" accessibilityLabel="আরও অপশন" onPress={() => setMenu(true)} hitSlop={10}
+      right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {callIcons}
+        <Pressable accessibilityRole="button" accessibilityLabel="আরও অপশন" onPress={() => setMenu(true)} hitSlop={10}
         style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft }}>
         <Text style={{ color: colors.brandDark, fontSize: 20, fontWeight: '800' }}>⋯</Text>
-      </Pressable>}>
+      </Pressable>
+      </View>}>
       <View style={{ flex: 1, gap: 8 }}>
         <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ gap: 8, padding: 4 }} keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
@@ -355,7 +396,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
             </Pressable>
           ))}
         </ScrollView>
-        {notice ? <Banner tone={notice.tone} text={notice.text} /> : null}
+        {notice ? <Banner tone={notice.tone} text={notice.text} /> : callMsg ? <Banner tone="error" text={callMsg} /> : null}
         {notice?.text.startsWith('ব্যালেন্স কম') ? <Button variant="outline" label="টাকা যোগ করুন" onPress={() => nav.setTab('wallet')} /> : null}
         {suspended && status?.suspendedUntil ? <Banner text={suspendedText(status.suspendedUntil)} />
           : blockedByMe ? <P soft small>আপনি চ্যাট ব্লক করেছেন। অপশন (⋯) থেকে তুলে নিতে পারেন।</P>
@@ -363,6 +404,12 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
           : (
             <View style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', gap: 8 }}>
+                {role === 'a' && status?.giftOn && status.giftPacks?.length ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="এসএমএস উপহার দিন" onPress={() => setGiftOpen(true)}
+                    style={{ width: 48, height: 48, alignSelf: 'flex-end', borderRadius: 24, backgroundColor: colors.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 20 }}>🎁</Text>
+                  </Pressable>
+                ) : null}
                 <TextInput accessibilityLabel="বার্তা" value={draft} onChangeText={setDraft} multiline maxLength={1000} placeholder="বার্তা লিখুন"
                   placeholderTextColor={colors.muted}
                   style={{ flex: 1, minHeight: 46, maxHeight: 120, borderWidth: 1.5, borderColor: check && !check.ok ? colors.red : '#0E8679', borderRadius: 24, paddingHorizontal: 16, backgroundColor: colors.input, color: colors.text }} />
@@ -386,6 +433,20 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
             <Button variant="outline" label={blockedByMe ? 'চ্যাট ব্লক তুলে নিন' : 'চ্যাট ব্লক করুন'} onPress={() => void toggleBlock()} />
             <P soft small>চ্যাট ব্লক করলে সে আপনাকে বার্তা পাঠাতে পারবে না, চ্যাটে আপনাকে অনলাইনেও দেখবে না। অডিও/ভিডিও কল আলাদা, সেগুলো বন্ধ হবে না।</P>
             {active ? <Button variant="ghost" label="চ্যাট শেষ করুন" onPress={() => void closeChat()} /> : null}
+          </SheetBody>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={giftOpen} transparent animationType="fade" onRequestClose={() => setGiftOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' }} onPress={() => setGiftOpen(false)}>
+          <SheetBody>
+            <H2>🎁 এসএমএস উপহার</H2>
+            <P soft small>{`${nickname} এই এসএমএস যে কারো সাথে চ্যাটে ব্যবহার করতে পারবেন। প্রতি এসএমএস ${status ? taka(status.guestPricePaisa) : ''}, ব্যালেন্স থেকে কাটা হবে।`}</P>
+            {(status?.giftPacks ?? []).map((n) => (
+              <Button key={n} variant="outline" label={`${count(n)}টি এসএমএস · ${taka(n * (status?.guestPricePaisa ?? 100))}`}
+                onPress={() => Alert.alert('উপহার নিশ্চিত করুন', `${count(n)}টি এসএমএস · ${taka(n * (status?.guestPricePaisa ?? 100))}`, [
+                  { text: 'বাতিল', style: 'cancel' }, { text: 'নিশ্চিত', onPress: () => void sendGift(n) }])} />
+            ))}
           </SheetBody>
         </Pressable>
       </Modal>
