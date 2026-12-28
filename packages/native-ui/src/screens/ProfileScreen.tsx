@@ -91,7 +91,7 @@ export function ProfileScreen() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: colors.white, fontSize: 18, fontWeight: '700' }}>{profile.nickname}</Text>
-          <P light small>{(profile.role === 'b' ? 'দল বি — Listener' : 'দল এ — Caller') + (profile.is_verified ? ' · ভেরিফায়েড' : '')}</P>
+          <P light small>{('দল এ — Caller') + (profile.is_verified ? ' · ভেরিফায়েড' : '')}</P>
         </View>
       </Card>}
 
