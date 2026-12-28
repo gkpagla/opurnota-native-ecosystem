@@ -6,6 +6,7 @@ import createAgoraRtcEngine, {
 import { callNative } from '@opurnota/call-native';
 import { ensureCallPermissions } from '../call/agora';
 import { useApp } from '../auth';
+import { useV3 } from '../v3';
 import { Button, Card, H2, P } from '../ui';
 import { colors } from '../theme';
 
@@ -21,6 +22,14 @@ interface Pending { id: string; status: 'requested' | 'accepted'; expires_at: st
  */
 export function ScreenShareSupport() {
   const { supabase, session } = useApp();
+  // Admin can switch screen share off. Then nothing is running most of the time, so check every 15 s instead of 3 s.
+  // A flag the server does not know yet counts as ON (old behaviour).
+  const v3 = useV3();
+  const shareOff = v3.known('support.screen_share') && !v3.flag('support.screen_share');
+  const slow = useRef(false);
+  slow.current = shareOff;
+  const requestRef = useRef(false);
+  const lastPoll = useRef(0);
   const [request, setRequest] = useState<Pending | null>(null);
   const [live, setLive] = useState(false);
   const [liveKind, setLiveKind] = useState<'screen' | 'call'>('screen');
@@ -60,6 +69,7 @@ export function ScreenShareSupport() {
 
   const poll = useCallback(async () => {
     if (busyRef.current || Platform.OS !== 'android' || !callNative?.canShareScreen) return;
+    lastPoll.current = Date.now();
     const { data, error: rpcError } = await supabase.rpc('screen_share_pending');
     if (rpcError) return;
     const pending = (data as Pending | null) ?? null;
@@ -68,13 +78,20 @@ export function ScreenShareSupport() {
       if (!pending || pending.id !== shareId.current || (kindRef.current === 'screen' && !callNative.isScreenShareRunning())) await stopAll(Boolean(pending));
       return;
     }
-    setRequest(pending && pending.status === 'requested' ? pending : null);
+    const next = pending && pending.status === 'requested' ? pending : null;
+    requestRef.current = next !== null;
+    setRequest(next);
   }, [stopAll, supabase]);
 
   useEffect(() => {
     if (!session || Platform.OS !== 'android' || !callNative?.canShareScreen) return undefined;
     void poll();
-    const timer = setInterval(() => { if (AppState.currentState === 'active' || shareId.current) void poll(); }, 3000);
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active' && !shareId.current) return;
+      // Switch OFF: only every 15 s, but keep 3 s while a request is showing or a share/call is running.
+      if (slow.current && !shareId.current && !requestRef.current && Date.now() - lastPoll.current < 14_000) return;
+      void poll();
+    }, 3000);
     return () => clearInterval(timer);
   }, [poll, session]);
 

@@ -19,7 +19,8 @@ export type V3FlagKey =
   | 'opportunity.referral_rewards_enabled'
   | 'policy.consent_gate'
   | 'calls.scheduled_bookings'
-  | 'chat.paid_messages';
+  | 'chat.paid_messages'
+  | 'support.screen_share';
 
 export interface ServiceCategoryRow { id: string; label_bn: string; label_en: string; description_bn: string; sort_order: number; scheduled_only: boolean }
 
@@ -27,11 +28,13 @@ interface V3Value {
   /** True when the backend has the V3 RPCs. */
   available: boolean;
   flag: (key: V3FlagKey) => boolean;
+  /** True when the server sent a value for this flag (a flag the server does not have is unknown, not off). */
+  known: (key: V3FlagKey) => boolean;
   categories: ServiceCategoryRow[];
   reload: () => Promise<void>;
 }
 
-const V3Context = createContext<V3Value>({ available: false, flag: () => false, categories: [], reload: async () => undefined });
+const V3Context = createContext<V3Value>({ available: false, flag: () => false, known: () => false, categories: [], reload: async () => undefined });
 
 export function useV3() { return useContext(V3Context); }
 
@@ -89,6 +92,6 @@ export function V3Provider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [reload]);
 
-  const value = useMemo<V3Value>(() => ({ available, flag: (key) => available && flags[key] === true, categories, reload }), [available, flags, categories, reload]);
+  const value = useMemo<V3Value>(() => ({ available, flag: (key) => available && flags[key] === true, known: (key) => available && key in flags, categories, reload }), [available, flags, categories, reload]);
   return <V3Context.Provider value={value}>{children}</V3Context.Provider>;
 }
