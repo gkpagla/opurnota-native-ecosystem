@@ -5,14 +5,15 @@ import { AppPage, Group, Hero, PeriodTabs, Row } from '@/src/components/AccountP
 import type { Flow } from '@/src/lib/account';
 import { taka } from '@/src/lib/format';
 import { Notice } from '@/src/ui/primitives';
-import { usePeriodData } from '../_use';
+import { usePeriodData, useWithdrawPaid } from '../_use';
 
 export default function Page() {
   return <RequirePermission permission="finance.read"><FlowPage /></RequirePermission>;
 }
 
 function FlowPage() {
-  const { period, setPeriod, custom, setCustom, data: f, error } = usePeriodData<Flow>('admin_account_flow');
+  const { period, setPeriod, custom, setCustom, range, data: f, error } = usePeriodData<Flow>('admin_account_flow');
+  const wp = useWithdrawPaid(range);
   const v = (n: number | undefined) => (f && n !== undefined ? taka(n) : '…');
   const tone = (n: number | undefined) => (n && n < 0 ? 'danger' : undefined) as 'danger' | undefined;
   return (
@@ -38,9 +39,12 @@ function FlowPage() {
       </Group>
       <Group title="Money out">
         <Row title="Guest spending (calls, chat, sessions, gifts)" value={v(f?.guest_spending)} valueTone={tone(f?.guest_spending)} />
-        <Row title="Withdrawals requested" sub={f ? `Sent to Listeners in this period: ${taka(f.withdrawals_paid_info)}` : undefined} value={v(f?.withdrawals_requested)} valueTone={tone(f?.withdrawals_requested)} />
+        <Row title="Withdrawals requested" sub="Wallet money left when it was requested" value={v(f?.withdrawals_requested)} valueTone={tone(f?.withdrawals_requested)} />
         <Row title="Booking penalties / dues" value={v(f?.booking_penalty_dues)} valueTone={tone(f?.booking_penalty_dues)} />
         <Row title="Admin balance removed" value={v(f?.admin_removed)} valueTone={tone(f?.admin_removed)} />
+      </Group>
+      <Group title="Information only (not added above)">
+        <Row title="Withdraw paid" sub={wp ? `${wp.paid_count} payments sent to Listeners in this period` : 'Sent to Listeners in this period'} value={wp ? taka(wp.paid_total) : '…'} valueTone="ok" href="/account/withdraw" />
       </Group>
       <Group title="Anything else">
         <Row title="Other" sub="Any ledger type not listed above" value={v(f?.other)} />

@@ -4,14 +4,15 @@ import { RequirePermission } from '@/src/components/AdminShell';
 import { AppPage, Group, Hero, MiniStat, PeriodTabs, Row } from '@/src/components/AccountParts';
 import { taka } from '@/src/lib/format';
 import { Notice } from '@/src/ui/primitives';
-import { useOverview } from './_use';
+import { useOverview, useWithdrawPaid } from './_use';
 
 export default function Page() {
   return <RequirePermission permission="finance.read"><Overview /></RequirePermission>;
 }
 
 function Overview() {
-  const { period, setPeriod, custom, setCustom, data: d, error } = useOverview();
+  const { period, setPeriod, custom, setCustom, range, data: d, error } = useOverview();
+  const wp = useWithdrawPaid(range);
   const dash = '…';
   return (
     <AppPage title="Main Account">
@@ -29,10 +30,14 @@ function Overview() {
           value={d ? taka(d.owed.pending_withdrawals.web_paisa + d.owed.pending_withdrawals.app_paisa) : dash} href="/account/owed" />
         <Row title="Guest wallets held" sub="Prepaid balance" value={d ? taka(d.owed.guest_wallets) : dash} href="/account/owed" />
       </Group>
+      <Group title="Paid to Listeners (information)">
+        <Row title="Withdraw paid" sub={wp ? `${wp.paid_count} payments · not part of profit` : 'Money already sent'} value={wp ? taka(wp.paid_total) : dash} href="/account/withdraw" valueTone="ok" />
+      </Group>
       <Group title="Account">
         <Row title="Profit & Loss" sub="Income − expenses, 6-month chart" href="/account/profit" />
         <Row title="Admin balance" sub="bKash or Test purpose" href="/account/balance" />
         <Row title="Money in & out" sub="Every wallet movement" href="/account/flow" />
+        <Row title="Withdraw paid" sub="Who was paid, how much, when" href="/account/withdraw" />
         <Row title="Monthly expenses" sub="Fixed, every month" href="/account/monthly" />
         <Row title="Daily expenses" sub="Extra, when they happen" href="/account/daily" />
         <Row title="Money owed" sub="Wallets, withdrawals, dues" href="/account/owed" />
