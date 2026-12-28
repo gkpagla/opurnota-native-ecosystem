@@ -68,6 +68,7 @@ function useChatStatus(on = true, pollMs = 0) {
 /** "প্রতি মেসেজ ৳১" for a Guest, "আজ ফ্রি বাকি ৭/১০" for a Listener. */
 export function priceLine(s: ChatStatus): string {
   if (s.role === 'a') return `প্রতি মেসেজ ${taka(s.guestPricePaisa)}`;
+  if (s.freeLeft > 0 && (s.giftLeft ?? 0) > 0) return `ফ্রি বাকি ${count(s.freeLeft)} · উপহার ${count(s.giftLeft ?? 0)}`;
   if (s.freeLeft > 0) return `আজ ফ্রি বাকি ${count(s.freeLeft)}/${count(s.listenerFreePerDay)}`;
   if ((s.giftLeft ?? 0) > 0) return `উপহারের এসএমএস বাকি ${count(s.giftLeft ?? 0)}`;
   return `আজকের ফ্রি শেষ · প্রতি মেসেজ ${taka(s.listenerPricePaisa)}`;
