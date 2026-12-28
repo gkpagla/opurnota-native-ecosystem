@@ -10,6 +10,7 @@ import { ScreenShareCard } from '@/src/components/ScreenShareCard';
 import { UserSupportChat } from '@/src/components/UserSupportChat';
 import { CallChatHistory } from '@/src/components/CallChatHistory';
 import { SeparateUsers } from '@/src/components/SeparateUsers';
+import { ListenerMoneySummary, ListenerMoneyHistory, type MoneyCard } from '@/src/components/ListenerMoney';
 import { UserBlocks } from '@/src/components/UserBlocks';
 import { WalletCredit, WalletDebit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
@@ -82,6 +83,7 @@ function UserDetail() {
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [busy, setBusy] = useState(false);
+  const [moneyCard, setMoneyCard] = useState<MoneyCard | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
 
@@ -126,8 +128,23 @@ function UserDetail() {
         <p role="status" className="text-sm text-ink-soft">Loading…</p>
       ) : failed || !user ? (
         <Notice tone="danger">Could not load the profile or the user does not exist.</Notice>
+      ) : moneyCard ? (
+        <ListenerMoneyHistory userId={user.id} card={moneyCard} onBack={() => setMoneyCard(null)} />
       ) : (
         <>
+          {user.role === 'b' ? (
+            <div className="mb-4 grid gap-3">
+              <ListenerMoneySummary userId={user.id} nickname={user.nickname} phone={user.phone}
+                active={user.status === 'active' ? 'সক্রিয়' : STATUS[user.status].label} verified={user.is_verified} joined={user.registered_at} onOpen={setMoneyCard} />
+              {whatsappNumber(user.phone) && (
+                <div className="grid grid-cols-2 gap-2">
+                  <a className="rounded-xl bg-green-100 py-2 text-center text-sm font-semibold text-green-800" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${whatsappNumber(user.phone)}`}>WhatsApp</a>
+                  {manage && user.status === 'active' && <Button variant="danger" onClick={() => setPending('suspend')}>স্থগিত করুন</Button>}
+                </div>
+              )}
+            </div>
+          ) : (
+          <>
           <PageHeader
             title={user.nickname}
             description={user.id}
@@ -195,7 +212,10 @@ function UserDetail() {
                 </div>
               )}
             </Card>
-
+          </div>
+          </>
+          )}
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <Card className="grid content-start gap-3">
               <h2 className="text-sm font-bold">Account actions</h2>
               {message && <Notice tone={message.tone}>{message.text}</Notice>}
