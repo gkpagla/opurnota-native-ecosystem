@@ -44,7 +44,7 @@ function FlowPage() {
         <Row title="Admin balance removed" value={v(f?.admin_removed)} valueTone={tone(f?.admin_removed)} />
       </Group>
       <Group title="Information only (not added above)">
-        <Row title="Withdraw paid" sub={wp ? `${wp.paid_count} payments sent to Listeners in this period` : 'Sent to Listeners in this period'} value={wp ? taka(wp.paid_total) : '…'} valueTone="ok" href="/account/withdraw?tab=paid" />
+        <Row title="Paid withdrawals" sub={wp ? `${wp.paid_count} payments sent to Listeners in this period` : 'Sent to Listeners in this period'} value={wp ? taka(wp.paid_total) : '…'} valueTone="ok" href="/account/withdraw?tab=paid" />
       </Group>
       <Group title="Anything else">
         <Row title="Other" sub="Any ledger type not listed above" value={v(f?.other)} />

@@ -52,3 +52,7 @@ export interface PendingWithdrawRow { id: string; source: 'web' | 'app'; user_id
 export interface PendingWithdraw { pending_total: number; pending_count: number; full_account: boolean; rows: PendingWithdrawRow[] }
 export interface BalanceRow { user_id: string; name: string; balance: number; last_at: string | null; pending_withdrawal: number | null }
 export interface Balances { role: 'guest' | 'listener'; total: number; people: number; rows: BalanceRow[] }
+export interface IncomeRow { id: string; source: string; note: string | null; paisa: number; at: string; guest: string | null; listener: string | null }
+export interface IncomeList { total: number; by_source: Record<string, number>; count: number; rows: IncomeRow[] }
+export interface ExpenseRow { id: string; type: 'monthly' | 'daily' | 'test' | 'bonus'; name: string; who: string | null; note: string | null; paisa: number; at: string; day: string; ref: string | null }
+export interface ExpenseList { total: number; by_type: Record<string, number>; count: number; rows: ExpenseRow[] }

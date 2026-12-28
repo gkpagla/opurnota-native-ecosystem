@@ -52,7 +52,7 @@ function PendingTab() {
       <Hero tone="amber" label="Waiting to be paid (all requests, not by period)" value={d ? taka(d.pending_total) : dash}>
         <div className="grid grid-cols-2 gap-2">
           <MiniStat label="Requests" value={d ? String(d.pending_count) : dash} />
-          <MiniStat label="Mark paid" value="Open page" />
+          <MiniStat label="Mark as paid" value="Open Withdrawals" />
         </div>
         <Link href="/app-payouts" className="mt-2 block text-xs font-semibold underline">Go to the Withdrawals page to mark paid or reject</Link>
       </Hero>
