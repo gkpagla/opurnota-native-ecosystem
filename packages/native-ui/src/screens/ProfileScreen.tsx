@@ -1,3 +1,4 @@
+import { ListenerMoneyCard } from './ListenerMoney';
 import { DeviceSettings } from './DeviceSettings';
 import { useState } from 'react';
 import { Image, Text, View } from 'react-native';
@@ -83,7 +84,7 @@ export function ProfileScreen() {
 
   return (
     <Screen title="প্রোফাইল" subtitle="আপনার তথ্য ও সেটিংস">
-      <Card dark style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      {profile.role === 'b' ? <ListenerMoneyCard /> : <Card dark style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={{ width: 60, height: 60, borderRadius: 18, backgroundColor: '#14B8A6', alignItems: 'center', justifyContent: 'center' }}>
           {profile.avatar_url ? <Image source={{ uri: profile.avatar_url }} style={{ width: 60, height: 60, borderRadius: 18 }} />
             : <Text style={{ color: colors.white, fontSize: 26, fontWeight: '800' }}>{profile.nickname.charAt(0).toUpperCase() || '?'}</Text>}
@@ -92,7 +93,7 @@ export function ProfileScreen() {
           <Text style={{ color: colors.white, fontSize: 18, fontWeight: '700' }}>{profile.nickname}</Text>
           <P light small>{(profile.role === 'b' ? 'দল বি — Listener' : 'দল এ — Caller') + (profile.is_verified ? ' · ভেরিফায়েড' : '')}</P>
         </View>
-      </Card>
+      </Card>}
 
       <Card>
         <H2>ব্যক্তিগত তথ্য</H2>

@@ -8,6 +8,7 @@ export type TabKey = 'home' | 'booking' | 'wallet' | 'support' | 'profile';
 export type Route =
   | { name: 'tab'; tab: TabKey }
   | { name: 'history' }
+  | { name: 'money-history'; card: 'balance' | 'earned' | 'sms' | 'pending' | 'paid' }
   | { name: 'booking-session'; bookingId: string }
   | { name: 'kyc' }
   | { name: 'payout' }

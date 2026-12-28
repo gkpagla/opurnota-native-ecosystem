@@ -1,3 +1,4 @@
+import { MoneyHistoryScreen } from './screens/ListenerMoney';
 import { OnboardingGate } from './screens/OnboardingGate';
 import { ReferAutoClaim, ReferScreen } from './screens/ReferScreen';
 import { ReferralLinkProvider } from './referral-links';
@@ -185,6 +186,7 @@ function Page({ route, tab, tabs, bookingOn }: { route: SignedInRoute; tab: TabK
   if (route.name === 'referral-tree') return <ReferScreen />;
   if (route.name === 'rewards') return <RewardsScreen />;
   if (route.name === 'history') return <HistoryScreen />;
+  if (route.name === 'money-history') return <MoneyHistoryScreen card={route.card} />;
   if (route.name === 'login-options') return <LoginOptionsScreen />;
   if (route.name === 'booking-session' && bookingOn) return <BookingSessionScreen bookingId={route.bookingId} />;
   // Step 8 screens run on demo data until staging is ready, so they are sandbox-only too.
