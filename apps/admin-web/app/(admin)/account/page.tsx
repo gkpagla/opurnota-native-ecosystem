@@ -25,19 +25,20 @@ function Overview() {
         </div>
       </Hero>
       <Group title="Money owed to others (not profit)">
-        <Row title="Listener payable" sub="Listener wallets" value={d ? taka(d.owed.listener_wallets) : dash} href="/account/owed" />
+        <Row title="Listener payable" sub="Listener wallets, who has how much" value={d ? taka(d.owed.listener_wallets) : dash} href="/account/balances?tab=listener" />
         <Row title="Pending withdrawals" sub={d ? `${d.owed.pending_withdrawals.web_count + d.owed.pending_withdrawals.app_count} requests` : undefined}
-          value={d ? taka(d.owed.pending_withdrawals.web_paisa + d.owed.pending_withdrawals.app_paisa) : dash} href="/account/owed" />
-        <Row title="Guest wallets held" sub="Prepaid balance" value={d ? taka(d.owed.guest_wallets) : dash} href="/account/owed" />
+          value={d ? taka(d.owed.pending_withdrawals.web_paisa + d.owed.pending_withdrawals.app_paisa) : dash} href="/account/withdraw?tab=pending" />
+        <Row title="Guest wallets held" sub="Prepaid balance, who has how much" value={d ? taka(d.owed.guest_wallets) : dash} href="/account/balances?tab=guest" />
       </Group>
       <Group title="Paid to Listeners (information)">
-        <Row title="Withdraw paid" sub={wp ? `${wp.paid_count} payments · not part of profit` : 'Money already sent'} value={wp ? taka(wp.paid_total) : dash} href="/account/withdraw" valueTone="ok" />
+        <Row title="Withdraw paid" sub={wp ? `${wp.paid_count} payments · not part of profit` : 'Money already sent'} value={wp ? taka(wp.paid_total) : dash} href="/account/withdraw?tab=paid" valueTone="ok" />
       </Group>
       <Group title="Account">
         <Row title="Profit & Loss" sub="Income − expenses, 6-month chart" href="/account/profit" />
         <Row title="Admin balance" sub="bKash or Test purpose" href="/account/balance" />
         <Row title="Money in & out" sub="Every wallet movement" href="/account/flow" />
-        <Row title="Withdraw paid" sub="Who was paid, how much, when" href="/account/withdraw" />
+        <Row title="Withdrawals" sub="Pending and paid, who and when" href="/account/withdraw" />
+        <Row title="Available balance" sub="Guests and Listeners, now" href="/account/balances" />
         <Row title="Monthly expenses" sub="Fixed, every month" href="/account/monthly" />
         <Row title="Daily expenses" sub="Extra, when they happen" href="/account/daily" />
         <Row title="Money owed" sub="Wallets, withdrawals, dues" href="/account/owed" />

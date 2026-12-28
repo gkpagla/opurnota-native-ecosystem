@@ -48,3 +48,7 @@ export const loadOverview = (from: string, to: string) => rpc<Overview>('admin_a
 
 export interface WithdrawPaidRow { id: string; source: 'web' | 'app'; user_id: string; name: string; paisa: number; method: string | null; account: string | null; ref: string | null; requested_at: string; paid_at: string }
 export interface WithdrawPaid { from: string; to: string; paid_total: number; paid_count: number; paid_web: number; paid_app: number; pending_total: number; pending_count: number; full_account: boolean; rows: WithdrawPaidRow[] }
+export interface PendingWithdrawRow { id: string; source: 'web' | 'app'; user_id: string; name: string; paisa: number; method: string | null; account: string | null; due_on: string | null; requested_at: string }
+export interface PendingWithdraw { pending_total: number; pending_count: number; full_account: boolean; rows: PendingWithdrawRow[] }
+export interface BalanceRow { user_id: string; name: string; balance: number; last_at: string | null; pending_withdrawal: number | null }
+export interface Balances { role: 'guest' | 'listener'; total: number; people: number; rows: BalanceRow[] }

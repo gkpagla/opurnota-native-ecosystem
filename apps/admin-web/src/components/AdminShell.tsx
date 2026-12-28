@@ -58,7 +58,7 @@ const NAV: NavItem[] = [
   { href: '/payouts', label: 'Deposit Wallet', Icon: Banknote, permission: 'payouts.read' },
   { href: '/app-payouts', label: 'App payouts', Icon: Wallet, permission: 'payouts.read' },
   { href: '/account', label: 'Main Account', Icon: ChartColumn, permission: 'finance.read', children: [
-    { href: '/account', label: 'Overview' }, { href: '/account/profit', label: 'Profit & Loss' }, { href: '/account/flow', label: 'Money in & out' }, { href: '/account/withdraw', label: 'Withdraw paid' }, { href: '/account/balance', label: 'Admin balance' }, { href: '/account/monthly', label: 'Monthly expenses' },
+    { href: '/account', label: 'Overview' }, { href: '/account/profit', label: 'Profit & Loss' }, { href: '/account/flow', label: 'Money in & out' }, { href: '/account/withdraw', label: 'Withdrawals' }, { href: '/account/balances', label: 'Available balance' }, { href: '/account/balance', label: 'Admin balance' }, { href: '/account/monthly', label: 'Monthly expenses' },
     { href: '/account/daily', label: 'Daily expenses' }, { href: '/account/owed', label: 'Money owed' }, { href: '/reports', label: 'Reports & CSV' } ] },
   { href: '/referral-tree', label: 'রেফার সিস্টেম', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
