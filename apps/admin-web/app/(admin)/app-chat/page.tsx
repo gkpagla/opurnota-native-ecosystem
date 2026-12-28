@@ -123,11 +123,11 @@ function AppChat() {
         title="App chat"
         description="Paid live chat between Guests and Listeners. Guests pay per message. Listeners get a fixed number of free messages per day. The platform keeps the money. Sharing a number, email, link or outside app name gives a warning first, then a suspension. Support chat follows separate rules."
       />
-      <div className="grid gap-4">
+      <div className="mx-auto grid w-full max-w-md gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
         {settings && !settings.flagOn && <Notice tone="warn">The feature setting chat.paid_messages is off now, so chat does not show in the apps. Turn it on from the Feature settings page (staging only).</Notice>}
         {summary && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3">
             <Stat label="Today’s messages" value={summary.messagesToday} />
             <Stat label="Today’s earnings" value={taka(summary.revenueTodayPaisa)} hint={`30 days: ${taka(summary.revenue30dPaisa)}`} />
             <Stat label="Active chats" value={summary.activeChats} />
@@ -135,10 +135,10 @@ function AppChat() {
           </div>
         )}
 
-        <div className="inline-flex flex-wrap rounded-xl border border-line bg-surface p-1">
+        <div className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1">
           {TABS.map((t) => (
             <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)}
-              className={cx('rounded-lg px-4 py-2 text-sm font-semibold', tab === t.key ? 'bg-primary text-on-primary' : 'text-ink-soft hover:text-ink')}>
+              className={cx('min-h-11 shrink-0 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold', tab === t.key ? 'bg-primary text-on-primary' : 'text-ink-soft hover:text-ink')}>
               {t.label}
             </button>
           ))}
@@ -146,14 +146,14 @@ function AppChat() {
 
         {tab === 'reports' && (
           <>
-            <div className="flex gap-2">
-              <Button variant={reportStatus === 'open' ? 'primary' : 'secondary'} onClick={() => setReportStatus('open')}>Open</Button>
-              <Button variant={reportStatus === 'all' ? 'primary' : 'secondary'} onClick={() => setReportStatus('all')}>All</Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button className="h-11" variant={reportStatus === 'open' ? 'primary' : 'secondary'} onClick={() => setReportStatus('open')}>Open</Button>
+              <Button className="h-11" variant={reportStatus === 'all' ? 'primary' : 'secondary'} onClick={() => setReportStatus('all')}>All</Button>
             </div>
             {!reports ? <p role="status" className="text-sm text-ink-soft">Loading…</p>
               : !reports.length ? <EmptyState>No reports.</EmptyState>
               : (
-                <div className="grid gap-3 lg:grid-cols-2">
+                <div className="grid gap-3">
                   {reports.map((r) => (
                     <Card key={r.id} className="grid gap-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -166,7 +166,7 @@ function AppChat() {
                       <p className="text-xs text-ink-soft">Violations: {r.reported_violations} times{r.reported_suspended_until ? ` · chat off ${dhakaTime(r.reported_suspended_until)} until` : ''}</p>
                       {r.review_note && <p className="text-xs text-ink-soft">Review: {r.review_note}</p>}
                       {canManage && (
-                        <div className="flex flex-wrap gap-2">
+                        <div className="grid gap-2 [&>*]:h-11 [&>*]:w-full [&_.contents>*]:h-11 [&_.contents>*]:w-full">
                           {r.status === 'open' && (['a', 'b'] as const).map((role) => {
                             const label = role === 'a' ? 'Guest' : 'Shrota';
                             const target = r.reported_role === role ? r.reported_id : r.reporter_id;
@@ -192,13 +192,13 @@ function AppChat() {
           !suspensions ? <p role="status" className="text-sm text-ink-soft">Loading…</p>
             : !suspensions.length ? <EmptyState>No chat suspensions right now.</EmptyState>
             : (
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid gap-3">
                 {suspensions.map((s) => (
                   <Card key={s.id} className="grid gap-2">
                     <p className="font-bold">{s.nickname ?? "Users"} <span className="text-sm font-normal text-ink-soft">({s.role === 'a' ? "Guest" : "Listener"})</span></p>
                     <p className="text-sm">{dhakaTime(s.starts_at)} from {dhakaTime(s.ends_at)} until</p>
                     <p className="text-sm text-ink-soft">{s.automatic ? `Automatic: ${s.reason.replace('contact_', '')} Share` : `Admin: ${s.reason}`}</p>
-                    {canManage && <Button variant="secondary" onClick={() => setPending({ kind: 'lift', userId: s.user_id, name: s.nickname ?? 'User' })}>Lift suspension</Button>}
+                    {canManage && <Button className="h-11 w-full" variant="secondary" onClick={() => setPending({ kind: 'lift', userId: s.user_id, name: s.nickname ?? 'User' })}>Lift suspension</Button>}
                   </Card>
                 ))}
               </div>
@@ -209,29 +209,25 @@ function AppChat() {
           !violations ? <p role="status" className="text-sm text-ink-soft">Loading…</p>
             : !violations.length ? <EmptyState>No attempts.</EmptyState>
             : (
-              <Card className="overflow-x-auto p-0">
-                <table className="w-full text-sm">
-                  <thead><tr className="text-left text-ink-soft"><th className="p-3">Time</th><th className="p-3">Users</th><th className="p-3">Key</th><th className="p-3">Message</th><th className="p-3">Result</th></tr></thead>
-                  <tbody>
-                    {violations.map((v) => (
-                      <tr key={v.id} className="border-t border-line">
-                        <td className="p-3 whitespace-nowrap">{dhakaTime(v.created_at)}</td>
-                        <td className="p-3">{v.nickname ?? "Users"} ({v.role === 'a' ? "Guest" : "Listener"})</td>
-                        <td className="p-3">{CHAT_KIND_LABELS[v.kind]}</td>
-                        <td className="p-3 max-w-xs break-words">{v.body}</td>
-                        <td className="p-3"><Badge tone={v.outcome === 'warning' ? 'warn' : 'danger'}>{v.outcome === 'warning' ? "Warning" : "Suspended"}</Badge></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Card>
+              <div className="grid gap-3">
+                {violations.map((v) => (
+                  <Card key={v.id} className="grid gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-bold">{v.nickname ?? "Users"} <span className="text-sm font-normal text-ink-soft">({v.role === 'a' ? "Guest" : "Listener"})</span></p>
+                      <Badge tone={v.outcome === 'warning' ? 'warn' : 'danger'}>{v.outcome === 'warning' ? "Warning" : "Suspended"}</Badge>
+                    </div>
+                    <p className="text-xs text-ink-soft">{dhakaTime(v.created_at)} · {CHAT_KIND_LABELS[v.kind]}</p>
+                    <p className="break-words rounded-lg bg-surface-2 p-2 text-sm">{v.body}</p>
+                  </Card>
+                ))}
+              </div>
             )
         )}
 
         {tab === 'settings' && form && (
           <Card className="grid gap-4">
             {!canRates && <Notice>Changing prices requires the Owner or Finance role. You can only view.</Notice>}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <Field label="Guest: each message (৳)"><Input inputMode="decimal" value={form.guest} disabled={!canRates} onChange={(e) => setForm({ ...form, guest: e.target.value })} /></Field>
               <Field label="Listener: each message after free ones run out (৳)"><Input inputMode="decimal" value={form.listener} disabled={!canRates} onChange={(e) => setForm({ ...form, listener: e.target.value })} /></Field>
               <Field label="Listener: free messages per day" hint="Resets at 12 midnight (Dhaka)"><Input inputMode="numeric" value={form.free} disabled={!canRates} onChange={(e) => setForm({ ...form, free: e.target.value })} /></Field>
@@ -244,7 +240,7 @@ function AppChat() {
                 </label>
               </Field>
             </div>
-            {canRates && <Button disabled={!formValid} onClick={() => form && setPending({ kind: 'settings', next: form })}>Save</Button>}
+            {canRates && <Button className="h-12 w-full text-base" disabled={!formValid} onClick={() => form && setPending({ kind: 'settings', next: form })}>Save</Button>}
             {settings && <p className="text-xs text-ink-soft">Last change: {dhakaTime(settings.updatedAt)}</p>}
           </Card>
         )}
