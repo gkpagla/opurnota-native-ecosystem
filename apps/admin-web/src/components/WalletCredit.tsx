@@ -82,7 +82,7 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
           <Input inputMode="decimal" required value={amount} readOnly={Boolean(requestId)} onChange={(e) => setAmount(e.target.value)} />
         </Field>
         <Field label="What is this money?" hint="bKash = the Guest really paid. Test purpose = free or test money (counted as an expense when spent).">
-          <select required value={tag} disabled={Boolean(requestId)} onChange={(e) => setTag(e.target.value as '' | 'bkash' | 'test')} className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm">
+          <select value={tag} disabled={Boolean(requestId)} onChange={(e) => setTag(e.target.value as '' | 'bkash' | 'test')} className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm">
             <option value="">Choose…</option>
             <option value="bkash">bKash (real deposit)</option>
             <option value="test">Test purpose</option>
