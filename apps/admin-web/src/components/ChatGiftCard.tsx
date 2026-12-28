@@ -37,21 +37,30 @@ export function ChatGiftCard({ disabled }: { disabled: boolean }) {
     setOpen(false); setOk('Saved. Apps show it the next time a chat opens.'); await load();
   }
 
+  const row = (label: string, hint: string, v: boolean, set: (x: boolean) => void) => (
+    <div className="flex min-h-16 items-center justify-between gap-4 rounded-2xl border border-line bg-surface-soft px-4 py-3">
+      <div className="grid gap-0.5">
+        <span className="text-base font-bold">{label}</span>
+        <span className="text-xs text-ink-soft">{hint} · {v ? 'On' : 'Off'}</span>
+      </div>
+      <div className="scale-125 pr-1"><Switch label={label} checked={v} disabled={disabled} onChange={set} /></div>
+    </div>
+  );
   return (
-    <Card className="grid content-start gap-4">
+    <Card className="mx-auto grid w-full max-w-md content-start gap-4 rounded-3xl p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold">Chat call icons and SMS gift</h2>
+        <h2 className="text-lg font-bold">Chat call ar SMS gift</h2>
         <Badge tone={saved && (saved.callAudioOn || saved.callVideoOn || saved.giftOn) ? 'ok' : 'neutral'}>{saved && (saved.callAudioOn || saved.callVideoOn || saved.giftOn) ? 'Some on' : 'All off'}</Badge>
       </div>
       {ok && <Notice tone="ok">{ok}</Notice>}
-      <div className="flex items-center gap-3"><Switch label="Audio call icon" checked={audio} disabled={disabled} onChange={setAudio} /><span className="text-sm font-semibold">Audio call icon in chat: {audio ? 'On' : 'Off'}</span></div>
-      <div className="flex items-center gap-3"><Switch label="Video call icon" checked={video} disabled={disabled} onChange={setVideo} /><span className="text-sm font-semibold">Video call icon in chat: {video ? 'On' : 'Off'}</span></div>
-      <div className="flex items-center gap-3"><Switch label="SMS gift" checked={gift} disabled={disabled} onChange={setGift} /><span className="text-sm font-semibold">SMS gift button: {gift ? 'On' : 'Off'}</span></div>
-      <Field label="Gift packs (SMS count)" hint="Comma separated, e.g. 20, 50, 100. Price per SMS = the Guest chat price above. All money goes to the platform.">
-        <Input disabled={disabled} value={packs} onChange={(e) => setPacks(e.target.value)} />
+      {row('Audio call icon', 'Guest chat-e 📞', audio, setAudio)}
+      {row('Video call icon', 'Guest chat-e 🎥', video, setVideo)}
+      {row('SMS gift', 'Guest chat-e 🎁', gift, setGift)}
+      <Field label="Gift packs (SMS)" hint="Comma diye, jemon 20, 50, 100. Dam = Guest chat price. Sob taka platform-er.">
+        <Input className="h-12 text-base" disabled={disabled} value={packs} onChange={(e) => setPacks(e.target.value)} />
       </Field>
-      {saved && <p className="text-sm text-ink-soft">Last 30 days: {saved.giftsSold30d} SMS gifted · ৳{(saved.giftRevenue30dPaisa / 100).toFixed(0)}</p>}
-      <Button disabled={disabled || parsed.length === 0} onClick={() => setOpen(true)}>Save</Button>
+      {saved && <p className="text-sm text-ink-soft">Last 30 din: {saved.giftsSold30d} SMS · ৳{(saved.giftRevenue30dPaisa / 100).toFixed(0)}</p>}
+      <Button className="h-12 w-full text-base" disabled={disabled || parsed.length === 0} onClick={() => setOpen(true)}>Save</Button>
       <ReasonDialog reasons={['Turned on', 'Turned off', 'Packs changed']} open={open} title="Confirm chat call/gift change"
         summary={<p>Audio <strong>{audio ? 'On' : 'Off'}</strong> · Video <strong>{video ? 'On' : 'Off'}</strong> · Gift <strong>{gift ? 'On' : 'Off'}</strong> · {parsed.join(', ')}</p>}
         busy={busy} error={error} onConfirm={(r) => void confirm(r)} onClose={() => { setOpen(false); setError(''); }} />
