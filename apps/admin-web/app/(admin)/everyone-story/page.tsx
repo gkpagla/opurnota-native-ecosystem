@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { getSupabase } from '@/src/lib/supabase';
-import { Button, Card, Notice, PageHeader } from '@/src/ui/primitives';
+import { Button, Card, Notice, PageHeader, Switch } from '@/src/ui/primitives';
 
 export default function StorySettings() {
   return <RequirePermission permission="settings.manage"><Allowance /></RequirePermission>;
@@ -32,11 +32,31 @@ function Allowance() {
     }
   }
 
-  useEffect(() => { void sync(); }, []);
+  const [on, setOn] = useState<boolean | null>(null);
+  const [onMsg, setOnMsg] = useState('');
+  async function toggle(next?: boolean) {
+    setOnMsg('');
+    const { data, error } = await getSupabase().rpc('admin_story_enabled', { p_enabled: next ?? null });
+    if (error) { setOnMsg('সুইচ বদলানো যায়নি।'); return; }
+    setOn(Boolean(data));
+    if (next !== undefined) setOnMsg(next ? 'গ্রুপ চ্যাট চালু হয়েছে।' : 'গ্রুপ চ্যাট বন্ধ হয়েছে।');
+  }
+
+  useEffect(() => { void sync(); void toggle(); }, []);
 
   return (
     <>
       <PageHeader title="সবাই মিলে গল্প" description="প্রত্যেক শ্রোতার জন্য দৈনিক গ্রুপ চ্যাটের ফ্রি মেসেজ নির্ধারণ করুন।" />
+      <Card className="mb-4 grid max-w-lg gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="font-semibold text-ink">গ্রুপ চ্যাট চালু/বন্ধ</p>
+            <p className="text-sm text-ink-soft">বন্ধ করলে অ্যাপে গ্রুপ চ্যাট লুকাবে ও নতুন মেসেজ যাবে না। পুরনো মেসেজ থাকবে।</p>
+          </div>
+          <Switch label="গ্রুপ চ্যাট" checked={on === true} disabled={on === null} onChange={next => void toggle(next)} />
+        </div>
+        {onMsg && <Notice tone={onMsg.includes('যায়নি') ? 'danger' : 'ok'}>{onMsg}</Notice>}
+      </Card>
       <Card className="grid max-w-lg gap-4">
         <label className="grid gap-2">
           দৈনিক ফ্রি SMS
