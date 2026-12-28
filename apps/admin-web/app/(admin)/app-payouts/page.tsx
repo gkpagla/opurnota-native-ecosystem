@@ -83,8 +83,7 @@ function AppPayouts() {
       ...appRows.map(row => ({ source: 'app' as const, row })),
       ...walletRows.map(row => ({ source: 'wallet' as const, row })),
     ];
-    combined.sort((a, b) => (a.row.due_on ?? '').localeCompare(b.row.due_on ?? '')
-      || a.row.created_at.localeCompare(b.row.created_at) || a.row.id.localeCompare(b.row.id));
+    combined.sort((a, b) => b.row.created_at.localeCompare(a.row.created_at) || b.row.id.localeCompare(a.row.id));
     setWalletKyc(kyc);
     setTotal(Math.max(Number(appRows[0]?.total ?? 0), Number(walletRows[0]?.total ?? 0)));
     setLoadFailed(app.state !== 'ok' || wallet.state !== 'ok');

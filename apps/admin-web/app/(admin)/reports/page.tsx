@@ -104,7 +104,7 @@ function Reports() {
     const states = [report.state, total.state, settle.state];
     if (states.includes('missing')) setProblem('missing');
     else if (states.includes('error')) setProblem('error');
-    setRows(report.state === 'ok' ? report.data : []);
+    setRows(report.state === 'ok' ? [...report.data].reverse() : []);
     setSummary(total.state === 'ok' ? total.data : null);
     setSettlement(settle.state === 'ok' ? settle.data : []);
   }, [range, bucket]);
