@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { ADMIN_PERMISSIONS, isAdminPermission, type AdminPermission } from './permissions';
+import { ADMIN_PERMISSIONS, isAdminPermission, menuLevel, type AdminPermission } from './permissions';
+import { MENUS, type AccessLevel } from './menu-catalog.generated';
 import { getSupabase, isMissingFunction, isSupabaseConfigured } from './supabase';
 
 export type AdminSessionStatus =
@@ -27,6 +28,8 @@ interface AdminSessionValue {
   /** False until the sandbox admin foundation migration is applied to the connected project. */
   foundationReady: boolean;
   can: (permission: AdminPermission) => boolean;
+  /** Off / See only / See & edit for one menu (see menu-catalog). */
+  level: (menuId: string) => AccessLevel;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -40,6 +43,7 @@ const AdminSessionContext = createContext<AdminSessionValue>({
   permissions: EMPTY,
   foundationReady: false,
   can: () => false,
+  level: () => 'none',
   refresh: async () => {},
   signOut: async () => {},
 });
@@ -49,6 +53,7 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<AdminProfile | null>(null);
   const [permissions, setPermissions] = useState<ReadonlySet<AdminPermission>>(EMPTY);
+  const [rawPermissions, setRawPermissions] = useState<readonly string[]>([]);
   const [foundationReady, setFoundationReady] = useState(false);
 
   const evaluate = useCallback(async (current: Session | null) => {
@@ -57,6 +62,7 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     if (!current) {
       setProfile(null);
       setPermissions(EMPTY);
+      setRawPermissions([]);
       setStatus('signed_out');
       return;
     }
@@ -69,12 +75,14 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     setProfile(nextProfile);
     if (nextProfile?.role !== 'admin') {
       setPermissions(EMPTY);
+      setRawPermissions([]);
       setStatus('not_admin');
       return;
     }
     const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (aal.error || aal.data.currentLevel !== 'aal2') {
       setPermissions(EMPTY);
+      setRawPermissions([]);
       setStatus('needs_mfa');
       return;
     }
@@ -83,9 +91,12 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
       // Live behaviour: every MFA admin has full access. RBAC starts once the migration is applied.
       setFoundationReady(false);
       setPermissions(new Set(ADMIN_PERMISSIONS));
+      setRawPermissions([...ADMIN_PERMISSIONS]);
     } else {
       setFoundationReady(!error);
-      setPermissions(new Set(Array.isArray(data) ? data.filter(isAdminPermission) : []));
+      const list: string[] = Array.isArray(data) ? data.filter((x): x is string => typeof x === 'string') : [];
+      setRawPermissions(list);
+      setPermissions(new Set(list.filter(isAdminPermission)));
     }
     setStatus('ready');
   }, []);
@@ -118,6 +129,10 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
       permissions,
       foundationReady,
       can: (permission) => permissions.has(permission),
+      level: (menuId) => {
+        const menu = MENUS.find((m) => m.id === menuId);
+        return menu ? menuLevel(rawPermissions, menu) : 'none';
+      },
       refresh: async () => {
         if (!isSupabaseConfigured) return;
         const { data } = await getSupabase().auth.getSession();
@@ -127,7 +142,7 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
         if (isSupabaseConfigured) await getSupabase().auth.signOut({ scope: 'local' });
       },
     }),
-    [status, session, profile, permissions, foundationReady, evaluate],
+    [status, session, profile, permissions, rawPermissions, foundationReady, evaluate],
   );
 
   return <AdminSessionContext.Provider value={value}>{children}</AdminSessionContext.Provider>;

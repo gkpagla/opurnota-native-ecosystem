@@ -55,34 +55,34 @@ export function isAdminPermission(value: unknown): value is AdminPermission {
 }
 
 
-/** Per-section access picker used on the Staff page. "edit" always includes "view". */
-export interface AccessSection { id: string; label: string; read: AdminPermission[]; manage: AdminPermission[] }
-export const ACCESS_SECTIONS: AccessSection[] = [
-  { id: 'users', label: 'Users: view, edit, suspend', read: ['users.read'], manage: ['users.manage'] },
-  { id: 'support', label: 'Live chat, photos, calling users', read: [], manage: ['support.manage'] },
-  { id: 'wallet', label: 'Deposits, withdrawals, wallets', read: ['payouts.read'], manage: ['payouts.manage', 'wallet.adjust'] },
-  { id: 'rates', label: 'Rates, offers, Full Friendly Session', read: ['rates.read'], manage: ['rates.manage'] },
-  { id: 'bookings', label: 'Bookings', read: ['bookings.read'], manage: ['bookings.manage'] },
-  { id: 'kyc', label: 'KYC', read: ['kyc.read'], manage: ['kyc.manage'] },
-  { id: 'rewards', label: 'Rewards and referrals', read: ['rewards.read'], manage: ['rewards.manage'] },
-  { id: 'notices', label: 'Notices and broadcast', read: [], manage: ['notices.manage'] },
-  { id: 'settings', label: 'Settings, feature flags, maintenance', read: [], manage: ['settings.manage', 'flags.manage'] },
-  { id: 'finance', label: 'Accounts and reports (including download)', read: ['finance.read'], manage: ['finance.export'] },
-  { id: 'audit', label: 'Audit log', read: ['audit.read'], manage: [] },
-];
-export type AccessLevel = 'none' | 'view' | 'edit';
+import { MENUS, type AccessLevel, type MenuDef } from './menu-catalog.generated';
+export type { AccessLevel };
 
-export function sectionLevel(perms: readonly string[], s: AccessSection): AccessLevel {
-  if (s.manage.length > 0 && s.manage.every((p) => perms.includes(p))) return 'edit';
-  if (s.read.length > 0 && s.read.every((p) => perms.includes(p))) return 'view';
+/** Tokens such as "m.users:view" / "m.users:edit" ride along in the permission list. */
+export function menuTokens(perms: readonly string[]): string[] {
+  return perms.filter((p) => p.startsWith('m.'));
+}
+
+/** Level of one menu for a permission list. Owners get full access; admins without tokens fall back to the old permissions. */
+export function menuLevel(perms: readonly string[], menu: MenuDef): AccessLevel {
+  if (perms.includes('staff.manage')) return menu.hasEdit ? 'edit' : 'view';
+  const tokens = menuTokens(perms);
+  if (tokens.length > 0) {
+    if (menu.hasEdit && tokens.includes(`m.${menu.id}:edit`)) return 'edit';
+    return tokens.includes(`m.${menu.id}:view`) ? 'view' : 'none';
+  }
+  if (menu.hasEdit && menu.legacyEdit.length > 0 && menu.legacyEdit.every((p) => perms.includes(p))) return 'edit';
+  if (menu.legacyRead.length > 0 && menu.legacyRead.every((p) => perms.includes(p))) return 'view';
   return 'none';
 }
-export function levelsToPermissions(levels: Record<string, AccessLevel>): AdminPermission[] {
-  const out = new Set<AdminPermission>();
-  for (const s of ACCESS_SECTIONS) {
-    const l = levels[s.id] ?? 'none';
-    if (l !== 'none') s.read.forEach((p) => out.add(p));
-    if (l === 'edit') s.manage.forEach((p) => out.add(p));
+
+/** Levels picked on the Staff page, turned into the tokens the server stores. */
+export function levelsToTokens(levels: Record<string, AccessLevel>): string[] {
+  const out: string[] = [];
+  for (const m of MENUS) {
+    const l = levels[m.id] ?? 'none';
+    if (l === 'edit' && m.hasEdit) out.push(`m.${m.id}:edit`, `m.${m.id}:view`);
+    else if (l !== 'none') out.push(`m.${m.id}:view`);
   }
-  return [...out];
+  return out;
 }
