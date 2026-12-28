@@ -49,7 +49,7 @@ begin
   if p_tag is null then delete from mainacct.adjustment_tags where ledger_id = p_ledger;
   else insert into mainacct.adjustment_tags(ledger_id, tag, tagged_by) values (p_ledger, p_tag, auth.uid())
        on conflict (ledger_id) do update set tag = excluded.tag, tagged_by = auth.uid(), tagged_at = now(); end if;
-  perform admin_core.write_audit(auth.uid(), 'account.balance_tag', 'account', p_ledger::text, null, jsonb_build_object('tag', old), jsonb_build_object('tag', p_tag, 'paisa', l.paisa, 'user', l.user_id), 'main-account');
+  perform admin_core.write_audit(auth.uid(), 'account.balance_tag', 'account', p_ledger::text, null, jsonb_build_object('tag', old), jsonb_build_object('tag', p_tag, 'paisa', l.paisa, 'user', l.user_id), 'rpc');
 end $$;
 revoke all on function mainacct.set_tag(bigint, text) from public, anon, authenticated;
 
@@ -222,7 +222,7 @@ create or replace function public.admin_account_category_add(p_name text) return
 language plpgsql security definer set search_path to '' as $$
 declare v int; begin perform admin_core.require('finance.export');
   insert into mainacct.categories(name) values (btrim(p_name)) on conflict (name) do update set active = true returning id into v;
-  perform admin_core.write_audit(auth.uid(), 'account.category_add', 'account', v::text, p_name, null, null, 'main-account'); return v; end $$;
+  perform admin_core.write_audit(auth.uid(), 'account.category_add', 'account', v::text, left(coalesce(p_name, ''), 500), null, null, 'rpc'); return v; end $$;
 
 -- Monthly items for one month with paid state
 create or replace function public.admin_account_monthly(p_month date) returns table(
@@ -243,19 +243,19 @@ language plpgsql security definer set search_path to '' as $$
 declare v uuid := p_id; begin perform admin_core.require('finance.export');
   if p_id is null then insert into mainacct.monthly_items(title, category_id, amount_paisa, due_day, created_by) values (btrim(p_title), p_category, p_amount, p_due_day, auth.uid()) returning id into v;
   else update mainacct.monthly_items set title = btrim(p_title), category_id = p_category, amount_paisa = p_amount, due_day = p_due_day, active = p_active where id = p_id; end if;
-  perform admin_core.write_audit(auth.uid(), 'account.monthly_save', 'account', v::text, p_title, null, jsonb_build_object('amount_paisa', p_amount, 'due_day', p_due_day, 'active', p_active), 'main-account'); return v; end $$;
+  perform admin_core.write_audit(auth.uid(), 'account.monthly_save', 'account', v::text, left(coalesce(p_title, ''), 500), null, jsonb_build_object('amount_paisa', p_amount, 'due_day', p_due_day, 'active', p_active), 'rpc'); return v; end $$;
 create or replace function public.admin_account_monthly_pay(p_item uuid, p_month date, p_paid_paisa bigint, p_paid_on date, p_note text) returns void
 language plpgsql security definer set search_path to '' as $$
 begin perform admin_core.require('finance.export');
   insert into mainacct.monthly_payments(item_id, month, paid_paisa, paid_on, note, paid_by) values (p_item, date_trunc('month', p_month)::date, p_paid_paisa, p_paid_on, p_note, auth.uid())
   on conflict (item_id, month) do update set paid_paisa = excluded.paid_paisa, paid_on = excluded.paid_on, note = excluded.note, paid_by = auth.uid();
-  perform admin_core.write_audit(auth.uid(), 'account.monthly_pay', 'account', p_item::text, p_note, null, jsonb_build_object('month', p_month, 'paid_paisa', p_paid_paisa), 'main-account'); end $$;
+  perform admin_core.write_audit(auth.uid(), 'account.monthly_pay', 'account', p_item::text, left(coalesce(p_note, ''), 500), null, jsonb_build_object('month', p_month, 'paid_paisa', p_paid_paisa), 'rpc'); end $$;
 create or replace function public.admin_account_monthly_unpay(p_item uuid, p_month date, p_reason text) returns void
 language plpgsql security definer set search_path to '' as $$
 begin perform admin_core.require('finance.export');
   if length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'Reason required' using errcode = '22023'; end if;
   delete from mainacct.monthly_payments where item_id = p_item and month = date_trunc('month', p_month)::date;
-  perform admin_core.write_audit(auth.uid(), 'account.monthly_unpay', 'account', p_item::text, p_reason, null, jsonb_build_object('month', p_month), 'main-account'); end $$;
+  perform admin_core.write_audit(auth.uid(), 'account.monthly_unpay', 'account', p_item::text, left(coalesce(p_reason, ''), 500), null, jsonb_build_object('month', p_month), 'rpc'); end $$;
 
 create or replace function public.admin_account_daily(p_from date, p_to date) returns table(
   id uuid, spent_on date, amount_paisa bigint, category text, note text, created_at timestamptz, bill_path text)
@@ -269,13 +269,13 @@ language plpgsql security definer set search_path to '' as $$
 declare v uuid; begin perform admin_core.require('finance.export');
   if p_on > (now() at time zone 'Asia/Dhaka')::date then raise exception 'Future date not allowed' using errcode = '22023'; end if;
   insert into mainacct.daily_expenses(spent_on, amount_paisa, category_id, note, bill_path, created_by) values (p_on, p_amount, p_category, nullif(btrim(p_note), ''), p_bill_path, auth.uid()) returning id into v;
-  perform admin_core.write_audit(auth.uid(), 'account.daily_add', 'account', v::text, p_note, null, jsonb_build_object('amount_paisa', p_amount, 'on', p_on), 'main-account'); return v; end $$;
+  perform admin_core.write_audit(auth.uid(), 'account.daily_add', 'account', v::text, left(coalesce(p_note, ''), 500), null, jsonb_build_object('amount_paisa', p_amount, 'on', p_on), 'rpc'); return v; end $$;
 create or replace function public.admin_account_daily_delete(p_id uuid, p_reason text) returns void
 language plpgsql security definer set search_path to '' as $$
 begin perform admin_core.require('finance.export');
   if length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'Reason required' using errcode = '22023'; end if;
   update mainacct.daily_expenses set deleted_at = now(), deleted_reason = p_reason where id = p_id and deleted_at is null;
-  perform admin_core.write_audit(auth.uid(), 'account.daily_delete', 'account', p_id::text, p_reason, null, null, 'main-account'); end $$;
+  perform admin_core.write_audit(auth.uid(), 'account.daily_delete', 'account', p_id::text, left(coalesce(p_reason, ''), 500), null, null, 'rpc'); end $$;
 
 
 -- Money in & out: every wallet movement in the period (ledger without platform records). Lines add up to the wallet change.

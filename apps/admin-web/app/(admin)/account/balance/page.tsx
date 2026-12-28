@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
-import { AppPage, Group, Hero, PeriodTabs, Row } from '@/src/components/AccountParts';
+import { AppPage, Group, Hero, PeriodTabs, Row, Seg } from '@/src/components/AccountParts';
 import { rpc, type AdjustmentRow, type AdjustmentSummary } from '@/src/lib/account';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
+import { addDays } from '@/src/lib/finance';
 import { Button, Notice, cx } from '@/src/ui/primitives';
 import { usePeriodData } from '../_use';
 
@@ -13,65 +14,103 @@ export default function Page() {
   return <RequirePermission permission="finance.read"><Balance /></RequirePermission>;
 }
 
+type Tag = 'bkash' | 'test' | null;
+type Tab = 'untagged' | 'bkash' | 'test';
 const LABEL = { bkash: 'bKash', test: 'Test purpose' } as const;
+const PAGE = 100;
+const WANT = 30;
 
 function Balance() {
   const { can } = useAdminSession();
   const canTag = can('finance.export');
-  const { period, setPeriod, custom, setCustom, data: sum, error } = usePeriodData<AdjustmentSummary>('admin_account_adjustments_summary');
+  const { period, setPeriod, custom, setCustom, range, data: sum, error, reload } = usePeriodData<AdjustmentSummary>('admin_account_adjustments_summary');
+  const [tab, setTab] = useState<Tab>('untagged');
   const [rows, setRows] = useState<AdjustmentRow[]>([]);
   const [more, setMore] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; undo?: { id: number; prev: Tag } } | null>(null);
 
-  const load = useCallback(async (before: number | null, reset: boolean) => {
+  const start = new Date(`${range.from}T00:00:00+06:00`).getTime();
+  const end = new Date(`${addDays(range.to, 1)}T00:00:00+06:00`).getTime();
+  const inRange = (r: AdjustmentRow) => { const t = new Date(r.created_at).getTime(); return t >= start && t < end; };
+  const tagOf = (r: AdjustmentRow): Tab => r.tag ?? 'untagged';
+  const visible = rows.filter((r) => inRange(r) && tagOf(r) === tab);
+  const last = rows.at(-1);
+  const oldest = last ? new Date(last.created_at).getTime() : Infinity;
+
+  const loadPage = useCallback(async (before: number | null) => {
     setLoading(true);
-    const r = await rpc<AdjustmentRow[]>('admin_account_adjustments', { p_limit: 30, p_before: before });
+    const r = await rpc<AdjustmentRow[]>('admin_account_adjustments', { p_limit: PAGE, p_before: before });
     setLoading(false);
-    if (!r.ok) return setMsg({ ok: false, text: r.message });
-    setRows((old) => (reset ? r.data : [...old, ...r.data]));
-    setMore(r.data.length === 30);
+    if (!r.ok) { setMore(false); return setMsg({ ok: false, text: r.message }); }
+    setRows((old) => (before === null ? r.data : [...old, ...r.data]));
+    setMore(r.data.length === PAGE);
   }, []);
-  useEffect(() => { void load(null, true); }, [load]);
+  useEffect(() => { void loadPage(null); }, [loadPage]);
+  // Keep loading older pages until this tab has enough rows for the chosen period, or the list has gone past the period.
+  useEffect(() => {
+    if (loading || !more || !last) return;
+    if (visible.length < WANT && oldest >= start) void loadPage(last.id);
+  }, [loading, more, last, visible.length, oldest, start, loadPage]);
 
-  async function tag(row: AdjustmentRow, next: 'bkash' | 'test' | null) {
+  async function tag(row: AdjustmentRow, next: Tag, isUndo = false) {
+    const prev = row.tag;
     const r = await rpc('admin_account_adjustment_tag', { p_id: row.id, p_tag: next });
     if (!r.ok) return setMsg({ ok: false, text: r.message });
     setRows((old) => old.map((x) => (x.id === row.id ? { ...x, tag: next } : x)));
-    setMsg({ ok: true, text: next ? `Marked ${LABEL[next]}.` : 'Tag removed.' });
+    reload();
+    setMsg(isUndo ? { ok: true, text: 'Undone.' } : { ok: true, text: next ? `Moved to ${LABEL[next]}` : 'Moved to Not sorted yet', undo: { id: row.id, prev } });
   }
+  const undo = () => { const u = msg?.undo; const row = rows.find((x) => x.id === u?.id); if (u && row) void tag(row, u.prev, true); };
+
+  const count = (t: Tab) => (sum ? (t === 'untagged' ? sum.untagged_count : t === 'bkash' ? sum.bkash_count : sum.test_count) : undefined);
   const v = (n: number | undefined) => (sum && n !== undefined ? taka(n) : '…');
+  const tabs: { key: Tab; label: string }[] = [
+    { key: 'untagged', label: `Not sorted yet${count('untagged') !== undefined ? ` (${count('untagged')})` : ''}` },
+    { key: 'bkash', label: `bKash${count('bkash') !== undefined ? ` (${count('bkash')})` : ''}` },
+    { key: 'test', label: `Test purpose${count('test') !== undefined ? ` (${count('test')})` : ''}` },
+  ];
+  const allDone = tab === 'untagged' && sum !== null && sum.untagged_count === 0;
   return (
     <AppPage title="Admin balance" back="/account">
-      <PeriodTabs value={period} onChange={setPeriod} custom={custom} onCustom={setCustom} />
+      <PeriodTabs value={period} onChange={(k) => { setPeriod(k); setMsg(null); }} custom={custom} onCustom={setCustom} />
       {error && <Notice tone="danger">{error}</Notice>}
-      {msg && <Notice tone={msg.ok ? 'ok' : 'danger'}>{msg.text}</Notice>}
       <Hero label="Balance added by an admin (this period)" value={v(sum?.total)}>
         <p className="text-xs opacity-80">{sum ? `${sum.count} entries` : ''} · Test purpose spending is counted as an expense in Profit &amp; Loss.</p>
       </Hero>
       <Group>
-        <Row title="bKash" sub={sum ? `${sum.bkash_count} entries · real Guest deposits` : undefined} value={v(sum?.bkash)} />
-        <Row title="Test purpose" sub={sum ? `${sum.test_count} entries` : undefined} value={v(sum?.test)} />
-        <Row title="Not sorted yet" sub={sum ? `${sum.untagged_count} entries · never guessed` : undefined} value={v(sum?.untagged)} valueTone={sum && sum.untagged > 0 ? 'danger' : undefined} />
+        <Row title="bKash" sub="Real Guest deposits" value={v(sum?.bkash)} />
+        <Row title="Test purpose" value={v(sum?.test)} />
+        <Row title="Not sorted yet" sub="Never guessed from the note" value={v(sum?.untagged)} valueTone={sum && sum.untagged > 0 ? 'danger' : undefined} />
       </Group>
-      <Group title="All entries (newest first)">
-        {rows.length === 0 && !loading ? <p className="px-3.5 py-3 text-sm text-ink-soft">No entries.</p> : rows.map((r) => (
-          <div key={r.id} className="grid gap-2 border-t border-line px-3.5 py-3 first:border-t-0">
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{r.nickname ?? 'User'}</p><p className="text-xs text-ink-soft">{dhakaTime(r.created_at)}</p><p className="truncate text-xs text-ink-soft">{r.note}</p></div>
-              <p className="text-sm font-bold tabular-nums">{taka(r.paisa)}</p>
+      <Seg items={tabs} value={tab} onChange={(k) => { setTab(k); setMsg(null); }} />
+      {msg && (
+        <Notice tone={msg.ok ? 'ok' : 'danger'}>
+          {msg.text}
+          {msg.undo && <button type="button" onClick={undo} className="ml-2 font-bold underline">Undo</button>}
+        </Notice>
+      )}
+      {allDone ? <Notice tone="ok">All sorted. Nothing is waiting in this period.</Notice> : (
+        <Group title={`${LABEL[tab as 'bkash' | 'test'] ?? 'Not sorted yet'} · newest first`}>
+          {visible.length === 0 && !loading && <p className="px-3.5 py-3 text-sm text-ink-soft">No entries here for this period.</p>}
+          {visible.map((r) => (
+            <div key={r.id} className="grid gap-2 border-t border-line px-3.5 py-3 first:border-t-0">
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{r.nickname ?? 'User'}</p><p className="text-xs text-ink-soft">{dhakaTime(r.created_at)}</p><p className="truncate text-xs text-ink-soft">{r.note}</p></div>
+                <p className="text-sm font-bold tabular-nums">{taka(r.paisa)}</p>
+              </div>
+              <div className="flex gap-1.5" role="group" aria-label="Tag">
+                {(['bkash', 'test'] as const).map((t) => (
+                  <button key={t} type="button" disabled={!canTag || r.tag === t} onClick={() => void tag(r, t)}
+                    className={cx('rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-60', r.tag === t ? 'border-primary bg-primary text-on-primary' : 'border-line text-ink')}>{LABEL[t]}</button>
+                ))}
+              </div>
             </div>
-            <div className="flex gap-1.5" role="group" aria-label="Tag">
-              {(['bkash', 'test'] as const).map((t) => (
-                <button key={t} type="button" disabled={!canTag} onClick={() => void tag(r, r.tag === t ? null : t)}
-                  className={cx('rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-60', r.tag === t ? 'border-primary bg-primary text-on-primary' : 'border-line text-ink')}>{LABEL[t]}</button>
-              ))}
-              {!r.tag && <span className="self-center text-xs text-danger-ink">Not sorted yet</span>}
-            </div>
-          </div>
-        ))}
-      </Group>
-      {more && <Button variant="secondary" disabled={loading} onClick={() => void load(rows[rows.length - 1]?.id ?? null, false)}>{loading ? 'Loading…' : 'Load more'}</Button>}
+          ))}
+          {loading && <p className="px-3.5 py-3 text-sm text-ink-soft">Loading…</p>}
+        </Group>
+      )}
+      {more && !loading && visible.length > 0 && <Button variant="secondary" onClick={() => void loadPage(last?.id ?? null)}>Load older entries</Button>}
       <p className="px-1 text-xs text-ink-soft">Only a tag is saved here. No wallet, ledger, billing or payout is changed. Balance added from the Admin APK arrives as “Not sorted yet”.</p>
     </AppPage>
   );
