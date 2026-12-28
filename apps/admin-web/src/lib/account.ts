@@ -15,7 +15,8 @@ export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promis
 export interface Overview {
   from: string; to: string;
   income: { calls: number; booking: number; penalty: number; chat: number; video_chat: number; sms_gift: number; story: number; referral: number; other: number; advance_booking: number; total: number };
-  expenses: { direct_cost: number; rewards: number; gifts: number; monthly_paid: number; daily: number; total: number };
+  expenses: { direct_cost: number; rewards: number; gifts: number; monthly_paid: number; daily: number; test_purpose: number; total: number };
+  test: { test_spent: number; listener_part: number; platform_part: number; other_part: number; test_unspent: number; untagged_unspent: number; reset_taken_back: number };
   admin_balance: { added: number; removed: number };
   net_profit: number;
   owed: { listener_wallets: number; guest_wallets: number; other_wallets: number; reward_held: number; dues_open: number; total: number;
@@ -27,6 +28,8 @@ export interface MonthlyRow { id: string; title: string; category: string | null
 export interface DailyRow { id: string; spent_on: string; amount_paisa: number; category: string | null; note: string | null; created_at: string; bill_path: string | null }
 
 export interface Flow { from: string; to: string; deposits: number; guest_spending: number; listener_pay_calls: number; listener_pay_sessions: number; listener_pay_booking: number; listener_pay_other: number; refunds: number; withdrawals_requested: number; withdrawals_returned: number; referral_bonus: number; rewards: number; admin_added: number; admin_removed: number; booking_penalty_dues: number; other: number; wallet_change: number; withdrawals_paid_info: number }
+export interface AdjustmentRow { id: number; user_id: string; nickname: string | null; created_at: string; paisa: number; note: string; tag: 'bkash' | 'test' | null }
+export interface AdjustmentSummary { bkash: number; bkash_count: number; test: number; test_count: number; untagged: number; untagged_count: number; total: number; count: number }
 export interface TrendRow { month: string; income: number; expenses: number }
 
 export type PeriodKey = 'today' | 'month' | 'last' | 'custom';

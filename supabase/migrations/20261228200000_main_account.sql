@@ -24,6 +24,9 @@ create table if not exists mainacct.daily_expenses (
   category_id int references mainacct.categories(id), note text, bill_path text check (bill_path is null or bill_path ~ '^daily/[0-9a-f-]{36}\.(jpg|png|webp)$'), created_by uuid, created_at timestamptz not null default now(),
   deleted_at timestamptz, deleted_reason text);
 create index if not exists daily_expenses_on on mainacct.daily_expenses (spent_on) where deleted_at is null;
+create table if not exists mainacct.adjustment_tags (
+  ledger_id bigint primary key, tag text not null check (tag in ('bkash', 'test')), tagged_by uuid, tagged_at timestamptz not null default now());
+alter table mainacct.adjustment_tags enable row level security;
 alter table mainacct.categories enable row level security; alter table mainacct.monthly_items enable row level security;
 alter table mainacct.monthly_payments enable row level security; alter table mainacct.daily_expenses enable row level security;
 revoke all on all tables in schema mainacct from public, anon, authenticated;
@@ -33,12 +36,126 @@ revoke all on all sequences in schema mainacct from public, anon, authenticated;
 create or replace function mainacct.dstart(d date) returns timestamptz language sql immutable set search_path to '' as
 $$ select (d::timestamp at time zone 'Asia/Dhaka') $$;
 
+
+-- ===== Admin-added balance: tags (bKash = real deposit, Test purpose = free/test money). Only a tag is stored; wallets are never touched. =====
+create or replace function mainacct.set_tag(p_ledger bigint, p_tag text) returns void
+language plpgsql security definer set search_path to '' as $$
+declare old text; l record;
+begin
+  select id, user_id, paisa into l from public.cash_ledger where id = p_ledger and kind = 'adjustment' and paisa > 0 and note not like 'বুকিং%';
+  if l.id is null then raise exception 'Not an admin-added balance entry' using errcode = '22023'; end if;
+  if p_tag is not null and p_tag not in ('bkash', 'test') then raise exception 'Unknown tag' using errcode = '22023'; end if;
+  select tag into old from mainacct.adjustment_tags where ledger_id = p_ledger;
+  if p_tag is null then delete from mainacct.adjustment_tags where ledger_id = p_ledger;
+  else insert into mainacct.adjustment_tags(ledger_id, tag, tagged_by) values (p_ledger, p_tag, auth.uid())
+       on conflict (ledger_id) do update set tag = excluded.tag, tagged_by = auth.uid(), tagged_at = now(); end if;
+  perform admin_core.write_audit(auth.uid(), 'account.balance_tag', 'account', p_ledger::text, null, jsonb_build_object('tag', old), jsonb_build_object('tag', p_tag, 'paisa', l.paisa, 'user', l.user_id), 'main-account');
+end $$;
+revoke all on function mainacct.set_tag(bigint, text) from public, anon, authenticated;
+
+create or replace function public.admin_account_adjustment_tag(p_id bigint, p_tag text) returns void
+language plpgsql security definer set search_path to '' as $$
+begin perform admin_core.require('finance.export'); perform mainacct.set_tag(p_id, p_tag); end $$;
+-- Used by the admin web right after it adds balance: the ledger row's source is the request id that the web already holds.
+create or replace function public.admin_account_tag_credit(p_source uuid, p_tag text) returns void
+language plpgsql security definer set search_path to '' as $$
+declare v bigint;
+begin perform admin_core.require('finance.export');
+  select id into v from public.cash_ledger where source = p_source and kind = 'adjustment' and paisa > 0;
+  if v is null then raise exception 'Entry not found' using errcode = '22023'; end if;
+  perform mainacct.set_tag(v, p_tag); end $$;
+
+create or replace function public.admin_account_adjustments(p_limit int default 30, p_before bigint default null)
+returns table(id bigint, user_id uuid, nickname text, created_at timestamptz, paisa bigint, note text, tag text)
+language plpgsql stable security definer set search_path to '' as $$
+begin perform admin_core.require('finance.read');
+  return query select l.id, l.user_id, p.nickname, l.created_at, l.paisa, regexp_replace(coalesce(l.note, ''), ' · [0-9a-f-]{36}$', ''), t.tag
+  from public.cash_ledger l left join public.profiles p on p.id = l.user_id left join mainacct.adjustment_tags t on t.ledger_id = l.id
+  where l.kind = 'adjustment' and l.paisa > 0 and l.note not like 'বুকিং%' and (p_before is null or l.id < p_before)
+  order by l.id desc limit least(greatest(p_limit, 1), 100); end $$;
+
+create or replace function public.admin_account_adjustments_summary(p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path to '' as $$
+declare a timestamptz := mainacct.dstart(p_from); b timestamptz := mainacct.dstart(p_to + 1);
+begin perform admin_core.require('finance.read');
+  return (select jsonb_build_object('bkash', coalesce(sum(l.paisa) filter (where t.tag = 'bkash'), 0), 'bkash_count', count(*) filter (where t.tag = 'bkash'),
+    'test', coalesce(sum(l.paisa) filter (where t.tag = 'test'), 0), 'test_count', count(*) filter (where t.tag = 'test'),
+    'untagged', coalesce(sum(l.paisa) filter (where t.tag is null), 0), 'untagged_count', count(*) filter (where t.tag is null),
+    'total', coalesce(sum(l.paisa), 0), 'count', count(*))
+    from public.cash_ledger l left join mainacct.adjustment_tags t on t.ledger_id = l.id
+    where l.kind = 'adjustment' and l.paisa > 0 and l.note not like 'বুকিং%' and l.created_at >= a and l.created_at < b); end $$;
+
+-- Test purpose spending, by replaying each Guest's ledger in order. Money buckets: real (deposits, bKash), untagged, test.
+-- Spending order: real, then untagged, then test. A refund restores the last spent part first (test, untagged, real).
+-- A wallet reset / removal takes test first, then untagged, then real, and is never an expense. Computed only when a page opens.
+create or replace function public.admin_account_test_spend(p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path to '' as $$
+declare a timestamptz := mainacct.dstart(p_from); b timestamptz := mainacct.dstart(p_to + 1);
+  rec record; cur uuid; R bigint := 0; U bigint := 0; T bigint := 0;
+  sr bigint[] := '{}'; su bigint[] := '{}'; st bigint[] := '{}'; sl numeric[] := '{}'; sp numeric[] := '{}';
+  amt bigint; x bigint; n int; lr numeric; pr numeric; inr boolean; k bigint; tback bigint; k2 bigint; k3 bigint;
+  spent numeric := 0; lpart numeric := 0; ppart numeric := 0; reset_back bigint := 0; unspent bigint := 0; unsorted bigint := 0;
+begin
+  perform admin_core.require('finance.read');
+  for rec in
+    select l.user_id, l.id, l.kind, l.paisa, l.note, l.created_at, t.tag,
+      (select e.paisa from public.cash_ledger e where l.kind = 'charge' and e.kind = 'earning' and e.source = l.source) earn,
+      (select q.paisa from public.cash_ledger q where l.kind = 'charge' and q.kind = 'platform' and q.source = l.source) plat,
+      (l.kind = 'refund' and exists (select 1 from public.cash_requests w where w.id = l.source and w.kind = 'withdrawal')) wd_back
+    from public.cash_ledger l left join mainacct.adjustment_tags t on t.ledger_id = l.id
+    where l.kind <> 'platform' and l.user_id in (select c.user_id from public.cash_ledger c where c.kind = 'adjustment' and c.paisa > 0 and c.note not like 'বুকিং%')
+    order by l.user_id, l.id
+  loop
+    if cur is distinct from rec.user_id then
+      if cur is not null then unspent := unspent + T; unsorted := unsorted + U; end if;
+      cur := rec.user_id; R := 0; U := 0; T := 0; sr := '{}'; su := '{}'; st := '{}'; sl := '{}'; sp := '{}';
+    end if;
+    inr := rec.created_at >= a and rec.created_at < b;
+    if rec.kind in ('deposit', 'earning', 'bonus') then R := R + rec.paisa;
+    elsif rec.kind = 'adjustment' and rec.paisa > 0 and rec.note not like 'বুকিং%' then
+      if rec.tag = 'test' then T := T + rec.paisa; elsif rec.tag = 'bkash' then R := R + rec.paisa; else U := U + rec.paisa; end if;
+    elsif rec.kind = 'adjustment' then   -- reset / removal / booking deduction: test first, then untagged, then real
+      amt := -rec.paisa; x := least(T, amt); T := T - x; amt := amt - x; if inr and rec.note not like 'বুকিং%' then reset_back := reset_back + x; end if;
+      x := least(U, amt); U := U - x; amt := amt - x; x := least(R, amt); R := R - x;
+    elsif rec.kind = 'withdrawal' then   -- real first, not an expense
+      amt := -rec.paisa; x := least(R, amt); R := R - x; amt := amt - x; x := least(U, amt); U := U - x; amt := amt - x; x := least(T, amt); T := T - x;
+    elsif rec.kind = 'refund' then
+      if rec.wd_back then R := R + rec.paisa;
+      else
+        amt := rec.paisa; n := coalesce(array_length(sr, 1), 0);
+        while amt > 0 and n > 0 loop
+          x := least(amt, sr[n] + su[n] + st[n]);
+          tback := least(x, st[n]); st[n] := st[n] - tback; T := T + tback; x := x - tback;
+          k2 := least(x, su[n]); su[n] := su[n] - k2; U := U + k2; x := x - k2;
+          k3 := least(x, sr[n]); sr[n] := sr[n] - k3; R := R + k3;
+          if inr and tback > 0 then spent := spent - tback; lpart := lpart - tback * sl[n]; ppart := ppart - tback * sp[n]; end if;
+          amt := amt - (tback + k2 + k3);
+          if sr[n] + su[n] + st[n] = 0 then sr := sr[1:n-1]; su := su[1:n-1]; st := st[1:n-1]; sl := sl[1:n-1]; sp := sp[1:n-1]; n := n - 1; else exit; end if;
+        end loop;
+        if amt > 0 then R := R + amt; end if;
+      end if;
+    elsif rec.kind = 'charge' then
+      amt := -rec.paisa;
+      x := least(R, amt); R := R - x; k := x; amt := amt - x;
+      x := least(U, amt); U := U - x; amt := amt - x; sr := sr || k; su := su || x;
+      x := least(T, amt); T := T - x; st := st || x;
+      lr := case when rec.earn is not null then rec.earn::numeric / (-rec.paisa) else 0 end; pr := case when rec.plat is not null then rec.plat::numeric / (-rec.paisa) else 0 end;
+      sl := sl || lr; sp := sp || pr;
+      if inr and x > 0 then spent := spent + x; lpart := lpart + x * lr; ppart := ppart + x * pr; end if;
+      if array_length(sr, 1) > 500 then sr := sr[2:]; su := su[2:]; st := st[2:]; sl := sl[2:]; sp := sp[2:]; end if;
+    end if;
+  end loop;
+  if cur is not null then unspent := unspent + T; unsorted := unsorted + U; end if;
+  return jsonb_build_object('test_spent', round(spent)::bigint, 'listener_part', round(lpart)::bigint, 'platform_part', round(ppart)::bigint,
+    'other_part', round(spent - lpart - ppart)::bigint, 'test_unspent', unspent, 'untagged_unspent', unsorted, 'reset_taken_back', reset_back);
+end $$;
+
 -- Overview / Profit & Loss / Money owed in one call. Computed only when the page opens.
 create or replace function public.admin_account_overview(p_from date, p_to date) returns jsonb
 language plpgsql stable security definer set search_path to '' as $$
 declare
   a timestamptz := mainacct.dstart(p_from); b timestamptz := mainacct.dstart(p_to + 1);
-  inc jsonb; plat bigint; adv bigint := 0; adm_add bigint; adm_rem bigint; s jsonb; t jsonb; paid_m bigint; daily bigint; own jsonb;
+  inc jsonb; plat bigint; adv bigint := 0; adm_add bigint; adm_rem bigint; ts jsonb; tp bigint; s jsonb; t jsonb; paid_m bigint; daily bigint; own jsonb;
   ref bigint; known bigint; w_g bigint; w_l bigint; w_all bigint; pend jsonb; due bigint := 0; held bigint := 0;
 begin
   perform admin_core.require('finance.read');
@@ -61,6 +178,7 @@ begin
   select coalesce(sum(paisa) filter (where paisa > 0), 0), coalesce(sum(paisa) filter (where paisa < 0), 0) into adm_add, adm_rem
     from public.cash_ledger where kind = 'adjustment' and note not like 'বুকিং%' and created_at >= a and created_at < b;
   s := public.admin_finance_summary(p_from, p_to); t := s->'totals';
+  ts := public.admin_account_test_spend(p_from, p_to); tp := (ts->>'test_spent')::bigint;
   select coalesce(sum(paid_paisa), 0) into paid_m from mainacct.monthly_payments where paid_on between p_from and p_to;
   select coalesce(sum(amount_paisa), 0) into daily from mainacct.daily_expenses where deleted_at is null and spent_on between p_from and p_to;
   select coalesce(sum(w.balance_paisa) filter (where p.role = 'a'), 0), coalesce(sum(w.balance_paisa) filter (where p.role = 'b'), 0), coalesce(sum(w.balance_paisa), 0)
@@ -73,10 +191,11 @@ begin
   return jsonb_build_object('from', p_from, 'to', p_to,
     'income', inc || jsonb_build_object('advance_booking', adv, 'total', plat + adv),
     'expenses', jsonb_build_object('direct_cost', (t->>'expense')::bigint, 'rewards', (t->>'reward_cost')::bigint,
-       'gifts', (t->>'gift')::bigint, 'monthly_paid', paid_m, 'daily', daily,
-       'total', (t->>'expense')::bigint + (t->>'reward_cost')::bigint + (t->>'gift')::bigint + paid_m + daily),
+       'gifts', (t->>'gift')::bigint, 'monthly_paid', paid_m, 'daily', daily, 'test_purpose', tp,
+       'total', (t->>'expense')::bigint + (t->>'reward_cost')::bigint + (t->>'gift')::bigint + paid_m + daily + tp),
+    'test', ts,
     'admin_balance', jsonb_build_object('added', adm_add, 'removed', adm_rem),
-    'net_profit', plat + adv - ((t->>'expense')::bigint + (t->>'reward_cost')::bigint + (t->>'gift')::bigint + paid_m + daily),
+    'net_profit', plat + adv - ((t->>'expense')::bigint + (t->>'reward_cost')::bigint + (t->>'gift')::bigint + paid_m + daily + tp),
     'owed', jsonb_build_object('listener_wallets', w_l, 'guest_wallets', w_g, 'other_wallets', w_all - w_g - w_l,
        'pending_withdrawals', pend, 'reward_held', held, 'dues_open', due,
        'total', w_all + (pend->>'web_paisa')::bigint + (pend->>'app_paisa')::bigint + held - due));
@@ -214,6 +333,6 @@ create policy account_bills_write on storage.objects for insert to authenticated
 do $$ declare f text; begin
   foreach f in array array['admin_account_overview(date,date)','admin_account_check()','admin_account_categories()','admin_account_category_add(text)',
     'admin_account_monthly(date)','admin_account_monthly_save(uuid,text,int,bigint,int,boolean)','admin_account_monthly_pay(uuid,date,bigint,date,text)',
-    'admin_account_monthly_unpay(uuid,date,text)','admin_account_daily(date,date)','admin_account_daily_add(date,bigint,int,text,text)','admin_account_daily_delete(uuid,text)','admin_account_flow(date,date)','admin_account_trend()']
+    'admin_account_monthly_unpay(uuid,date,text)','admin_account_daily(date,date)','admin_account_daily_add(date,bigint,int,text,text)','admin_account_daily_delete(uuid,text)','admin_account_flow(date,date)','admin_account_trend()','admin_account_adjustment_tag(bigint,text)','admin_account_tag_credit(uuid,text)','admin_account_adjustments(int,bigint)','admin_account_adjustments_summary(date,date)','admin_account_test_spend(date,date)']
   loop execute format('revoke all on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated', f); end loop; end $$;
 commit;

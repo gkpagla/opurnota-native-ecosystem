@@ -56,7 +56,17 @@ function Profit() {
         <Row title="Monthly gift to Listeners" value={v(e?.gifts)} />
         <Row title="Monthly expenses paid" value={v(e?.monthly_paid)} href="/account/monthly" />
         <Row title="Daily expenses" value={v(e?.daily)} href="/account/daily" />
+        <Row title="Test purpose" sub="Free / test money that was spent" value={v(e?.test_purpose)} />
         <Row title="Total expenses" value={v(e?.total)} />
+      </Group>
+      <Group title="Test purpose (included in expenses above)">
+        <Row title="Test money spent" sub="Full amount, as an expense" value={v(d?.test.test_spent)} />
+        <Row title="  of which paid to Listeners" value={v(d?.test.listener_part)} />
+        <Row title="  of which came back as platform income" sub="Already inside Platform income" value={v(d?.test.platform_part)} />
+        <Row title="  other / not matched" value={v(d?.test.other_part)} />
+        <Row title="Test money not spent yet (now)" sub="Information, not an expense" value={v(d?.test.test_unspent)} />
+        <Row title="Not sorted yet, not spent (now)" sub="Admin balance without a tag" value={v(d?.test.untagged_unspent)} href="/account/balance" />
+        <Row title="Taken back by wallet reset" sub="Not an expense" value={v(d?.test.reset_taken_back)} />
       </Group>
       <Group title="Admin balance added / removed (not counted in profit)">
         <Row title="Added to wallets" sub="Manual credits, bonuses, bKash top-ups" value={v(d?.admin_balance.added)} />

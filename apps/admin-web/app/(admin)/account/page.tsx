@@ -31,6 +31,7 @@ function Overview() {
       </Group>
       <Group title="Account">
         <Row title="Profit & Loss" sub="Income − expenses, 6-month chart" href="/account/profit" />
+        <Row title="Admin balance" sub="bKash or Test purpose" href="/account/balance" />
         <Row title="Money in & out" sub="Every wallet movement" href="/account/flow" />
         <Row title="Monthly expenses" sub="Fixed, every month" href="/account/monthly" />
         <Row title="Daily expenses" sub="Extra, when they happen" href="/account/daily" />
