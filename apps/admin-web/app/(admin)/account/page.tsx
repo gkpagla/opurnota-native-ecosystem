@@ -1,0 +1,41 @@
+'use client';
+
+import { RequirePermission } from '@/src/components/AdminShell';
+import { AppPage, Group, Hero, MiniStat, PeriodTabs, Row } from '@/src/components/AccountParts';
+import { taka } from '@/src/lib/format';
+import { Notice } from '@/src/ui/primitives';
+import { useOverview } from './_use';
+
+export default function Page() {
+  return <RequirePermission permission="finance.read"><Overview /></RequirePermission>;
+}
+
+function Overview() {
+  const { period, setPeriod, data: d, error } = useOverview();
+  const dash = '…';
+  return (
+    <AppPage title="Main Account">
+      <PeriodTabs value={period} onChange={setPeriod} />
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Hero label="Net profit (platform income − expenses)" value={d ? taka(d.net_profit) : dash}>
+        <div className="grid grid-cols-2 gap-2">
+          <MiniStat label="Platform income" value={d ? taka(d.income.total) : dash} />
+          <MiniStat label="All expenses" value={d ? taka(d.expenses.total) : dash} />
+        </div>
+      </Hero>
+      <Group title="Money owed to others (not profit)">
+        <Row title="Listener payable" sub="Listener wallets" value={d ? taka(d.owed.listener_wallets) : dash} href="/account/owed" />
+        <Row title="Pending withdrawals" sub={d ? `${d.owed.pending_withdrawals.web_count + d.owed.pending_withdrawals.app_count} requests` : undefined}
+          value={d ? taka(d.owed.pending_withdrawals.web_paisa + d.owed.pending_withdrawals.app_paisa) : dash} href="/account/owed" />
+        <Row title="Guest wallets held" sub="Prepaid balance" value={d ? taka(d.owed.guest_wallets) : dash} href="/account/owed" />
+      </Group>
+      <Group title="Account">
+        <Row title="Profit & Loss" sub="Income − expenses" href="/account/profit" />
+        <Row title="Monthly expenses" sub="Fixed, every month" href="/account/monthly" />
+        <Row title="Daily expenses" sub="Extra, when they happen" href="/account/daily" />
+        <Row title="Money owed" sub="Wallets, withdrawals, dues" href="/account/owed" />
+        <Row title="Reports & CSV" sub="Daily / monthly report, Listener settlement" href="/reports" />
+      </Group>
+    </AppPage>
+  );
+}

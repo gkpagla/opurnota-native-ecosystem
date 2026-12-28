@@ -1,0 +1,39 @@
+'use client';
+
+import { getSupabase } from './supabase';
+import { addDays, dhakaToday, monthStart } from './finance';
+
+/** Main Account RPCs (live-sql/67_main_account.sql). Amounts are integer paisa. Reads need finance.read, writes finance.export. */
+export type Loaded<T> = { ok: true; data: T } | { ok: false; message: string };
+
+export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<Loaded<T>> {
+  const { data, error } = await getSupabase().rpc(fn, args);
+  if (error) return { ok: false, message: /does not exist|schema cache/i.test(error.message) ? 'Main Account database update (SQL 67) is not applied yet.' : error.message };
+  return { ok: true, data: data as T };
+}
+
+export interface Overview {
+  from: string; to: string;
+  income: { calls: number; booking: number; penalty: number; chat: number; video_chat: number; sms_gift: number; story: number; referral: number; other: number; advance_booking: number; total: number };
+  expenses: { direct_cost: number; rewards: number; gifts: number; free_credit: number; monthly_paid: number; daily: number; total: number };
+  net_profit: number;
+  owed: { listener_wallets: number; guest_wallets: number; other_wallets: number; reward_held: number; dues_open: number; total: number;
+    pending_withdrawals: { web_paisa: number; web_count: number; app_paisa: number; app_count: number } };
+}
+export interface Check { wallets_paisa: number; ledger_paisa: number; difference_paisa: number; users_off: number; ok: boolean }
+export interface Category { id: number; name: string }
+export interface MonthlyRow { id: string; title: string; category: string | null; amount_paisa: number; due_day: number; active: boolean; paid_paisa: number | null; paid_on: string | null; state: 'paid' | 'overdue' | 'due_soon' | 'upcoming' }
+export interface DailyRow { id: string; spent_on: string; amount_paisa: number; category: string | null; note: string | null; created_at: string }
+
+export type PeriodKey = 'today' | 'month' | 'last' | 'custom';
+export function periodRange(k: Exclude<PeriodKey, 'custom'>): { from: string; to: string } {
+  const t = dhakaToday();
+  if (k === 'today') return { from: t, to: t };
+  if (k === 'month') return { from: monthStart(t), to: t };
+  const e = addDays(monthStart(t), -1);
+  return { from: monthStart(e), to: e };
+}
+export const PERIODS: { key: PeriodKey; label: string }[] = [
+  { key: 'today', label: 'Today' }, { key: 'month', label: 'This month' }, { key: 'last', label: 'Last month' },
+];
+export const loadOverview = (from: string, to: string) => rpc<Overview>('admin_account_overview', { p_from: from, p_to: to });

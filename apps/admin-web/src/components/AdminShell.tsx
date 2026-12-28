@@ -41,6 +41,7 @@ interface NavItem {
   label: string;
   Icon: typeof Users;
   permission?: AdminPermission;
+  children?: { href: string; label: string }[];
 }
 
 const NAV: NavItem[] = [
@@ -56,7 +57,9 @@ const NAV: NavItem[] = [
   { href: '/kyc', label: 'KYC', Icon: IdCard, permission: 'kyc.read' },
   { href: '/payouts', label: 'Deposit Wallet', Icon: Banknote, permission: 'payouts.read' },
   { href: '/app-payouts', label: 'App payouts', Icon: Wallet, permission: 'payouts.read' },
-  { href: '/reports', label: 'Reports & settlement', Icon: ChartColumn, permission: 'finance.read' },
+  { href: '/account', label: 'Main Account', Icon: ChartColumn, permission: 'finance.read', children: [
+    { href: '/account', label: 'Overview' }, { href: '/account/profit', label: 'Profit & Loss' }, { href: '/account/monthly', label: 'Monthly expenses' },
+    { href: '/account/daily', label: 'Daily expenses' }, { href: '/account/owed', label: 'Money owed' }, { href: '/reports', label: 'Reports & CSV' } ] },
   { href: '/referral-tree', label: 'রেফার সিস্টেম', Icon: Gift, permission: 'rewards.read' },
   { href: '/flags', label: 'Feature flags', Icon: Flag, permission: 'flags.manage' },
   { href: '/otp', label: 'SMS OTP', Icon: MessageSquareLock, permission: 'settings.manage' },
@@ -106,13 +109,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const nav = (
     <nav aria-label="Admin" className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto pr-1">
-      {items.map(({ href, label, Icon }) => {
-        const active = href === '/' ? pathname === '/' : (pathname === href || pathname.startsWith(href + '/'));
-        return (
+      {items.map(({ href, label, Icon, children: subs }) => {
+        const inGroup = subs ? subs.some((x) => pathname === x.href || pathname.startsWith(x.href + '/')) : false;
+        const active = subs ? inGroup : href === '/' ? pathname === '/' : (pathname === href || pathname.startsWith(href + '/'));
+        const link = (
           <Link
             key={href}
             href={href}
-            aria-current={active ? 'page' : undefined}
+            aria-current={active && !subs ? 'page' : undefined}
             className={cx(
               'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition',
               active ? 'bg-[#2DD4BF] text-[#0B1926] shadow-lg shadow-[#2DD4BF]/20' : 'text-white/75 hover:bg-white/10 hover:text-white',
@@ -121,6 +125,20 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <Icon size={18} aria-hidden />
             {label}
           </Link>
+        );
+        if (!subs) return link;
+        return (
+          <div key={href} className="grid gap-1">
+            {link}
+            {inGroup && (
+              <div className="ml-6 grid gap-0.5 border-l border-white/20 pl-2">
+                {subs.map((x) => {
+                  const on = pathname === x.href;
+                  return <Link key={x.href} href={x.href} className={cx('rounded-xl px-3 py-2 text-[13px] font-semibold', on ? 'bg-white/15 text-white' : 'text-white/65 hover:text-white')}>{x.label}</Link>;
+                })}
+              </div>
+            )}
+          </div>
         );
       })}
     </nav>

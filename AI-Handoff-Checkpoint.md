@@ -739,3 +739,6 @@ Both apps accept enabled nonempty notices, matching the server. Checked empty, d
 
 ## Screen share on/off switch (28 Dec)
 Admin Maintenance page card "Screen share" (flag `support.screen_share`, default ON, SQL live-sql/62 + rollback). OFF: admin screen share button hidden, server refuses new screen share requests (`screen_share_off`), apps poll every 15 s instead of 3 s. Admin audio call (admin_call_request) untouched. Tested: SQL on local Postgres (ON/OFF/call/permissions/rollback/re-apply); admin Maintenance + user page in Chromium at 390 px with mock server. Pending: SQL paste on live, then admin deploy and app OTA.
+
+## Main Account (28 Dec)
+Admin menu "Main Account" with sub-menu: Overview, Profit & Loss, Monthly expenses, Daily expenses, Money owed, Reports & CSV (old Reports page kept). Reads the live ledger only (platform income lines by note, wallets, withdrawals from both tables, dues, ledger-vs-wallet check). New tables only in schema `mainacct`; SQL supabase/migrations/20261228200000_main_account.sql (live-sql/67), rollback in supabase/rollbacks/. Writes need finance.export (Owner/Finance). Tested: SQL on local Postgres with live-shaped data, pages in Chromium at 390 px with mock server. Pending: GK pastes SQL 67 on live, then admin deploy.

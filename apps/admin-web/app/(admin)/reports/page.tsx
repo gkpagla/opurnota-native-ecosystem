@@ -159,7 +159,7 @@ function Reports() {
     <>
       <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
         <PageHeader
-        title="Reports and settlement"
+        title="Reports & CSV"
         description="View only. Figures come from the live money ledger. Live rules and balances are not changed. Dates and times are in Dhaka time, amounts in taka."
       />
       </div>
