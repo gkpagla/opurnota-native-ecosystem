@@ -68,10 +68,8 @@ function useChatStatus(on = true, pollMs = 0) {
 /** "প্রতি মেসেজ ৳১" for a Guest, "আজ ফ্রি বাকি ৭/১০" for a Listener. */
 export function priceLine(s: ChatStatus): string {
   if (s.role === 'a') return `প্রতি মেসেজ ${taka(s.guestPricePaisa)}`;
-  if (s.freeLeft > 0 && (s.giftLeft ?? 0) > 0) return `ফ্রি বাকি ${count(s.freeLeft)} · উপহার ${count(s.giftLeft ?? 0)}`;
-  if (s.freeLeft > 0) return `আজ ফ্রি বাকি ${count(s.freeLeft)}/${count(s.listenerFreePerDay)}`;
-  if ((s.giftLeft ?? 0) > 0) return `উপহারের এসএমএস বাকি ${count(s.giftLeft ?? 0)}`;
-  return `আজকের ফ্রি শেষ · প্রতি মেসেজ ${taka(s.listenerPricePaisa)}`;
+  const counts = `ফ্রি বার্তা: ${count(s.freeLeft)}টি · উপহার বার্তা: ${count(s.giftLeft ?? 0)}টি`;
+  return s.freeLeft > 0 || (s.giftLeft ?? 0) > 0 ? counts : `${counts} · প্রতি মেসেজ ${taka(s.listenerPricePaisa)}`;
 }
 
 function suspendedText(until: string) {
@@ -371,7 +369,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
   }
 
   const body = (
-    <Screen fill title={nickname} subtitle={status ? priceLine(status) : undefined} onBack={() => nav.back()}
+    <Screen fill title={nickname} subtitle={status && role === 'a' ? priceLine(status) : undefined} onBack={() => nav.back()}
       right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {callIcons}
         <Pressable accessibilityRole="button" accessibilityLabel="আরও অপশন" onPress={() => setMenu(true)} hitSlop={10}
@@ -404,6 +402,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
           : conv && !active ? <P soft small>{conv.status === 'requested' ? 'অনুরোধ গ্রহণের অপেক্ষায়…' : "চ্যাটটি শেষ হয়েছে। বার্তা পেজ থেকে আবার বার্তা পাঠান।"}</P>
           : (
             <View style={{ gap: 4 }}>
+              {role === 'b' && status ? <Text style={{ color: colors.brandDark, fontSize: 13, fontWeight: '700' }}>{priceLine(status)}</Text> : null}
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {role === 'a' && status?.giftOn && status.giftPacks?.length ? (
                   <Pressable accessibilityRole="button" accessibilityLabel="এসএমএস উপহার দিন" onPress={() => setGiftOpen(true)}

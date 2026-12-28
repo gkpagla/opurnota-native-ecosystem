@@ -5,10 +5,14 @@ import { count, taka } from '../format';
 
 type Msg = { id: string; sender_id: string; body: string; created_at: string };
 /** What the server says about the price of a message in this call (null = free, e.g. booking chat). */
-type Info = { chargeOn: boolean; role?: 'a' | 'b'; pricePaisa?: number; freeLeft?: number };
+type Info = { chargeOn: boolean; role?: 'a' | 'b'; pricePaisa?: number; freeLeft?: number; giftLeft?: number };
 
 function priceText(i: Info | null): string {
   if (!i?.chargeOn) return '';
+  if (i.role === 'b' && i.giftLeft !== undefined) {
+    const counts = `ফ্রি বার্তা: ${count(i.freeLeft ?? 0)}টি · উপহার বার্তা: ${count(i.giftLeft)}টি`;
+    return (i.freeLeft ?? 0) > 0 || i.giftLeft > 0 ? counts : `${counts} · প্রতি মেসেজ ${taka(i.pricePaisa ?? 100)}`;
+  }
   if (i.role === 'b' && (i.freeLeft ?? 0) > 0) return `আজ ফ্রি বাকি ${count(i.freeLeft ?? 0)}টি`;
   return `প্রতি মেসেজ ${taka(i.pricePaisa ?? 100)}`;
 }
