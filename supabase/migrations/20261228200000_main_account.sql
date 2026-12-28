@@ -21,7 +21,7 @@ create table if not exists mainacct.monthly_payments (
   created_at timestamptz not null default now(), primary key (item_id, month));
 create table if not exists mainacct.daily_expenses (
   id uuid primary key default gen_random_uuid(), spent_on date not null, amount_paisa bigint not null check (amount_paisa > 0),
-  category_id int references mainacct.categories(id), note text, created_by uuid, created_at timestamptz not null default now(),
+  category_id int references mainacct.categories(id), note text, bill_path text check (bill_path is null or bill_path ~ '^daily/[0-9a-f-]{36}\.(jpg|png|webp)$'), created_by uuid, created_at timestamptz not null default now(),
   deleted_at timestamptz, deleted_reason text);
 create index if not exists daily_expenses_on on mainacct.daily_expenses (spent_on) where deleted_at is null;
 alter table mainacct.categories enable row level security; alter table mainacct.monthly_items enable row level security;
@@ -38,7 +38,7 @@ create or replace function public.admin_account_overview(p_from date, p_to date)
 language plpgsql stable security definer set search_path to '' as $$
 declare
   a timestamptz := mainacct.dstart(p_from); b timestamptz := mainacct.dstart(p_to + 1);
-  inc jsonb; plat bigint; adv bigint := 0; s jsonb; t jsonb; paid_m bigint; daily bigint; own jsonb;
+  inc jsonb; plat bigint; adv bigint := 0; adm_add bigint; adm_rem bigint; s jsonb; t jsonb; paid_m bigint; daily bigint; own jsonb;
   ref bigint; known bigint; w_g bigint; w_l bigint; w_all bigint; pend jsonb; due bigint := 0; held bigint := 0;
 begin
   perform admin_core.require('finance.read');
@@ -58,6 +58,8 @@ begin
   if to_regclass('public.booking_ledger') is not null then
     select coalesce(sum(amount_paisa), 0) into adv from public.booking_ledger where kind = 'platform_revenue' and created_at >= a and created_at < b;
   end if;
+  select coalesce(sum(paisa) filter (where paisa > 0), 0), coalesce(sum(paisa) filter (where paisa < 0), 0) into adm_add, adm_rem
+    from public.cash_ledger where kind = 'adjustment' and note not like 'বুকিং%' and created_at >= a and created_at < b;
   s := public.admin_finance_summary(p_from, p_to); t := s->'totals';
   select coalesce(sum(paid_paisa), 0) into paid_m from mainacct.monthly_payments where paid_on between p_from and p_to;
   select coalesce(sum(amount_paisa), 0) into daily from mainacct.daily_expenses where deleted_at is null and spent_on between p_from and p_to;
@@ -71,9 +73,10 @@ begin
   return jsonb_build_object('from', p_from, 'to', p_to,
     'income', inc || jsonb_build_object('advance_booking', adv, 'total', plat + adv),
     'expenses', jsonb_build_object('direct_cost', (t->>'expense')::bigint, 'rewards', (t->>'reward_cost')::bigint,
-       'gifts', (t->>'gift')::bigint, 'free_credit', (t->>'credit')::bigint, 'monthly_paid', paid_m, 'daily', daily,
-       'total', (t->>'expense')::bigint + (t->>'reward_cost')::bigint + (t->>'gift')::bigint + (t->>'credit')::bigint + paid_m + daily),
-    'net_profit', plat + adv - ((t->>'expense')::bigint + (t->>'reward_cost')::bigint + (t->>'gift')::bigint + (t->>'credit')::bigint + paid_m + daily),
+       'gifts', (t->>'gift')::bigint, 'monthly_paid', paid_m, 'daily', daily,
+       'total', (t->>'expense')::bigint + (t->>'reward_cost')::bigint + (t->>'gift')::bigint + paid_m + daily),
+    'admin_balance', jsonb_build_object('added', adm_add, 'removed', adm_rem),
+    'net_profit', plat + adv - ((t->>'expense')::bigint + (t->>'reward_cost')::bigint + (t->>'gift')::bigint + paid_m + daily),
     'owed', jsonb_build_object('listener_wallets', w_l, 'guest_wallets', w_g, 'other_wallets', w_all - w_g - w_l,
        'pending_withdrawals', pend, 'reward_held', held, 'dues_open', due,
        'total', w_all + (pend->>'web_paisa')::bigint + (pend->>'app_paisa')::bigint + held - due));
@@ -136,17 +139,17 @@ begin perform admin_core.require('finance.export');
   perform admin_core.write_audit(auth.uid(), 'account.monthly_unpay', 'account', p_item::text, p_reason, null, jsonb_build_object('month', p_month), 'main-account'); end $$;
 
 create or replace function public.admin_account_daily(p_from date, p_to date) returns table(
-  id uuid, spent_on date, amount_paisa bigint, category text, note text, created_at timestamptz)
+  id uuid, spent_on date, amount_paisa bigint, category text, note text, created_at timestamptz, bill_path text)
 language plpgsql stable security definer set search_path to '' as $$
 begin perform admin_core.require('finance.read');
-  return query select d.id, d.spent_on, d.amount_paisa, c.name, d.note, d.created_at from mainacct.daily_expenses d
+  return query select d.id, d.spent_on, d.amount_paisa, c.name, d.note, d.created_at, d.bill_path from mainacct.daily_expenses d
   left join mainacct.categories c on c.id = d.category_id where d.deleted_at is null and d.spent_on between p_from and p_to
   order by d.spent_on desc, d.created_at desc limit 500; end $$;
-create or replace function public.admin_account_daily_add(p_on date, p_amount bigint, p_category int, p_note text) returns uuid
+create or replace function public.admin_account_daily_add(p_on date, p_amount bigint, p_category int, p_note text, p_bill_path text default null) returns uuid
 language plpgsql security definer set search_path to '' as $$
 declare v uuid; begin perform admin_core.require('finance.export');
   if p_on > (now() at time zone 'Asia/Dhaka')::date then raise exception 'Future date not allowed' using errcode = '22023'; end if;
-  insert into mainacct.daily_expenses(spent_on, amount_paisa, category_id, note, created_by) values (p_on, p_amount, p_category, nullif(btrim(p_note), ''), auth.uid()) returning id into v;
+  insert into mainacct.daily_expenses(spent_on, amount_paisa, category_id, note, bill_path, created_by) values (p_on, p_amount, p_category, nullif(btrim(p_note), ''), p_bill_path, auth.uid()) returning id into v;
   perform admin_core.write_audit(auth.uid(), 'account.daily_add', 'account', v::text, p_note, null, jsonb_build_object('amount_paisa', p_amount, 'on', p_on), 'main-account'); return v; end $$;
 create or replace function public.admin_account_daily_delete(p_id uuid, p_reason text) returns void
 language plpgsql security definer set search_path to '' as $$
@@ -155,9 +158,62 @@ begin perform admin_core.require('finance.export');
   update mainacct.daily_expenses set deleted_at = now(), deleted_reason = p_reason where id = p_id and deleted_at is null;
   perform admin_core.write_audit(auth.uid(), 'account.daily_delete', 'account', p_id::text, p_reason, null, null, 'main-account'); end $$;
 
+
+-- Money in & out: every wallet movement in the period (ledger without platform records). Lines add up to the wallet change.
+create or replace function public.admin_account_flow(p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path to '' as $$
+declare a timestamptz := mainacct.dstart(p_from); b timestamptz := mainacct.dstart(p_to + 1); r jsonb; tot bigint; paid_out bigint;
+begin
+  perform admin_core.require('finance.read');
+  if p_from is null or p_to is null or p_from > p_to or p_to - p_from > 1100 then raise exception 'Bad date range' using errcode = '22023'; end if;
+  with l as (select kind, paisa, note, source from public.cash_ledger where kind <> 'platform' and created_at >= a and created_at < b),
+  c as (select l.*, (l.kind = 'refund' and exists (select 1 from public.cash_requests q where q.id = l.source and q.kind = 'withdrawal')) wd_back from l)
+  select jsonb_build_object(
+    'deposits', coalesce(sum(paisa) filter (where kind = 'deposit'), 0),
+    'guest_spending', coalesce(sum(paisa) filter (where kind = 'charge'), 0),
+    'listener_pay_calls', coalesce(sum(paisa) filter (where kind = 'earning' and note = 'কল থেকে আয়'), 0),
+    'listener_pay_sessions', coalesce(sum(paisa) filter (where kind = 'earning' and note = 'সেশন থেকে আয়'), 0),
+    'listener_pay_booking', coalesce(sum(paisa) filter (where kind = 'earning' and (note = 'বুকিং সেশন থেকে আয়' or note like 'আগাম বুকিং আয়%')), 0),
+    'listener_pay_other', coalesce(sum(paisa) filter (where kind = 'earning' and note is distinct from 'কল থেকে আয়' and note is distinct from 'সেশন থেকে আয়' and note is distinct from 'বুকিং সেশন থেকে আয়' and note not like 'আগাম বুকিং আয়%'), 0),
+    'refunds', coalesce(sum(paisa) filter (where kind = 'refund' and not wd_back), 0),
+    'withdrawals_requested', coalesce(sum(paisa) filter (where kind = 'withdrawal'), 0),
+    'withdrawals_returned', coalesce(sum(paisa) filter (where wd_back), 0),
+    'referral_bonus', coalesce(sum(paisa) filter (where kind = 'bonus' and note like 'রেফার বোনাস%'), 0),
+    'rewards', coalesce(sum(paisa) filter (where kind = 'bonus' and note not like 'রেফার বোনাস%'), 0),
+    'admin_added', coalesce(sum(paisa) filter (where kind = 'adjustment' and paisa > 0 and note not like 'বুকিং%'), 0),
+    'admin_removed', coalesce(sum(paisa) filter (where kind = 'adjustment' and paisa < 0 and note not like 'বুকিং%'), 0),
+    'booking_penalty_dues', coalesce(sum(paisa) filter (where kind = 'adjustment' and note like 'বুকিং%'), 0),
+    'other', coalesce(sum(paisa) filter (where kind not in ('deposit','charge','earning','refund','withdrawal','bonus','adjustment')), 0)), coalesce(sum(paisa), 0)
+  into r, tot from c;
+  select coalesce(sum(paisa), 0) into paid_out from admin_core.withdrawal_requests where status = 'paid' and reviewed_at >= a and reviewed_at < b;
+  return r || jsonb_build_object('wallet_change', tot, 'withdrawals_paid_info', paid_out, 'from', p_from, 'to', p_to);
+end $$;
+
+-- Income vs expenses, last 6 Dhaka months. One light query.
+create or replace function public.admin_account_trend() returns table(month date, income bigint, expenses bigint)
+language plpgsql stable security definer set search_path to '' as $$
+declare m0 date := (date_trunc('month', now() at time zone 'Asia/Dhaka') - interval '5 months')::date;
+begin
+  perform admin_core.require('finance.read');
+  return query
+  select g.m::date,
+    coalesce((select sum(l.paisa) from public.cash_ledger l where l.kind = 'platform' and l.created_at >= mainacct.dstart(g.m::date) and l.created_at < mainacct.dstart((g.m + interval '1 month')::date)), 0)::bigint,
+    (coalesce((select sum(p.paid_paisa) from mainacct.monthly_payments p where p.paid_on >= g.m::date and p.paid_on < (g.m + interval '1 month')::date), 0)
+     + coalesce((select sum(d.amount_paisa) from mainacct.daily_expenses d where d.deleted_at is null and d.spent_on >= g.m::date and d.spent_on < (g.m + interval '1 month')::date), 0))::bigint
+  from generate_series(m0, m0 + interval '5 months', interval '1 month') g(m) order by 1;
+end $$;
+
+-- Bill photos: private bucket, only admins with finance permission (read: finance.read, write: finance.export). 5 MB, images only.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('account-bills', 'account-bills', false, 5242880, array['image/jpeg','image/png','image/webp']) on conflict (id) do nothing;
+drop policy if exists account_bills_read on storage.objects;
+create policy account_bills_read on storage.objects for select to authenticated using (bucket_id = 'account-bills' and public.admin_can('finance.read'));
+drop policy if exists account_bills_write on storage.objects;
+create policy account_bills_write on storage.objects for insert to authenticated with check (bucket_id = 'account-bills' and public.admin_can('finance.export') and name ~ '^daily/[0-9a-f-]{36}\.(jpg|png|webp)$');
+
 do $$ declare f text; begin
   foreach f in array array['admin_account_overview(date,date)','admin_account_check()','admin_account_categories()','admin_account_category_add(text)',
     'admin_account_monthly(date)','admin_account_monthly_save(uuid,text,int,bigint,int,boolean)','admin_account_monthly_pay(uuid,date,bigint,date,text)',
-    'admin_account_monthly_unpay(uuid,date,text)','admin_account_daily(date,date)','admin_account_daily_add(date,bigint,int,text)','admin_account_daily_delete(uuid,text)']
+    'admin_account_monthly_unpay(uuid,date,text)','admin_account_daily(date,date)','admin_account_daily_add(date,bigint,int,text,text)','admin_account_daily_delete(uuid,text)','admin_account_flow(date,date)','admin_account_trend()']
   loop execute format('revoke all on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated', f); end loop; end $$;
 commit;

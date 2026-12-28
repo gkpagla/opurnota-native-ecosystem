@@ -11,11 +11,11 @@ export default function Page() {
 }
 
 function Overview() {
-  const { period, setPeriod, data: d, error } = useOverview();
+  const { period, setPeriod, custom, setCustom, data: d, error } = useOverview();
   const dash = '…';
   return (
     <AppPage title="Main Account">
-      <PeriodTabs value={period} onChange={setPeriod} />
+      <PeriodTabs value={period} onChange={setPeriod} custom={custom} onCustom={setCustom} />
       {error && <Notice tone="danger">{error}</Notice>}
       <Hero label="Net profit (platform income − expenses)" value={d ? taka(d.net_profit) : dash}>
         <div className="grid grid-cols-2 gap-2">
@@ -30,7 +30,8 @@ function Overview() {
         <Row title="Guest wallets held" sub="Prepaid balance" value={d ? taka(d.owed.guest_wallets) : dash} href="/account/owed" />
       </Group>
       <Group title="Account">
-        <Row title="Profit & Loss" sub="Income − expenses" href="/account/profit" />
+        <Row title="Profit & Loss" sub="Income − expenses, 6-month chart" href="/account/profit" />
+        <Row title="Money in & out" sub="Every wallet movement" href="/account/flow" />
         <Row title="Monthly expenses" sub="Fixed, every month" href="/account/monthly" />
         <Row title="Daily expenses" sub="Extra, when they happen" href="/account/daily" />
         <Row title="Money owed" sub="Wallets, withdrawals, dues" href="/account/owed" />

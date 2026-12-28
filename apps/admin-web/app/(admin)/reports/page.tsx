@@ -163,7 +163,7 @@ function Reports() {
         description="View only. Figures come from the live money ledger. Live rules and balances are not changed. Dates and times are in Dhaka time, amounts in taka."
       />
       </div>
-      <div className="grid gap-4">
+      <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
         {problem === 'missing' && (
           <Notice tone="warn" title="The report function is not available yet">
             The sandbox migration 20261216000000_finance_reports.sql has not been applied. Reports will show once applied.
@@ -192,7 +192,7 @@ function Reports() {
               <Input type="date" value={draft.to} max={today} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
             </Field>
             <Button variant="secondary" disabled={!!draftError} onClick={() => apply(draft)}>
-              Dekhao
+              Show
             </Button>
             <div className="inline-flex rounded-xl border border-line bg-surface p-1">
               {(['day', 'month'] as const).map((b) => (
@@ -225,7 +225,7 @@ function Reports() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-ink">Marketing profit protection ({profit ? profit.share_bps / 100 : 20}% see)</h2>
+              <h2 className="text-base font-bold text-ink">Marketing profit protection ({profit ? profit.share_bps / 100 : 20}% limit)</h2>
               {profit && <Badge tone={profit.within_limit ? 'ok' : 'danger'}>{profit.within_limit ? "Within limit" : "Exceeded limit"}</Badge>}
             </div>
             {profit && t ? (

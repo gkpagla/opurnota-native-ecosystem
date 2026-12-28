@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PERIODS, type PeriodKey } from '../lib/account';
+import { dhakaToday } from '../lib/finance';
 import { cx } from '../ui/primitives';
 
 /** Mobile-app frame used by every Main Account page. */
@@ -31,8 +32,21 @@ export function Seg<T extends string>({ items, value, onChange }: { items: { key
   );
 }
 
-export function PeriodTabs({ value, onChange }: { value: PeriodKey; onChange: (k: PeriodKey) => void }) {
-  return <Seg items={PERIODS} value={value} onChange={onChange} />;
+export function PeriodTabs({ value, onChange, custom, onCustom }: { value: PeriodKey; onChange: (k: PeriodKey) => void; custom: { from: string; to: string }; onCustom: (r: { from: string; to: string }) => void }) {
+  const today = dhakaToday();
+  const bad = value === 'custom' && (!custom.from || !custom.to || custom.from > custom.to || custom.to > today);
+  return (
+    <div className="grid gap-2">
+      <Seg items={PERIODS} value={value} onChange={onChange} />
+      {value === 'custom' && (
+        <div className="grid grid-cols-2 gap-2">
+          <input type="date" aria-label="From" max={today} value={custom.from} onChange={(e) => onCustom({ ...custom, from: e.target.value })} className="rounded-xl border border-line bg-surface px-3 py-2 text-sm" />
+          <input type="date" aria-label="To" max={today} value={custom.to} onChange={(e) => onCustom({ ...custom, to: e.target.value })} className="rounded-xl border border-line bg-surface px-3 py-2 text-sm" />
+          {bad && <p className="col-span-2 text-xs text-danger-ink">Choose a start date before the end date, not in the future.</p>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function Hero({ label, value, children, tone = 'teal' }: { label: string; value: string; children?: ReactNode; tone?: 'teal' | 'amber' }) {

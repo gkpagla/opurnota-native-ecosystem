@@ -15,7 +15,8 @@ export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promis
 export interface Overview {
   from: string; to: string;
   income: { calls: number; booking: number; penalty: number; chat: number; video_chat: number; sms_gift: number; story: number; referral: number; other: number; advance_booking: number; total: number };
-  expenses: { direct_cost: number; rewards: number; gifts: number; free_credit: number; monthly_paid: number; daily: number; total: number };
+  expenses: { direct_cost: number; rewards: number; gifts: number; monthly_paid: number; daily: number; total: number };
+  admin_balance: { added: number; removed: number };
   net_profit: number;
   owed: { listener_wallets: number; guest_wallets: number; other_wallets: number; reward_held: number; dues_open: number; total: number;
     pending_withdrawals: { web_paisa: number; web_count: number; app_paisa: number; app_count: number } };
@@ -23,7 +24,10 @@ export interface Overview {
 export interface Check { wallets_paisa: number; ledger_paisa: number; difference_paisa: number; users_off: number; ok: boolean }
 export interface Category { id: number; name: string }
 export interface MonthlyRow { id: string; title: string; category: string | null; amount_paisa: number; due_day: number; active: boolean; paid_paisa: number | null; paid_on: string | null; state: 'paid' | 'overdue' | 'due_soon' | 'upcoming' }
-export interface DailyRow { id: string; spent_on: string; amount_paisa: number; category: string | null; note: string | null; created_at: string }
+export interface DailyRow { id: string; spent_on: string; amount_paisa: number; category: string | null; note: string | null; created_at: string; bill_path: string | null }
+
+export interface Flow { from: string; to: string; deposits: number; guest_spending: number; listener_pay_calls: number; listener_pay_sessions: number; listener_pay_booking: number; listener_pay_other: number; refunds: number; withdrawals_requested: number; withdrawals_returned: number; referral_bonus: number; rewards: number; admin_added: number; admin_removed: number; booking_penalty_dues: number; other: number; wallet_change: number; withdrawals_paid_info: number }
+export interface TrendRow { month: string; income: number; expenses: number }
 
 export type PeriodKey = 'today' | 'month' | 'last' | 'custom';
 export function periodRange(k: Exclude<PeriodKey, 'custom'>): { from: string; to: string } {
@@ -34,6 +38,6 @@ export function periodRange(k: Exclude<PeriodKey, 'custom'>): { from: string; to
   return { from: monthStart(e), to: e };
 }
 export const PERIODS: { key: PeriodKey; label: string }[] = [
-  { key: 'today', label: 'Today' }, { key: 'month', label: 'This month' }, { key: 'last', label: 'Last month' },
+  { key: 'today', label: 'Today' }, { key: 'month', label: 'This month' }, { key: 'last', label: 'Last month' }, { key: 'custom', label: 'Custom' },
 ];
 export const loadOverview = (from: string, to: string) => rpc<Overview>('admin_account_overview', { p_from: from, p_to: to });
