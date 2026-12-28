@@ -733,3 +733,6 @@ Group chat production SQL applied. Removed room presence counter. Keep StoryRoom
 
 ## Native call notice wording
 Both apps accept enabled nonempty notices, matching the server. Checked empty, disabled and custom wording. Pending device confirmation after OTA.
+
+## Fewer chat requests (28 Dec)
+`ChatScreens.tsx`: chat_status/chat_contacts/chat_my_conversations checks run only while the app is in the foreground (and once on return), the Messages page asks status once per cycle (no second timer), same request asked twice shares one call, thread screen asks status only on open and after send. Home card and Listener online strip refresh every 30 s while home is open only. Tested in Chromium (mock server, Listener): home 30 s cadence, 0 calls while hidden, 1 refresh on return, Messages page 1 call each per 30 s. Not tested: real phone.
