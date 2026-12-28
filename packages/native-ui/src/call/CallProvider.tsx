@@ -39,6 +39,9 @@ export interface CallState {
   incoming: Incoming | null;
   prepError: { id: string; message: string } | null;
   freeRemaining: number | null;
+  fsKnown: boolean; // the dispatch row was read, so fsLive is reliable
+  fsLive: boolean; // Full Friendly Session call (known from the dispatch row the call already reads)
+  fsRemaining: number | null; // seconds left of the fixed session
   muted: boolean;
   soundOff: boolean;
   speakerOn: boolean;
@@ -52,7 +55,7 @@ export interface CallState {
 
 const initial: CallState = {
   busy: false, status: '', receipt: '', lastPeer: null, lastSession: null, lastPaid: null, media: null, requestId: null, callId: null, active: false, incoming: null,
-  prepError: null, freeRemaining: null, muted: false, soundOff: false, speakerOn: false, cameraOff: false,
+  prepError: null, freeRemaining: null, fsKnown: false, fsLive: false, fsRemaining: null, muted: false, soundOff: false, speakerOn: false, cameraOff: false,
   remoteVideoReady: false, agoraUid: null, remoteUid: null, recordingNotice: '',
 };
 
@@ -118,7 +121,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     peerRef.current = null;
     setState({
       active: false, callId: null, requestId: null, incoming: null, muted: false, cameraOff: false, soundOff: false,
-      speakerOn: false, remoteVideoReady: false, freeRemaining: null, agoraUid: null, remoteUid: null, recordingNotice: '',
+      speakerOn: false, remoteVideoReady: false, freeRemaining: null, fsKnown: false, fsLive: false, fsRemaining: null, agoraUid: null, remoteUid: null, recordingNotice: '',
       status: message || 'সেশন শেষ হচ্ছে…',
     });
     try {
@@ -350,6 +353,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     let stoppedByServer = false;
     let deadline: number | null = null;
     let fsCall = false;
+    let fsKnownSet = false;
     let warned = false;
     let checking = false;
     let heartbeat = 0;
@@ -394,6 +398,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       if (freeEnd !== null) setState({ freeRemaining: Math.max(0, Math.ceil((freeEnd - now) / 1000)) });
       const timedOut = deadline !== null && now >= deadline;
+      if (fsCall && deadline !== null) setState({ fsLive: true, fsRemaining: Math.max(0, Math.ceil((deadline - now) / 1000)) });
       // Full Friendly Session only: warn 2 minutes before the fixed length ends it.
       if (fsCall && deadline !== null && !warned && deadline - now <= 120_000 && deadline - now > 0) { warned = true; setState({ status: 'আর ২ মিনিট বাকি। সেশন নিজে থেকে শেষ হবে।' }); }
       if ((deadline === null && now >= setupDeadline) || timedOut || (lostAt !== null && now - lostAt >= 8000)) {
@@ -432,6 +437,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         if (isStopped()) return;
         const d = dispatch.data as { state: string; media_at: string | null; free_seconds: number; fs_session_id?: string | null } | null;
         if (d?.fs_session_id) fsCall = true;
+        if (d && !fsKnownSet) { fsKnownSet = true; setState({ fsKnown: true, fsLive: Boolean(d.fs_session_id) }); }
         if (d?.state === 'closed') { await finish(false, 'সেশন শেষ হয়েছে।'); return; }
         // Server already saw the other side's live media: this side must beat too, even if its own remote-audio flag flapped, or the server closes the call after 30 s.
         if (d?.media_at) serverMedia = true;

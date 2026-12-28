@@ -143,14 +143,20 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
 function useFsInfo(dispatchId: string | null) {
   const { supabase } = useSignedIn();
   const [info, setInfo] = useState<{ name: string; seconds: number; listener_paisa: number } | null>(null);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     setInfo(null);
+    setLoaded(false);
     if (!dispatchId) return;
     let alive = true;
-    void supabase.rpc('fs_offer_info', { p_dispatch: dispatchId }).then(({ data }) => { if (alive && data) setInfo(data as typeof info); });
+    void supabase.rpc('fs_offer_info', { p_dispatch: dispatchId }).then(({ data, error }) => {
+      if (!alive) return;
+      if (data) setInfo(data as typeof info);
+      if (!error) setLoaded(true); // on error stay neutral: never call a friendly session "normal" by mistake
+    });
     return () => { alive = false; };
   }, [supabase, dispatchId]);
-  return info;
+  return { info, loaded };
 }
 
 function RoundButton({ label, onPress, on = false, danger = false }: { label: string; onPress: () => void; on?: boolean; danger?: boolean }) {
@@ -210,7 +216,8 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   useEffect(() => { if (visible || !state.lastPeer) setDismissedFor(null); }, [visible, state.lastPeer]);
   const showAfter = Boolean(!visible && !state.busy && state.lastPeer && state.lastPeer !== dismissedFor);
   const topic = useSessionTopic(incoming?.dispatch_id ?? null);
-  const fsInfo = useFsInfo(incoming?.dispatch_id ?? null);
+  const { info: fsInfo, loaded: fsLoaded } = useFsInfo(incoming?.dispatch_id ?? null);
+  const incomingNormalVideo = Boolean(incoming && incoming.media === 'video' && fsLoaded && !fsInfo);
   const locked = useDeviceLocked();
   const captureReady = useCaptureProtection('call', visible || showAfter || locked);
   if ((visible || showAfter || locked) && !captureReady) return null;
@@ -230,14 +237,29 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
 
   return (
     <Modal visible={visible || showAfter} animationType="fade" onRequestClose={() => { if (showAfter) setDismissedFor(state.lastPeer); }} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: colors.deep, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
+      <View style={{ flex: 1, backgroundColor: incoming && fsInfo ? '#3B2A05' : colors.deep, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16, paddingHorizontal: 20 }}>
         {incoming ? (
           <View style={{ flex: 1, justifyContent: 'space-between' }}>
             <View style={{ alignItems: 'center', gap: 8, marginTop: 40 }}>
               <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>আয়িং সেশন</Text>
               <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্ণতা অতিথি</Text>
               <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
-              {fsInfo ? <Text style={{ color: '#F5C451', fontWeight: '800', textAlign: 'center' }}>{`${fsInfo.name || 'Full Friendly Session'} • ${count(Math.round(fsInfo.seconds / 60))} মিনিট • আপনি পাবেন ${taka(fsInfo.listener_paisa)}`}</Text> : null}
+              {fsInfo ? (
+                <View style={{ alignItems: 'center', gap: 8, marginTop: 6 }}>
+                  <Text style={{ color: '#F5C451', fontSize: 20, fontWeight: '900', textAlign: 'center' }}>⭐ ফুল ফ্রেন্ডলি সেশন ⭐</Text>
+                  <Text style={{ color: '#FDE68A', fontWeight: '700', textAlign: 'center' }}>এটি সাধারণ কল নয়</Text>
+                  <View style={{ borderColor: '#F5C451', borderWidth: 1.5, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: 'rgba(245,196,81,0.12)', alignItems: 'center', gap: 2 }}>
+                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{fsInfo.name || 'Full Friendly Session'}</Text>
+                    <Text style={{ color: '#F5C451', fontWeight: '800', textAlign: 'center' }}>{`${count(Math.round(fsInfo.seconds / 60))} মিনিট • আপনি পাবেন ${taka(fsInfo.listener_paisa)}`}</Text>
+                  </View>
+                </View>
+              ) : null}
+              {incomingNormalVideo ? (
+                <View style={{ alignItems: 'center', gap: 4, marginTop: 6 }}>
+                  <Text style={{ color: colors.mintSoft, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>সাধারণ ভিডিও কল</Text>
+                  <Text style={{ color: '#E2E8F0', fontSize: 12.5, textAlign: 'center' }}>এটি ফ্রেন্ডলি সেশন নয়</Text>
+                </View>
+              ) : null}
               {topic ? <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>{`বিষয়: ${topic}`}</Text> : null}
               {state.prepError?.id === incoming.dispatch_id ? <Banner text={state.prepError.message} /> : null}
               {state.busy && state.status ? <Text style={{ color: '#E2E8F0' }}>{state.status}</Text> : null}
@@ -269,6 +291,14 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               {state.media === 'video' && state.remoteUid !== null && state.remoteVideoReady
                 ? <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: state.remoteUid }} />
                 : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#E2E8F0' }}>{state.media === 'video' ? 'ভিডিও আসছে…' : 'সম্মানজনক কথোপকথন বজায় রাখুন।'}</Text></View>}
+              {state.media === 'video' && state.fsKnown ? (
+                <View pointerEvents="none" style={{ position: 'absolute', left: 10, top: 10, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10,
+                  backgroundColor: state.fsLive ? 'rgba(245,196,81,0.92)' : 'rgba(14,134,121,0.85)' }}>
+                  <Text style={{ color: state.fsLive ? '#2B1D00' : '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
+                    {state.fsLive ? `⭐ ফ্রেন্ডলি${state.fsRemaining !== null ? ` • ${mmss(state.fsRemaining)}` : ''}` : 'সাধারণ কল'}
+                  </Text>
+                </View>
+              ) : null}
               {state.media === 'video' && state.agoraUid !== null && !state.cameraOff ? (
                 <View style={{ position: 'absolute', right: 12, top: 12, width: 110, height: 150, borderRadius: 14, overflow: 'hidden' }}>
                   <RtcSurfaceView style={{ flex: 1 }} canvas={{ uid: 0 }} zOrderMediaOverlay />
