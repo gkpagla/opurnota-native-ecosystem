@@ -1,6 +1,6 @@
--- 57: chat call icons + SMS gift. All switches start OFF. Additive: new tables/functions; chat_send, call_chat_send, chat_status get small edits.
+-- 58: chat call icons + SMS gift. All switches start OFF. Additive: new tables/functions; chat_send, call_chat_send, chat_status get small edits.
 -- Order of use for a Listener's message: daily free -> gifted SMS -> paid. Gifted SMS stay until used (no midnight reset). Money of a gift goes 100% to platform.
--- ROLLBACK: live-sql/57_chat_call_gift_rollback.sql
+-- ROLLBACK: live-sql/58_chat_call_gift_rollback.sql
 create table if not exists chat.gift_settings (
   id boolean primary key default true check (id),
   call_audio_on boolean not null default false,
@@ -36,7 +36,7 @@ begin
   if chat_private.balance(me.id) < paisa then
     return jsonb_build_object('ok', false, 'error', 'low_balance', 'needPaisa', paisa, 'balancePaisa', chat_private.balance(me.id));
   end if;
-  body := '🎁 ' || me.nickname || ' ' || p_count || 'টি এসএমএস উপহার দিয়েছেন';
+  body := '🎁 ' || me.nickname || ' ' || translate(p_count::text, '0123456789', '০১২৩৪৫৬৭৮৯') || 'টি এসএমএস উপহার দিয়েছেন';
   insert into chat.messages(id, conversation_id, sender_id, body, created_at) values (p_client_id, c.id, me.id, body, chat_private.now()) returning * into m;
   perform support_private.cash_post(me.id, 'charge', -paisa, m.id, 'এসএমএস উপহার');
   perform support_private.cash_post(null, 'platform', paisa, m.id, 'এসএমএস উপহার (প্ল্যাটফর্ম)');
