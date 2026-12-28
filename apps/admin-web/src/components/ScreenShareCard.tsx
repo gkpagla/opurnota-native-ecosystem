@@ -18,6 +18,12 @@ export function ScreenShareCard({ userId, kind = 'screen' }: { userId: string; k
   const [note, setNote] = useState<{ tone: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const shareId = useRef<string | null>(null);
+  // Screen share can be switched off (Maintenance page). The audio call card is never hidden. Unknown = shown.
+  const [shareOff, setShareOff] = useState(false);
+  useEffect(() => {
+    if (call) return;
+    void Promise.resolve(getSupabase().rpc('admin_screen_share_enabled', { p_enabled: null })).then(({ data, error }) => { if (!error && data === false) setShareOff(true); });
+  }, [call]);
   const video = useRef<HTMLDivElement>(null);
   const client = useRef<import('agora-rtc-sdk-ng').IAgoraRTCClient | null>(null);
   const mic = useRef<import('agora-rtc-sdk-ng').IMicrophoneAudioTrack | null>(null);
@@ -94,7 +100,8 @@ export function ScreenShareCard({ userId, kind = 'screen' }: { userId: string; k
     setBusy(false);
     if (error) {
       setNote({ tone: 'danger', text: /user_in_session/.test(error.message) ? 'User is in a call or booked session right now.'
-        : /already_open/.test(error.message) ? 'A request is already open for this user.' : 'Could not send the request.' });
+        : /already_open/.test(error.message) ? 'A request is already open for this user.'
+        : /screen_share_off/.test(error.message) ? 'Screen share is switched off.' : 'Could not send the request.' });
       return;
     }
     shareId.current = (data as { id: string }).id;
@@ -115,6 +122,7 @@ export function ScreenShareCard({ userId, kind = 'screen' }: { userId: string; k
     void stopMedia();
   }, [stopMedia]);
 
+  if (!call && shareOff && phase !== 'live' && phase !== 'waiting') return null;
   return (
     <Card className="mt-4">
       <h2 className="text-sm font-bold">{call ? 'Call user (free audio)' : 'Screen share (with voice)'}</h2>

@@ -736,3 +736,6 @@ Both apps accept enabled nonempty notices, matching the server. Checked empty, d
 
 ## Fewer chat requests (28 Dec)
 `ChatScreens.tsx`: chat_status/chat_contacts/chat_my_conversations checks run only while the app is in the foreground (and once on return), the Messages page asks status once per cycle (no second timer), same request asked twice shares one call, thread screen asks status only on open and after send. Home card and Listener online strip refresh every 30 s while home is open only. Tested in Chromium (mock server, Listener): home 30 s cadence, 0 calls while hidden, 1 refresh on return, Messages page 1 call each per 30 s. Not tested: real phone.
+
+## Screen share on/off switch (28 Dec)
+Admin Maintenance page card "Screen share" (flag `support.screen_share`, default ON, SQL live-sql/62 + rollback). OFF: admin screen share button hidden, server refuses new screen share requests (`screen_share_off`), apps poll every 15 s instead of 3 s. Admin audio call (admin_call_request) untouched. Tested: SQL on local Postgres (ON/OFF/call/permissions/rollback/re-apply); admin Maintenance + user page in Chromium at 390 px with mock server. Pending: SQL paste on live, then admin deploy and app OTA.
