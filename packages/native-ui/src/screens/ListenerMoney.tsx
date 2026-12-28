@@ -90,7 +90,7 @@ export function MoneyHistoryScreen({ card }: { card: MoneyCard }) {
               <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>{r.label || TITLES[card]}</Text>
               <Text style={{ color: colors.textSoft, fontSize: 11 }}>{formatDateTime(r.at)}</Text>
             </View>
-            <Text style={{ color: r.paisa < 0 ? colors.red : colors.green, fontWeight: '800' }}>{r.paisa < 0 ? '−' : '+'}{taka(Math.abs(r.paisa))}</Text>
+            <Text style={{ color: card === 'pending' ? colors.amber : card === 'paid' ? colors.green : r.paisa < 0 ? colors.red : colors.green, fontWeight: '800' }}>{card === 'pending' || card === 'paid' ? '' : r.paisa < 0 ? '−' : '+'}{taka(Math.abs(r.paisa))}</Text>
           </View>
         ))}
         {busy ? <Loading /> : null}
