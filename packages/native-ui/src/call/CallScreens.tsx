@@ -206,21 +206,9 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const visible = Boolean(incoming || waiting || live);
   // After a connected call (never for calls that did not connect: lastPeer is only set when one did) the calling
   // screen stays open with the feedback options. Media is already stopped at this point (finish() ran).
-  const { supabase } = useSignedIn();
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
-  const [peerKind, setPeerKind] = useState<{ id: string; ok: boolean } | null>(null);
   useEffect(() => { if (visible || !state.lastPeer) setDismissedFor(null); }, [visible, state.lastPeer]);
-  useEffect(() => {
-    const id = state.lastPeer;
-    if (!id) return;
-    let alive = true;
-    // Admin calls are not a Guest/Listener call: skip the card for them.
-    void supabase.from('profiles').select('role').eq('id', id).maybeSingle().then(({ data }) => {
-      if (alive) setPeerKind({ id, ok: ['a', 'b'].includes((data as { role?: string } | null)?.role ?? '') });
-    });
-    return () => { alive = false; };
-  }, [supabase, state.lastPeer]);
-  const showAfter = Boolean(!visible && !state.busy && state.lastPeer && state.lastPeer !== dismissedFor && peerKind?.id === state.lastPeer && peerKind.ok);
+  const showAfter = Boolean(!visible && !state.busy && state.lastPeer && state.lastPeer !== dismissedFor);
   const topic = useSessionTopic(incoming?.dispatch_id ?? null);
   const fsInfo = useFsInfo(incoming?.dispatch_id ?? null);
   const locked = useDeviceLocked();
