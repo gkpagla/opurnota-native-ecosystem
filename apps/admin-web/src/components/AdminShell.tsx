@@ -225,7 +225,7 @@ export function RequirePermission({ permission, children }: { permission: AdminP
         <p role="status" className="mb-3 rounded-xl border border-line bg-surface-2 px-4 py-2 text-xs font-semibold text-ink-soft">
           See only access: you can look, but you cannot change anything here.
         </p>
-        {children}
+        <div className="[&_input[type=checkbox]]:pointer-events-none [&_input[type=checkbox]]:opacity-50">{children}</div>
       </ViewOnlyProvider>
     );
   }

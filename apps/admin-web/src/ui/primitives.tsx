@@ -97,13 +97,15 @@ export function Switch({
   label: string;
   disabled?: boolean;
 }) {
+  const viewOnly = useViewOnly();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      disabled={disabled}
+      disabled={disabled || viewOnly}
+      title={viewOnly ? 'See only access: you cannot change this' : undefined}
       onClick={() => onChange(!checked)}
       className={cx(
         'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition',

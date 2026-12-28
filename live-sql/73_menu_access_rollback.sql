@@ -14,6 +14,43 @@ alter policy topup_messages_insert_parties on public.topup_messages
     where t.id = topup_messages.topup_id and t.status = 'pending'
       and (t.user_id = auth.uid() or admin_can('payouts.manage'::text))));
 
+-- Undo the admin_can() patches (new text back to the old text).
+do $do$
+declare r record; d text;
+begin
+  for r in select * from (values
+    ('public.send_support_message(uuid,text,text)', 'NOT public.admin_can(''support.manage'')',
+       'NOT (public.admin_can(''support.manage'') AND public.admin_menu_edit(''support''))'),
+    ('public.send_support_photo(uuid,text)', 'not public.admin_can(''support.manage'')',
+       'not (public.admin_can(''support.manage'') and public.admin_menu_edit(''support''))'),
+    ('public.process_due_bookings(integer)', 'admin_can(''bookings.manage'')',
+       '(admin_can(''bookings.manage'') AND public.admin_menu_edit(''bookings''))'),
+    ('public.recover_booking_dues(integer)', 'admin_can(''bookings.manage'')',
+       '(admin_can(''bookings.manage'') AND public.admin_menu_edit(''bookings''))'),
+    ('public.set_booking_slot_enabled(uuid,boolean)', 'ELSIF admin_can(''bookings.manage'')',
+       'ELSIF (admin_can(''bookings.manage'') AND public.admin_menu_edit(''bookings''))')
+  ) as t(fn, old_s, new_s) loop
+    if to_regprocedure(r.fn) is null then continue; end if;
+    d := pg_get_functiondef(r.fn::regprocedure);
+    if position(r.new_s in d) > 0 then execute replace(d, r.new_s, r.old_s); end if;
+  end loop;
+end
+$do$;
+alter policy admin_read_reports on public.reports using (( select admin_can('users.read'::text) ));
+alter policy call_ratings_admin_read on public.call_ratings using (( select admin_can('users.read'::text) ));
+do $do$
+begin
+  execute $p$alter policy account_bills_write on storage.objects with check (
+    (bucket_id = 'account-bills'::text) and admin_can('finance.export'::text) and (name ~ '^daily/[0-9a-f-]{36}\.(jpg|png|webp)$'::text))$p$;
+  execute $p$alter policy support_photos_insert on storage.objects with check (
+    (bucket_id = 'support-photos'::text) and ((((storage.foldername(name))[1] = (( select auth.uid() as uid))::text)
+      and ( select support_photo_upload_ok(( select auth.uid() as uid)) as support_photo_upload_ok))
+      or ( select admin_can('support.manage'::text) as admin_can)))$p$;
+exception when others then
+  raise notice 'Storage policies not changed: %', sqlerrm;
+end
+$do$;
+
 create or replace function admin_core.require(p_permission text)
 returns uuid language plpgsql stable security definer set search_path = '' as $fn$
 begin
@@ -132,7 +169,9 @@ set permissions = array(select x from unnest(a.permissions) x where x not like '
 where exists (select 1 from unnest(a.permissions) p where p like 'm.%');
 
 drop function if exists public.admin_menu_edit(text);
+drop function if exists public.admin_menu_view(text);
 drop function if exists admin_core.require_edit(text, text);
+drop function if exists admin_core.menu_allows(text, text[], text);
 drop function if exists admin_core.menu_allows(text, text[]);
 drop function if exists admin_core.caller_fn(text);
 drop table if exists admin_core.menu_map;

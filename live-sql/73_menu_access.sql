@@ -28,8 +28,10 @@ create table if not exists admin_core.menu_map (
   fn text not null,
   menu text not null references admin_core.menu_catalog(id),
   is_write boolean not null,
+  need_perm boolean not null default false,
   primary key (fn, menu)
 );
+alter table admin_core.menu_map add column if not exists need_perm boolean not null default false;
 alter table admin_core.menu_catalog enable row level security;
 alter table admin_core.menu_map enable row level security;
 revoke all on admin_core.menu_catalog, admin_core.menu_map from public, anon, authenticated;
@@ -37,11 +39,11 @@ revoke all on admin_core.menu_catalog, admin_core.menu_map from public, anon, au
 delete from admin_core.menu_map;
 insert into admin_core.menu_catalog (id, label, category, sort, has_edit, legacy_read, legacy_edit, derive_view, derive_edit) values
   ('users','Users & Listeners','users',0,true,array['users.read']::text[],array['users.manage']::text[],array['users.read']::text[],array['users.manage']::text[]),
-  ('safety','Reports & Safety','users',1,true,array['users.read']::text[],array['users.manage']::text[],array['users.read']::text[],array['users.manage']::text[]),
-  ('feedback','Call feedback','users',2,false,array['users.read']::text[],array[]::text[],array['users.read']::text[],array[]::text[]),
+  ('safety','Reports & Safety','users',1,true,array['users.read']::text[],array['users.manage']::text[],array[]::text[],array['users.manage']::text[]),
+  ('feedback','Call feedback','users',2,false,array['users.read']::text[],array[]::text[],array[]::text[],array[]::text[]),
   ('kyc','KYC','users',3,true,array['kyc.read']::text[],array['kyc.manage']::text[],array['kyc.read']::text[],array['kyc.manage']::text[]),
   ('support','Support chat','chat',4,true,array['support.manage']::text[],array['support.manage']::text[],array['support.manage']::text[],array['support.manage']::text[]),
-  ('appchat','App chat','chat',5,true,array['users.read']::text[],array['notices.manage']::text[],array['users.read']::text[],array['notices.manage']::text[]),
+  ('appchat','App chat','chat',5,true,array['users.read']::text[],array['notices.manage']::text[],array[]::text[],array['notices.manage']::text[]),
   ('chathistory','User Chat History','chat',6,false,array['users.manage']::text[],array[]::text[],array[]::text[],array[]::text[]),
   ('groupchat','Group chat','chat',7,true,array['settings.manage']::text[],array['settings.manage']::text[],array[]::text[],array['settings.manage']::text[]),
   ('account','Main Account & Reports','money',8,true,array['finance.read']::text[],array['finance.export']::text[],array['finance.read']::text[],array['finance.export']::text[]),
@@ -50,7 +52,7 @@ insert into admin_core.menu_catalog (id, label, category, sort, has_edit, legacy
   ('refer','Refer system','money',11,true,array['rewards.read']::text[],array['rewards.manage']::text[],array['rewards.read']::text[],array['rewards.manage']::text[]),
   ('rates','Rates','app',12,true,array['rates.read']::text[],array['rates.manage']::text[],array['rates.read']::text[],array['rates.manage']::text[]),
   ('friendly','Full Friendly Session','app',13,true,array['rates.read']::text[],array['rates.manage']::text[],array['rates.read']::text[],array['rates.manage']::text[]),
-  ('guestfree','Guest free mode','app',14,true,array['finance.read']::text[],array['rates.manage']::text[],array['finance.read']::text[],array['rates.manage']::text[]),
+  ('guestfree','Guest free mode','app',14,true,array['finance.read']::text[],array['rates.manage']::text[],array[]::text[],array['rates.manage']::text[]),
   ('bookings','Bookings','app',15,true,array['bookings.read']::text[],array['bookings.manage']::text[],array['bookings.read']::text[],array['bookings.manage']::text[]),
   ('broadcast','Broadcast','app',16,true,array['notices.manage']::text[],array['notices.manage']::text[],array['notices.manage']::text[],array['notices.manage']::text[]),
   ('notices','Notice board','app',17,true,array['notices.manage']::text[],array['notices.manage']::text[],array['notices.manage']::text[],array['notices.manage']::text[]),
@@ -65,237 +67,271 @@ insert into admin_core.menu_catalog (id, label, category, sort, has_edit, legacy
 on conflict (id) do update set label = excluded.label, category = excluded.category, sort = excluded.sort,
   has_edit = excluded.has_edit, legacy_read = excluded.legacy_read, legacy_edit = excluded.legacy_edit,
   derive_view = excluded.derive_view, derive_edit = excluded.derive_edit;
-insert into admin_core.menu_map (fn, menu, is_write) values
-  ('admin_audit_log','audit',false),
-  ('admin_apply_booking_technical_refund','bookings',true),
-  ('admin_cancel_booking','bookings',true),
-  ('admin_booking_report','bookings',false),
-  ('admin_update_booking_settings','bookings',true),
-  ('admin_account_adjustment_tag','account',true),
-  ('admin_account_adjustments','account',false),
-  ('admin_account_adjustments_summary','account',false),
-  ('admin_account_balances','account',false),
-  ('admin_account_categories','account',false),
-  ('admin_account_check','account',false),
-  ('admin_account_daily','account',false),
-  ('admin_account_expense_list','account',false),
-  ('admin_account_flow','account',false),
-  ('admin_account_income_list','account',false),
-  ('admin_account_monthly','account',false),
-  ('admin_account_overview','account',false),
-  ('admin_account_test_spend','account',false),
-  ('admin_account_trend','account',false),
-  ('admin_account_withdraw_paid','account',false),
-  ('admin_account_withdraw_pending','account',false),
-  ('admin_account_category_add','account',true),
-  ('admin_account_daily_add','account',true),
-  ('admin_account_daily_delete','account',true),
-  ('admin_account_monthly_pay','account',true),
-  ('admin_account_monthly_save','account',true),
-  ('admin_account_monthly_unpay','account',true),
-  ('admin_finance_log_export','account',true),
-  ('admin_activity_report','account',false),
-  ('admin_cash_summary','account',false),
-  ('admin_cash_summary_range','account',false),
-  ('admin_earnings_summary','account',false),
-  ('admin_finance_report','account',false),
-  ('admin_finance_settlement','account',false),
-  ('admin_finance_summary','account',false),
-  ('admin_group_ledger','account',false),
-  ('admin_cash_bonus_tiers','account',false),
-  ('admin_account_tag_credit','account',true),
-  ('admin_guest_free_mode','guestfree',false),
-  ('admin_set_guest_free_mode','guestfree',true),
-  ('admin_schedule_guest_free_mode','guestfree',true),
-  ('admin_account_closed','users',false),
-  ('admin_account_closed','safety',false),
-  ('admin_account_guard_flags','users',false),
-  ('admin_account_guard_flags','safety',false),
-  ('admin_account_guard_settings','users',false),
-  ('admin_account_guard_settings','safety',false),
-  ('admin_account_guard_resolve','users',true),
-  ('admin_account_guard_resolve','safety',true),
-  ('admin_account_guard_update_settings','users',true),
-  ('admin_account_guard_update_settings','safety',true),
-  ('admin_registration_otp_set','otp',true),
-  ('admin_registration_otp_set','flags',true),
-  ('admin_sms_otp_status','otp',false),
-  ('admin_sms_provider_clear','otp',true),
-  ('admin_sms_provider_save','otp',true),
-  ('admin_review_kyc','kyc',true),
-  ('admin_revoke_kyc','kyc',true),
-  ('admin_kyc_queue','kyc',false),
-  ('admin_kyc_status','kyc',false),
-  ('admin_app_popups','popups',false),
-  ('admin_save_app_popup','popups',true),
-  ('admin_broadcast_cancel','broadcast',true),
-  ('admin_broadcast_claim','broadcast',true),
-  ('admin_broadcast_create','broadcast',true),
-  ('admin_broadcast_list','broadcast',false),
-  ('admin_broadcast_settings','broadcast',false),
-  ('admin_group_message','broadcast',true),
-  ('admin_group_message','appchat',true),
-  ('admin_group_message_checked','broadcast',true),
-  ('admin_group_message_checked','appchat',true),
-  ('admin_live_message_checked','broadcast',true),
-  ('admin_live_message_checked','appchat',true),
-  ('admin_payout_approve','wallet',true),
-  ('admin_payout_approve','apppayouts',true),
-  ('admin_payout_mark_paid','wallet',true),
-  ('admin_payout_mark_paid','apppayouts',true),
-  ('admin_payout_reject','wallet',true),
-  ('admin_payout_reject','apppayouts',true),
-  ('admin_payout_set_settings','wallet',true),
-  ('admin_payout_set_settings','apppayouts',true),
-  ('admin_payout_queue','wallet',false),
-  ('admin_payout_queue','apppayouts',false),
-  ('admin_payout_requests','wallet',false),
-  ('admin_payout_requests','apppayouts',false),
-  ('admin_payout_settings','wallet',false),
-  ('admin_payout_settings','apppayouts',false),
-  ('admin_wallet_withdrawals_by_status','wallet',false),
-  ('admin_wallet_withdrawals_by_status','apppayouts',false),
-  ('admin_review_cash','wallet',true),
-  ('admin_review_cash_checked','wallet',true),
-  ('admin_cash_requests','wallet',false),
-  ('admin_cash_requests_checked','wallet',false),
-  ('admin_adjust_cash','wallet',true),
-  ('admin_cash_bonus_round','wallet',true),
-  ('admin_cash_bonus_round_checked','wallet',true),
-  ('admin_wallet_credit','wallet',true),
-  ('admin_wallet_debit','wallet',true),
-  ('admin_send_temporary_payment_message','wallet',true),
-  ('admin_send_temporary_payment_message','support',true),
-  ('admin_cash_set_bonus_tier','rates',true),
-  ('admin_cash_set_bonus_tier_checked','rates',true),
-  ('admin_set_cash_rate','rates',true),
-  ('admin_set_listener_rate','rates',true),
-  ('admin_set_rate_checked','rates',true),
-  ('admin_chat_gift_get','rates',false),
-  ('admin_chat_gift_get','appchat',false),
-  ('admin_chat_settings','rates',false),
-  ('admin_chat_settings','appchat',false),
-  ('admin_chat_gift_set','rates',true),
-  ('admin_chat_set_settings','rates',true),
-  ('admin_fs_direct_list','friendly',false),
-  ('admin_fs_direct_status','friendly',false),
-  ('admin_fs_history','friendly',false),
-  ('admin_fs_overview','friendly',false),
-  ('admin_fs_search_guests','friendly',false),
-  ('admin_fs_save_session','friendly',true),
-  ('admin_fs_save_terms','friendly',true),
-  ('admin_fs_set_all','friendly',true),
-  ('admin_fs_set_direct','friendly',true),
-  ('admin_fs_set_listener','friendly',true),
-  ('admin_refer_reverse','refer',true),
-  ('admin_refer_set','refer',true),
-  ('admin_refer_settings','refer',true),
-  ('admin_referral_tree_accrue','refer',true),
-  ('admin_referral_tree_review','refer',true),
-  ('admin_referral_tree_settings','refer',true),
-  ('admin_refer_bonuses','refer',false),
-  ('admin_refer_links','refer',false),
-  ('admin_refer_overview','refer',false),
-  ('admin_referral_tree_report','refer',false),
-  ('admin_agora_accounts','agora',false),
-  ('admin_agora_activate','agora',true),
-  ('admin_agora_set_label','agora',true),
-  ('admin_agora_settings','agora',true),
-  ('admin_agora_settings_checked','agora',true),
-  ('admin_call_recording_download','recordings',true),
-  ('admin_call_recording_profiles','recordings',false),
-  ('admin_call_recording_settings','recordings',false),
-  ('admin_call_recordings_checked','recordings',false),
-  ('admin_recording_retention','recordings',false),
-  ('admin_set_call_recording_settings','recordings',true),
-  ('admin_set_app_setting','maintenance',true),
-  ('admin_set_support_telegram','maintenance',true),
-  ('admin_set_support_whatsapp','maintenance',true),
-  ('admin_support_telegram_get','maintenance',false),
-  ('admin_support_whatsapp_get','maintenance',false),
-  ('admin_screen_share_enabled','maintenance',false),
-  ('admin_screen_share_enabled','support',false),
-  ('admin_story_enabled','groupchat',false),
-  ('admin_story_guest_enabled','groupchat',false),
-  ('admin_story_limit','groupchat',false),
-  ('admin_screen_share_end','support',true),
-  ('admin_screen_share_request','support',true),
-  ('admin_screen_share_status','support',true),
-  ('admin_call_request','support',true),
-  ('screen_share_context','users',true),
-  ('admin_call_chat_history','support',false),
-  ('admin_app_thread','support',false),
-  ('admin_support_inbox','support',false),
-  ('admin_support_resolve','support',true),
-  ('admin_remove_own_support_message','support',true),
-  ('admin_user_chat_history','chathistory',false),
-  ('admin_chat_reports','safety',false),
-  ('admin_chat_reports','appchat',false),
-  ('admin_chat_summary','safety',false),
-  ('admin_chat_summary','appchat',false),
-  ('admin_chat_suspensions','safety',false),
-  ('admin_chat_suspensions','appchat',false),
-  ('admin_chat_violations','safety',false),
-  ('admin_chat_violations','appchat',false),
-  ('admin_chat_lift_suspension','safety',true),
-  ('admin_chat_report_action','safety',true),
-  ('admin_chat_review_report','safety',true),
-  ('admin_chat_suspend','safety',true),
-  ('admin_report_action','safety',true),
-  ('admin_safety_clear_review','safety',true),
-  ('admin_safety_review_report','safety',true),
-  ('admin_safety_set_rating_hidden','safety',true),
-  ('admin_safety_set_threshold','safety',true),
-  ('admin_safety_void_conduct','safety',true),
-  ('admin_safety_conduct','safety',false),
-  ('admin_safety_ratings','safety',false),
-  ('admin_safety_reports','safety',false),
-  ('admin_safety_review_queue','safety',false),
-  ('admin_safety_thresholds','safety',false),
-  ('admin_lift_separation_checked','users',true),
-  ('admin_remove_block_checked','users',true),
-  ('admin_separate_users_checked','users',true),
-  ('admin_separations_checked','users',true),
-  ('admin_set_account_closed','users',true),
-  ('admin_set_account_suspended','users',true),
-  ('admin_set_suspended_checked','users',true),
-  ('admin_set_user_blocked','users',true),
-  ('admin_set_user_verified','users',true),
-  ('admin_set_verified_checked','users',true),
-  ('admin_user_blocks_checked','users',true),
-  ('admin_list_users','users',false),
-  ('admin_live_monitoring','users',false),
-  ('admin_session_history','users',false),
-  ('admin_staff_list','users',false),
-  ('admin_user_activity','users',false),
-  ('listener_money_history','users',false),
-  ('listener_money_summary','users',false),
-  ('admin_user_profile','users',false),
-  ('admin_user_profile','support',false),
-  ('admin_call_feedback','feedback',false)
-on conflict (fn, menu) do update set is_write = excluded.is_write;
+insert into admin_core.menu_map (fn, menu, is_write, need_perm) values
+  ('admin_audit_log','audit',false,false),
+  ('admin_apply_booking_technical_refund','bookings',true,false),
+  ('admin_cancel_booking','bookings',true,false),
+  ('admin_booking_report','bookings',false,false),
+  ('admin_update_booking_settings','bookings',true,false),
+  ('admin_account_adjustment_tag','account',true,false),
+  ('admin_account_adjustments','account',false,false),
+  ('admin_account_adjustments_summary','account',false,false),
+  ('admin_account_balances','account',false,false),
+  ('admin_account_categories','account',false,false),
+  ('admin_account_check','account',false,false),
+  ('admin_account_daily','account',false,false),
+  ('admin_account_expense_list','account',false,false),
+  ('admin_account_flow','account',false,false),
+  ('admin_account_income_list','account',false,false),
+  ('admin_account_monthly','account',false,false),
+  ('admin_account_overview','account',false,false),
+  ('admin_account_test_spend','account',false,false),
+  ('admin_account_trend','account',false,false),
+  ('admin_account_withdraw_paid','account',false,false),
+  ('admin_account_withdraw_pending','account',false,false),
+  ('admin_account_category_add','account',true,false),
+  ('admin_account_daily_add','account',true,false),
+  ('admin_account_daily_delete','account',true,false),
+  ('admin_account_monthly_pay','account',true,false),
+  ('admin_account_monthly_save','account',true,false),
+  ('admin_account_monthly_unpay','account',true,false),
+  ('admin_finance_log_export','account',true,false),
+  ('admin_activity_report','account',false,false),
+  ('admin_cash_summary','account',false,false),
+  ('admin_cash_summary_range','account',false,false),
+  ('admin_earnings_summary','account',false,false),
+  ('admin_finance_report','account',false,false),
+  ('admin_finance_settlement','account',false,false),
+  ('admin_finance_summary','account',false,false),
+  ('admin_group_ledger','account',false,false),
+  ('admin_cash_bonus_tiers','account',false,false),
+  ('admin_account_tag_credit','account',true,false),
+  ('admin_guest_free_mode','guestfree',false,false),
+  ('admin_set_guest_free_mode','guestfree',true,false),
+  ('admin_schedule_guest_free_mode','guestfree',true,false),
+  ('admin_account_closed','users',false,false),
+  ('admin_account_closed','safety',false,false),
+  ('admin_account_guard_flags','users',false,false),
+  ('admin_account_guard_flags','safety',false,false),
+  ('admin_account_guard_settings','users',false,false),
+  ('admin_account_guard_settings','safety',false,false),
+  ('admin_account_guard_resolve','users',true,false),
+  ('admin_account_guard_resolve','safety',true,false),
+  ('admin_account_guard_update_settings','users',true,false),
+  ('admin_account_guard_update_settings','safety',true,false),
+  ('admin_registration_otp_set','otp',true,false),
+  ('admin_registration_otp_set','flags',true,false),
+  ('admin_sms_otp_status','otp',false,false),
+  ('admin_sms_provider_clear','otp',true,false),
+  ('admin_sms_provider_save','otp',true,false),
+  ('admin_review_kyc','kyc',true,false),
+  ('admin_revoke_kyc','kyc',true,false),
+  ('admin_kyc_queue','kyc',false,false),
+  ('admin_kyc_status','kyc',false,false),
+  ('admin_app_popups','popups',false,false),
+  ('admin_save_app_popup','popups',true,false),
+  ('admin_broadcast_cancel','broadcast',true,false),
+  ('admin_broadcast_claim','broadcast',true,false),
+  ('admin_broadcast_create','broadcast',true,false),
+  ('admin_broadcast_list','broadcast',false,false),
+  ('admin_broadcast_settings','broadcast',false,false),
+  ('admin_group_message','broadcast',true,false),
+  ('admin_group_message','appchat',true,false),
+  ('admin_group_message_checked','broadcast',true,false),
+  ('admin_group_message_checked','appchat',true,false),
+  ('admin_live_message_checked','broadcast',true,false),
+  ('admin_live_message_checked','appchat',true,false),
+  ('admin_payout_approve','wallet',true,false),
+  ('admin_payout_approve','apppayouts',true,false),
+  ('admin_payout_mark_paid','wallet',true,false),
+  ('admin_payout_mark_paid','apppayouts',true,false),
+  ('admin_payout_reject','wallet',true,false),
+  ('admin_payout_reject','apppayouts',true,false),
+  ('admin_payout_set_settings','wallet',true,false),
+  ('admin_payout_set_settings','apppayouts',true,false),
+  ('admin_payout_queue','wallet',false,false),
+  ('admin_payout_queue','apppayouts',false,false),
+  ('admin_payout_requests','wallet',false,false),
+  ('admin_payout_requests','apppayouts',false,false),
+  ('admin_payout_settings','wallet',false,false),
+  ('admin_payout_settings','apppayouts',false,false),
+  ('admin_wallet_withdrawals_by_status','wallet',false,false),
+  ('admin_wallet_withdrawals_by_status','apppayouts',false,false),
+  ('admin_review_cash','wallet',true,false),
+  ('admin_review_cash_checked','wallet',true,false),
+  ('admin_cash_requests','wallet',false,false),
+  ('admin_cash_requests_checked','wallet',false,false),
+  ('admin_adjust_cash','wallet',true,false),
+  ('admin_cash_bonus_round','wallet',true,false),
+  ('admin_cash_bonus_round_checked','wallet',true,false),
+  ('admin_wallet_credit','wallet',true,false),
+  ('admin_wallet_debit','wallet',true,false),
+  ('admin_send_temporary_payment_message','wallet',true,false),
+  ('admin_send_temporary_payment_message','support',true,false),
+  ('admin_cash_set_bonus_tier','rates',true,false),
+  ('admin_cash_set_bonus_tier_checked','rates',true,false),
+  ('admin_set_cash_rate','rates',true,false),
+  ('admin_set_listener_rate','rates',true,false),
+  ('admin_set_rate_checked','rates',true,false),
+  ('admin_chat_gift_get','rates',false,false),
+  ('admin_chat_gift_get','appchat',false,false),
+  ('admin_chat_settings','rates',false,false),
+  ('admin_chat_settings','appchat',false,false),
+  ('admin_chat_gift_set','rates',true,false),
+  ('admin_chat_set_settings','rates',true,false),
+  ('admin_fs_direct_list','friendly',false,false),
+  ('admin_fs_direct_status','friendly',false,false),
+  ('admin_fs_history','friendly',false,false),
+  ('admin_fs_overview','friendly',false,false),
+  ('admin_fs_search_guests','friendly',false,false),
+  ('admin_fs_save_session','friendly',true,false),
+  ('admin_fs_save_terms','friendly',true,false),
+  ('admin_fs_set_all','friendly',true,false),
+  ('admin_fs_set_direct','friendly',true,false),
+  ('admin_fs_set_listener','friendly',true,false),
+  ('admin_refer_reverse','refer',true,false),
+  ('admin_refer_set','refer',true,false),
+  ('admin_refer_settings','refer',true,false),
+  ('admin_referral_tree_accrue','refer',true,false),
+  ('admin_referral_tree_review','refer',true,false),
+  ('admin_referral_tree_settings','refer',true,false),
+  ('admin_refer_bonuses','refer',false,false),
+  ('admin_refer_links','refer',false,false),
+  ('admin_refer_overview','refer',false,false),
+  ('admin_referral_tree_report','refer',false,false),
+  ('admin_agora_accounts','agora',false,false),
+  ('admin_agora_activate','agora',true,false),
+  ('admin_agora_set_label','agora',true,false),
+  ('admin_agora_settings','agora',true,false),
+  ('admin_agora_settings_checked','agora',true,false),
+  ('admin_call_recording_download','recordings',true,false),
+  ('admin_call_recording_profiles','recordings',false,false),
+  ('admin_call_recording_settings','recordings',false,false),
+  ('admin_call_recordings_checked','recordings',false,false),
+  ('admin_recording_retention','recordings',false,false),
+  ('admin_set_call_recording_settings','recordings',true,false),
+  ('admin_set_app_setting','maintenance',true,false),
+  ('admin_set_support_telegram','maintenance',true,false),
+  ('admin_set_support_whatsapp','maintenance',true,false),
+  ('admin_support_telegram_get','maintenance',false,false),
+  ('admin_support_whatsapp_get','maintenance',false,false),
+  ('admin_screen_share_enabled','maintenance',false,false),
+  ('admin_screen_share_enabled','support',false,false),
+  ('admin_story_enabled','groupchat',false,false),
+  ('admin_story_guest_enabled','groupchat',false,false),
+  ('admin_story_limit','groupchat',false,false),
+  ('admin_screen_share_end','support',true,false),
+  ('admin_screen_share_request','support',true,false),
+  ('admin_screen_share_status','support',true,false),
+  ('admin_call_request','support',true,false),
+  ('screen_share_context','users',true,false),
+  ('admin_call_chat_history','support',false,false),
+  ('admin_app_thread','support',false,false),
+  ('admin_support_inbox','support',false,false),
+  ('admin_support_resolve','support',true,false),
+  ('admin_remove_own_support_message','support',true,false),
+  ('admin_user_chat_history','chathistory',false,false),
+  ('admin_chat_reports','safety',false,false),
+  ('admin_chat_reports','appchat',false,false),
+  ('admin_chat_summary','safety',false,false),
+  ('admin_chat_summary','appchat',false,false),
+  ('admin_chat_suspensions','safety',false,false),
+  ('admin_chat_suspensions','appchat',false,false),
+  ('admin_chat_violations','safety',false,false),
+  ('admin_chat_violations','appchat',false,false),
+  ('admin_chat_lift_suspension','safety',true,false),
+  ('admin_chat_report_action','safety',true,false),
+  ('admin_chat_review_report','safety',true,false),
+  ('admin_chat_suspend','safety',true,false),
+  ('admin_report_action','safety',true,false),
+  ('admin_safety_clear_review','safety',true,false),
+  ('admin_safety_review_report','safety',true,false),
+  ('admin_safety_set_rating_hidden','safety',true,false),
+  ('admin_safety_set_threshold','safety',true,false),
+  ('admin_safety_void_conduct','safety',true,false),
+  ('admin_safety_conduct','safety',false,false),
+  ('admin_safety_ratings','safety',false,false),
+  ('admin_safety_reports','safety',false,false),
+  ('admin_safety_review_queue','safety',false,false),
+  ('admin_safety_thresholds','safety',false,false),
+  ('admin_lift_separation_checked','users',true,false),
+  ('admin_remove_block_checked','users',true,false),
+  ('admin_separate_users_checked','users',true,false),
+  ('admin_separations_checked','users',true,false),
+  ('admin_set_account_closed','users',true,false),
+  ('admin_set_account_suspended','users',true,false),
+  ('admin_set_suspended_checked','users',true,false),
+  ('admin_set_user_blocked','users',true,false),
+  ('admin_set_user_verified','users',true,false),
+  ('admin_set_verified_checked','users',true,false),
+  ('admin_user_blocks_checked','users',true,false),
+  ('admin_list_users','users',false,false),
+  ('admin_live_monitoring','users',false,false),
+  ('admin_session_history','users',false,false),
+  ('admin_staff_list','users',false,false),
+  ('admin_user_activity','users',false,false),
+  ('listener_money_history','users',false,false),
+  ('listener_money_summary','users',false,false),
+  ('admin_user_profile','users',false,false),
+  ('admin_user_profile','support',false,false),
+  ('admin_call_feedback','feedback',false,false),
+  ('v3_admin_feature_flags','flags',false,false),
+  ('v3_admin_configure_feature_flag','flags',true,false),
+  ('v3_admin_set_feature_flag','flags',true,false),
+  ('v3_admin_policies','policies',false,false),
+  ('v3_admin_policy_version','policies',false,false),
+  ('v3_admin_publish_policy','policies',true,false),
+  ('v3_admin_save_policy','policies',true,false),
+  ('v3_admin_set_category_active','policies',true,false),
+  ('v3_admin_referral_preview','refer',false,false),
+  ('v3_admin_referrals','refer',false,false),
+  ('v3_admin_release_due_rewards','refer',true,false),
+  ('v3_admin_reverse_reward','refer',true,false),
+  ('v3_admin_review_task','refer',true,false),
+  ('v3_admin_reward_list','refer',false,false),
+  ('v3_admin_reward_settings','refer',false,false),
+  ('v3_admin_rewards','refer',false,false),
+  ('v3_admin_save_task','refer',true,false),
+  ('v3_admin_set_reward_settings','refer',true,false),
+  ('v3_admin_set_task_reward','refer',true,false),
+  ('v3_admin_settle_referral','refer',true,false),
+  ('v3_admin_task_queue','refer',false,false),
+  ('v3_admin_tasks','refer',false,false),
+  ('v3_admin_set_listener_level','users',true,false),
+  ('native_admin_booking_cancel','bookings',true,false),
+  ('native_admin_booking_overview','bookings',false,false),
+  ('native_admin_booking_review_no_show','bookings',true,false),
+  ('native_admin_booking_technical_refund','bookings',true,false),
+  ('native_booking_sweep','bookings',true,false),
+  ('admin_broadcast_set_settings','broadcast',true,true)
+on conflict (fn, menu) do update set is_write = excluded.is_write, need_perm = excluded.need_perm;
 
 -- 2. Helpers -----------------------------------------------------------------------------------
 create or replace function admin_core.caller_fn(p_ctx text) returns text
 language sql immutable set search_path = '' as $fn$
-  -- The 1st PL/pgSQL frame is admin_core.require itself; the 2nd is the RPC that called it.
+  -- Frame 1 is admin_core.require itself. Helper frames named require_admin (growth / booking_private) are skipped;
+  -- the first other PL/pgSQL frame is the RPC that was called.
   select s.m[1] from (
     select m, row_number() over () as rn
     from regexp_matches(p_ctx, 'PL/pgSQL function (?:[A-Za-z0-9_]+\.)?([A-Za-z0-9_]+)\(', 'g') as m
-  ) s where s.rn = 2
+  ) s where s.rn >= 2 and s.m[1] <> 'require_admin'
+  order by s.rn limit 1
 $fn$;
 
 -- null = menu rules do not apply (use the old check); true / false = menu rules decided.
-create or replace function admin_core.menu_allows(p_caller text, p_perms text[]) returns boolean
+-- An admin with menu tokens is REFUSED by any RPC that has no menu row, except the short list below.
+create or replace function admin_core.menu_allows(p_caller text, p_perms text[], p_perm text) returns boolean
 language sql stable security definer set search_path = '' as $fn$
   select case
     when not exists (select 1 from unnest(p_perms) x where x like 'm.%') then null
-    when p_caller is null or not exists (select 1 from admin_core.menu_map where fn = p_caller) then null
+    when p_caller = any (array['admin_record_audit']) then null
+    when p_caller is null or not exists (select 1 from admin_core.menu_map where fn = p_caller) then false
     else exists (
       select 1 from admin_core.menu_map m
       where m.fn = p_caller
         and (('m.' || m.menu || ':edit') = any(p_perms)
              or (not m.is_write and ('m.' || m.menu || ':view') = any(p_perms)))
+        and (not m.need_perm or p_perm = any(p_perms))
     )
   end
 $fn$;
@@ -313,7 +349,7 @@ begin
   v_perms := public.admin_permissions();
   if p_permission <> 'staff.manage' then
     get diagnostics v_ctx = pg_context;
-    v_ok := admin_core.menu_allows(admin_core.caller_fn(v_ctx), v_perms);
+    v_ok := admin_core.menu_allows(admin_core.caller_fn(v_ctx), v_perms, p_permission);
     if v_ok is true then return auth.uid(); end if;
     if v_ok is false then
       raise exception 'Permission % required', p_permission using errcode = '42501';
@@ -354,7 +390,7 @@ language sql stable security definer set search_path = '' as $fn$
     else ('m.' || p_menu || ':edit') = any(public.admin_permissions())
   end
 $fn$;
-revoke all on function admin_core.caller_fn(text), admin_core.menu_allows(text, text[]), admin_core.require_edit(text, text) from public, anon, authenticated;
+revoke all on function admin_core.caller_fn(text), admin_core.menu_allows(text, text[], text), admin_core.require_edit(text, text) from public, anon, authenticated;
 grant execute on function public.admin_menu_edit(text) to authenticated;
 
 -- 3. Get-or-set functions: reading needs "See only", changing needs "See & edit" ------------------
@@ -436,6 +472,64 @@ begin
   end if;
   return cur;
 end $fn$;
+
+-- 3b. Functions that check admin_can() directly: "See only" must not send or change -----------------
+create or replace function public.admin_menu_view(p_menu text) returns boolean
+language sql stable security definer set search_path = '' as $fn$
+  select case
+    when not exists (select 1 from unnest(public.admin_permissions()) x where x like 'm.%') then true
+    else ('m.' || p_menu || ':view') = any(public.admin_permissions())
+      or ('m.' || p_menu || ':edit') = any(public.admin_permissions())
+  end
+$fn$;
+grant execute on function public.admin_menu_view(text) to authenticated;
+
+do $do$
+declare r record; d text; n text;
+begin
+  for r in select * from (values
+    ('public.send_support_message(uuid,text,text)', 'NOT public.admin_can(''support.manage'')',
+       'NOT (public.admin_can(''support.manage'') AND public.admin_menu_edit(''support''))'),
+    ('public.send_support_photo(uuid,text)', 'not public.admin_can(''support.manage'')',
+       'not (public.admin_can(''support.manage'') and public.admin_menu_edit(''support''))'),
+    ('public.process_due_bookings(integer)', 'admin_can(''bookings.manage'')',
+       '(admin_can(''bookings.manage'') AND public.admin_menu_edit(''bookings''))'),
+    ('public.recover_booking_dues(integer)', 'admin_can(''bookings.manage'')',
+       '(admin_can(''bookings.manage'') AND public.admin_menu_edit(''bookings''))'),
+    ('public.set_booking_slot_enabled(uuid,boolean)', 'ELSIF admin_can(''bookings.manage'')',
+       'ELSIF (admin_can(''bookings.manage'') AND public.admin_menu_edit(''bookings''))')
+  ) as t(fn, old_s, new_s) loop
+    d := pg_get_functiondef(r.fn::regprocedure);
+    if position(r.new_s in d) > 0 then continue; end if;   -- already patched (run twice)
+    if position(r.old_s in d) = 0 then raise exception 'Could not patch %: expected text not found', r.fn; end if;
+    n := replace(d, r.old_s, r.new_s);
+    execute n;
+  end loop;
+end
+$do$;
+
+-- Table reads/writes that would otherwise follow the old permission (public tables)
+alter policy admin_read_reports on public.reports
+  using (( select admin_can('users.read'::text) ) and public.admin_menu_view('safety'));
+alter policy call_ratings_admin_read on public.call_ratings
+  using (( select admin_can('users.read'::text) ) and (public.admin_menu_view('safety') or public.admin_menu_view('feedback')));
+
+-- Storage policies (owned by the storage admin role): applied when this editor is allowed to, otherwise a notice says so.
+do $do$
+begin
+  begin
+    execute $p$alter policy account_bills_write on storage.objects with check (
+      (bucket_id = 'account-bills'::text) and admin_can('finance.export'::text) and public.admin_menu_edit('account')
+      and (name ~ '^daily/[0-9a-f-]{36}\.(jpg|png|webp)$'::text))$p$;
+    execute $p$alter policy support_photos_insert on storage.objects with check (
+      (bucket_id = 'support-photos'::text) and ((((storage.foldername(name))[1] = (( select auth.uid() as uid))::text)
+        and ( select support_photo_upload_ok(( select auth.uid() as uid)) as support_photo_upload_ok))
+        or (( select admin_can('support.manage'::text) as admin_can) and public.admin_menu_edit('support'))))$p$;
+  exception when others then
+    raise notice 'Storage upload policies were NOT changed (%). A See only admin can still upload a file, but cannot send it or save it.', sqlerrm;
+  end;
+end
+$do$;
 
 -- 4. Saving access (Owner only). Menu levels in, matching old permissions worked out here ---------
 create or replace function public.admin_set_staff_access(p_user uuid, p_permissions text[], p_reason text)
