@@ -730,3 +730,9 @@ Group chat production SQL applied. Removed room presence counter. Keep StoryRoom
 - Guest ৳1 per message; Listener uses the same daily free count as the message page, then ৳1. Ledger `charge` + `platform` with the MESSAGE id as source (no refer bonus). A guest charge cuts `cash_dispatches.stop_at` to what the new balance can pay; low balance refuses the message (error `low_balance`), never ends the call.
 - Order: SQL 56 pasted (charging off) -> OTA with price text in `CallChat.tsx` -> `update call_chat.settings set charge_on = true;`. Older apps get `app_update_needed` when ON.
 - Tested: SQL on local Postgres with stub tables; chat box and signed-in Guest/Listener homes in Chromium with mocked server. Not tested: real phone, real call.
+
+## Native call notice wording
+Both apps accept enabled nonempty notices, matching the server. Checked empty, disabled and custom wording. Pending device confirmation after OTA.
+
+## Fewer chat requests (28 Dec)
+`ChatScreens.tsx`: chat_status/chat_contacts/chat_my_conversations checks run only while the app is in the foreground (and once on return), the Messages page asks status once per cycle (no second timer), same request asked twice shares one call, thread screen asks status only on open and after send. Home card and Listener online strip refresh every 30 s while home is open only. Tested in Chromium (mock server, Listener): home 30 s cadence, 0 calls while hidden, 1 refresh on return, Messages page 1 call each per 30 s. Not tested: real phone.
