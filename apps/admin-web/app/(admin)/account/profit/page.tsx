@@ -57,6 +57,7 @@ function Profit() {
         <Row title="Monthly expenses paid" value={v(e?.monthly_paid)} href="/account/monthly" />
         <Row title="Daily expenses" value={v(e?.daily)} href="/account/daily" />
         <Row title="Test purpose" sub="Free / test money that was spent" value={v(e?.test_purpose)} />
+        <Row title="Bonus" sub="Direct bonus that was spent or paid to a Listener" value={v(e?.bonus)} />
         <Row title="Total expenses" value={v(e?.total)} />
       </Group>
       <Group title="Test purpose (included in expenses above)">
@@ -67,6 +68,15 @@ function Profit() {
         <Row title="Test money not spent yet (now)" sub="Information, not an expense" value={v(d?.test.test_unspent)} />
         <Row title="Not sorted yet, not spent (now)" sub="Admin balance without a tag" value={v(d?.test.untagged_unspent)} href="/account/balance" />
         <Row title="Taken back by wallet reset" sub="Not an expense" value={v(d?.test.reset_taken_back)} />
+      </Group>
+      <Group title="Bonus (included in expenses above)">
+        <Row title="Guest bonus spent" sub="Full amount, as an expense" value={v(d?.test.bonus_spent)} />
+        <Row title="  of which paid to Listeners" value={v(d?.test.bonus_listener_part)} />
+        <Row title="  of which came back as platform income" sub="Already inside Platform income" value={v(d?.test.bonus_platform_part)} />
+        <Row title="  other / not matched" value={v(d?.test.bonus_other_part)} />
+        <Row title="Bonus given to Listeners" sub="Can be withdrawn, so counted when given" value={v(d?.test.bonus_to_listeners)} />
+        <Row title="Bonus not spent yet (now)" sub="Information, not an expense" value={v(d?.test.bonus_unspent)} />
+        <Row title="Bonus taken back by wallet reset" sub="Not an expense" value={v(d?.test.bonus_reset_taken_back)} />
       </Group>
       <Group title="Admin balance added / removed (not counted in profit)">
         <Row title="Added to wallets" sub="Manual credits, bonuses, bKash top-ups" value={v(d?.admin_balance.added)} />

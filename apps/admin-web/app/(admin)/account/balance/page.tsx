@@ -14,9 +14,9 @@ export default function Page() {
   return <RequirePermission permission="finance.read"><Balance /></RequirePermission>;
 }
 
-type Tag = 'bkash' | 'test' | null;
-type Tab = 'untagged' | 'bkash' | 'test';
-const LABEL = { bkash: 'bKash', test: 'Test purpose' } as const;
+type Tag = 'bkash' | 'test' | 'bonus' | null;
+type Tab = 'untagged' | 'bkash' | 'bonus' | 'test';
+const LABEL = { bkash: 'bKash', bonus: 'Bonus', test: 'Test purpose' } as const;
 const PAGE = 100;
 const WANT = 30;
 
@@ -63,11 +63,12 @@ function Balance() {
   }
   const undo = () => { const u = msg?.undo; const row = rows.find((x) => x.id === u?.id); if (u && row) void tag(row, u.prev, true); };
 
-  const count = (t: Tab) => (sum ? (t === 'untagged' ? sum.untagged_count : t === 'bkash' ? sum.bkash_count : sum.test_count) : undefined);
+  const count = (t: Tab) => (sum ? (t === 'untagged' ? sum.untagged_count : t === 'bkash' ? sum.bkash_count : t === 'bonus' ? sum.bonus_count : sum.test_count) : undefined);
   const v = (n: number | undefined) => (sum && n !== undefined ? taka(n) : '…');
   const tabs: { key: Tab; label: string }[] = [
     { key: 'untagged', label: `Not sorted yet${count('untagged') !== undefined ? ` (${count('untagged')})` : ''}` },
     { key: 'bkash', label: `bKash${count('bkash') !== undefined ? ` (${count('bkash')})` : ''}` },
+    { key: 'bonus', label: `Bonus${count('bonus') !== undefined ? ` (${count('bonus')})` : ''}` },
     { key: 'test', label: `Test purpose${count('test') !== undefined ? ` (${count('test')})` : ''}` },
   ];
   const allDone = tab === 'untagged' && sum !== null && sum.untagged_count === 0;
@@ -76,10 +77,11 @@ function Balance() {
       <PeriodTabs value={period} onChange={(k) => { setPeriod(k); setMsg(null); }} custom={custom} onCustom={setCustom} />
       {error && <Notice tone="danger">{error}</Notice>}
       <Hero label="Balance added by an admin (this period)" value={v(sum?.total)}>
-        <p className="text-xs opacity-80">{sum ? `${sum.count} entries` : ''} · Test purpose spending is counted as an expense in Profit &amp; Loss.</p>
+        <p className="text-xs opacity-80">{sum ? `${sum.count} entries` : ''} · Bonus and test money count as an expense when spent (Profit &amp; Loss).</p>
       </Hero>
       <Group>
         <Row title="bKash" sub="Real Guest deposits" value={v(sum?.bkash)} />
+        <Row title="Bonus" sub="Direct bonus" value={v(sum?.bonus)} />
         <Row title="Test purpose" value={v(sum?.test)} />
         <Row title="Not sorted yet" sub="Never guessed from the note" value={v(sum?.untagged)} valueTone={sum && sum.untagged > 0 ? 'danger' : undefined} />
       </Group>
@@ -91,7 +93,7 @@ function Balance() {
         </Notice>
       )}
       {allDone ? <Notice tone="ok">All sorted. Nothing is waiting in this period.</Notice> : (
-        <Group title={`${LABEL[tab as 'bkash' | 'test'] ?? 'Not sorted yet'} · newest first`}>
+        <Group title={`${tab === 'untagged' ? 'Not sorted yet' : LABEL[tab]} · newest first`}>
           {visible.length === 0 && !loading && <p className="px-3.5 py-3 text-sm text-ink-soft">No entries here for this period.</p>}
           {visible.map((r) => (
             <div key={r.id} className="grid gap-2 border-t border-line px-3.5 py-3 first:border-t-0">
@@ -100,8 +102,8 @@ function Balance() {
                 <p className="text-sm font-bold tabular-nums">{taka(r.paisa)}</p>
               </div>
               <div className="flex gap-1.5" role="group" aria-label="Tag">
-                {(['bkash', 'test'] as const).map((t) => (
-                  <button key={t} type="button" disabled={!canTag || r.tag === t} onClick={() => void tag(r, t)}
+                {(['bkash', 'bonus', 'test'] as const).map((t) => (
+                  <button key={t} type="button" disabled={!canTag} onClick={() => { if (r.tag !== t) void tag(r, t); }}
                     className={cx('rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-60', r.tag === t ? 'border-primary bg-primary text-on-primary' : 'border-line text-ink')}>{LABEL[t]}</button>
                 ))}
               </div>
