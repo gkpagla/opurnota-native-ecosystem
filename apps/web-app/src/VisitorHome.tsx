@@ -7,6 +7,7 @@ import { useCall } from '../../../packages/native-ui/src/call/CallProvider';
 import { useNav } from '../../../packages/native-ui/src/nav';
 import { dhakaToday } from '../../../packages/native-ui/src/format';
 import { askMedia, clockSkew, inAppBrowser, mediaState } from './device';
+import { diagText, releaseHeld } from './call-media';
 
 const teal = '#0E8679';
 const orange = '#F97316';
@@ -59,7 +60,7 @@ function AskHelper({ media }: { media: Media }) {
       <View style={{ margin: 12, backgroundColor: '#fff', borderRadius: 20, padding: 16, borderWidth: 3, borderColor: orange, gap: 8, maxWidth: 520, alignSelf: 'center', width: '96%' }}>
         <Text style={{ color: ink, fontSize: 21, fontWeight: '800', lineHeight: 28 }}>{video ? 'ক্যামেরা ও মাইক চালু করতে' : 'কথা বলতে'} নিচের বক্সে অনুমতি দিন</Text>
         <Text style={{ color: ink, fontSize: 14.5, lineHeight: 28 }}>
-          নিচে <Text style={{ backgroundColor: '#16a34a', color: '#fff', fontWeight: '800' }}> {inApp ? 'While using the app' : 'Allow'} </Text> বা <Text style={{ backgroundColor: '#16a34a', color: '#fff', fontWeight: '800' }}> {inApp ? 'Allow' : 'While visiting the site'} </Text> লেখা বাটনটি চাপুন
+          নিচে <Text style={{ backgroundColor: '#16a34a', color: '#fff', fontWeight: '800' }}> Allow </Text> বা <Text style={{ backgroundColor: '#16a34a', color: '#fff', fontWeight: '800' }}> {inApp ? 'While using the app' : 'While visiting the site'} </Text> লেখা বাটনটি চাপুন
         </Text>
         <Text style={{ color: '#41605b', fontSize: 14.5, lineHeight: 21 }}>{video ? 'এতে শ্রোতা আপনাকে দেখতে ও আপনার কথা শুনতে পাবেন।' : 'এতে শ্রোতা আপনার কথা শুনতে পাবেন।'} শুধু কলের সময়ই এটি চালু থাকবে।</Text>
         <Text style={{ color: orange, fontSize: 30, fontWeight: '900', textAlign: 'center', lineHeight: 32 }}>⬇</Text>
@@ -123,7 +124,7 @@ function VisitorView({ used, busy, status, receipt, help, ask, lastMedia, onCall
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 17 }}>রেজিস্ট্রেশন করে আবার কথা বলুন</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onLogin} style={{ borderColor: teal, borderWidth: 2, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
-            <Text style={{ color: teal, fontWeight: '800', fontSize: 16 }}>আগে থেকে অ্যাকাউন্ট আছে? লগইন করুন</Text>
+            <Text style={{ color: teal, fontWeight: '800', fontSize: 16, textAlign: 'center', paddingHorizontal: 12 }}>আগে থেকে অ্যাকাউন্ট আছে? লগইন করুন</Text>
           </Pressable>
         </View>
       ) : (
@@ -209,6 +210,7 @@ function useCallTrail(supabase: SupabaseClient, state: { busy: boolean; active: 
   }, []);
 
   useEffect(() => onSettled(() => {
+    releaseHeld();
     // Wait a moment so the final message is on screen state, then report once.
     setTimeout(() => { void (async () => {
       if (!t0.current) return;
@@ -219,6 +221,7 @@ function useCallTrail(supabase: SupabaseClient, state: { busy: boolean; active: 
           const { count } = await supabase.from('call_signals').select('id', { count: 'exact', head: true }).eq('call_id', callId.current).eq('signal_type', 'hangup');
           code = count && count > 0 ? 'remote_signal' : 'remote_quit';
         }
+        trail.current.push(`end|${diagText()}`);
         await supabase.rpc('web_visitor_call_end', { p_end: code, p_trail: trail.current.join(' ; ') });
       } catch { /* diagnostics only */ }
       trail.current = []; t0.current = 0; callId.current = null; last.current = '';

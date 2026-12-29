@@ -9,6 +9,7 @@ import AgoraRTC, {
 } from 'agora-rtc-sdk-ng';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native-web';
+import { callDiag, resetDiag, takeHeld, unlockAudio } from '../src/call-media';
 
 export const ChannelProfileType = { ChannelProfileCommunication: 0 } as const;
 export const ClientRoleType = { ClientRoleBroadcaster: 1 } as const;
@@ -28,6 +29,20 @@ const publishVideo = (uid: number, track: ILocalVideoTrack | IRemoteVideoTrack |
   surfaceListeners.forEach((fn) => fn());
 };
 
+
+// Sound that the browser refuses to start by itself (autoplay policy): a large Bengali button, pressed once, starts it.
+const replayers = new Set<() => void>();
+function showSoundButton() {
+  callDiag.autoplayFailed = true;
+  if (document.getElementById('opurnota-sound')) return;
+  const b = document.createElement('button');
+  b.id = 'opurnota-sound';
+  b.textContent = '🔊 শ্রোতার কথা শুনতে এখানে চাপুন';
+  b.setAttribute('style', 'position:fixed;left:14px;right:14px;top:38%;z-index:2147483000;padding:22px 16px;font-size:21px;font-weight:800;color:#fff;background:#F97316;border:0;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-family:inherit');
+  b.onclick = () => { unlockAudio(); replayers.forEach((fn) => fn()); b.remove(); };
+  document.body.appendChild(b);
+}
+(AgoraRTC as unknown as { onAutoplayFailed?: () => void }).onAutoplayFailed = showSoundButton;
 
 /** Waits until the camera really delivers frames (some phones keep the track muted for a moment). */
 async function waitForCameraFrame(stream: MediaStream) {
@@ -82,6 +97,9 @@ class WebEngine {
   private muteRemote = false;
   private closed = false;
   private remoteAudio = new Map<number, IRemoteAudioTrack>();
+  private meterTimer: ReturnType<typeof setInterval> | null = null;
+  private replay = () => { this.remoteAudio.forEach((t) => { try { t.play(); } catch { /* ignore */ } }); };
+  private onVisible = () => { if (document.visibilityState === 'visible') this.replay(); };
 
   initialize(options: { appId: string }) { this.appId = options.appId; }
   registerEventHandler(handler: Handler) { this.handler = handler; }
@@ -91,9 +109,19 @@ class WebEngine {
   enableVideo() { this.video = true; }
   private warmUp() {
     if (!this.stream && typeof navigator.mediaDevices?.getUserMedia === "function") {
-      this.stream = captureMedia(this.video, this.facing);
+      this.stream = this.obtain();
       this.stream.catch(() => undefined);
     }
+  }
+  /** The microphone the visitor already allowed at the call tap (no second browser prompt), else a fresh capture. */
+  private async obtain(): Promise<MediaStream> {
+    const kept = takeHeld(this.video);
+    if (!kept) return captureMedia(this.video, this.facing);
+    callDiag.usedHeld = true;
+    if (kept.getVideoTracks().length) {
+      try { await waitForCameraFrame(kept); } catch { kept.getVideoTracks().forEach((t) => { t.stop(); kept.removeTrack(t); }); }
+    }
+    return kept;
   }
   startPreview() { /* the camera was started by warmUp */ }
   setDefaultAudioRouteToSpeakerphone(_on: boolean) { /* the browser/OS decides the output */ }
@@ -106,6 +134,8 @@ class WebEngine {
   }
 
   private async run(token: string, channel: string, uid: number) {
+    resetDiag();
+    document.addEventListener('visibilitychange', this.onVisible);
     const client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
     this.client = client;
     const emit = (name: string, ...args: unknown[]) => { if (!this.closed) this.handler[name]?.({}, ...args); };
@@ -122,6 +152,7 @@ class WebEngine {
           this.remoteAudio.set(id, user.audioTrack);
           user.audioTrack.setVolume(this.muteRemote ? 0 : 100);
           user.audioTrack.play();
+          callDiag.remote = 'playing';
           emit('onRemoteAudioStateChanged', id, RemoteAudioState.RemoteAudioStateDecoding);
         }
         if (kind === 'video' && user.videoTrack) {
@@ -140,7 +171,7 @@ class WebEngine {
     });
     try {
       // Join and capture at the same time; the capture never blocks the join.
-      const [, stream] = await Promise.all([client.join(this.appId, channel, token, uid), this.stream ?? captureMedia(this.video, this.facing)]);
+      const [, stream] = await Promise.all([client.join(this.appId, channel, token, uid), this.stream ?? this.obtain()]);
       if (this.closed) { stream.getTracks().forEach((t) => t.stop()); return; }
       const tracks: (ILocalAudioTrack | ILocalVideoTrack)[] = [];
       const audioTrack = stream.getAudioTracks()[0];
@@ -149,6 +180,12 @@ class WebEngine {
       if (videoTrack) { this.cam = AgoraRTC.createCustomVideoTrack({ mediaStreamTrack: videoTrack }); publishVideo(0, this.cam); tracks.push(this.cam); }
       if (!tracks.length) throw new Error('no media');
       await client.publish(tracks);
+      // Sound check for the end report: strongest level heard from the other side and from our own microphone.
+      replayers.add(this.replay);
+      this.meterTimer = setInterval(() => {
+        callDiag.localMax = Math.max(callDiag.localMax, this.mic?.getVolumeLevel() ?? 0);
+        this.remoteAudio.forEach((t) => { callDiag.remoteMax = Math.max(callDiag.remoteMax, t.getVolumeLevel()); });
+      }, 500);
     } catch {
       // Joining or the microphone failed: nothing can be sent, so report a failed connection.
       emit('onConnectionStateChanged', ConnectionStateType.ConnectionStateFailed, 1);
@@ -182,6 +219,10 @@ class WebEngine {
   }
 
   private teardown() {
+    if (this.meterTimer) { clearInterval(this.meterTimer); this.meterTimer = null; }
+    replayers.delete(this.replay);
+    document.removeEventListener('visibilitychange', this.onVisible);
+    document.getElementById('opurnota-sound')?.remove();
     this.stream?.then((st) => st.getTracks().forEach((t) => t.stop())).catch(() => undefined);
     this.stream = null;
     this.mic?.close(); this.mic = null;

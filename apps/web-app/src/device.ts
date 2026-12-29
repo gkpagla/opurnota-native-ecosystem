@@ -1,3 +1,4 @@
+import { holdMedia, unlockAudio } from './call-media';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
@@ -126,21 +127,17 @@ export async function mediaState(media: 'audio' | 'video'): Promise<'granted' | 
  */
 export async function askMedia(media: 'audio' | 'video', onAsking?: () => void): Promise<'ok' | 'denied' | 'missing'> {
   if (typeof navigator.mediaDevices?.getUserMedia !== 'function') return 'missing';
-  const stop = (s: MediaStream) => s.getTracks().forEach((t) => t.stop());
+  unlockAudio();
   const state = mediaState(media);
   const timer = onAsking ? setTimeout(() => { void state.then((st) => { if (st !== 'granted') onAsking(); }); }, 600) : null;
   try {
-    stop(await navigator.mediaDevices.getUserMedia({ audio: true, video: media === 'video' }));
+    holdMedia(await navigator.mediaDevices.getUserMedia({ audio: true, video: media === 'video' }));
     return 'ok';
   } catch {
     if (media !== 'video') return 'denied';
     // Camera refused: the call can still run with sound only (same fallback the call code has).
-    try { stop(await navigator.mediaDevices.getUserMedia({ audio: true })); return 'ok'; } catch { return 'denied'; }
+    try { holdMedia(await navigator.mediaDevices.getUserMedia({ audio: true })); return 'ok'; } catch { return 'denied'; }
   } finally { if (timer) clearTimeout(timer); }
-}
-
-export async function askMediaPermission(media: 'audio' | 'video'): Promise<boolean> {
-  return (await askMedia(media)) === 'ok';
 }
 
 /** A call tap that failed before any account existed (Facebook browsers): one small anonymous record, capped by the server. Never throws. */
