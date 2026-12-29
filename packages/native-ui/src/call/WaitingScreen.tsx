@@ -80,7 +80,7 @@ export function WaitingScreen({ phase, media, status, requestId, topInset, botto
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: L.bg, paddingTop: topInset + 8, paddingBottom: bottomInset + 20, paddingHorizontal: 24, zIndex: 50 }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} accessibilityLiveRegion="polite">
         <View style={{ width: 260, height: 260, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ position: 'absolute', width: 320, height: 320, borderRadius: 160, backgroundColor: L.glow, opacity: 0.8 }} />
+          <View style={{ position: 'absolute', width: 300, height: 300, borderRadius: 150, backgroundColor: L.glow, opacity: 0.8 }} />
           <Ring size={250} color={L.rings[0]} v={v0} />
           <Ring size={190} color={L.rings[1]} v={v1} />
           <Ring size={142} color={L.rings[2]} v={v2} />
@@ -97,7 +97,7 @@ export function WaitingScreen({ phase, media, status, requestId, topInset, botto
             </View>
           </View>
         </View>
-        <Text style={{ color: L.kind, fontSize: 14, fontWeight: '700', marginTop: 4 }}>{media === 'video' ? 'ভিডিও সেশন' : 'অডিও সেশন'}</Text>
+        <Text style={{ color: L.kind, fontSize: 14, fontWeight: '700', marginTop: 14 }}>{media === 'video' ? 'ভিডিও সেশন' : 'অডিও সেশন'}</Text>
         <Text style={{ color: L.title, fontSize: 25, fontWeight: '800', textAlign: 'center', marginTop: 8 }}>{connecting ? 'শ্রোতা পাওয়া গেছে' : 'আপনার জন্য একজন শ্রোতা খোঁজা হচ্ছে'}</Text>
         <Text style={{ color: L.sub, fontSize: 15.5, textAlign: 'center', marginTop: 10, lineHeight: 23 }}>{sub}</Text>
         {freeText ? (

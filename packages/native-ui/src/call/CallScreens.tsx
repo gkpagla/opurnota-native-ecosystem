@@ -209,11 +209,12 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const incoming = role === 'b' && state.incoming && !state.callId ? state.incoming : null;
   const waiting = role === 'a' && state.requestId && !state.callId;
   const live = Boolean(state.callId && state.active);
-  const elapsed = useElapsed(live && state.remoteUid !== null);
-  // "Connecting" = the Listener accepted but has not joined yet. Once connected in this call it never comes back (a short drop shows the normal call screen).
+  // "Connecting" = the Listener accepted but the server has not yet seen both sides' live sound/video (freeRemaining is filled when it has: the call really runs).
+  // Once connected in this call it never comes back, so a short drop later shows the normal call screen.
   const connectedFor = useRef<string | null>(null);
-  if (live && state.remoteUid !== null) connectedFor.current = state.callId;
-  const connecting = live && state.remoteUid === null && connectedFor.current !== state.callId;
+  if (live && state.freeRemaining !== null) connectedFor.current = state.callId;
+  const connecting = role === 'a' && live && connectedFor.current !== state.callId;
+  const elapsed = useElapsed(live && state.remoteUid !== null && !connecting);
   const visible = Boolean(incoming || waiting || live);
   // After a connected call (never for calls that did not connect: lastPeer is only set when one did) the calling
   // screen stays open with the feedback options. Media is already stopped at this point (finish() ran).
