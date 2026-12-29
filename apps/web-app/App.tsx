@@ -49,7 +49,10 @@ export default function App() {
       if (!alive) return;
       if (data?.role === 'a' || data?.role === 'b') setRole(data.role);
       // Just registered on this page (new account, opened from a registration address): show the download page first.
-      if (entry.start === 'register' && wasSignedOut.current && data?.created_at && Date.now() - Date.parse(data.created_at) < 180000) setRegistered(true);
+      if (entry.start === 'register' && wasSignedOut.current && data?.created_at && Date.now() - Date.parse(data.created_at) < 180000) {
+        setRegistered(true);
+        try { (window as any).fbq?.('track', 'CompleteRegistration'); } catch { /* ad blocker: ignore */ }
+      }
       setSignedIn(true);
     };
     void supabase.auth.getSession().then(({ data }) => follow(data.session?.user.id ?? null)).catch(() => alive && setSignedIn(false));
