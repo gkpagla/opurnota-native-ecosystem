@@ -14,9 +14,15 @@ interface GuestRow {
   status: 'blocked' | 'used' | 'none'; reason: string | null; by_joined_at: string | null; by_info: DeviceInfo | null;
   calls: GuestCall[]; no_device?: boolean; ends?: { at: string; end: string; trail: string }[]; registered_name: string | null; registered_at: string | null;
 }
-interface Result { day: string; opens?: number; unique_opens?: number; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
+interface TapRow { at: string; media: 'audio' | 'video'; reason: string; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null }
+interface Result { day: string; tap_fails?: number; tap_rows?: TapRow[]; opens?: number; unique_opens?: number; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
 
 const PAGE = 30;
+const TAP_REASON: Record<string, string> = {
+  mic_missing: 'এই ব্রাউজারে মাইকের সুবিধাই নেই',
+  mic_refused: 'মাইকের অনুমতি দেয়নি বা বন্ধ করা ছিল',
+  mic_timeout: 'অনুমতির বক্সে কোনো উত্তর দেয়নি (৪৫ সেকেন্ড)',
+};
 const END_TEXT: Record<string, string> = {
   remote_quit: 'অপর পক্ষ (শ্রোতা) কলের চ্যানেল ছেড়ে গেছে',
   remote_signal: 'অপর পক্ষ কল কেটেছে (কাটার সংকেত এসেছে)',
@@ -91,14 +97,14 @@ function WebGuests() {
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="col-span-2"><Stat label="পেজ খুলেছে (আলাদা ব্রাউজার)" value={data ? (data.unique_opens ?? '—') : '—'} hint={data && data.opens ? `মোট ${data.opens} বার খুলেছে` : 'নতুন ভার্সন চালু হওয়ার পর থেকে গোনা শুরু'} /></div>
-        <Stat label="কল বাটন চেপেছে" value={data ? data.visitors : '—'} />
+        <Stat label="কল বাটন চেপেছে" value={data ? data.visitors + (data.tap_fails ?? 0) : '—'} />
         <Stat label="কল করল" value={data ? data.called : '—'} />
         <Stat label="রেজিস্ট্রেশন করল" value={data ? data.registered : '—'} />
         <Stat label="ফ্রি বন্ধ হলো" value={data ? data.blocked : '—'} />
       </div>
       {data === null ? (
         problem ? null : <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
-      ) : data.rows.length === 0 ? (
+      ) : data.rows.length === 0 && !(data.tap_rows ?? []).length ? (
         <EmptyState>এই দিনে কোনো ওয়েব গেস্ট নেই।</EmptyState>
       ) : (
         <ul className="mt-3 grid gap-3">
@@ -151,6 +157,24 @@ function WebGuests() {
             </li>
           ))}
         </ul>
+      )}
+      {data && (data.tap_rows ?? []).length > 0 && offset === 0 && (
+        <div className="mt-3 grid gap-3">
+          <h2 className="text-base font-bold text-ink">অ্যাকাউন্ট তৈরির আগেই আটকেছে ({data.tap_fails})</h2>
+          <p className="text-xs text-ink-soft">কল বাটন চেপেছে, কিন্তু মাইক না পাওয়ায় অ্যাকাউন্টই তৈরি হয়নি (বেশিরভাগ Facebook-এর ব্রাউজার)।</p>
+          {(data.tap_rows ?? []).map((t, i) => (
+            <Card key={i} className="grid gap-2 !p-4 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <b className="text-ink">{dhakaTime(t.at)}</b>
+                <Badge tone="danger">{t.media === 'video' ? 'ভিডিও' : 'অডিও'} · মাইক পায়নি</Badge>
+              </div>
+              <p className="text-ink">{deviceText(t.info)}</p>
+              {areaText(t.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(t.info)}</p>}
+              <p className="font-semibold text-ink">{TAP_REASON[t.reason] ?? t.reason}</p>
+              <p className="text-xs text-ink-soft">IP {t.ip ?? '—'} · ব্রাউজার ID {shortId(t.browser_id)}</p>
+            </Card>
+          ))}
+        </div>
       )}
       {data && (offset > 0 || data.rows.length >= PAGE) && (
         <div className="mt-3 flex gap-2">
