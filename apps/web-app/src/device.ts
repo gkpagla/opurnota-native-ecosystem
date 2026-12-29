@@ -41,6 +41,22 @@ export async function deviceFingerprint(): Promise<string> {
 
 const done = new Set<string>();
 
+/** Approximate area from the site's own worker (Cloudflare IP data). Started at the call tap so it never delays the call. */
+let geoAsk: Promise<Record<string, string>> | null = null;
+export function startGeo(): void {
+  if (geoAsk) return;
+  geoAsk = (async () => {
+    try {
+      const r = await fetch('/where', { cache: 'no-store' });
+      if (!r.ok) return {};
+      const j = (await r.json()) as Record<string, string | null>;
+      const out: Record<string, string> = {};
+      for (const k of ['country', 'region', 'city', 'net']) if (j[k]) out[k] = String(j[k]).slice(0, 60);
+      return out;
+    } catch { return {}; }
+  })();
+}
+
 /** Readable details for the admin page (phone model, system, browser, screen). Nothing personal. Never throws. */
 export async function deviceInfo(): Promise<Record<string, string | boolean>> {
   const ua = navigator.userAgent || '';
@@ -71,6 +87,7 @@ export async function deviceInfo(): Promise<Record<string, string | boolean>> {
   if (osVersion) info.os_version = osVersion;
   if (browser) info.browser = browser;
   if (browserVersion) info.browser_version = browserVersion.split('.').slice(0, 2).join('.');
+  if (geoAsk) Object.assign(info, await Promise.race([geoAsk, new Promise<Record<string, string>>((r) => setTimeout(() => r({}), 1200))]));
   return info;
 }
 

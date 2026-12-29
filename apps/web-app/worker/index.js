@@ -28,6 +28,13 @@ export default {
       try { return Response.redirect(await latestApk(get[1], env), 302); }
       catch { return new Response('অ্যাপ এখন পাওয়া যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8' } }); }
     }
+    // Approximate area of the caller (country, region, city, network) from Cloudflare's own IP data. Nothing is sent to any
+    // outside service and the visitor is not asked for anything. Read once, when a visitor taps a call button.
+    if (url.pathname === '/where') {
+      const cf = request.cf || {};
+      const body = { country: cf.country || null, region: cf.region || null, city: cf.city || null, net: cf.asOrganization || null };
+      return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    }
     if (OLD_OWNED.test(url.pathname)) {
       if (env.OLD) return env.OLD.fetch(request);
       if (env.API_ORIGIN && url.pathname.startsWith('/api/')) {

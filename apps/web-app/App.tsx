@@ -8,7 +8,7 @@ import { WebPush } from './src/WebPush';
 import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
 import type { Session } from '@supabase/supabase-js';
-import { askMediaPermission, looksLikeBot, registerWebDevice } from './src/device';
+import { askMediaPermission, looksLikeBot, registerWebDevice, startGeo } from './src/device';
 import { VisitorLanding } from './src/VisitorHome';
 
 type Role = 'a' | 'b';
@@ -70,6 +70,7 @@ export default function App() {
       if (creating.current) return;
       creating.current = true; setLandingBusy(true); setLandingError('');
       // The microphone prompt is asked NOW (inside the tap) and at the same time as the account is created, so the listener never waits for the Allow tap.
+      startGeo();
       const allowed = askMediaPermission(media);
       try {
         const id = crypto.randomUUID().replace(/-/g, '');
