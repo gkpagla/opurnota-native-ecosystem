@@ -28,11 +28,20 @@ function fromUrl(): { role: Role; start?: InitialRoute } {
   // The website's legal/info addresses open the same in-app pages the APK has (text comes from the admin policy store).
   if (path === '/terms' || path === '/privacy' || path === '/refund') return { role: 'a', start: { name: 'policy', doc: path.slice(1) as 'terms' | 'privacy' | 'refund' } };
   if (path === '/about' || path === '/safety') return { role: 'a', start: { name: path.slice(1) as 'about' | 'safety' } };
+  // Facebook ad visitors (Facebook adds fbclid to ad clicks) go straight to the Guest registration form; the sign-in link is on that form.
+  const q = new URLSearchParams(window.location.search);
+  if (q.has('fbclid') && wanted !== 'b' && (path === '' || path === '/login')) return { role: 'a', start: 'register' };
   return { role: wanted === 'b' ? 'b' : 'a' };
 }
 
+/** Registration addresses never wait behind the intro slides (the same marker the slides' "skip" sets). */
+function skipIntroForRegistration(start: InitialRoute | undefined, role: Role) {
+  if (start !== 'register') return;
+  try { window.localStorage.setItem('opurnota:intro:v1:' + role, 'yes'); } catch { /* private mode: slides show as before */ }
+}
+
 export default function App() {
-  const entry = useMemo(fromUrl, []);
+  const entry = useMemo(() => { const e = fromUrl(); skipIntroForRegistration(e.start, e.role); return e; }, []);
   const [role, setRole] = useState<Role>(entry.role);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [registered, setRegistered] = useState(false);
