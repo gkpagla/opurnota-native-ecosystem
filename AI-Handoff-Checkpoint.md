@@ -724,3 +724,10 @@ Group chat production SQL applied. Removed room presence counter. Keep StoryRoom
 - Phone number box no longer runs off the screen (minWidth 0); checked at 360 px.
 - GK: refer bonus goes straight into the main wallet, no withdrawal request. Guest withdraw card removed; `live-sql/55_refer_no_guest_withdraw.sql` drops `refer_withdraw` (not applied yet).
 - Tested: typecheck; web build in Chromium (mocked server) at 360 px: locked code, wrong-code link, sign-up, signed-in Guest/Listener homes and refer page. Needs OTA (both apps) + web deploy.
+
+## 2026-12-29 Website visitors can call free for 1 minute before registering (Claude, PR 251)
+- Web only. Plain visit of opurnota.app opens a visitor page (no account, no timers). Tapping audio/video creates a throw-away Guest account (`visitor-<id>@opurnota.app`) and starts the call with the normal daily free minute; afterwards "রেজিস্ট্রেশন করে আবার কথা বলুন". Switch: flag `web.visitor_call` (OFF/missing SQL = old login page).
+- `live-sql/76_web_visitor.sql` (+ rollback): one free minute per phone per day (browser ID, fingerprint+IP, per-IP cap 50). No billing function changed.
+- Code: `apps/web-app/src/VisitorHome.tsx`, `src/device.ts`, `App.tsx`; optional `visitor` prop in `packages/native-ui/src/App.tsx` and a visitor skip of the presence ping in `auth.tsx` (APKs never have visitor metadata).
+- Tested: SQL on local Postgres; typecheck; web build in Chromium with a mocked server (landing makes only 1 call, tap creates the account and starts the call, 0 calls while idle, used-state, login/register buttons). Not tested: SQL on live, a real call.
+- Pending: GK pastes SQL 76, approves web deploy run 52570211153.
