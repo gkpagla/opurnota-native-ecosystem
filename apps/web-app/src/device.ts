@@ -92,13 +92,13 @@ export async function deviceInfo(): Promise<Record<string, string | boolean>> {
 }
 
 /** Once per user per day per page load. Never throws. Returns true when the server says this phone's free minute is already used today. */
-export async function registerWebDevice(supabase: SupabaseClient, userId: string): Promise<boolean> {
+export async function registerWebDevice(supabase: SupabaseClient, userId: string, extra?: { stuck: 'mic' }): Promise<boolean> {
   const key = `${userId}:${new Date().toISOString().slice(0, 13)}`;
   if (done.has(key)) return false;
   done.add(key);
   try {
     const base = { p_browser: browserId(), p_fp: await deviceFingerprint() };
-    let res = await supabase.rpc('web_visitor_register_device', { ...base, p_info: await deviceInfo() });
+    let res = await supabase.rpc('web_visitor_register_device', { ...base, p_info: { ...(await deviceInfo()), ...(extra ?? {}) } });
     // Server not updated yet (no p_info argument): the plain device check still runs.
     if (res.error && /p_info|could not find the function/i.test(res.error.message)) res = await supabase.rpc('web_visitor_register_device', base);
     return (res.data as { free_blocked?: boolean } | null)?.free_blocked === true;

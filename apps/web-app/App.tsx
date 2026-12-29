@@ -8,7 +8,7 @@ import { WebPush } from './src/WebPush';
 import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
 import type { Session } from '@supabase/supabase-js';
-import { askMediaPermission, looksLikeBot, registerWebDevice, startGeo } from './src/device';
+import { askMediaPermission, inAppBrowser, looksLikeBot, registerWebDevice, startGeo } from './src/device';
 import { VisitorLanding } from './src/VisitorHome';
 
 type Role = 'a' | 'b';
@@ -73,6 +73,11 @@ export default function App() {
       startGeo();
       const allowed = askMediaPermission(media);
       try {
+        // Facebook / Instagram browsers almost never give the microphone: find out BEFORE an account is created and show the "open in Chrome" help instead.
+        if (inAppBrowser() && !(await allowed)) {
+          if (alive) setLandingError('Facebook-এর ভেতরে মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।');
+          return;
+        }
         const id = crypto.randomUUID().replace(/-/g, '');
         const [signed, ok] = await Promise.all([supabase.auth.signUp({
           email: `visitor-${id}@opurnota.app`,
@@ -82,6 +87,8 @@ export default function App() {
         const { data, error } = signed;
         if (error || !data.session || !data.user) throw error ?? new Error('no session');
         if (!ok) {
+          // Keep a record that this visitor stopped at the microphone (admin page "ওয়েব গেস্ট"), then sign the throw-away account out.
+          await registerWebDevice(supabase, data.user.id, { stuck: 'mic' });
           await supabase.auth.signOut();
           if (alive) setLandingError(media === 'video' ? 'ভিডিও কলের জন্য ক্যামেরা ও মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।' : 'কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
           return;

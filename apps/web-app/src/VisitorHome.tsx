@@ -14,13 +14,45 @@ const logo = require('../assets/icon.png') as number;
 
 type Media = 'audio' | 'video';
 
+
+/** Facebook / Instagram browsers cannot give the microphone: one tap tries Chrome (Android), with copy-link and menu help if that does not open. */
+function InAppHelp() {
+  const [tried, setTried] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const open = () => {
+    window.location.href = `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+    setTimeout(() => { if (document.visibilityState === 'visible') setTried(true); }, 1600);
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); setCopied(true); } catch { setTried(true); }
+  };
+  return (
+    <View style={{ backgroundColor: '#FFF4E5', borderRadius: 16, padding: 14, gap: 10, borderWidth: 1, borderColor: '#FBD38D' }}>
+      <Text style={{ color: '#9A3412', fontWeight: '800', fontSize: 16 }}>Facebook-এর ভেতরে কলের মাইক চলে না</Text>
+      <Text style={{ color: '#7C2D12', lineHeight: 20 }}>কল করতে এই পাতাটি Chrome-এ খুলুন।</Text>
+      <Pressable accessibilityRole="button" onPress={open} style={{ backgroundColor: orange, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}>
+        <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>Chrome-এ খুলুন</Text>
+      </Pressable>
+      {tried || copied ? (
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: '#7C2D12', lineHeight: 20 }}>খুলছে না? উপরের ⋮ (তিন ফোঁটা) মেনু চেপে "ব্রাউজারে খুলুন" বা "Chrome-এ খুলুন" বেছে নিন।</Text>
+          <Pressable accessibilityRole="button" onPress={copy} style={{ borderColor: orange, borderWidth: 2, borderRadius: 12, paddingVertical: 11, alignItems: 'center' }}>
+            <Text style={{ color: '#9A3412', fontWeight: '800' }}>{copied ? 'লিংক কপি হয়েছে, Chrome-এ পেস্ট করুন' : 'লিংক কপি করুন'}</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable accessibilityRole="button" onPress={copy}><Text style={{ color: '#9A3412', textDecorationLine: 'underline', textAlign: 'center' }}>লিংক কপি করুন</Text></Pressable>
+      )}
+    </View>
+  );
+}
+
 /** The visitor page itself. Pure view: no server calls (nothing is loaded or refreshed on a timer). */
 function VisitorView({ used, busy, status, receipt, onCall, onRegister, onLogin, onLegal }: {
   used: boolean; busy: boolean; status: string; receipt?: string;
   onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void; onLegal: (doc: 'terms' | 'privacy' | 'refund') => void;
 }) {
   const inApp = inAppBrowser();
-  const chromeLink = `intent://${window.location.host}${window.location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
   const CallBtn = ({ media }: { media: Media }) => {
     const audio = media === 'audio';
     const color = audio ? teal : orange;
@@ -42,15 +74,7 @@ function VisitorView({ used, busy, status, receipt, onCall, onRegister, onLogin,
         <Text style={{ color: '#41605b', fontSize: 14, lineHeight: 21, textAlign: 'center' }}>নিরাপদ ও গোপনীয় পরিবেশে একজন শ্রোতার সাথে কথা বলুন। যিনি আগে ধরবেন তাঁর সাথেই সংযুক্ত হবেন।</Text>
       </View>
 
-      {inApp ? (
-        <View style={{ backgroundColor: '#FFF4E5', borderRadius: 16, padding: 14, gap: 8, borderWidth: 1, borderColor: '#FBD38D' }}>
-          <Text style={{ color: '#9A3412', fontWeight: '800' }}>Facebook-এর ভেতরে কলের মাইক চলে না</Text>
-          <Text style={{ color: '#7C2D12', lineHeight: 20 }}>কল করতে এই পাতাটি Chrome-এ খুলুন।</Text>
-          <Pressable accessibilityRole="button" onPress={() => { window.location.href = chromeLink; }} style={{ backgroundColor: orange, borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}>
-            <Text style={{ color: '#fff', fontWeight: '800' }}>Chrome-এ খুলুন</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      {inApp ? <InAppHelp /> : null}
 
       {used && !busy ? (
         <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 18, gap: 10, shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 8, elevation: 2 }}>
