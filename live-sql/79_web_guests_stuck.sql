@@ -2,8 +2,28 @@
 -- and keep the approximate area (78). Paste in the LIVE Supabase SQL Editor AFTER 77. Includes everything from 78, so 78 does not have to be run. Safe to run twice.
 -- Rollback: 79_web_guests_stuck_rollback.sql.
 --  * Device registration also stores "stuck: mic" when the microphone was refused (only that one word is accepted).
+--  * New web_visitor_call_end(code, trail): the visitor page reports ONCE when a call ends (how it ended + a short trail of what the call screen did).
+--    One small write per visitor call, nothing on a timer. The admin page shows it under each call ("শেষ হওয়ার কারণ").
 --  * admin_web_guests lists every visitor account created that Dhaka day (not only those with a device record) and tells which have no device record.
 begin;
+
+alter table webvisitor.devices add column if not exists ends jsonb not null default '[]'::jsonb;
+
+create or replace function public.web_visitor_call_end(p_end text, p_trail text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+  today date := (now() at time zone 'Asia/Dhaka')::date;
+  one jsonb := jsonb_build_object('at', now(), 'end', left(btrim(coalesce(p_end, '')), 30), 'trail', left(coalesce(p_trail, ''), 600));
+begin
+  if uid is null then raise exception 'Sign in required' using errcode = '42501'; end if;
+  update webvisitor.devices set ends = (case when jsonb_array_length(ends) >= 10 then ends - 0 else ends end) || jsonb_build_array(one)
+    where user_id = uid and day = today
+      and exists (select 1 from public.profiles where id = uid and phone like 'visitor-%');
+end;
+$$;
+revoke all on function public.web_visitor_call_end(text, text) from public, anon;
+grant execute on function public.web_visitor_call_end(text, text) to authenticated;
 
 create or replace function public.web_visitor_register_device(p_browser text, p_fp text, p_info jsonb default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -94,7 +114,7 @@ declare
 begin
   with v as (
     select p.id as user_id, dv.browser_id, dv.fp, dv.ip, dv.info, coalesce(dv.claimed, false) as claimed, coalesce(dv.blocked, false) as blocked,
-      dv.block_reason, dv.blocked_by, p.created_at as joined_at, (dv.user_id is null) as no_device
+      dv.block_reason, dv.blocked_by, coalesce(dv.ends, '[]'::jsonb) as ends, p.created_at as joined_at, (dv.user_id is null) as no_device
     from public.profiles p left join webvisitor.devices dv on dv.user_id = p.id and dv.day = d
     where p.phone like 'visitor-%'
       and p.created_at >= (d::timestamp at time zone 'Asia/Dhaka') and p.created_at < ((d + 1)::timestamp at time zone 'Asia/Dhaka')
@@ -129,7 +149,7 @@ begin
     'rows', coalesce((select jsonb_agg(jsonb_build_object(
       'user_id', user_id, 'joined_at', joined_at, 'ip', ip, 'browser_id', browser_id, 'fp', fp, 'info', info,
       'status', case when blocked then 'blocked' when claimed then 'used' else 'none' end,
-      'reason', block_reason, 'no_device', no_device, 'by_joined_at', by_joined, 'by_info', by_info,
+      'reason', block_reason, 'no_device', no_device, 'ends', ends, 'by_joined_at', by_joined, 'by_info', by_info,
       'calls', calls, 'registered_name', reg_name, 'registered_at', reg_at) order by joined_at desc) from page), '[]'::jsonb)
   ) into result;
   return result;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { DAILY_FREE_SECONDS } from '@opurnota/shared-core';
 import { useSignedIn } from '../../../packages/native-ui/src/auth';
 import { useCall } from '../../../packages/native-ui/src/call/CallProvider';
@@ -125,6 +126,65 @@ export function VisitorLanding({ busy, error, help, onCall, onRegister, onLogin 
     onLegal={(doc) => { window.location.href = '/' + doc; }} />;
 }
 
+
+/** Short code for how a call ended, from the message the shared call code leaves behind. */
+function endCode(message: string): string {
+  if (message.includes('অপর পক্ষ')) return 'remote';
+  if (message.includes('সময়সীমা')) return 'deadline';
+  if (message.includes('বিচ্ছিন্ন')) return 'lost';
+  if (message.includes('কেউ সেশন গ্রহণ করেননি')) return 'nobody';
+  if (message.includes('সংযুক্ত হয়নি')) return 'setup_timeout';
+  if (message.includes('শেষ হয়েছে')) return 'closed';
+  return 'other';
+}
+
+/**
+ * Visitor calls only: keeps a short in-memory trail of what the call screen went through (status changes, page hidden/visible, network on/off),
+ * and when the call settles sends ONE small report (how it ended + the trail) so the admin page can show why a call was cut.
+ * No timer and no polling; one write per visitor call. The call code itself is not touched.
+ */
+function useCallTrail(supabase: SupabaseClient, state: { busy: boolean; active: boolean; status: string; callId: string | null }, onSettled: (fn: () => void) => () => void) {
+  const trail = useRef<string[]>([]);
+  const t0 = useRef(0);
+  const callId = useRef<string | null>(null);
+  const last = useRef('');
+  const mark = (what: string) => {
+    if (!t0.current) t0.current = Date.now();
+    if (trail.current.length < 40) trail.current.push(`${Math.round((Date.now() - t0.current) / 100) / 10}|${what}`);
+  };
+  if (state.callId) callId.current = state.callId;
+  const key = `${state.busy ? 'b' : ''}${state.active ? 'a' : ''}|${state.status}`;
+  if ((state.busy || state.active) && key !== last.current) { last.current = key; mark(`${state.busy ? 'b' : ''}${state.active ? 'a' : ''} ${[...state.status].slice(0, 20).join('')}`); }
+  const statusNow = useRef('');
+  statusNow.current = state.status;
+
+  useEffect(() => {
+    const note = (w: string) => () => { if (t0.current) mark(w); };
+    const hide = note('page-hidden'), show = note('page-visible'), off = note('net-off'), on = note('net-on'), pagehide = note('pagehide');
+    const vis = () => (document.visibilityState === 'hidden' ? hide() : show());
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('offline', off); window.addEventListener('online', on); window.addEventListener('pagehide', pagehide);
+    return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('offline', off); window.removeEventListener('online', on); window.removeEventListener('pagehide', pagehide); };
+  }, []);
+
+  useEffect(() => onSettled(() => {
+    // Wait a moment so the final message is on screen state, then report once.
+    setTimeout(() => { void (async () => {
+      if (!t0.current) return;
+      const message = statusNow.current;
+      let code = endCode(message);
+      try {
+        if (code === 'remote' && callId.current) {
+          const { count } = await supabase.from('call_signals').select('id', { count: 'exact', head: true }).eq('call_id', callId.current).eq('signal_type', 'hangup');
+          code = count && count > 0 ? 'remote_signal' : 'remote_quit';
+        }
+        await supabase.rpc('web_visitor_call_end', { p_end: code, p_trail: trail.current.join(' ; ') });
+      } catch { /* diagnostics only */ }
+      trail.current = []; t0.current = 0; callId.current = null; last.current = '';
+    })(); }, 400);
+  }), [onSettled, supabase]);
+}
+
 /**
  * The visitor page once the throw-away account exists (also for a visitor who comes back in the same browser).
  * Loads the free-minute state ONCE and again when a call ends. No timers. `takeAutoStart` returns the call the visitor tapped on the landing page.
@@ -148,6 +208,8 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
   };
   useEffect(() => { void loadFree(); }, [supabase, profile.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onSettled(() => { void loadFree(); }), [onSettled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useCallTrail(supabase, state, onSettled);
 
   const used = freeUsed !== null && freeUsed >= DAILY_FREE_SECONDS;
   const inCall = state.busy || state.active || Boolean(state.incoming);

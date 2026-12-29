@@ -1,5 +1,7 @@
 -- Rollback of 79: both functions back to their 77 versions.
 begin;
+drop function if exists public.web_visitor_call_end(text, text);
+-- the column webvisitor.devices.ends is kept (harmless, holds the reports already collected)
 create or replace function public.web_visitor_register_device(p_browser text, p_fp text, p_info jsonb default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
