@@ -221,7 +221,7 @@ function useCallTrail(supabase: SupabaseClient, state: { busy: boolean; active: 
           const { count } = await supabase.from('call_signals').select('id', { count: 'exact', head: true }).eq('call_id', callId.current).eq('signal_type', 'hangup');
           code = count && count > 0 ? 'remote_signal' : 'remote_quit';
         }
-        trail.current.push(`end|${diagText()}`);
+        trail.current.push(`end|${diagText()} clock_now=${clockSkew() ?? '?'}s`);
         await supabase.rpc('web_visitor_call_end', { p_end: code, p_trail: trail.current.join(' ; ') });
       } catch { /* diagnostics only */ }
       trail.current = []; t0.current = 0; callId.current = null; last.current = '';

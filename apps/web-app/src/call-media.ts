@@ -16,6 +16,7 @@ export function releaseHeld(): void {
 
 export function holdMedia(stream: MediaStream): void {
   releaseHeld();
+  resetDiag(); // a new call starts here (the tap): clear the last call's sound report
   held = { stream, timer: setTimeout(releaseHeld, 120_000) };
 }
 

@@ -47,24 +47,39 @@ let geoAsk: Promise<Record<string, string>> | null = null;
 /** How far this phone's clock is ahead of (+) or behind (-) the server, in seconds. null = not measured. Diagnostics only. */
 let skewSeconds: number | null = null;
 export function clockSkew(): number | null { return skewSeconds; }
-export function startGeo(): void {
-  if (geoAsk) return;
-  geoAsk = (async () => {
-    try {
-      const before = Date.now();
-      const r = await fetch('/where', { cache: 'no-store' });
-      if (!r.ok) return {};
-      const j = (await r.json()) as Record<string, string | number | null>;
-      if (typeof j.t === 'number') skewSeconds = Math.round(((before + Date.now()) / 2 - j.t) / 1000);
-      const out: Record<string, string> = {};
-      for (const k of ['country', 'region', 'city', 'net'] as const) if (j[k]) out[k] = String(j[k]).slice(0, 60);
-      return out;
-    } catch { return {}; }
+async function askWhere(): Promise<Record<string, string>> {
+  const ctl = new AbortController();
+  const stop = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const before = Date.now();
+    const r = await fetch('/where', { cache: 'no-store', signal: ctl.signal });
+    if (!r.ok) return {};
+    const j = (await r.json()) as Record<string, string | number | null>;
+    if (typeof j.t === 'number') skewSeconds = Math.round(((before + Date.now()) / 2 - j.t) / 1000);
+    const out: Record<string, string> = {};
+    for (const k of ['country', 'region', 'city', 'net'] as const) if (j[k]) out[k] = String(j[k]).slice(0, 60);
+    return out;
+  } catch { return {}; } finally { clearTimeout(stop); }
+}
+/**
+ * One answer is kept for the page, but an EMPTY answer (slow or failed request) is never kept: the next caller asks again, and this call tries twice.
+ * Returns the area when it arrives.
+ */
+export function startGeo(): Promise<Record<string, string>> {
+  if (geoAsk) return geoAsk;
+  const p = (async () => {
+    const first = await askWhere();
+    if (Object.keys(first).length) return first;
+    await new Promise((r) => setTimeout(r, 1500));
+    return askWhere();
   })();
+  geoAsk = p;
+  void p.then((r) => { if (!Object.keys(r).length && geoAsk === p) geoAsk = null; });
+  return p;
 }
 
 /** Readable details for the admin page (phone model, system, browser, screen). Nothing personal. Never throws. */
-export async function deviceInfo(): Promise<Record<string, string | boolean>> {
+export async function deviceInfo(geoWaitMs = 300): Promise<Record<string, string | boolean>> {
   const ua = navigator.userAgent || '';
   const n = navigator as Navigator & { userAgentData?: { getHighEntropyValues?: (h: string[]) => Promise<{ model?: string; platformVersion?: string }> } };
   let model = '';
@@ -93,20 +108,28 @@ export async function deviceInfo(): Promise<Record<string, string | boolean>> {
   if (osVersion) info.os_version = osVersion;
   if (browser) info.browser = browser;
   if (browserVersion) info.browser_version = browserVersion.split('.').slice(0, 2).join('.');
-  if (geoAsk) Object.assign(info, await Promise.race([geoAsk, new Promise<Record<string, string>>((r) => setTimeout(() => r({}), 1200))]));
+  // The area was asked at the call tap (or is asked now); wait only a moment for it: a late answer is sent afterwards (registerWebDevice).
+  Object.assign(info, await Promise.race([startGeo(), new Promise<Record<string, string>>((r) => setTimeout(() => r({}), geoWaitMs))]));
   return info;
 }
 
-/** Once per user per day per page load. Never throws. Returns true when the server says this phone's free minute is already used today. */
+/** Once per user per hour per page load. Never throws. Returns true when the server says this phone's free minute is already used today. */
 export async function registerWebDevice(supabase: SupabaseClient, userId: string, extra?: { stuck: 'mic' }): Promise<boolean> {
   const key = `${userId}:${new Date().toISOString().slice(0, 13)}`;
   if (done.has(key)) return false;
   done.add(key);
   try {
     const base = { p_browser: browserId(), p_fp: await deviceFingerprint() };
-    let res = await supabase.rpc('web_visitor_register_device', { ...base, p_info: { ...(await deviceInfo()), ...(extra ?? {}) } });
+    const info: Record<string, string | boolean> = { ...(await deviceInfo()), ...(extra ?? {}) };
+    let res = await supabase.rpc('web_visitor_register_device', { ...base, p_info: info });
     // Server not updated yet (no p_info argument): the plain device check still runs.
     if (res.error && /p_info|could not find the function/i.test(res.error.message)) res = await supabase.rpc('web_visitor_register_device', base);
+    // The area did not arrive in time: it never delays the call. Send it as soon as it comes (the server merges it into what it already has).
+    if (!info.country && !info.city && !info.net) {
+      void startGeo().then((geo) => {
+        if (Object.keys(geo).length) void supabase.rpc('web_visitor_register_device', { ...base, p_info: { ...info, ...geo } }).then(() => undefined, () => undefined);
+      });
+    }
     return (res.data as { free_blocked?: boolean } | null)?.free_blocked === true;
   } catch { return false; }
 }

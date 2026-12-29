@@ -9,7 +9,7 @@ import AgoraRTC, {
 } from 'agora-rtc-sdk-ng';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native-web';
-import { callDiag, resetDiag, takeHeld, unlockAudio } from '../src/call-media';
+import { callDiag, takeHeld, unlockAudio } from '../src/call-media';
 
 export const ChannelProfileType = { ChannelProfileCommunication: 0 } as const;
 export const ClientRoleType = { ClientRoleBroadcaster: 1 } as const;
@@ -134,7 +134,6 @@ class WebEngine {
   }
 
   private async run(token: string, channel: string, uid: number) {
-    resetDiag();
     document.addEventListener('visibilitychange', this.onVisible);
     const client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
     this.client = client;

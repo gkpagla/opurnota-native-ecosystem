@@ -151,7 +151,8 @@ export default function App() {
       const { data } = await supabase.from('profiles').select('role,created_at').eq('id', userId).maybeSingle();
       if (!alive) return;
       if (data?.role === 'a' || data?.role === 'b') setRole(data.role);
-      if (data?.role === 'a') await registerWebDevice(supabase, userId);
+      // Not awaited: the device report must never hold up the page.
+      if (data?.role === 'a') void registerWebDevice(supabase, userId);
       // Just registered on this page (new account, opened from a registration address): show the download page first.
       if (!isVisitor && entryRef.current.start === 'register' && wasSignedOut.current && data?.created_at && Date.now() - Date.parse(data.created_at) < 180000) {
         setRegistered(true);
