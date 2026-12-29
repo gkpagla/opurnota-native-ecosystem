@@ -49,6 +49,7 @@ export default function App() {
   const [landingOn, setLandingOn] = useState(false);
   const [landingBusy, setLandingBusy] = useState(false);
   const [landingError, setLandingError] = useState('');
+  const [landingHelp, setLandingHelp] = useState(false);
   const autoStart = useRef<'audio' | 'video' | undefined>(undefined);
   const callAs = useRef<(m: 'audio' | 'video') => Promise<void>>(async () => undefined);
   const creating = useRef(false);
@@ -68,14 +69,14 @@ export default function App() {
     /** The visitor tapped a call button: only now a throw-away Guest account is created (any failure shows a message and keeps the page). */
     callAs.current = async (media) => {
       if (creating.current) return;
-      creating.current = true; setLandingBusy(true); setLandingError('');
+      creating.current = true; setLandingBusy(true); setLandingError(''); setLandingHelp(false);
       // The microphone prompt is asked NOW (inside the tap) and at the same time as the account is created, so the listener never waits for the Allow tap.
       startGeo();
       const allowed = askMediaPermission(media);
       try {
         // Facebook / Instagram browsers almost never give the microphone: find out BEFORE an account is created and show the "open in Chrome" help instead.
         if (inAppBrowser() && !(await allowed)) {
-          if (alive) setLandingError('Facebook-এর ভেতরে মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।');
+          if (alive) { setLandingHelp(true); setLandingError('মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।'); }
           return;
         }
         const id = crypto.randomUUID().replace(/-/g, '');
@@ -159,7 +160,7 @@ export default function App() {
 
   if (signedIn === null) return <View style={{ flex: 1, backgroundColor: '#EEF6F4' }} />;
   if (!signedIn && landingOn && entry.landing) {
-    return <VisitorLanding busy={landingBusy} error={landingError} onCall={(m) => void callAs.current(m)}
+    return <VisitorLanding busy={landingBusy} error={landingError} help={landingHelp} onCall={(m) => void callAs.current(m)}
       onRegister={() => void leave.current('register')} onLogin={() => void leave.current(undefined)} />;
   }
   if (signedIn && registered) return <RegisteredPage role={role} onContinue={() => setRegistered(false)} />;

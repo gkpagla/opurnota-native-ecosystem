@@ -5,7 +5,7 @@ import { useSignedIn } from '../../../packages/native-ui/src/auth';
 import { useCall } from '../../../packages/native-ui/src/call/CallProvider';
 import { useNav } from '../../../packages/native-ui/src/nav';
 import { dhakaToday } from '../../../packages/native-ui/src/format';
-import { askMediaPermission, inAppBrowser } from './device';
+import { askMediaPermission } from './device';
 
 const teal = '#0E8679';
 const orange = '#F97316';
@@ -28,8 +28,8 @@ function InAppHelp() {
   };
   return (
     <View style={{ backgroundColor: '#FFF4E5', borderRadius: 16, padding: 14, gap: 10, borderWidth: 1, borderColor: '#FBD38D' }}>
-      <Text style={{ color: '#9A3412', fontWeight: '800', fontSize: 16 }}>Facebook-এর ভেতরে কলের মাইক চলে না</Text>
-      <Text style={{ color: '#7C2D12', lineHeight: 20 }}>কল করতে এই পাতাটি Chrome-এ খুলুন।</Text>
+      <Text style={{ color: '#9A3412', fontWeight: '800', fontSize: 16 }}>এই ব্রাউজারে মাইক চালু করা যাচ্ছে না</Text>
+      <Text style={{ color: '#7C2D12', lineHeight: 20 }}>কল করতে এই পাতাটি Chrome-এ খুলুন, তারপর কল করুন।</Text>
       <Pressable accessibilityRole="button" onPress={open} style={{ backgroundColor: orange, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}>
         <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>Chrome-এ খুলুন</Text>
       </Pressable>
@@ -48,11 +48,10 @@ function InAppHelp() {
 }
 
 /** The visitor page itself. Pure view: no server calls (nothing is loaded or refreshed on a timer). */
-function VisitorView({ used, busy, status, receipt, onCall, onRegister, onLogin, onLegal }: {
-  used: boolean; busy: boolean; status: string; receipt?: string;
+function VisitorView({ used, busy, status, receipt, help, onCall, onRegister, onLogin, onLegal }: {
+  used: boolean; help?: boolean; busy: boolean; status: string; receipt?: string;
   onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void; onLegal: (doc: 'terms' | 'privacy' | 'refund') => void;
 }) {
-  const inApp = inAppBrowser();
   const CallBtn = ({ media }: { media: Media }) => {
     const audio = media === 'audio';
     const color = audio ? teal : orange;
@@ -74,7 +73,7 @@ function VisitorView({ used, busy, status, receipt, onCall, onRegister, onLogin,
         <Text style={{ color: '#41605b', fontSize: 14, lineHeight: 21, textAlign: 'center' }}>নিরাপদ ও গোপনীয় পরিবেশে একজন শ্রোতার সাথে কথা বলুন। যিনি আগে ধরবেন তাঁর সাথেই সংযুক্ত হবেন।</Text>
       </View>
 
-      {inApp ? <InAppHelp /> : null}
+      {help ? <InAppHelp /> : null}
 
       {used && !busy ? (
         <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 18, gap: 10, shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 8, elevation: 2 }}>
@@ -119,10 +118,10 @@ function VisitorView({ used, busy, status, receipt, onCall, onRegister, onLogin,
  * Before the visitor taps a call button there is NO account and NO server call from this page.
  * The account is created (App.tsx) only when a call button is tapped.
  */
-export function VisitorLanding({ busy, error, onCall, onRegister, onLogin }: {
-  busy: boolean; error: string; onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void;
+export function VisitorLanding({ busy, error, help, onCall, onRegister, onLogin }: {
+  busy: boolean; error: string; help?: boolean; onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void;
 }) {
-  return <VisitorView used={false} busy={busy} status={busy ? 'কল প্রস্তুত হচ্ছে…' : error} onCall={onCall} onRegister={onRegister} onLogin={onLogin}
+  return <VisitorView used={false} help={help} busy={busy} status={busy ? 'কল প্রস্তুত হচ্ছে…' : error} onCall={onCall} onRegister={onRegister} onLogin={onLogin}
     onLegal={(doc) => { window.location.href = '/' + doc; }} />;
 }
 
