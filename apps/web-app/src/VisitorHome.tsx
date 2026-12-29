@@ -5,7 +5,7 @@ import { useSignedIn } from '../../../packages/native-ui/src/auth';
 import { useCall } from '../../../packages/native-ui/src/call/CallProvider';
 import { useNav } from '../../../packages/native-ui/src/nav';
 import { dhakaToday } from '../../../packages/native-ui/src/format';
-import { inAppBrowser } from './device';
+import { askMediaPermission, inAppBrowser } from './device';
 
 const teal = '#0E8679';
 const orange = '#F97316';
@@ -112,6 +112,11 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
   const { state, rates, startCall, onSettled } = useCall();
   const [freeUsed, setFreeUsed] = useState<number | null>(null);
   const pending = useRef<Media | undefined>(takeAutoStart());
+  const [starting, setStarting] = useState(pending.current !== undefined);
+  const [denied, setDenied] = useState('');
+
+  // Never leave the page stuck on "preparing" if the rates do not load.
+  useEffect(() => { const t = setTimeout(() => setStarting(false), 15000); return () => clearTimeout(t); }, []);
 
   const loadFree = async () => {
     const { data, error } = await supabase.from('daily_free_usage').select('used_seconds')
@@ -124,15 +129,23 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
   const used = freeUsed !== null && freeUsed >= DAILY_FREE_SECONDS;
   const inCall = state.busy || state.active || Boolean(state.incoming);
 
-  // The call the visitor asked for on the landing page starts by itself once the rates and the free-minute state are known.
+  // The call the visitor asked for on the landing page starts by itself as soon as the rates are known (the server decides about the free minute;
+  // the landing step already stopped the call when this phone's free minute was used). The microphone was allowed on the landing tap.
   useEffect(() => {
     const m = pending.current;
-    if (!m || freeUsed === null || !rates[m]) return;
+    if (!m || !rates[m]) return;
     pending.current = undefined;
-    if (freeUsed < DAILY_FREE_SECONDS) void startCall(m, undefined, false);
-  }, [freeUsed, rates, startCall]);
+    void startCall(m, undefined, false).finally(() => setStarting(false));
+  }, [rates, startCall]);
 
-  return <VisitorView used={used} busy={inCall} status={!inCall ? state.status : ''} receipt={!inCall ? state.receipt : ''}
-    onCall={(m) => void startCall(m, undefined, false)} onRegister={onRegister} onLogin={onLogin}
+  // A returning visitor taps a button here: ask the browser first (inside the tap), then send the request.
+  const call = async (m: Media) => {
+    setDenied('');
+    if (!(await askMediaPermission(m))) { setDenied('কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।'); return; }
+    void startCall(m, undefined, false);
+  };
+
+  return <VisitorView used={used && !starting} busy={inCall || starting} status={starting && !inCall ? 'কল প্রস্তুত হচ্ছে…' : denied || (!inCall ? state.status : '')} receipt={!inCall ? state.receipt : ''}
+    onCall={(m) => void call(m)} onRegister={onRegister} onLogin={onLogin}
     onLegal={(doc) => nav.push({ name: 'policy', doc })} />;
 }

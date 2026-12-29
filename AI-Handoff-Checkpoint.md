@@ -731,3 +731,8 @@ Group chat production SQL applied. Removed room presence counter. Keep StoryRoom
 - Code: `apps/web-app/src/VisitorHome.tsx`, `src/device.ts`, `App.tsx`; optional `visitor` prop in `packages/native-ui/src/App.tsx` and a visitor skip of the presence ping in `auth.tsx` (APKs never have visitor metadata).
 - Tested: SQL on local Postgres; typecheck; web build in Chromium with a mocked server (landing makes only 1 call, tap creates the account and starts the call, 0 calls while idle, used-state, login/register buttons). Not tested: SQL on live, a real call.
 - Pending: GK pastes SQL 76, approves web deploy run 52570211153.
+
+## 2026-12-29 Visitor call connects faster (Claude, PR 251)
+- GK's first real visitor call: tap -> talk ~40 s. accept -> media was 13.1 s vs 4.5 s (median) for normal calls. On the web the browser asked for the microphone only AFTER the listener accepted (the call code's up-front permission step is Android-only), so the listener waited for the Allow tap.
+- Fix (web page only, shared call code untouched): the microphone/camera is asked inside the call-button tap, in parallel with creating the visitor account; the call request is sent only after that; a phone whose free minute is used skips the call and shows the register card; the call starts as soon as the rates are loaded (no wait for the free-minute read). Mic refused: no call, short message.
+- Tested: typecheck; Chromium (fake media, mocked server): getUserMedia runs at the tap, 27 ms before the sign-up request, cash_start_call follows without the extra read. Not measured on a real phone.

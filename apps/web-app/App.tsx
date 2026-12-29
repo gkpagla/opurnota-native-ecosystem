@@ -8,7 +8,7 @@ import { WebPush } from './src/WebPush';
 import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
 import type { Session } from '@supabase/supabase-js';
-import { looksLikeBot, registerWebDevice } from './src/device';
+import { askMediaPermission, looksLikeBot, registerWebDevice } from './src/device';
 import { VisitorLanding } from './src/VisitorHome';
 
 type Role = 'a' | 'b';
@@ -69,16 +69,25 @@ export default function App() {
     callAs.current = async (media) => {
       if (creating.current) return;
       creating.current = true; setLandingBusy(true); setLandingError('');
+      // The microphone prompt is asked NOW (inside the tap) and at the same time as the account is created, so the listener never waits for the Allow tap.
+      const allowed = askMediaPermission(media);
       try {
         const id = crypto.randomUUID().replace(/-/g, '');
-        const { data, error } = await supabase.auth.signUp({
+        const [signed, ok] = await Promise.all([supabase.auth.signUp({
           email: `visitor-${id}@opurnota.app`,
           password: crypto.randomUUID() + crypto.randomUUID(),
           options: { data: { role: 'a', nickname: 'অতিথি', visitor: true, client: 'web' } },
-        });
+        }), allowed]);
+        const { data, error } = signed;
         if (error || !data.session || !data.user) throw error ?? new Error('no session');
-        await registerWebDevice(supabase, data.user.id);
-        autoStart.current = media;
+        if (!ok) {
+          await supabase.auth.signOut();
+          if (alive) setLandingError(media === 'video' ? 'ভিডিও কলের জন্য ক্যামেরা ও মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।' : 'কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
+          return;
+        }
+        const blocked = await registerWebDevice(supabase, data.user.id);
+        // This phone's free minute is already used today: no call is started, the visitor page shows the register card.
+        autoStart.current = blocked ? undefined : media;
         if (!alive) return;
         setRole('a'); setVisitor(true); setLandingOn(false); setSignedIn(true);
       } catch {

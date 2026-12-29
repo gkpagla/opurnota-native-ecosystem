@@ -41,14 +41,33 @@ export async function deviceFingerprint(): Promise<string> {
 
 const done = new Set<string>();
 
-/** Once per user per day per page load. Never throws. */
-export async function registerWebDevice(supabase: SupabaseClient, userId: string): Promise<void> {
+/** Once per user per day per page load. Never throws. Returns true when the server says this phone's free minute is already used today. */
+export async function registerWebDevice(supabase: SupabaseClient, userId: string): Promise<boolean> {
   const key = `${userId}:${new Date().toISOString().slice(0, 13)}`;
-  if (done.has(key)) return;
+  if (done.has(key)) return false;
   done.add(key);
   try {
-    await supabase.rpc('web_visitor_register_device', { p_browser: browserId(), p_fp: await deviceFingerprint() });
-  } catch { /* ignore */ }
+    const { data } = await supabase.rpc('web_visitor_register_device', { p_browser: browserId(), p_fp: await deviceFingerprint() });
+    return (data as { free_blocked?: boolean } | null)?.free_blocked === true;
+  } catch { return false; }
+}
+
+/**
+ * Ask the browser for the microphone (and camera for video) BEFORE the call request is sent, while the person is still looking at the button.
+ * Otherwise the browser asks only after the listener has accepted and the listener waits for the Allow tap. The tracks are stopped at once;
+ * the permission stays, so the call itself starts without a prompt. Must run inside the button tap.
+ */
+export async function askMediaPermission(media: 'audio' | 'video'): Promise<boolean> {
+  if (typeof navigator.mediaDevices?.getUserMedia !== 'function') return false;
+  const stop = (s: MediaStream) => s.getTracks().forEach((t) => t.stop());
+  try {
+    stop(await navigator.mediaDevices.getUserMedia({ audio: true, video: media === 'video' }));
+    return true;
+  } catch {
+    if (media !== 'video') return false;
+    // Camera refused: the call can still run with sound only (same fallback the call code has).
+    try { stop(await navigator.mediaDevices.getUserMedia({ audio: true })); return true; } catch { return false; }
+  }
 }
 
 /** Crawlers and link-preview bots must never create visitor accounts. */
