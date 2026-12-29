@@ -6,7 +6,7 @@ import { useSignedIn } from '../../../packages/native-ui/src/auth';
 import { useCall } from '../../../packages/native-ui/src/call/CallProvider';
 import { useNav } from '../../../packages/native-ui/src/nav';
 import { dhakaToday } from '../../../packages/native-ui/src/format';
-import { askMediaPermission } from './device';
+import { askMediaPermission, clockSkew } from './device';
 
 const teal = '#0E8679';
 const orange = '#F97316';
@@ -130,6 +130,7 @@ export function VisitorLanding({ busy, error, help, onCall, onRegister, onLogin 
 /** Short code for how a call ended, from the message the shared call code leaves behind. */
 function endCode(message: string): string {
   if (message.includes('অপর পক্ষ')) return 'remote';
+  if (message.includes('পাওয়া যায়নি')) return 'join_failed';
   if (message.includes('সময়সীমা')) return 'deadline';
   if (message.includes('বিচ্ছিন্ন')) return 'lost';
   if (message.includes('কেউ সেশন গ্রহণ করেননি')) return 'nobody';
@@ -149,7 +150,7 @@ function useCallTrail(supabase: SupabaseClient, state: { busy: boolean; active: 
   const callId = useRef<string | null>(null);
   const last = useRef('');
   const mark = (what: string) => {
-    if (!t0.current) t0.current = Date.now();
+    if (!t0.current) { t0.current = Date.now(); trail.current.push(`0|clock ${clockSkew() ?? '?'}s`); }
     if (trail.current.length < 40) trail.current.push(`${Math.round((Date.now() - t0.current) / 100) / 10}|${what}`);
   };
   if (state.callId) callId.current = state.callId;

@@ -43,15 +43,20 @@ const done = new Set<string>();
 
 /** Approximate area from the site's own worker (Cloudflare IP data). Started at the call tap so it never delays the call. */
 let geoAsk: Promise<Record<string, string>> | null = null;
+/** How far this phone's clock is ahead of (+) or behind (-) the server, in seconds. null = not measured. Diagnostics only. */
+let skewSeconds: number | null = null;
+export function clockSkew(): number | null { return skewSeconds; }
 export function startGeo(): void {
   if (geoAsk) return;
   geoAsk = (async () => {
     try {
+      const before = Date.now();
       const r = await fetch('/where', { cache: 'no-store' });
       if (!r.ok) return {};
-      const j = (await r.json()) as Record<string, string | null>;
+      const j = (await r.json()) as Record<string, string | number | null>;
+      if (typeof j.t === 'number') skewSeconds = Math.round(((before + Date.now()) / 2 - j.t) / 1000);
       const out: Record<string, string> = {};
-      for (const k of ['country', 'region', 'city', 'net']) if (j[k]) out[k] = String(j[k]).slice(0, 60);
+      for (const k of ['country', 'region', 'city', 'net'] as const) if (j[k]) out[k] = String(j[k]).slice(0, 60);
       return out;
     } catch { return {}; }
   })();

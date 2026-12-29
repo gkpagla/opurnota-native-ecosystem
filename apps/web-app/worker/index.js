@@ -32,7 +32,7 @@ export default {
     // outside service and the visitor is not asked for anything. Read once, when a visitor taps a call button.
     if (url.pathname === '/where') {
       const cf = request.cf || {};
-      const body = { country: cf.country || null, region: cf.region || null, city: cf.city || null, net: cf.asOrganization || null };
+      const body = { country: cf.country || null, region: cf.region || null, city: cf.city || null, net: cf.asOrganization || null, t: Date.now() };
       return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
     if (OLD_OWNED.test(url.pathname)) {
