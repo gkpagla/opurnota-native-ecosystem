@@ -1,0 +1,134 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { RequirePermission } from '@/src/components/AdminShell';
+import { dhakaTime } from '@/src/lib/format';
+import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
+import { Badge, Button, Card, EmptyState, Notice, PageHeader, Stat } from '@/src/ui/primitives';
+
+/** public.admin_web_guests (live-sql/77_web_guests_admin.sql). Web visitors who got an automatic Guest account. */
+interface DeviceInfo { model?: string; os?: string; os_version?: string; browser?: string; browser_version?: string; screen?: string; mobile?: boolean }
+interface GuestCall { media: 'audio' | 'video'; at: string; seconds: number; listener: string | null }
+interface GuestRow {
+  user_id: string; joined_at: string; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null;
+  status: 'blocked' | 'used' | 'none'; reason: string | null; by_joined_at: string | null; by_info: DeviceInfo | null;
+  calls: GuestCall[]; registered_name: string | null; registered_at: string | null;
+}
+interface Result { day: string; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
+
+const PAGE = 30;
+const REASON: Record<string, string> = {
+  same_browser: 'এই ফোনের একই ব্রাউজার আজ আগে ফ্রি মিনিট নিয়েছে',
+  same_phone_ip: 'একই মডেলের ফোন ও একই ইন্টারনেট থেকে আজ আগে ফ্রি মিনিট নেওয়া হয়েছে',
+  ip_cap: 'এই ইন্টারনেট থেকে আজকের সীমা পূর্ণ',
+  daily_cap: 'আজকের মোট ফ্রি কলের সীমা পূর্ণ',
+};
+
+function deviceText(i: DeviceInfo | null): string {
+  if (!i) return 'পুরনো তথ্য – মডেল জানা নেই';
+  const os = [i.os, i.os_version].filter(Boolean).join(' ');
+  const br = [i.browser, i.browser_version].filter(Boolean).join(' ');
+  const main = [i.model || (i.mobile === false ? 'কম্পিউটার' : ''), os].filter(Boolean).join(' · ');
+  return [main || 'মডেল জানা নেই', br, i.screen].filter(Boolean).join(' · ');
+}
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const shortId = (s: string | null) => (s ? s.slice(0, 8) : '—');
+function shiftDay(day: string, by: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + by);
+  return d.toISOString().slice(0, 10);
+}
+
+export default function WebGuestsPage() {
+  return <RequirePermission permission="users.read"><WebGuests /></RequirePermission>;
+}
+
+function WebGuests() {
+  const [day, setDay] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [data, setData] = useState<Result | null>(null);
+  const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
+  const [tick, setTick] = useState(0);
+  // Reads only when the page opens, the day/page changes, or Refresh is pressed. No timer.
+  useEffect(() => {
+    let alive = true;
+    setData(null);
+    void getSupabase().rpc('admin_web_guests', { p_day: day, p_offset: offset }).then(({ data: d, error }) => {
+      if (!alive) return;
+      setProblem(isMissingFunction(error) ? 'missing' : error ? 'failed' : null);
+      setData(!error && d && typeof d === 'object' ? (d as Result) : null);
+    });
+    return () => { alive = false; };
+  }, [day, offset, tick]);
+  const go = useCallback((by: number) => { if (data) { setDay(shiftDay(data.day, by)); setOffset(0); } }, [data]);
+
+  return (
+    <>
+      <PageHeader title="ওয়েব গেস্ট" description="opurnota.app-এ রেজিস্ট্রেশন ছাড়া যারা ১ মিনিট ফ্রি কল করেছে বা করতে এসেছে।" />
+      {problem === 'missing' && <Notice tone="warn" title="এখনও চালু হয়নি">ওয়েব গেস্ট তালিকার SQL এই ডাটাবেসে নেই।</Notice>}
+      {problem === 'failed' && <Notice tone="danger">তালিকা লোড করা যায়নি।</Notice>}
+      <div className="mt-3 flex items-center gap-2">
+        <Button variant="ghost" className="min-w-10 px-3" disabled={!data} onClick={() => go(-1)} aria-label="আগের দিন">‹</Button>
+        <p className="flex-1 text-center text-sm font-bold text-ink">{data ? data.day : '…'}</p>
+        <Button variant="ghost" className="min-w-10 px-3" disabled={!data} onClick={() => go(1)} aria-label="পরের দিন">›</Button>
+        <Button variant="ghost" onClick={() => setTick((t) => t + 1)}>রিফ্রেশ</Button>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Stat label="কতজন এলো" value={data ? data.visitors : '—'} />
+        <Stat label="কল করল" value={data ? data.called : '—'} />
+        <Stat label="রেজিস্ট্রেশন করল" value={data ? data.registered : '—'} />
+        <Stat label="ফ্রি বন্ধ হলো" value={data ? data.blocked : '—'} />
+      </div>
+      {data === null ? (
+        problem ? null : <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
+      ) : data.rows.length === 0 ? (
+        <EmptyState>এই দিনে কোনো ওয়েব গেস্ট নেই।</EmptyState>
+      ) : (
+        <ul className="mt-3 grid gap-3">
+          {data.rows.map((r) => (
+            <li key={r.user_id}>
+              <Card className="grid gap-2 !p-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <b className="text-ink">{dhakaTime(r.joined_at)}</b>
+                  {r.status === 'blocked' && <Badge tone="danger">ফ্রি বন্ধ</Badge>}
+                  {r.status === 'used' && <Badge tone="ok">ফ্রি মিনিট নিয়েছে</Badge>}
+                  {r.status === 'none' && <Badge>কল করেনি</Badge>}
+                  {r.registered_at && <Badge tone="ok">রেজিস্ট্রেশন করেছে</Badge>}
+                </div>
+                <p className="text-ink">{deviceText(r.info)}</p>
+                <p className="text-xs text-ink-soft">IP {r.ip ?? '—'} · ব্রাউজার ID {shortId(r.browser_id)} · ফোন ছাপ {shortId(r.fp)}</p>
+                {r.status === 'blocked' && (
+                  <div className="rounded-xl bg-surface-2 p-3">
+                    <p className="font-semibold text-ink">{REASON[r.reason ?? ''] ?? 'ডিভাইস চেকে বন্ধ'}</p>
+                    {r.by_joined_at && (
+                      <p className="mt-1 text-xs text-ink-soft">আগের গেস্ট: {dhakaTime(r.by_joined_at)} · {deviceText(r.by_info)}</p>
+                    )}
+                  </div>
+                )}
+                {r.calls.length > 0 && (
+                  <ul className="grid gap-1">
+                    {r.calls.map((c, i) => (
+                      <li key={i} className="flex flex-wrap justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2">
+                        <span>{c.media === 'video' ? 'ভিডিও' : 'অডিও'} · {dhakaTime(c.at)}</span>
+                        <span className="text-ink-soft">{mmss(c.seconds)} মিনিট · {c.listener ?? 'শ্রোতা'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {r.registered_at && (
+                  <p className="text-xs text-ink-soft">পরে রেজিস্ট্রেশন: <b>{r.registered_name ?? '—'}</b> · {dhakaTime(r.registered_at)}</p>
+                )}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && (offset > 0 || data.rows.length >= PAGE) && (
+        <div className="mt-3 flex gap-2">
+          <Button variant="ghost" className="flex-1" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>আগের</Button>
+          <Button variant="ghost" className="flex-1" disabled={data.rows.length < PAGE} onClick={() => setOffset(offset + PAGE)}>পরের</Button>
+        </div>
+      )}
+    </>
+  );
+}

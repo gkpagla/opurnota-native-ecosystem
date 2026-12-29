@@ -14,6 +14,7 @@ export const CATEGORIES = [
 export const MENUS: MenuDef[] = [
   { id: 'users', label: 'Users & Listeners', category: 'users', hasEdit: true, legacyRead: ['users.read'], legacyEdit: ['users.manage'], routes: ['/users', '/live'] },
   { id: 'safety', label: 'Reports & Safety', category: 'users', hasEdit: true, legacyRead: ['users.read'], legacyEdit: ['users.manage'], routes: ['/safety'] },
+  { id: 'webguests', label: 'Web guests', category: 'users', hasEdit: false, legacyRead: ['users.read'], legacyEdit: [], routes: ['/web-guests'] },
   { id: 'feedback', label: 'Call feedback', category: 'users', hasEdit: false, legacyRead: ['users.read'], legacyEdit: [], routes: ['/call-feedback'] },
   { id: 'kyc', label: 'KYC', category: 'users', hasEdit: true, legacyRead: ['kyc.read'], legacyEdit: ['kyc.manage'], routes: ['/kyc'] },
   { id: 'support', label: 'Support chat', category: 'chat', hasEdit: true, legacyRead: ['support.manage'], legacyEdit: ['support.manage'], routes: ['/support'] },
