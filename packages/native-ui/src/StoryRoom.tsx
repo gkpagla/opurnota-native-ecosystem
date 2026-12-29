@@ -7,7 +7,7 @@ import { colors } from './theme';
 const emojis = ['👍','❤️','😂','😮','😢','😡'];
 type Message = {
   reactions: Record<string, { count: number; mine: boolean }>;
-  id: string; sender: string; nickname: string; role: 'a' | 'b';
+  id: string; sender: string; nickname: string; role: 'a' | 'b' | 'admin';
   avatar_url: string | null; sent_at: string; body: string;
 };
 type Feed = { messages: Message[]; ready: boolean; price: number; left: number; balance: number };
@@ -184,17 +184,18 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
               <Pressable onPress={() => void history()}><Text style={styles.small}>আগের মেসেজ দেখুন</Text></Pressable> : undefined}
             renderItem={({ item }) => {
               const guest = item.role === 'a';
-              const tone = guest ? colors.gold : colors.mint;
+              const admin = item.role === 'admin';
+              const tone = guest ? colors.gold : admin ? colors.coral : colors.mint;
               const time = new Date(item.sent_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
               return (
                 <View style={{ flexDirection: guest ? 'row-reverse' : 'row', alignItems: 'flex-start', gap: 8 }}>
                   {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={styles.avatarImg} /> :
-                    <View style={[styles.avatarBox, { borderColor: tone, backgroundColor: guest ? 'rgba(242,201,107,0.15)' : 'rgba(45,212,191,0.15)' }]}>
+                    <View style={[styles.avatarBox, { borderColor: tone, backgroundColor: guest ? 'rgba(242,201,107,0.15)' : admin ? 'rgba(249,115,22,0.15)' : 'rgba(45,212,191,0.15)' }]}>
                       <Text style={{ color: tone, fontWeight: '800', fontSize: 14 }}>{item.nickname?.slice(0, 1) || 'অ'}</Text></View>}
                   <View style={{ flexShrink: 1, maxWidth: '80%', alignItems: guest ? 'flex-end' : 'flex-start', gap: 4 }}>
                     <View style={{ flexDirection: guest ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
                       <Text style={{ color: tone, fontWeight: '800', fontSize: 13 }}>{item.nickname}</Text>
-                      <View style={styles.rolePill}><Text style={styles.metaText}>{guest ? 'Guest' : 'শ্রোতা'}</Text></View>
+                      <View style={styles.rolePill}><Text style={styles.metaText}>{guest ? 'Guest' : admin ? 'Admin' : 'শ্রোতা'}</Text></View>
                       <Text style={styles.metaText}>• {time}</Text>
                     </View>
                     <Pressable onLongPress={() => setPicker(picker === item.id ? null : item.id)}
