@@ -1,12 +1,172 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Notice, PageHeader, Switch } from '@/src/ui/primitives';
+import { useViewOnly } from '@/src/ui/view-only';
+import { fetchUsage, prepareImage, prepareVideo, uploadPrepared, type Usage } from '@/src/lib/story-media';
 
 export default function StorySettings() {
-  return <RequirePermission permission="settings.manage"><Allowance /></RequirePermission>;
+  return <RequirePermission permission="settings.manage"><Allowance /><AdminChat /></RequirePermission>;
+}
+
+type StoryMessage = {
+  id: string; body: string; sent_at: string; sender: string; nickname: string; role: 'a' | 'b' | 'admin';
+  media_kind: 'image' | 'video' | null; media_key: string | null; media_thumb: string | null; media_w: number | null; media_h: number | null;
+};
+const gb = (n: number) => (n / 1073741824).toFixed(2) + ' GB';
+
+/** Read the group and write in it as "অ্যাডমিন". No charge, no daily limit. */
+function AdminChat() {
+  const [rows, setRows] = useState<StoryMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const busyRef = useRef(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const pending = useRef<{ id: string; text: string } | null>(null);
+  const [base, setBase] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [progress, setProgress] = useState('');
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const viewOnly = useViewOnly();
+  const uploaded = useRef<{ file: File; key: string; thumb: string | null; kind: 'image' | 'video'; w: number; h: number } | null>(null);
+
+  const loadUsage = useCallback(async () => {
+    try {
+      const { data } = await getSupabase().auth.getSession();
+      if (data.session) setUsage(await fetchUsage(data.session.access_token));
+    } catch { /* the media Worker may not be deployed yet; the page still works for text */ }
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const { data, error } = await getSupabase().rpc('admin_story_feed');
+      if (error) throw new Error(error.message);
+      setRows((data?.messages ?? []) as StoryMessage[]);
+      setBase(typeof data?.media_base === 'string' ? data.media_base : '');
+      setLoaded(true);
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    void loadUsage();
+    const timer = setInterval(() => { if (document.visibilityState === 'visible' && !busyRef.current) void load(); }, 30000);
+    return () => clearInterval(timer);
+  }, [load, loadUsage]);
+
+  async function send() {
+    const text = draft.trim();
+    if ((!text && !file) || busy) return;
+    if (pending.current?.text !== text) pending.current = { id: crypto.randomUUID(), text };
+    setBusy(true);
+    busyRef.current = true;
+    setNote(null);
+    try {
+      if (file) {
+        let up = uploaded.current?.file === file ? uploaded.current : null;
+        if (!up) {
+          const { data } = await getSupabase().auth.getSession();
+          const jwt = data.session?.access_token;
+          if (!jwt) throw new Error('auth');
+          setProgress('ফাইল ছোট করা হচ্ছে…');
+          const prepared = file.type.startsWith('video/') ? await prepareVideo(file, f => setProgress('ভিডিও ছোট করা হচ্ছে… ' + Math.round(f * 100) + '%')) : await prepareImage(file);
+          if (prepared.note) setNote({ ok: true, text: 'ভিডিও ছোট করা যায়নি, আসল ভিডিওটাই পাঠানো হচ্ছে।' });
+          setProgress('আপলোড হচ্ছে… ০%');
+          const r = await uploadPrepared(prepared, jwt, f => setProgress('আপলোড হচ্ছে… ' + Math.round(f * 100) + '%'));
+          up = { file, key: r.key, thumb: r.thumb, kind: prepared.kind, w: prepared.w, h: prepared.h };
+          uploaded.current = up;
+        }
+        const { error } = await getSupabase().rpc('admin_story_send_media', {
+          p_id: pending.current.id, p_body: text, p_kind: up.kind, p_key: up.key, p_thumb: up.thumb, p_w: up.w, p_h: up.h,
+        });
+        if (error) throw new Error(error.message);
+        uploaded.current = null;
+        setFile(null);
+        void loadUsage();
+      } else {
+        const { error } = await getSupabase().rpc('admin_story_send', { p_id: pending.current.id, p_body: text });
+        if (error) throw new Error(error.message);
+      }
+      pending.current = null;
+      setDraft('');
+      await load();
+    } catch (e) {
+      const m = e instanceof Error ? e.message : '';
+      setNote({ ok: false, text: m === 'cap' ? 'স্টোরেজ লিমিট (৯ জিবি) পূর্ণ, নতুন ফাইল পাঠানো যাবে না।'
+        : m === 'cannot_convert' ? 'এই ভিডিও এই ব্রাউজারে ছোট করা যায়নি। MP4 ভিডিও দিন বা কম্পিউটার থেকে চেষ্টা করুন।'
+        : 'পাঠানো যায়নি। আবার চেষ্টা করুন।' });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      setProgress('');
+    }
+  }
+
+  const ordered = [...rows].reverse();
+  const time = (iso: string) => new Date(iso).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <Card className="mt-4 grid max-w-lg gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">গ্রুপে অ্যাডমিনের মেসেজ</h2>
+        <Button variant="secondary" onClick={() => void load()}>রিফ্রেশ</Button>
+      </div>
+      <p className="text-sm text-ink-soft">এখানে লিখলে মেসেজটি “অ্যাডমিন” নামে গ্রুপে যাবে। এতে কোনো চার্জ কাটে না। প্রতিটি পেমেন্টের সারাংশও এখানে নিজে থেকে আসে।</p>
+      <div className="grid max-h-96 gap-2 overflow-y-auto rounded-2xl border border-line bg-surface p-3">
+        {!loaded && <p className="text-sm text-ink-soft">লোড হচ্ছে…</p>}
+        {loaded && ordered.length === 0 && <p className="text-sm text-ink-soft">গত ৭ দিনে কোনো মেসেজ নেই।</p>}
+        {ordered.map(m => (
+          <div key={m.id} className="grid gap-1 rounded-xl bg-surface-2 p-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+              <span className="font-bold text-ink">{m.nickname}</span>
+              {m.role === 'admin' && <span className="rounded-full bg-primary px-2 py-0.5 font-bold text-on-primary">Admin</span>}
+              {m.role === 'a' && <span>Guest</span>}
+              {m.role === 'b' && <span>শ্রোতা</span>}
+              <span>{time(m.sent_at)}</span>
+            </div>
+            {m.media_kind === 'image' && m.media_key && base && (
+              <a href={base + m.media_key} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={base + m.media_key} alt="" loading="lazy" className="max-h-72 rounded-xl" />
+              </a>
+            )}
+            {m.media_kind === 'video' && m.media_key && base && (
+              <video src={base + m.media_key} poster={m.media_thumb ? base + m.media_thumb : undefined} controls preload="none" className="max-h-72 rounded-xl" />
+            )}
+            {!(m.media_kind && /^(📷 ছবি|🎬 ভিডিও)$/.test(m.body)) && <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>}
+          </div>
+        ))}
+      </div>
+      {usage && (
+        <p className="text-xs text-ink-soft">
+          R2 স্টোরেজ: {gb(usage.used)} / {gb(usage.cap)} (গ্রুপের ফাইল {gb(usage.media)}, অ্যাপ আপডেট ও APK {gb(usage.ota)}, রেকর্ডিং {gb(usage.rec)})। ৭ দিন পর গ্রুপের ফাইল নিজে মুছে যায়।
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={'inline-flex min-h-10 cursor-pointer items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold ' + (busy || viewOnly ? 'pointer-events-none opacity-50' : '')}>
+          ছবি বা ভিডিও বাছুন
+          <input type="file" accept="image/*,video/*" className="hidden" disabled={busy || viewOnly}
+            onChange={event => { setFile(event.target.files?.[0] ?? null); uploaded.current = null; setNote(null); event.target.value = ''; }} />
+        </label>
+        {file && <span className="min-w-0 break-all text-sm">{file.name}</span>}
+        {file && !busy && <Button variant="ghost" onClick={() => { setFile(null); uploaded.current = null; }}>বাদ দিন</Button>}
+      </div>
+      {progress && <p className="text-sm text-ink-soft">{progress}</p>}
+      <textarea value={draft} rows={3} maxLength={1000} disabled={busy} placeholder={file ? 'ক্যাপশন লিখুন (না লিখলেও চলবে)…' : 'মেসেজ লিখুন…'}
+        className="rounded-xl border border-line bg-surface p-3"
+        onChange={event => { setDraft(event.target.value); setNote(null); }} />
+      <Button disabled={busy || (!draft.trim() && !file)} onClick={() => void send()}>{busy ? 'পাঠানো হচ্ছে…' : 'পাঠান'}</Button>
+      {note && <Notice tone={note.ok ? 'ok' : 'danger'}>{note.text}</Notice>}
+      {loadError && !busy && <Notice tone="danger">গ্রুপের মেসেজ লোড করা যায়নি। “রিফ্রেশ” চাপুন।</Notice>}
+    </Card>
+  );
 }
 
 function Allowance() {
