@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, FlatList, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSignedIn } from './auth';
 import { colors } from './theme';
 
@@ -9,8 +9,11 @@ type Message = {
   reactions: Record<string, { count: number; mine: boolean }>;
   id: string; sender: string; nickname: string; role: 'a' | 'b' | 'admin';
   avatar_url: string | null; sent_at: string; body: string;
+  media_kind?: 'image' | 'video' | null; media_key?: string | null; media_thumb?: string | null; media_w?: number | null; media_h?: number | null;
 };
-type Feed = { messages: Message[]; ready: boolean; price: number; left: number; balance: number };
+type Feed = { messages: Message[]; ready: boolean; price: number; left: number; balance: number; media_base?: string | null };
+const mediaPlaceholder = /^(📷 ছবি|🎬 ভিডিও)$/;
+const MEDIA_WIDTH = 220;
 const digits = '০১২৩৪৫৬৭৮৯';
 const money = (paisa: number) => (paisa / 100).toFixed(2) + '৳';
 const warning = 'নম্বর বা লিংক পাঠানো যাবে না।';
@@ -198,10 +201,38 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
                       <View style={styles.rolePill}><Text style={styles.metaText}>{guest ? 'Guest' : admin ? 'Admin' : 'শ্রোতা'}</Text></View>
                       <Text style={styles.metaText}>• {time}</Text>
                     </View>
-                    <Pressable onLongPress={() => setPicker(picker === item.id ? null : item.id)}
+                    {!!item.media_kind && !!item.media_key && !!feed.media_base && (() => {
+                      const base = feed.media_base as string;
+                      const url = base + item.media_key;
+                      const ratio = item.media_w && item.media_h ? Math.min(2, Math.max(0.5, item.media_h / item.media_w)) : 0.75;
+                      const box = { width: MEDIA_WIDTH, height: Math.round(MEDIA_WIDTH * ratio), borderRadius: 14, backgroundColor: '#0B1F24' } as const;
+                      if (item.media_kind === 'image') {
+                        return (
+                          <Pressable accessibilityRole="imagebutton" accessibilityLabel="ছবি" onPress={() => void Linking.openURL(url).catch(() => {})}
+                            onLongPress={() => setPicker(picker === item.id ? null : item.id)}>
+                            <Image source={{ uri: url }} style={box} resizeMode="cover" />
+                          </Pressable>
+                        );
+                      }
+                      if (Platform.OS === 'web') {
+                        return createElement('video', { src: url, poster: item.media_thumb ? base + item.media_thumb : undefined, controls: true, preload: 'none',
+                          playsInline: true, style: { width: MEDIA_WIDTH, maxWidth: '100%', borderRadius: 14, backgroundColor: '#0B1F24' } });
+                      }
+                      return (
+                        <Pressable accessibilityRole="button" accessibilityLabel="ভিডিও চালু করুন" onPress={() => void Linking.openURL(url).catch(() => {})}
+                          onLongPress={() => setPicker(picker === item.id ? null : item.id)}
+                          style={[box, { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
+                          {item.media_thumb ? <Image source={{ uri: base + item.media_thumb }} style={[box, { position: 'absolute' }]} resizeMode="cover" /> : null}
+                          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+                            <Text style={{ color: 'white', fontSize: 22 }}>▶</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })()}
+                    {!(item.media_kind && mediaPlaceholder.test(item.body)) && <Pressable onLongPress={() => setPicker(picker === item.id ? null : item.id)}
                       style={[styles.bubble, { borderColor: guest ? 'rgba(242,201,107,0.55)' : 'rgba(45,212,191,0.3)' }, item.sender === profile.id && { backgroundColor: '#18464A' }]}>
                       <Text style={{ color: '#F5FAFA', fontSize: 15 }}>{item.body}</Text>
-                    </Pressable>
+                    </Pressable>}
                     <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
                       {emojis.map(emoji => {
                         const reaction = item.reactions[emoji];
