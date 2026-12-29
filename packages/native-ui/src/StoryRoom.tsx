@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, FlatList, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -29,6 +30,8 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
   const [feed, setFeed] = useState<Feed>();
   const [expanded, expand] = useState(false);
   const [seen, setSeen] = useState<number | null>(null);
+  const [seenLoaded, setSeenLoaded] = useState(false);
+  const seenKey = 'opurnota.story.seen.' + profile.id;
   const channelName = useRef('everyone_story_' + Math.random().toString(36).slice(2, 9)).current;
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -116,10 +119,22 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
   }, [active, profile.id, profile.nickname, refresh, updateReaction, supabase, channelName]);
 
   const newest = feed?.messages.reduce((t, m) => Math.max(t, Date.parse(m.sent_at)), 0) ?? 0;
+  // The "last seen" time is kept on the phone, so the unread count also covers messages that came while the app was closed.
   useEffect(() => {
-    if (!feed?.ready) return;
+    let alive = true;
+    AsyncStorage.getItem(seenKey).then(value => {
+      const saved = Number(value);
+      if (alive && Number.isFinite(saved) && saved > 0) setSeen(saved);
+    }).catch(() => undefined).finally(() => { if (alive) setSeenLoaded(true); });
+    return () => { alive = false; };
+  }, [seenKey]);
+  useEffect(() => {
+    if (!feed?.ready || !seenLoaded) return;
     if (seen === null || expanded) setSeen(newest);
-  }, [feed?.ready, expanded, newest, seen]);
+  }, [feed?.ready, seenLoaded, expanded, newest, seen]);
+  useEffect(() => {
+    if (seenLoaded && seen !== null) AsyncStorage.setItem(seenKey, String(seen)).catch(() => undefined);
+  }, [seenLoaded, seen, seenKey]);
 
   async function send() {
     const text = draft.trim();
