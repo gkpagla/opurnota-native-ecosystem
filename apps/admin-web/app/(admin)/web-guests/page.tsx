@@ -26,6 +26,7 @@ const END_TEXT: Record<string, string> = {
   lost: 'সংযোগ বিচ্ছিন্ন হয়েছে',
   nobody: 'কেউ কল ধরেনি',
   setup_timeout: 'কল সংযুক্ত হয়নি (৩৫ সেকেন্ড)',
+  join_failed: 'কলের মিডিয়া সংযোগ হয়নি',
   other: 'অন্য কারণ',
 };
 const REASON: Record<string, string> = {
