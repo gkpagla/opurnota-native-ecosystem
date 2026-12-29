@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, Text, View } from 'react-native';
+import { Alert, Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { PIN_REGEX, checkBirthDate, identityToDisplay, identityToProfilePhone } from '@opurnota/shared-core';
 import {
   GUARD_ERROR_BN, deviceHash, precheckRegistration, recordDevice, requestRegistrationOtp, useAuthConfig, verifyRegistrationOtp,
@@ -166,6 +166,12 @@ export function LoginScreen({ logo }: { logo?: number }) {
         <View style={{ alignItems: 'center', marginTop: 10, gap: 4 }}>
           <LinkText label={`${roleName(role)} হিসেবে রেজিস্ট্রেশন করুন`} onPress={() => nav.push({ name: 'register' })} />
         </View>
+        {Platform.OS === 'web' && (
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <LinkText label="অ্যান্ড্রয়েড অ্যাপ ডাউনলোড করুন" onPress={() => void Linking.openURL('https://opurnota-ota.opurnota-bd.workers.dev/dl/guest/production/opurnota-guest-1.0.4.apk')} />
+            <LinkText label="টেলিগ্রামে যোগ দিন" onPress={() => void Linking.openURL('https://t.me/+JV7ux3YA7oY1NThl')} />
+          </View>
+        )}
       </Card>
     </Screen>
   );
