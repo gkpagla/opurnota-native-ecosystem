@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { dhakaTime } from '@/src/lib/format';
+import { useAdminSession } from '@/src/lib/admin-session';
 import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Button, Card, EmptyState, Notice, PageHeader, Stat } from '@/src/ui/primitives';
 
@@ -66,6 +67,10 @@ export default function WebGuestsPage() {
 }
 
 function WebGuests() {
+  const { can } = useAdminSession();
+  const [ask, setAsk] = useState<string | null>(null); // 'all' or a guest id waiting for "yes"
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<Result | null>(null);
@@ -82,6 +87,23 @@ function WebGuests() {
     });
     return () => { alive = false; };
   }, [day, offset, tick]);
+  const today = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
+  const canReset = can('users.manage') && data?.day === today;
+  // Gives today's free minute back (live-sql/81): one guest, or every web guest of today. Server checks permission, skips guests in a call, and writes the audit log.
+  const reset = useCallback(async (who: string) => {
+    setBusy(true);
+    const { data: r, error } = await getSupabase().rpc('admin_web_guest_free_reset', { p_user: who === 'all' ? null : who });
+    setBusy(false);
+    setAsk(null);
+    if (error) {
+      setDone({ tone: 'danger', text: isMissingFunction(error) ? 'এই সুবিধার SQL এখনও চালু হয়নি।' : /Permission|permission/.test(error.message) ? 'এই কাজের অনুমতি আপনার নেই।' : 'ফ্রি মিনিট ফেরত দেওয়া যায়নি। আবার চেষ্টা করুন।' });
+      return;
+    }
+    const res = (r ?? {}) as { reset?: number; skipped_in_call?: number };
+    const skip = res.skipped_in_call ? ` (${res.skipped_in_call} জন এখন কলে আছে, তাদের বাদ দেওয়া হয়েছে)` : '';
+    setDone({ tone: 'ok', text: res.reset ? `${res.reset} জন গেস্টকে আজকের ফ্রি মিনিট আবার দেওয়া হয়েছে।${skip}` : `কাউকে ফেরত দেওয়ার মতো পাওয়া যায়নি।${skip}` });
+    setTick((t) => t + 1);
+  }, []);
   const go = useCallback((by: number) => { if (data) { setDay(shiftDay(data.day, by)); setOffset(0); } }, [data]);
 
   return (
@@ -102,6 +124,21 @@ function WebGuests() {
         <Stat label="রেজিস্ট্রেশন করল" value={data ? data.registered : '—'} />
         <Stat label="ফ্রি বন্ধ হলো" value={data ? data.blocked : '—'} />
       </div>
+      {done && <div className="mt-3"><Notice tone={done.tone}>{done.text}</Notice></div>}
+      {canReset && data && data.rows.some((r) => r.status !== 'none') && (
+        <Card className="mt-3 grid gap-2 !p-4 text-sm">
+          <p className="font-semibold text-ink">আজকের ওয়েব গেস্টদের ফ্রি মিনিট আবার দিন</p>
+          <p className="text-xs text-ink-soft">যারা আজকের ফ্রি মিনিট নিয়েছে বা আটকে গেছে, সবাই আবার ১ মিনিট ফ্রি কল পাবে। রেজিস্টার্ড ইউজারের কিছু বদলাবে না।</p>
+          {ask === 'all' ? (
+            <div className="flex gap-2">
+              <Button variant="danger" className="flex-1" disabled={busy} onClick={() => void reset('all')}>{busy ? 'হচ্ছে…' : 'হ্যাঁ, সবাইকে দিন'}</Button>
+              <Button variant="ghost" className="flex-1" disabled={busy} onClick={() => setAsk(null)}>না</Button>
+            </div>
+          ) : (
+            <Button variant="secondary" onClick={() => { setAsk('all'); setDone(null); }}>সবাইকে আজকের ফ্রি আবার দিন</Button>
+          )}
+        </Card>
+      )}
       {data === null ? (
         problem ? null : <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
       ) : data.rows.length === 0 && !(data.tap_rows ?? []).length ? (
@@ -149,6 +186,16 @@ function WebGuests() {
                       </li>
                     ))}
                   </ul>
+                )}
+                {canReset && r.status !== 'none' && (
+                  ask === r.user_id ? (
+                    <div className="flex gap-2">
+                      <Button variant="danger" className="flex-1" disabled={busy} onClick={() => void reset(r.user_id)}>{busy ? 'হচ্ছে…' : 'হ্যাঁ, দিন'}</Button>
+                      <Button variant="ghost" className="flex-1" disabled={busy} onClick={() => setAsk(null)}>না</Button>
+                    </div>
+                  ) : (
+                    <Button variant="secondary" onClick={() => { setAsk(r.user_id); setDone(null); }}>আজকের ফ্রি আবার দিন</Button>
+                  )
                 )}
                 {r.registered_at && (
                   <p className="text-xs text-ink-soft">পরে রেজিস্ট্রেশন: <b>{r.registered_name ?? '—'}</b> · {dhakaTime(r.registered_at)}</p>
