@@ -14,7 +14,7 @@ interface GuestRow {
   status: 'blocked' | 'used' | 'none'; reason: string | null; by_joined_at: string | null; by_info: DeviceInfo | null;
   calls: GuestCall[]; no_device?: boolean; ends?: { at: string; end: string; trail: string }[]; registered_name: string | null; registered_at: string | null;
 }
-interface Result { day: string; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
+interface Result { day: string; opens?: number; unique_opens?: number; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
 
 const PAGE = 30;
 const END_TEXT: Record<string, string> = {
@@ -90,6 +90,7 @@ function WebGuests() {
         <Button variant="ghost" onClick={() => setTick((t) => t + 1)}>রিফ্রেশ</Button>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="col-span-2"><Stat label="পেজ খুলেছে (আলাদা ব্রাউজার)" value={data ? (data.unique_opens ?? '—') : '—'} hint={data && data.opens ? `মোট ${data.opens} বার খুলেছে` : 'নতুন ভার্সন চালু হওয়ার পর থেকে গোনা শুরু'} /></div>
         <Stat label="কল বাটন চেপেছে" value={data ? data.visitors : '—'} />
         <Stat label="কল করল" value={data ? data.called : '—'} />
         <Stat label="রেজিস্ট্রেশন করল" value={data ? data.registered : '—'} />
