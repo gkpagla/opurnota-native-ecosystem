@@ -1,0 +1,30 @@
+# Group chat media Worker (services/chat-media): creates its own R2 bucket (if missing) and deploys. Manual, needs approval of the production environment.
+name: Chat media deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Check setup
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN (secret) and CLOUDFLARE_ACCOUNT_ID (variable) in the 'production' environment."; exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Create bucket (no-op if it exists)
+        working-directory: services/chat-media
+        run: npx --yes wrangler@4 r2 bucket create opurnota-chat-media || echo "bucket exists or already created"
+      - name: Deploy Worker
+        working-directory: services/chat-media
+        run: npx --yes wrangler@4 deploy
