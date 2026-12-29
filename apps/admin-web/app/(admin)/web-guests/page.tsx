@@ -7,7 +7,7 @@ import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Button, Card, EmptyState, Notice, PageHeader, Stat } from '@/src/ui/primitives';
 
 /** public.admin_web_guests (live-sql/77_web_guests_admin.sql). Web visitors who got an automatic Guest account. */
-interface DeviceInfo { model?: string; os?: string; os_version?: string; browser?: string; browser_version?: string; screen?: string; mobile?: boolean }
+interface DeviceInfo { model?: string; os?: string; os_version?: string; browser?: string; browser_version?: string; screen?: string; mobile?: boolean; country?: string; region?: string; city?: string; net?: string }
 interface GuestCall { media: 'audio' | 'video'; at: string; seconds: number; listener: string | null }
 interface GuestRow {
   user_id: string; joined_at: string; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null;
@@ -30,6 +30,10 @@ function deviceText(i: DeviceInfo | null): string {
   const br = [i.browser, i.browser_version].filter(Boolean).join(' ');
   const main = [i.model || (i.mobile === false ? 'কম্পিউটার' : ''), os].filter(Boolean).join(' · ');
   return [main || 'মডেল জানা নেই', br, i.screen].filter(Boolean).join(' · ');
+}
+function areaText(i: DeviceInfo | null): string {
+  if (!i) return '';
+  return [i.city, i.region, i.country].filter((x, n, a) => x && a.indexOf(x) === n).join(', ') + (i.net ? ` · ${i.net}` : '');
 }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const shortId = (s: string | null) => (s ? s.slice(0, 8) : '—');
@@ -96,6 +100,7 @@ function WebGuests() {
                   {r.registered_at && <Badge tone="ok">রেজিস্ট্রেশন করেছে</Badge>}
                 </div>
                 <p className="text-ink">{deviceText(r.info)}</p>
+                {areaText(r.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(r.info)}</p>}
                 <p className="text-xs text-ink-soft">IP {r.ip ?? '—'} · ব্রাউজার ID {shortId(r.browser_id)} · ফোন ছাপ {shortId(r.fp)}</p>
                 {r.status === 'blocked' && (
                   <div className="rounded-xl bg-surface-2 p-3">
