@@ -96,6 +96,8 @@ export function AppProvider({ role, config, supabase, children }: {
   // Foreground + silent native FCM acks share the server's 12-minute window.
   useEffect(() => {
     if (!profile || !session) return;
+    // Website visitors (throw-away Guest accounts) are not shown as online: no presence ping.
+    if (session.user.user_metadata?.visitor === true) return;
     callNative?.setSignedIn(true);
     const ping = () => {
       if (AppState.currentState === 'active') void Promise.resolve(supabase.rpc('native_presence_ack')).catch(() => undefined);

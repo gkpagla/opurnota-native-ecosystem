@@ -9,6 +9,7 @@ import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
 import type { Session } from '@supabase/supabase-js';
 import { looksLikeBot, registerWebDevice } from './src/device';
+import { VisitorLanding } from './src/VisitorHome';
 
 type Role = 'a' | 'b';
 
@@ -44,7 +45,14 @@ export default function App() {
   entryRef.current = entry;
   const [epoch, setEpoch] = useState(0);
   const [visitor, setVisitor] = useState(false);
+  /** Plain website visit with the visitor switch ON: show the visitor page (no account yet). */
+  const [landingOn, setLandingOn] = useState(false);
+  const [landingBusy, setLandingBusy] = useState(false);
+  const [landingError, setLandingError] = useState('');
+  const autoStart = useRef<'audio' | 'video' | undefined>(undefined);
+  const callAs = useRef<(m: 'audio' | 'video') => Promise<void>>(async () => undefined);
   const creating = useRef(false);
+  const cfgAsk = useRef<Promise<{ error: unknown; data: unknown } | null> | null>(null);
   const leave = useRef<(start?: InitialRoute) => Promise<void>>(async () => undefined);
   const [role, setRole] = useState<Role>(entry.role);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -57,24 +65,25 @@ export default function App() {
     const supabase = getSupabase(config.config);
     let alive = true;
 
-    /** Website visitor: a throw-away Guest account so the call works with no form. Any failure falls back to the normal login page. */
-    const startVisitor = async (): Promise<boolean> => {
-      creating.current = true;
+    /** The visitor tapped a call button: only now a throw-away Guest account is created (any failure shows a message and keeps the page). */
+    callAs.current = async (media) => {
+      if (creating.current) return;
+      creating.current = true; setLandingBusy(true); setLandingError('');
       try {
-        const cfg = await supabase.rpc('web_visitor_config');
-        if (cfg.error || (cfg.data as { enabled?: boolean } | null)?.enabled !== true) return false;
         const id = crypto.randomUUID().replace(/-/g, '');
         const { data, error } = await supabase.auth.signUp({
           email: `visitor-${id}@opurnota.app`,
           password: crypto.randomUUID() + crypto.randomUUID(),
           options: { data: { role: 'a', nickname: 'অতিথি', visitor: true, client: 'web' } },
         });
-        if (error || !data.session || !data.user) return false;
+        if (error || !data.session || !data.user) throw error ?? new Error('no session');
         await registerWebDevice(supabase, data.user.id);
-        if (!alive) return true;
-        setRole('a'); setVisitor(true); setSignedIn(true);
-        return true;
-      } catch { return false; } finally { creating.current = false; }
+        autoStart.current = media;
+        if (!alive) return;
+        setRole('a'); setVisitor(true); setLandingOn(false); setSignedIn(true);
+      } catch {
+        if (alive) setLandingError('এই মুহূর্তে কল শুরু করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন বা লগইন করুন।');
+      } finally { creating.current = false; if (alive) setLandingBusy(false); }
     };
 
     const follow = async (session: Session | null) => {
@@ -88,8 +97,14 @@ export default function App() {
         if (!alive) return;
         wasSignedOut.current = true;
         setVisitor(false);
-        if (entryRef.current.landing && !looksLikeBot() && await startVisitor()) return;
-        if (alive) { setRole(entryRef.current.role); setSignedIn(false); }
+        let on = false;
+        // One small public question on open: is the visitor switch ON? Nothing else is called until a call button is tapped.
+        if (entryRef.current.landing && !looksLikeBot()) {
+          cfgAsk.current ??= Promise.resolve(supabase.rpc('web_visitor_config')).then((r) => r, () => null);
+          const cfg = await cfgAsk.current;
+          on = !!cfg && !cfg.error && (cfg.data as { enabled?: boolean } | null)?.enabled === true;
+        }
+        if (alive) { setLandingOn(on); setRole(entryRef.current.role); setSignedIn(false); }
         return;
       }
       const isVisitor = session?.user.user_metadata?.visitor === true;
@@ -111,6 +126,7 @@ export default function App() {
       // From the visitor home: go to registration or login. The visitor account is dropped; the device record keeps today's free minute used.
       // The visitor already saw the site: no intro slides before registration/login.
       try { window.localStorage.setItem('opurnota:intro:v1:a', 'yes'); } catch { /* private mode */ }
+      setLandingOn(false);
       setEntry({ role: 'a', start, landing: false });
       setEpoch((e) => e + 1);
       entryRef.current = { role: 'a', start, landing: false };
@@ -125,15 +141,19 @@ export default function App() {
   }, [config]);
 
   if (signedIn === null) return <View style={{ flex: 1, backgroundColor: '#EEF6F4' }} />;
+  if (!signedIn && landingOn && entry.landing) {
+    return <VisitorLanding busy={landingBusy} error={landingError} onCall={(m) => void callAs.current(m)}
+      onRegister={() => void leave.current('register')} onLogin={() => void leave.current(undefined)} />;
+  }
   if (signedIn && registered) return <RegisteredPage role={role} onContinue={() => setRegistered(false)} />;
-  const Active: (p: { start?: InitialRoute; visitor?: { onRegister: () => void; onLogin: () => void } }) => ReactElement = role === 'b' ? ListenerWeb : GuestWeb;
+  const Active: (p: { start?: InitialRoute; visitor?: { onRegister: () => void; onLogin: () => void; takeAutoStart: () => 'audio' | 'video' | undefined } }) => ReactElement = role === 'b' ? ListenerWeb : GuestWeb;
   return (
     <View style={{ flex: 1 }}>
       {signedIn && !visitor && config.ok ? <WebPush supabase={getSupabase(config.config)} role={role} /> : null}
       {/* Remount when the role changes so each app starts clean. */}
       <View style={{ flex: 1 }} key={role + ':' + epoch}>
         <Active start={!signedIn && role === entry.role ? entry.start : undefined}
-          visitor={role === 'a' ? { onRegister: () => void leave.current('register'), onLogin: () => void leave.current(undefined) } : undefined} />
+          visitor={role === 'a' ? { onRegister: () => void leave.current('register'), onLogin: () => void leave.current(undefined), takeAutoStart: () => { const m = autoStart.current; autoStart.current = undefined; return m; } } : undefined} />
       </View>
     </View>
   );

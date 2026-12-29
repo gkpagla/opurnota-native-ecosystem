@@ -7,14 +7,14 @@ import listenerJson from '../../listener-app/app.json';
 const logo = require('../assets/icon.png') as number;
 
 // Same screens as apps/guest-app/App.tsx and apps/listener-app/App.tsx, plus the web-only initialRoute.
-export function GuestWeb({ start, visitor }: { start?: InitialRoute; visitor?: { onRegister: () => void; onLogin: () => void } }) {
+export function GuestWeb({ start, visitor }: { start?: InitialRoute; visitor?: { onRegister: () => void; onLogin: () => void; takeAutoStart: () => 'audio' | 'video' | undefined } }) {
   return (
     <OpurnotaApp
       role="a"
       appVersion={guestJson.expo.version}
       logo={logo}
       initialRoute={start}
-      visitor={visitor ? { home: () => <VisitorHome onRegister={visitor.onRegister} onLogin={visitor.onLogin} /> } : undefined}
+      visitor={visitor ? { home: () => <VisitorHome onRegister={visitor.onRegister} onLogin={visitor.onLogin} takeAutoStart={visitor.takeAutoStart} /> } : undefined}
       tabs={{
         home: () => <GuestHomeScreen />,
         booking: () => <GuestBookingScreen />,

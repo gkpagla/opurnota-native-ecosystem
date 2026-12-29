@@ -44,7 +44,7 @@ Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. 
 - Device record says `web` instead of `android` for web sign-ins (server already allows it).
 
 ## 2026-12-29: website visitors can call before registering (GK)
-- Plain visit of opurnota.app (home, or an ad click on /login with fbclid/utm) -> a throw-away Guest account is created (`visitor-<id>@opurnota.app`, user_metadata.visitor=true,
+- Plain visit of opurnota.app (home, or an ad click on /login with fbclid/utm) -> the visitor page opens with NO account and one small public call (is the switch on). Only when a call button is tapped a throw-away Guest account is created (`visitor-<id>@opurnota.app`, user_metadata.visitor=true,
   profile phone `visitor-...`) and the visitor home shows two call buttons (audio / video, "১ মিনিট ফ্রি", small "শুধু ১৮+ দের জন্য"). No form, no tick.
 - The free minute is the normal daily free minute (60 s per Dhaka day). No billing function was changed. After it is used the page asks to register or log in ("রেজিস্ট্রেশন করে আবার কথা বলুন").
 - One free minute per phone per day: `live-sql/76_web_visitor.sql` (browser ID + fingerprint+IP + per-IP cap). Same-day registration on the same phone gets 0 free; next Dhaka day = normal rule.
@@ -53,3 +53,4 @@ Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. 
 - CompleteRegistration (Pixel) still fires only for a real registration, never for a visitor account.
 - Code: `apps/web-app/src/VisitorHome.tsx`, `src/device.ts`, `App.tsx`; one optional `visitor` prop in `packages/native-ui/src/App.tsx` (APKs never pass it).
 - Deploy order: GK pastes SQL 76 on LIVE first, then run "Web app live". Rollback: Actions "Web app live" action=rollback; SQL rollback file 76_web_visitor_rollback.sql.
+- Load rule (GK): nothing runs on a timer for visitors. No presence ping, no free-offer poll, no online counts. The free-minute state is read once and again after a call ends.

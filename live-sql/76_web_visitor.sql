@@ -8,17 +8,18 @@
 --  * "One free minute per phone per day": web logins send a browser ID + device fingerprint. The server remembers them per day.
 --    When a device already used its free minute today (any account), every other account on that device gets today's free time set to
 --    "used" (60 s) at once, so registering a real account the same day does not give a second free minute. Next Dhaka day = normal rule again.
---    Two more brakes: max free claims per IP per day (default 10, shared mobile IPs) and an optional daily total (default none).
+--    Two more brakes: max free claims per IP per day (default 50: many people share one mobile-network IP) and an optional daily total (default none).
 --  * Apps (APK) are not touched: they never register a web device, so nothing changes for them.
+--  * Nothing runs on a timer: the checks run only when a web user signs in / creates the visitor account, and when free time is used.
 --  * Admin switch: Maintenance page -> flag "web.visitor_call" (OFF = website shows the normal login page again).
---  * Tune: update webvisitor.settings set ip_daily_cap = 10, total_daily_cap = null;
+--  * Tune: update webvisitor.settings set ip_daily_cap = 50, total_daily_cap = null;
 
 create schema if not exists webvisitor;
 revoke all on schema webvisitor from public, anon, authenticated;
 
 create table if not exists webvisitor.settings (
   id boolean primary key default true check (id),
-  ip_daily_cap integer not null default 10 check (ip_daily_cap between 1 and 100000),
+  ip_daily_cap integer not null default 50 check (ip_daily_cap between 1 and 100000),
   total_daily_cap integer check (total_daily_cap is null or total_daily_cap > 0)
 );
 insert into webvisitor.settings default values on conflict do nothing;

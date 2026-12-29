@@ -97,7 +97,7 @@ function Root(props: OpurnotaAppProps) {
       <NavProvider initial={{ name: 'tab', tab: 'home' }}>
         <V3Provider>
           <CallProvider>
-            <GuestFreeOfferProvider key={profile.id}><VisitorPage home={props.visitor.home} /></GuestFreeOfferProvider>
+            <VisitorPage home={props.visitor.home} />
             <CallOverlay role={props.role} />
           </CallProvider>
         </V3Provider>
