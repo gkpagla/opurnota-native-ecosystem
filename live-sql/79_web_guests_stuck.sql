@@ -4,8 +4,38 @@
 --  * Device registration also stores "stuck: mic" when the microphone was refused (only that one word is accepted).
 --  * New web_visitor_call_end(code, trail): the visitor page reports ONCE when a call ends (how it ended + a short trail of what the call screen did).
 --    One small write per visitor call, nothing on a timer. The admin page shows it under each call ("শেষ হওয়ার কারণ").
+--  * Page opens: web_visitor_config(p_browser) (the call the website already makes once per page open) now also counts the open and one browser once per day
+--    (webvisitor.open_totals / webvisitor.opens, capped at 20000 browsers a day). No extra request. The admin page shows "পেজ খুলেছে". The old no-argument call still works.
 --  * admin_web_guests lists every visitor account created that Dhaka day (not only those with a device record) and tells which have no device record.
 begin;
+
+create table if not exists webvisitor.opens (day date not null, browser_id text not null, primary key (day, browser_id));
+create table if not exists webvisitor.open_totals (day date primary key, opens bigint not null default 0);
+revoke all on webvisitor.opens, webvisitor.open_totals from public, anon, authenticated;
+
+drop function if exists public.web_visitor_config();
+create or replace function public.web_visitor_config(p_browser text default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  today date := (now() at time zone 'Asia/Dhaka')::date;
+  b text := nullif(left(btrim(coalesce(p_browser, '')), 80), '');
+  on_ boolean;
+begin
+  on_ := coalesce((select f.enabled and not f.kill_switch and f.rollout_percent > 0 from growth.feature_flags f where f.key = 'web.visitor_call'), false);
+  if b is not null then
+    begin
+      insert into webvisitor.open_totals(day, opens) values (today, 1) on conflict (day) do update set opens = webvisitor.open_totals.opens + 1;
+      if (select count(*) from webvisitor.opens where day = today) < 20000 then
+        insert into webvisitor.opens(day, browser_id) values (today, b) on conflict do nothing;
+      end if;
+    exception when others then null;
+    end;
+  end if;
+  return jsonb_build_object('enabled', on_);
+end;
+$$;
+revoke all on function public.web_visitor_config(text) from public;
+grant execute on function public.web_visitor_config(text) to anon, authenticated;
 
 alter table webvisitor.devices add column if not exists ends jsonb not null default '[]'::jsonb;
 
@@ -143,6 +173,8 @@ begin
   select jsonb_build_object(
     'day', d,
     'visitors', (select count(*) from full_rows),
+    'opens', coalesce((select t.opens from webvisitor.open_totals t where t.day = d), 0),
+    'unique_opens', (select count(*) from webvisitor.opens o where o.day = d),
     'called', (select count(*) from full_rows where jsonb_array_length(calls) > 0),
     'blocked', (select count(*) from full_rows where blocked),
     'registered', (select count(*) from full_rows where reg_at is not null),

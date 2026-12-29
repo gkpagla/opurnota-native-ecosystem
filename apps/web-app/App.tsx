@@ -8,7 +8,7 @@ import { WebPush } from './src/WebPush';
 import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
 import type { Session } from '@supabase/supabase-js';
-import { askMediaPermission, inAppBrowser, looksLikeBot, registerWebDevice, startGeo } from './src/device';
+import { askMediaPermission, browserId, inAppBrowser, looksLikeBot, registerWebDevice, startGeo } from './src/device';
 import { VisitorLanding } from './src/VisitorHome';
 
 type Role = 'a' | 'b';
@@ -118,7 +118,13 @@ export default function App() {
         let on = false;
         // One small public question on open: is the visitor switch ON? Nothing else is called until a call button is tapped.
         if (entryRef.current.landing && !looksLikeBot()) {
-          cfgAsk.current ??= Promise.resolve(supabase.rpc('web_visitor_config')).then((r) => r, () => null);
+          // The browser ID lets the server count each browser once a day ("পেজ খুলেছে" on the admin page). Server without that argument yet: ask the old way.
+          cfgAsk.current ??= (async () => {
+            try {
+              const first = await supabase.rpc('web_visitor_config', { p_browser: browserId() });
+              return first.error ? await supabase.rpc('web_visitor_config') : first;
+            } catch { return null; }
+          })();
           const cfg = await cfgAsk.current;
           on = !!cfg && !cfg.error && (cfg.data as { enabled?: boolean } | null)?.enabled === true;
         }

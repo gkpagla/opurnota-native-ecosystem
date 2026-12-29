@@ -1,6 +1,14 @@
 -- Rollback of 79: both functions back to their 77 versions.
 begin;
 drop function if exists public.web_visitor_call_end(text, text);
+drop function if exists public.web_visitor_config(text);
+create or replace function public.web_visitor_config()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('enabled', coalesce((select f.enabled and not f.kill_switch and f.rollout_percent > 0
+    from growth.feature_flags f where f.key = 'web.visitor_call'), false));
+$$;
+revoke all on function public.web_visitor_config() from public;
+grant execute on function public.web_visitor_config() to anon, authenticated;
 -- the column webvisitor.devices.ends is kept (harmless, holds the reports already collected)
 create or replace function public.web_visitor_register_device(p_browser text, p_fp text, p_info jsonb default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
