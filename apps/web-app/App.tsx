@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { InitialRoute } from '../../packages/native-ui/src/nav';
 import { readNativeConfig } from '../../packages/native-ui/src/config';
@@ -7,6 +7,8 @@ import { GuestWeb, ListenerWeb } from './src/RoleApps';
 import { WebPush } from './src/WebPush';
 import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
+import type { Session } from '@supabase/supabase-js';
+import { looksLikeBot, registerWebDevice } from './src/device';
 
 type Role = 'a' | 'b';
 
@@ -18,7 +20,9 @@ type Role = 'a' | 'b';
  * Invite links: /r/<6-digit code> opens the Guest registration, /r/<code>/listener the Listener registration (the code is kept
  * and linked automatically when the account is created). An old invite link /login?ref=...&role=b keeps its role. Signed-in people always land in the app of their own account.
  */
-function fromUrl(): { role: Role; start?: InitialRoute } {
+type Entry = { role: Role; start?: InitialRoute; /** Plain website visit (home page or an ad click): visitors get the free-call home instead of the login page. */ landing?: boolean };
+
+function fromUrl(): Entry {
   const path = window.location.pathname.replace(/\/+$/, '');
   const wanted = new URLSearchParams(window.location.search).get('role');
   const invite = parseReferPath(path);
@@ -28,11 +32,20 @@ function fromUrl(): { role: Role; start?: InitialRoute } {
   // The website's legal/info addresses open the same in-app pages the APK has (text comes from the admin policy store).
   if (path === '/terms' || path === '/privacy' || path === '/refund') return { role: 'a', start: { name: 'policy', doc: path.slice(1) as 'terms' | 'privacy' | 'refund' } };
   if (path === '/about' || path === '/safety') return { role: 'a', start: { name: path.slice(1) as 'about' | 'safety' } };
-  return { role: wanted === 'b' ? 'b' : 'a' };
+  // Home page, or an ad click on /login (Facebook adds fbclid): visitors can call straight away. A bare /login is the login page.
+  const q = new URLSearchParams(window.location.search);
+  const landing = wanted !== 'b' && (path === '' || (path === '/login' && (q.has('fbclid') || q.has('utm_source'))));
+  return { role: wanted === 'b' ? 'b' : 'a', landing };
 }
 
 export default function App() {
-  const entry = useMemo(fromUrl, []);
+  const [entry, setEntry] = useState<Entry>(fromUrl);
+  const entryRef = useRef(entry);
+  entryRef.current = entry;
+  const [epoch, setEpoch] = useState(0);
+  const [visitor, setVisitor] = useState(false);
+  const creating = useRef(false);
+  const leave = useRef<(start?: InitialRoute) => Promise<void>>(async () => undefined);
   const [role, setRole] = useState<Role>(entry.role);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [registered, setRegistered] = useState(false);
@@ -43,34 +56,85 @@ export default function App() {
     if (!config.ok) { setSignedIn(false); return; }
     const supabase = getSupabase(config.config);
     let alive = true;
-    const follow = async (userId: string | null) => {
-      if (!userId) { if (alive) { wasSignedOut.current = true; setRole(entry.role); setSignedIn(false); } return; }
+
+    /** Website visitor: a throw-away Guest account so the call works with no form. Any failure falls back to the normal login page. */
+    const startVisitor = async (): Promise<boolean> => {
+      creating.current = true;
+      try {
+        const cfg = await supabase.rpc('web_visitor_config');
+        if (cfg.error || (cfg.data as { enabled?: boolean } | null)?.enabled !== true) return false;
+        const id = crypto.randomUUID().replace(/-/g, '');
+        const { data, error } = await supabase.auth.signUp({
+          email: `visitor-${id}@opurnota.app`,
+          password: crypto.randomUUID() + crypto.randomUUID(),
+          options: { data: { role: 'a', nickname: 'অতিথি', visitor: true, client: 'web' } },
+        });
+        if (error || !data.session || !data.user) return false;
+        await registerWebDevice(supabase, data.user.id);
+        if (!alive) return true;
+        setRole('a'); setVisitor(true); setSignedIn(true);
+        return true;
+      } catch { return false; } finally { creating.current = false; }
+    };
+
+    const follow = async (session: Session | null) => {
+      if (creating.current) return;
+      const userId = session?.user.id ?? null;
+      if (!userId) {
+        if (!alive) return;
+        // Auth events can arrive late: look at the real current session before treating this as signed out.
+        const now = (await supabase.auth.getSession()).data.session;
+        if (now) { await follow(now); return; }
+        if (!alive) return;
+        wasSignedOut.current = true;
+        setVisitor(false);
+        if (entryRef.current.landing && !looksLikeBot() && await startVisitor()) return;
+        if (alive) { setRole(entryRef.current.role); setSignedIn(false); }
+        return;
+      }
+      const isVisitor = session?.user.user_metadata?.visitor === true;
+      // A leftover visitor account on a login/registration/legal address: sign it out first (the visitor home is only for the plain website).
+      if (isVisitor && !entryRef.current.landing) { await supabase.auth.signOut(); return; }
       const { data } = await supabase.from('profiles').select('role,created_at').eq('id', userId).maybeSingle();
       if (!alive) return;
       if (data?.role === 'a' || data?.role === 'b') setRole(data.role);
+      if (data?.role === 'a') await registerWebDevice(supabase, userId);
       // Just registered on this page (new account, opened from a registration address): show the download page first.
-      if (entry.start === 'register' && wasSignedOut.current && data?.created_at && Date.now() - Date.parse(data.created_at) < 180000) {
+      if (!isVisitor && entryRef.current.start === 'register' && wasSignedOut.current && data?.created_at && Date.now() - Date.parse(data.created_at) < 180000) {
         setRegistered(true);
         try { (window as any).fbq?.('track', 'CompleteRegistration'); } catch { /* ad blocker: ignore */ }
       }
+      setVisitor(isVisitor);
       setSignedIn(true);
     };
-    void supabase.auth.getSession().then(({ data }) => follow(data.session?.user.id ?? null)).catch(() => alive && setSignedIn(false));
+    leave.current = async (start) => {
+      // From the visitor home: go to registration or login. The visitor account is dropped; the device record keeps today's free minute used.
+      // The visitor already saw the site: no intro slides before registration/login.
+      try { window.localStorage.setItem('opurnota:intro:v1:a', 'yes'); } catch { /* private mode */ }
+      setEntry({ role: 'a', start, landing: false });
+      setEpoch((e) => e + 1);
+      entryRef.current = { role: 'a', start, landing: false };
+      await supabase.auth.signOut();
+    };
+    void supabase.auth.getSession().then(({ data }) => follow(data.session)).catch(() => alive && setSignedIn(false));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       // Defer: Supabase calls must not run inside its own auth callback.
-      setTimeout(() => { void follow(session?.user.id ?? null); }, 0);
+      setTimeout(() => { void follow(session); }, 0);
     });
     return () => { alive = false; subscription.unsubscribe(); };
-  }, [config, entry.role]);
+  }, [config]);
 
   if (signedIn === null) return <View style={{ flex: 1, backgroundColor: '#EEF6F4' }} />;
   if (signedIn && registered) return <RegisteredPage role={role} onContinue={() => setRegistered(false)} />;
-  const Active = role === 'b' ? ListenerWeb : GuestWeb;
+  const Active: (p: { start?: InitialRoute; visitor?: { onRegister: () => void; onLogin: () => void } }) => ReactElement = role === 'b' ? ListenerWeb : GuestWeb;
   return (
     <View style={{ flex: 1 }}>
-      {signedIn && config.ok ? <WebPush supabase={getSupabase(config.config)} role={role} /> : null}
+      {signedIn && !visitor && config.ok ? <WebPush supabase={getSupabase(config.config)} role={role} /> : null}
       {/* Remount when the role changes so each app starts clean. */}
-      <View style={{ flex: 1 }} key={role}><Active start={!signedIn && role === entry.role ? entry.start : undefined} /></View>
+      <View style={{ flex: 1 }} key={role + ':' + epoch}>
+        <Active start={!signedIn && role === entry.role ? entry.start : undefined}
+          visitor={role === 'a' ? { onRegister: () => void leave.current('register'), onLogin: () => void leave.current(undefined) } : undefined} />
+      </View>
     </View>
   );
 }

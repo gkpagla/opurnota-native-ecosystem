@@ -48,6 +48,8 @@ export interface OpurnotaAppProps {
   logo?: number;
   /** Web only: open the signed-out flow on registration (the website has /register/guest and /register/listener). */
   initialRoute?: InitialRoute;
+  /** Web only: home page for website visitors (a throw-away Guest account marked user_metadata.visitor). Native apps never pass this. */
+  visitor?: { home: () => ReactNode };
   /** Role-specific signed-in tab screens. Missing tabs are hidden. */
   tabs?: Partial<Record<TabKey, () => ReactNode>>;
 }
@@ -89,6 +91,19 @@ function Root(props: OpurnotaAppProps) {
   }
   if (!profile) return <ProfileMissing onSignOut={() => void signOut()} />;
   if (profile.role !== role) return <WrongApp onSignOut={() => void signOut()} />;
+  if (props.visitor && session.user.user_metadata?.visitor === true) {
+    // Website visitor: only the visitor home, the call screens and the legal pages. No menu, wallet or chat.
+    return (
+      <NavProvider initial={{ name: 'tab', tab: 'home' }}>
+        <V3Provider>
+          <CallProvider>
+            <GuestFreeOfferProvider key={profile.id}><VisitorPage home={props.visitor.home} /></GuestFreeOfferProvider>
+            <CallOverlay role={props.role} />
+          </CallProvider>
+        </V3Provider>
+      </NavProvider>
+    );
+  }
   return (
     <BiometricGate onSignOut={() => void signOut()}>
       <NavProvider initial={{ name: 'tab', tab: 'home' }} drawer>
@@ -108,6 +123,12 @@ function Root(props: OpurnotaAppProps) {
       </NavProvider>
     </BiometricGate>
   );
+}
+
+function VisitorPage({ home }: { home: () => ReactNode }) {
+  const { route } = useNav();
+  if (route.name === 'policy') return <PolicyScreen doc={route.doc} />;
+  return <View style={{ flex: 1 }}>{home()}</View>;
 }
 
 /**

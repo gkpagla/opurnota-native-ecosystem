@@ -42,3 +42,14 @@ Goal (GK, 2026-12-21): opurnota.app should look and work exactly like the APKs. 
 - Web is "always active": a hidden tab keeps the presence ping, incoming-call polling and token refresh (APK rule: online = logged in + network). A closed tab/browser still goes offline after the server's 12-minute window (no FCM on web).
 - /terms /privacy /refund /about /safety open the in-app pages (same as APK, text from the admin policy store); worker no longer passes them to the old worker (old returned 404 for terms/privacy/refund).
 - Device record says `web` instead of `android` for web sign-ins (server already allows it).
+
+## 2026-12-29: website visitors can call before registering (GK)
+- Plain visit of opurnota.app (home, or an ad click on /login with fbclid/utm) -> a throw-away Guest account is created (`visitor-<id>@opurnota.app`, user_metadata.visitor=true,
+  profile phone `visitor-...`) and the visitor home shows two call buttons (audio / video, "১ মিনিট ফ্রি", small "শুধু ১৮+ দের জন্য"). No form, no tick.
+- The free minute is the normal daily free minute (60 s per Dhaka day). No billing function was changed. After it is used the page asks to register or log in ("রেজিস্ট্রেশন করে আবার কথা বলুন").
+- One free minute per phone per day: `live-sql/76_web_visitor.sql` (browser ID + fingerprint+IP + per-IP cap). Same-day registration on the same phone gets 0 free; next Dhaka day = normal rule.
+- Admin switch: Maintenance flag `web.visitor_call` (OFF = login page as before). Failing anything = login page as before.
+- Bots/crawlers never create visitors. Facebook in-app browser shows an "open in Chrome" box (mic/camera do not work inside it).
+- CompleteRegistration (Pixel) still fires only for a real registration, never for a visitor account.
+- Code: `apps/web-app/src/VisitorHome.tsx`, `src/device.ts`, `App.tsx`; one optional `visitor` prop in `packages/native-ui/src/App.tsx` (APKs never pass it).
+- Deploy order: GK pastes SQL 76 on LIVE first, then run "Web app live". Rollback: Actions "Web app live" action=rollback; SQL rollback file 76_web_visitor_rollback.sql.
