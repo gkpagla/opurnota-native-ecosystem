@@ -6,7 +6,7 @@ import { useSignedIn } from '../../../packages/native-ui/src/auth';
 import { useCall } from '../../../packages/native-ui/src/call/CallProvider';
 import { useNav } from '../../../packages/native-ui/src/nav';
 import { dhakaToday } from '../../../packages/native-ui/src/format';
-import { askMediaPermission, clockSkew } from './device';
+import { askMedia, clockSkew, inAppBrowser, mediaState } from './device';
 
 const teal = '#0E8679';
 const orange = '#F97316';
@@ -48,9 +48,45 @@ function InAppHelp() {
   );
 }
 
+type Help = 'inapp' | 'blocked' | null;
+
+/** Shown only while the browser's own Allow box is on screen: tells in Bengali which button to press. Pinned to the top, so the browser's box (bottom or middle) is never covered. */
+function AskHelper({ media }: { media: Media }) {
+  const video = media === 'video';
+  const inApp = inAppBrowser();
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute' as 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(10,25,22,0.45)', zIndex: 50 }}>
+      <View style={{ margin: 12, backgroundColor: '#fff', borderRadius: 20, padding: 16, borderWidth: 3, borderColor: orange, gap: 8, maxWidth: 520, alignSelf: 'center', width: '96%' }}>
+        <Text style={{ color: ink, fontSize: 21, fontWeight: '800', lineHeight: 28 }}>{video ? 'ক্যামেরা ও মাইক চালু করতে' : 'কথা বলতে'} নিচের বক্সে অনুমতি দিন</Text>
+        <Text style={{ color: ink, fontSize: 14.5, lineHeight: 28 }}>
+          নিচে <Text style={{ backgroundColor: '#16a34a', color: '#fff', fontWeight: '800' }}> {inApp ? 'While using the app' : 'Allow'} </Text> বা <Text style={{ backgroundColor: '#16a34a', color: '#fff', fontWeight: '800' }}> {inApp ? 'Allow' : 'While visiting the site'} </Text> লেখা বাটনটি চাপুন
+        </Text>
+        <Text style={{ color: '#41605b', fontSize: 14.5, lineHeight: 21 }}>{video ? 'এতে শ্রোতা আপনাকে দেখতে ও আপনার কথা শুনতে পাবেন।' : 'এতে শ্রোতা আপনার কথা শুনতে পাবেন।'} শুধু কলের সময়ই এটি চালু থাকবে।</Text>
+        <Text style={{ color: orange, fontSize: 30, fontWeight: '900', textAlign: 'center', lineHeight: 32 }}>⬇</Text>
+      </View>
+    </View>
+  );
+}
+
+/** After a Block tap in an ordinary browser: how to switch it back on. (The Facebook browser gets the open-in-Chrome card instead.) */
+function BlockHelp({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 18, gap: 8, borderWidth: 2, borderColor: '#FBD38D' }}>
+      <Text style={{ color: '#9A3412', fontSize: 20, fontWeight: '800' }}>মাইক বন্ধ করা আছে</Text>
+      <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 22 }}>ভুল করে Block চাপলে চিন্তা নেই। আবার চালু করুন:</Text>
+      <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 23 }}>১. ঠিকানার পাশে তালা 🔒 (বা ⚙) চিহ্নে চাপুন</Text>
+      <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 23 }}>২. “Permissions” বা “অনুমতি” → “Microphone” বা “মাইক্রোফোন” → Allow বেছে নিন</Text>
+      <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 23 }}>৩. পাতাটি রিলোড করে আবার কল চাপুন</Text>
+      <Pressable accessibilityRole="button" onPress={onRetry} style={{ backgroundColor: orange, borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 4 }}>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>আবার চেষ্টা করুন</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 /** The visitor page itself. Pure view: no server calls (nothing is loaded or refreshed on a timer). */
-function VisitorView({ used, busy, status, receipt, help, onCall, onRegister, onLogin, onLegal }: {
-  used: boolean; help?: boolean; busy: boolean; status: string; receipt?: string;
+function VisitorView({ used, busy, status, receipt, help, ask, lastMedia, onCall, onRegister, onLogin, onLegal }: {
+  used: boolean; help?: Help; ask?: Media | null; lastMedia?: Media; busy: boolean; status: string; receipt?: string;
   onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void; onLegal: (doc: 'terms' | 'privacy' | 'refund') => void;
 }) {
   const CallBtn = ({ media }: { media: Media }) => {
@@ -66,6 +102,7 @@ function VisitorView({ used, busy, status, receipt, help, onCall, onRegister, on
     );
   };
   return (
+    <View style={{ flex: 1, backgroundColor: '#EEF6F4' }}>
     <ScrollView style={{ flex: 1, backgroundColor: '#EEF6F4' }} contentContainerStyle={{ padding: 18, gap: 16, maxWidth: 520, width: '100%', alignSelf: 'center', paddingTop: 36, paddingBottom: 36 }}>
       <View style={{ alignItems: 'center', gap: 8 }}>
         <Image source={logo} accessibilityIgnoresInvertColors style={{ width: 84, height: 84, borderRadius: 22 }} />
@@ -74,7 +111,8 @@ function VisitorView({ used, busy, status, receipt, help, onCall, onRegister, on
         <Text style={{ color: '#41605b', fontSize: 14, lineHeight: 21, textAlign: 'center' }}>নিরাপদ ও গোপনীয় পরিবেশে একজন শ্রোতার সাথে কথা বলুন। যিনি আগে ধরবেন তাঁর সাথেই সংযুক্ত হবেন।</Text>
       </View>
 
-      {help ? <InAppHelp /> : null}
+      {help === 'inapp' ? <InAppHelp /> : null}
+      {help === 'blocked' ? <BlockHelp onRetry={() => onCall(lastMedia ?? 'audio')} /> : null}
 
       {used && !busy ? (
         <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 18, gap: 10, shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 8, elevation: 2 }}>
@@ -112,6 +150,8 @@ function VisitorView({ used, busy, status, receipt, help, onCall, onRegister, on
         ))}
       </View>
     </ScrollView>
+    {ask ? <AskHelper media={ask} /> : null}
+    </View>
   );
 }
 
@@ -119,10 +159,10 @@ function VisitorView({ used, busy, status, receipt, help, onCall, onRegister, on
  * Before the visitor taps a call button there is NO account and NO server call from this page.
  * The account is created (App.tsx) only when a call button is tapped.
  */
-export function VisitorLanding({ busy, error, help, onCall, onRegister, onLogin }: {
-  busy: boolean; error: string; help?: boolean; onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void;
+export function VisitorLanding({ busy, error, help, ask, lastMedia, onCall, onRegister, onLogin }: {
+  busy: boolean; error: string; help?: Help; ask?: Media | null; lastMedia?: Media; onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void;
 }) {
-  return <VisitorView used={false} help={help} busy={busy} status={busy ? 'কল প্রস্তুত হচ্ছে…' : error} onCall={onCall} onRegister={onRegister} onLogin={onLogin}
+  return <VisitorView used={false} help={help} ask={ask} lastMedia={lastMedia} busy={busy} status={busy ? 'কল প্রস্তুত হচ্ছে…' : error} onCall={onCall} onRegister={onRegister} onLogin={onLogin}
     onLegal={(doc) => { window.location.href = '/' + doc; }} />;
 }
 
@@ -198,6 +238,9 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
   const pending = useRef<Media | undefined>(takeAutoStart());
   const [starting, setStarting] = useState(pending.current !== undefined);
   const [denied, setDenied] = useState('');
+  const [help, setHelp] = useState<Help>(null);
+  const [ask, setAsk] = useState<Media | null>(null);
+  const [lastMedia, setLastMedia] = useState<Media>('audio');
 
   // Never leave the page stuck on "preparing" if the rates do not load.
   useEffect(() => { const t = setTimeout(() => setStarting(false), 15000); return () => clearTimeout(t); }, []);
@@ -226,12 +269,18 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
 
   // A returning visitor taps a button here: ask the browser first (inside the tap), then send the request.
   const call = async (m: Media) => {
-    setDenied('');
-    if (!(await askMediaPermission(m))) { setDenied('কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।'); return; }
+    setDenied(''); setHelp(null); setLastMedia(m);
+    const r = await askMedia(m, () => setAsk(m));
+    setAsk(null);
+    if (r !== 'ok') {
+      setHelp(inAppBrowser() ? 'inapp' : (await mediaState(m)) === 'denied' ? 'blocked' : null);
+      setDenied('কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
+      return;
+    }
     void startCall(m, undefined, false);
   };
 
-  return <VisitorView used={used && !starting} busy={inCall || starting} status={starting && !inCall ? 'কল প্রস্তুত হচ্ছে…' : denied || (!inCall ? state.status : '')} receipt={!inCall ? state.receipt : ''}
+  return <VisitorView used={used && !starting} help={help} ask={ask} lastMedia={lastMedia} busy={inCall || starting} status={starting && !inCall ? 'কল প্রস্তুত হচ্ছে…' : denied || (!inCall ? state.status : '')} receipt={!inCall ? state.receipt : ''}
     onCall={(m) => void call(m)} onRegister={onRegister} onLogin={onLogin}
     onLegal={(doc) => nav.push({ name: 'policy', doc })} />;
 }

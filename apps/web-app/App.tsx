@@ -8,7 +8,7 @@ import { WebPush } from './src/WebPush';
 import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
 import type { Session } from '@supabase/supabase-js';
-import { askMediaPermission, browserId, inAppBrowser, looksLikeBot, registerWebDevice, startGeo } from './src/device';
+import { askMedia, browserId, inAppBrowser, looksLikeBot, mediaState, recordTapFail, registerWebDevice, startGeo } from './src/device';
 import { VisitorLanding } from './src/VisitorHome';
 
 type Role = 'a' | 'b';
@@ -49,7 +49,9 @@ export default function App() {
   const [landingOn, setLandingOn] = useState(false);
   const [landingBusy, setLandingBusy] = useState(false);
   const [landingError, setLandingError] = useState('');
-  const [landingHelp, setLandingHelp] = useState(false);
+  const [landingHelp, setLandingHelp] = useState<'inapp' | 'blocked' | null>(null);
+  const [landingAsk, setLandingAsk] = useState<'audio' | 'video' | null>(null);
+  const [landingMedia, setLandingMedia] = useState<'audio' | 'video'>('audio');
   const autoStart = useRef<'audio' | 'video' | undefined>(undefined);
   const callAs = useRef<(m: 'audio' | 'video') => Promise<void>>(async () => undefined);
   const creating = useRef(false);
@@ -69,15 +71,23 @@ export default function App() {
     /** The visitor tapped a call button: only now a throw-away Guest account is created (any failure shows a message and keeps the page). */
     callAs.current = async (media) => {
       if (creating.current) return;
-      creating.current = true; setLandingBusy(true); setLandingError(''); setLandingHelp(false);
+      creating.current = true; setLandingBusy(true); setLandingError(''); setLandingHelp(null); setLandingAsk(null); setLandingMedia(media);
       // The microphone prompt is asked NOW (inside the tap) and at the same time as the account is created, so the listener never waits for the Allow tap.
+      // The Bengali "Allow" helper shows only while the browser really is showing its box.
       startGeo();
-      const allowed = askMediaPermission(media);
+      const inApp = inAppBrowser();
+      const allowed = askMedia(media, () => { if (alive) setLandingAsk(media); });
       try {
-        // Facebook / Instagram browsers almost never give the microphone: find out BEFORE an account is created and show the "open in Chrome" help instead.
-        if (inAppBrowser() && !(await allowed)) {
-          if (alive) { setLandingHelp(true); setLandingError('মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।'); }
-          return;
+        // Facebook / Instagram browsers often cannot give the microphone: find out BEFORE an account is created and show the "open in Chrome" help instead.
+        // A box nobody answers (Facebook Lite) gives up after 45 s; if it is allowed later the call still goes on.
+        if (inApp) {
+          const first = await Promise.race([allowed, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 45000))]);
+          if (first !== 'ok') {
+            if (first === 'timeout') void allowed.then((r) => { if (r === 'ok' && alive) void callAs.current(media); });
+            void recordTapFail(supabase, media, first === 'timeout' ? 'mic_timeout' : first === 'missing' ? 'mic_missing' : 'mic_refused');
+            if (alive) { setLandingHelp('inapp'); setLandingError('মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।'); }
+            return;
+          }
         }
         const id = crypto.randomUUID().replace(/-/g, '');
         const [signed, ok] = await Promise.all([supabase.auth.signUp({
@@ -87,11 +97,15 @@ export default function App() {
         }), allowed]);
         const { data, error } = signed;
         if (error || !data.session || !data.user) throw error ?? new Error('no session');
-        if (!ok) {
+        if (ok !== 'ok') {
           // Keep a record that this visitor stopped at the microphone (admin page "ওয়েব গেস্ট"), then sign the throw-away account out.
           await registerWebDevice(supabase, data.user.id, { stuck: 'mic' });
           await supabase.auth.signOut();
-          if (alive) setLandingError(media === 'video' ? 'ভিডিও কলের জন্য ক্যামেরা ও মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।' : 'কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
+          const state = await mediaState(media);
+          if (alive) {
+            setLandingHelp(state === 'denied' ? 'blocked' : null);
+            setLandingError(media === 'video' ? 'ভিডিও কলের জন্য ক্যামেরা ও মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।' : 'কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
+          }
           return;
         }
         const blocked = await registerWebDevice(supabase, data.user.id);
@@ -101,7 +115,7 @@ export default function App() {
         setRole('a'); setVisitor(true); setLandingOn(false); setSignedIn(true);
       } catch {
         if (alive) setLandingError('এই মুহূর্তে কল শুরু করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন বা লগইন করুন।');
-      } finally { creating.current = false; if (alive) setLandingBusy(false); }
+      } finally { creating.current = false; if (alive) { setLandingBusy(false); setLandingAsk(null); } }
     };
 
     const follow = async (session: Session | null) => {
@@ -166,7 +180,7 @@ export default function App() {
 
   if (signedIn === null) return <View style={{ flex: 1, backgroundColor: '#EEF6F4' }} />;
   if (!signedIn && landingOn && entry.landing) {
-    return <VisitorLanding busy={landingBusy} error={landingError} help={landingHelp} onCall={(m) => void callAs.current(m)}
+    return <VisitorLanding busy={landingBusy} error={landingError} help={landingHelp} ask={landingAsk} lastMedia={landingMedia} onCall={(m) => void callAs.current(m)}
       onRegister={() => void leave.current('register')} onLogin={() => void leave.current(undefined)} />;
   }
   if (signedIn && registered) return <RegisteredPage role={role} onContinue={() => setRegistered(false)} />;

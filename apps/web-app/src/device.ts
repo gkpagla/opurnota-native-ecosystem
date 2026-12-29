@@ -110,22 +110,44 @@ export async function registerWebDevice(supabase: SupabaseClient, userId: string
   } catch { return false; }
 }
 
+/** What the browser knows about the permission right now: granted (no box will show), prompt (a box will show), denied (blocked) or unknown. */
+export async function mediaState(media: 'audio' | 'video'): Promise<'granted' | 'prompt' | 'denied' | 'unknown'> {
+  try {
+    const names = media === 'video' ? ['microphone', 'camera'] : ['microphone'];
+    const states = await Promise.all(names.map((n) => navigator.permissions.query({ name: n as PermissionName }).then((r) => r.state)));
+    if (states.includes('denied')) return 'denied';
+    return states.every((x) => x === 'granted') ? 'granted' : 'prompt';
+  } catch { return 'unknown'; }
+}
+
 /**
- * Ask the browser for the microphone (and camera for video) BEFORE the call request is sent, while the person is still looking at the button.
- * Otherwise the browser asks only after the listener has accepted and the listener waits for the Allow tap. The tracks are stopped at once;
- * the permission stays, so the call itself starts without a prompt. Must run inside the button tap.
+ * Ask the browser for the microphone (and camera for video) INSIDE the tap, then release it. `onAsking` fires only when the browser really is showing
+ * its Allow box: the answer is still pending after 0.6 s and the permission is not already granted. Result: ok / denied (blocked, dismissed or failed) / missing (no such feature).
  */
-export async function askMediaPermission(media: 'audio' | 'video'): Promise<boolean> {
-  if (typeof navigator.mediaDevices?.getUserMedia !== 'function') return false;
+export async function askMedia(media: 'audio' | 'video', onAsking?: () => void): Promise<'ok' | 'denied' | 'missing'> {
+  if (typeof navigator.mediaDevices?.getUserMedia !== 'function') return 'missing';
   const stop = (s: MediaStream) => s.getTracks().forEach((t) => t.stop());
+  const state = mediaState(media);
+  const timer = onAsking ? setTimeout(() => { void state.then((st) => { if (st !== 'granted') onAsking(); }); }, 600) : null;
   try {
     stop(await navigator.mediaDevices.getUserMedia({ audio: true, video: media === 'video' }));
-    return true;
+    return 'ok';
   } catch {
-    if (media !== 'video') return false;
+    if (media !== 'video') return 'denied';
     // Camera refused: the call can still run with sound only (same fallback the call code has).
-    try { stop(await navigator.mediaDevices.getUserMedia({ audio: true })); return true; } catch { return false; }
-  }
+    try { stop(await navigator.mediaDevices.getUserMedia({ audio: true })); return 'ok'; } catch { return 'denied'; }
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+export async function askMediaPermission(media: 'audio' | 'video'): Promise<boolean> {
+  return (await askMedia(media)) === 'ok';
+}
+
+/** A call tap that failed before any account existed (Facebook browsers): one small anonymous record, capped by the server. Never throws. */
+export async function recordTapFail(supabase: SupabaseClient, media: 'audio' | 'video', reason: 'mic_missing' | 'mic_refused' | 'mic_timeout'): Promise<void> {
+  try {
+    await supabase.rpc('web_visitor_tap_fail', { p_browser: browserId(), p_fp: await deviceFingerprint(), p_media: media, p_reason: reason, p_info: await deviceInfo() });
+  } catch { /* diagnostics only */ }
 }
 
 /** Crawlers and link-preview bots must never create visitor accounts. */
