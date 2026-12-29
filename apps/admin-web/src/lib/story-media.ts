@@ -2,7 +2,7 @@ import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, Conversion, Input, M
 
 /** Group chat photos and videos: made smaller in the browser, then sent to the media Worker (Cloudflare R2). */
 export const MEDIA_URL = process.env.NEXT_PUBLIC_CHAT_MEDIA_URL || 'https://opurnota-chat-media.opurnota-bd.workers.dev';
-const PART = 32 * 1024 * 1024;
+const PART = 8 * 1024 * 1024; // small parts: smoother progress and fewer retries on a slow phone connection
 const MAX_SIDE = 2048;
 const SHORT_SIDE = 720;
 
@@ -81,7 +81,7 @@ export async function fetchUsage(jwt: string): Promise<Usage> {
   return call('/usage', jwt);
 }
 
-/** Uploads the file and returns its key(s). Videos go up in 32 MB parts, so there is no size limit per file. */
+/** Uploads the file and returns its key(s). Videos go up in 8 MB parts, so there is no size limit per file. */
 export async function uploadPrepared(p: Prepared, jwt: string, onProgress: (fraction: number) => void): Promise<{ key: string; thumb: string | null }> {
   const id = crypto.randomUUID();
   let thumbKey: string | null = null;

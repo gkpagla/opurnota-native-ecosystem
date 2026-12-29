@@ -23,6 +23,8 @@ function AdminChat() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const busyRef = useRef(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const pending = useRef<{ id: string; text: string } | null>(null);
   const [base, setBase] = useState('');
@@ -46,15 +48,16 @@ function AdminChat() {
       setRows((data?.messages ?? []) as StoryMessage[]);
       setBase(typeof data?.media_base === 'string' ? data.media_base : '');
       setLoaded(true);
+      setLoadError(false);
     } catch {
-      setNote({ ok: false, text: 'গ্রুপের মেসেজ লোড করা যায়নি।' });
+      setLoadError(true);
     }
   }, []);
 
   useEffect(() => {
     void load();
     void loadUsage();
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 30000);
+    const timer = setInterval(() => { if (document.visibilityState === 'visible' && !busyRef.current) void load(); }, 30000);
     return () => clearInterval(timer);
   }, [load, loadUsage]);
 
@@ -63,6 +66,7 @@ function AdminChat() {
     if ((!text && !file) || busy) return;
     if (pending.current?.text !== text) pending.current = { id: crypto.randomUUID(), text };
     setBusy(true);
+    busyRef.current = true;
     setNote(null);
     try {
       if (file) {
@@ -74,7 +78,7 @@ function AdminChat() {
           setProgress('ফাইল ছোট করা হচ্ছে…');
           const prepared = file.type.startsWith('video/') ? await prepareVideo(file, f => setProgress('ভিডিও ছোট করা হচ্ছে… ' + Math.round(f * 100) + '%')) : await prepareImage(file);
           if (prepared.note) setNote({ ok: true, text: 'ভিডিও ছোট করা যায়নি, আসল ভিডিওটাই পাঠানো হচ্ছে।' });
-          setProgress('আপলোড হচ্ছে…');
+          setProgress('আপলোড হচ্ছে… ০%');
           const r = await uploadPrepared(prepared, jwt, f => setProgress('আপলোড হচ্ছে… ' + Math.round(f * 100) + '%'));
           up = { file, key: r.key, thumb: r.thumb, kind: prepared.kind, w: prepared.w, h: prepared.h };
           uploaded.current = up;
@@ -99,6 +103,7 @@ function AdminChat() {
         : m === 'cannot_convert' ? 'এই ভিডিও এই ব্রাউজারে ছোট করা যায়নি। MP4 ভিডিও দিন বা কম্পিউটার থেকে চেষ্টা করুন।'
         : 'পাঠানো যায়নি। আবার চেষ্টা করুন।' });
     } finally {
+      busyRef.current = false;
       setBusy(false);
       setProgress('');
     }
@@ -159,6 +164,7 @@ function AdminChat() {
         onChange={event => { setDraft(event.target.value); setNote(null); }} />
       <Button disabled={busy || (!draft.trim() && !file)} onClick={() => void send()}>{busy ? 'পাঠানো হচ্ছে…' : 'পাঠান'}</Button>
       {note && <Notice tone={note.ok ? 'ok' : 'danger'}>{note.text}</Notice>}
+      {loadError && !busy && <Notice tone="danger">গ্রুপের মেসেজ লোড করা যায়নি। “রিফ্রেশ” চাপুন।</Notice>}
     </Card>
   );
 }
