@@ -7,16 +7,27 @@ import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Button, Card, EmptyState, Notice, PageHeader, Stat } from '@/src/ui/primitives';
 
 /** public.admin_web_guests (live-sql/77_web_guests_admin.sql). Web visitors who got an automatic Guest account. */
-interface DeviceInfo { model?: string; os?: string; os_version?: string; browser?: string; browser_version?: string; screen?: string; mobile?: boolean; country?: string; region?: string; city?: string; net?: string }
+interface DeviceInfo { model?: string; os?: string; os_version?: string; browser?: string; browser_version?: string; screen?: string; mobile?: boolean; stuck?: string; country?: string; region?: string; city?: string; net?: string }
 interface GuestCall { media: 'audio' | 'video'; at: string; seconds: number; listener: string | null }
 interface GuestRow {
   user_id: string; joined_at: string; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null;
   status: 'blocked' | 'used' | 'none'; reason: string | null; by_joined_at: string | null; by_info: DeviceInfo | null;
-  calls: GuestCall[]; registered_name: string | null; registered_at: string | null;
+  calls: GuestCall[]; no_device?: boolean; ends?: { at: string; end: string; trail: string }[]; registered_name: string | null; registered_at: string | null;
 }
 interface Result { day: string; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
 
 const PAGE = 30;
+const END_TEXT: Record<string, string> = {
+  remote_quit: 'অপর পক্ষ (শ্রোতা) কলের চ্যানেল ছেড়ে গেছে',
+  remote_signal: 'অপর পক্ষ কল কেটেছে (কাটার সংকেত এসেছে)',
+  remote: 'অপর পক্ষ কল শেষ করেছে',
+  closed: 'সার্ভারে কল বন্ধ হয়েছে',
+  deadline: 'সময়সীমা পার হয়েছে',
+  lost: 'সংযোগ বিচ্ছিন্ন হয়েছে',
+  nobody: 'কেউ কল ধরেনি',
+  setup_timeout: 'কল সংযুক্ত হয়নি (৩৫ সেকেন্ড)',
+  other: 'অন্য কারণ',
+};
 const REASON: Record<string, string> = {
   same_browser: 'এই ফোনের একই ব্রাউজার আজ আগে ফ্রি মিনিট নিয়েছে',
   same_phone_ip: 'একই মডেলের ফোন ও একই ইন্টারনেট থেকে আজ আগে ফ্রি মিনিট নেওয়া হয়েছে',
@@ -78,7 +89,7 @@ function WebGuests() {
         <Button variant="ghost" onClick={() => setTick((t) => t + 1)}>রিফ্রেশ</Button>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <Stat label="কতজন এলো" value={data ? data.visitors : '—'} />
+        <Stat label="কল বাটন চেপেছে" value={data ? data.visitors : '—'} />
         <Stat label="কল করল" value={data ? data.called : '—'} />
         <Stat label="রেজিস্ট্রেশন করল" value={data ? data.registered : '—'} />
         <Stat label="ফ্রি বন্ধ হলো" value={data ? data.blocked : '—'} />
@@ -96,10 +107,11 @@ function WebGuests() {
                   <b className="text-ink">{dhakaTime(r.joined_at)}</b>
                   {r.status === 'blocked' && <Badge tone="danger">ফ্রি বন্ধ</Badge>}
                   {r.status === 'used' && <Badge tone="ok">ফ্রি মিনিট নিয়েছে</Badge>}
-                  {r.status === 'none' && <Badge>কল করেনি</Badge>}
+                  {r.status === 'none' && r.info?.stuck === 'mic' && <Badge tone="danger">মাইক চালু হয়নি</Badge>}
+                  {r.status === 'none' && r.info?.stuck !== 'mic' && <Badge>{r.calls.length === 0 ? 'কল শুরু হয়নি' : 'কল হয়েছে'}</Badge>}
                   {r.registered_at && <Badge tone="ok">রেজিস্ট্রেশন করেছে</Badge>}
                 </div>
-                <p className="text-ink">{deviceText(r.info)}</p>
+                <p className="text-ink">{r.no_device ? 'ডিভাইসের তথ্য নেই (মাইকের আগেই থেমেছে)' : deviceText(r.info)}</p>
                 {areaText(r.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(r.info)}</p>}
                 <p className="text-xs text-ink-soft">IP {r.ip ?? '—'} · ব্রাউজার ID {shortId(r.browser_id)} · ফোন ছাপ {shortId(r.fp)}</p>
                 {r.status === 'blocked' && (
@@ -116,6 +128,16 @@ function WebGuests() {
                       <li key={i} className="flex flex-wrap justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2">
                         <span>{c.media === 'video' ? 'ভিডিও' : 'অডিও'} · {dhakaTime(c.at)}</span>
                         <span className="text-ink-soft">{mmss(c.seconds)} মিনিট · {c.listener ?? 'শ্রোতা'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {(r.ends ?? []).length > 0 && (
+                  <ul className="grid gap-1">
+                    {(r.ends ?? []).map((e, i) => (
+                      <li key={i} className="rounded-xl bg-surface-2 px-3 py-2">
+                        <p className="font-semibold text-ink">শেষ হওয়ার কারণ: {END_TEXT[e.end] ?? e.end} <span className="font-normal text-ink-soft">· {dhakaTime(e.at)}</span></p>
+                        <p className="mt-1 break-words text-[11px] text-ink-soft">{e.trail}</p>
                       </li>
                     ))}
                   </ul>
