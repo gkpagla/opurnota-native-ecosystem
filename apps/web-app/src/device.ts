@@ -41,14 +41,50 @@ export async function deviceFingerprint(): Promise<string> {
 
 const done = new Set<string>();
 
+/** Readable details for the admin page (phone model, system, browser, screen). Nothing personal. Never throws. */
+export async function deviceInfo(): Promise<Record<string, string | boolean>> {
+  const ua = navigator.userAgent || '';
+  const n = navigator as Navigator & { userAgentData?: { getHighEntropyValues?: (h: string[]) => Promise<{ model?: string; platformVersion?: string }> } };
+  let model = '';
+  let platformVersion = '';
+  try {
+    const h = await Promise.race([n.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion']), new Promise<undefined>((r) => setTimeout(r, 1500))]);
+    model = (h?.model ?? '').trim();
+    platformVersion = (h?.platformVersion ?? '').trim();
+  } catch { /* not supported */ }
+  const pick = (re: RegExp) => ua.match(re)?.[1] ?? '';
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS X/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : '';
+  const osVersion = os === 'Android' ? (pick(/Android ([\d.]+)/) || platformVersion) : os === 'iOS' ? pick(/OS (\d+[_\d]*)/).replace(/_/g, '.') : os === 'Windows' ? platformVersion : '';
+  if (!model && os === 'Android') { const m = pick(/Android [\d.]+; ([^;)]+?)(?: Build|\))/); if (m && m !== 'K') model = m; }
+  if (!model && os === 'iOS') model = /iPad/i.test(ua) ? 'iPad' : 'iPhone';
+  const [browser, browserVersion] = /Edg\/([\d.]+)/.test(ua) ? ['Edge', pick(/Edg\/([\d.]+)/)]
+    : /OPR\/([\d.]+)/.test(ua) ? ['Opera', pick(/OPR\/([\d.]+)/)]
+    : /SamsungBrowser\/([\d.]+)/.test(ua) ? ['Samsung Browser', pick(/SamsungBrowser\/([\d.]+)/)]
+    : /FBAV\/([\d.]+)/.test(ua) ? ['Facebook app', pick(/FBAV\/([\d.]+)/)]
+    : /Instagram ([\d.]+)/.test(ua) ? ['Instagram app', pick(/Instagram ([\d.]+)/)]
+    : /Firefox\/([\d.]+)/.test(ua) ? ['Firefox', pick(/Firefox\/([\d.]+)/)]
+    : /(?:Chrome|CriOS)\/([\d.]+)/.test(ua) ? ['Chrome', pick(/(?:Chrome|CriOS)\/([\d.]+)/)]
+    : /Version\/([\d.]+).*Safari/.test(ua) ? ['Safari', pick(/Version\/([\d.]+)/)] : ['', ''];
+  const info: Record<string, string | boolean> = { mobile: /Mobi|Android|iPhone|iPad/i.test(ua), screen: `${screen.width}x${screen.height}` };
+  if (model) info.model = model;
+  if (os) info.os = os;
+  if (osVersion) info.os_version = osVersion;
+  if (browser) info.browser = browser;
+  if (browserVersion) info.browser_version = browserVersion.split('.').slice(0, 2).join('.');
+  return info;
+}
+
 /** Once per user per day per page load. Never throws. Returns true when the server says this phone's free minute is already used today. */
 export async function registerWebDevice(supabase: SupabaseClient, userId: string): Promise<boolean> {
   const key = `${userId}:${new Date().toISOString().slice(0, 13)}`;
   if (done.has(key)) return false;
   done.add(key);
   try {
-    const { data } = await supabase.rpc('web_visitor_register_device', { p_browser: browserId(), p_fp: await deviceFingerprint() });
-    return (data as { free_blocked?: boolean } | null)?.free_blocked === true;
+    const base = { p_browser: browserId(), p_fp: await deviceFingerprint() };
+    let res = await supabase.rpc('web_visitor_register_device', { ...base, p_info: await deviceInfo() });
+    // Server not updated yet (no p_info argument): the plain device check still runs.
+    if (res.error && /p_info|could not find the function/i.test(res.error.message)) res = await supabase.rpc('web_visitor_register_device', base);
+    return (res.data as { free_blocked?: boolean } | null)?.free_blocked === true;
   } catch { return false; }
 }
 
