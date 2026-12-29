@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AfterCallCard } from '../safety/SafetyPanels';
 import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
 import { callNative } from '@opurnota/call-native';
@@ -10,9 +10,10 @@ import { colors } from '../theme';
 import { Banner, Button, P } from '../ui';
 import { useGuestFreeOffer } from '../guest-free-offer';
 import { useCall } from './CallProvider';
-import { TopicPicker, useSessionTopic } from '../v3-screens';
+import { useSessionTopic } from '../v3-screens';
 import { useCaptureProtection } from './screen-protection';
 import { VideoCallChat } from './CallChat';
+import { WaitingScreen } from './WaitingScreen';
 
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
 
@@ -209,6 +210,10 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
   const waiting = role === 'a' && state.requestId && !state.callId;
   const live = Boolean(state.callId && state.active);
   const elapsed = useElapsed(live && state.remoteUid !== null);
+  // "Connecting" = the Listener accepted but has not joined yet. Once connected in this call it never comes back (a short drop shows the normal call screen).
+  const connectedFor = useRef<string | null>(null);
+  if (live && state.remoteUid !== null) connectedFor.current = state.callId;
+  const connecting = live && state.remoteUid === null && connectedFor.current !== state.callId;
   const visible = Boolean(incoming || waiting || live);
   // After a connected call (never for calls that did not connect: lastPeer is only set when one did) the calling
   // screen stays open with the feedback options. Media is already stopped at this point (finish() ran).
@@ -270,14 +275,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
             </View>
           </View>
         ) : waiting ? (
-          <View style={{ flex: 1, justifyContent: 'space-between' }}>
-            <View style={{ alignItems: 'center', gap: 10, marginTop: 40 }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800' }}>{state.media ? mediaName[state.media] : 'সেশন'}</Text>
-              <Text style={{ color: '#E2E8F0', textAlign: 'center' }}>{state.status || 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…'}</Text>
-              {state.requestId ? <TopicPicker dispatchId={state.requestId} /> : null}
-            </View>
-            <Button variant="danger" label="রিকোয়েস্ট বাতিল করুন" onPress={() => void call.cancelRequest()} />
-          </View>
+          <View style={{ flex: 1 }} />
         ) : live ? (
           <View style={{ flex: 1, gap: 12 }}>
             <View style={{ alignItems: 'center', gap: 4 }}>
@@ -326,6 +324,10 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
             <AfterCallCard key={state.lastPeer} peerId={state.lastPeer} sessionId={state.lastSession} paidSeconds={state.lastPaid}
               role={role === 'a' ? 'guest' : 'listener'} onClose={() => setDismissedFor(state.lastPeer)} />
           </View>
+        ) : null}
+        {role === 'a' && (waiting || connecting) ? (
+          <WaitingScreen phase={waiting ? 'waiting' : 'connecting'} media={state.media === 'video' ? 'video' : 'audio'} status={state.status} requestId={state.requestId}
+            topInset={insets.top} bottomInset={insets.bottom} onCancel={() => void (waiting ? call.cancelRequest() : call.finish(true))} />
         ) : null}
       </View>
     </Modal>
