@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { callNative } from '@opurnota/call-native';
 import { AgoraSession, ensureCallPermissions } from '@opurnota/native-ui/src/admin-kit';
 import { supabase, TOKEN_URL } from './supabase';
 
@@ -29,6 +30,7 @@ export function useAdminCall(userId: string) {
     agora.current?.leave();
     agora.current = null;
     shareId.current = null;
+    try { callNative?.setCallMediaActive?.(false, false, null); } catch { /* ignore */ }
     setNote(text);
     setPhase('done');
   }, []);
@@ -40,11 +42,15 @@ export function useAdminCall(userId: string) {
       onConnected: () => undefined,
       onRemoteAudio: () => undefined,
       onRemoteVideo: () => undefined,
-      onRemoteLeft: () => { void supabase.rpc('admin_screen_share_end', { p_id: id }); finish('ব্যবহারকারী কল শেষ করেছেন।'); },
+      onRemoteLeft: () => { void Promise.resolve(supabase.rpc('admin_screen_share_end', { p_id: id })).catch(() => undefined); finish('ব্যবহারকারী কল শেষ করেছেন।'); },
       onTokenWillExpire: () => { void fetchToken(id).then((next) => { if (next) session.renewToken(next.token); }); },
     });
     agora.current = session;
-    try { session.join(); setPhase('live'); } catch { finish('কলে যোগ দেওয়া যায়নি।'); }
+    try {
+      // Foreground service + wake lock: the call keeps running when the screen turns off or the app goes to the background.
+      try { callNative?.setCallMediaActive?.(true, false, null); } catch { /* ignore */ }
+      session.join(); setPhase('live');
+    } catch { finish('কলে যোগ দেওয়া যায়নি।'); }
   }, [fetchToken, finish]);
 
   const poll = useCallback(async () => {
@@ -82,7 +88,8 @@ export function useAdminCall(userId: string) {
   useEffect(() => () => {
     if (timer.current) clearInterval(timer.current);
     const id = shareId.current;
-    if (id) void supabase.rpc('admin_screen_share_end', { p_id: id });
+    if (id) void Promise.resolve(supabase.rpc('admin_screen_share_end', { p_id: id })).catch(() => undefined);
+    try { callNative?.setCallMediaActive?.(false, false, null); } catch { /* ignore */ }
     agora.current?.leave();
   }, []);
 

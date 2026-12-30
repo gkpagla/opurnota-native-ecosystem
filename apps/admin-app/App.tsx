@@ -8,7 +8,7 @@ import { Inbox, type Thread } from './src/Inbox';
 import { Login } from './src/Login';
 import { Money } from './src/Money';
 import { UserList, UserProfilePage } from './src/Users';
-import { LiveCard, LivePage, useLive } from './src/live';
+import { LivePage, useLive } from './src/live';
 import { useMoneyData } from './src/moneyData';
 import { unregisterAdminPush, useAdminPush } from './src/push';
 import { AdminProvider, useAdmin } from './src/session';
@@ -16,8 +16,9 @@ import { configured } from './src/supabase';
 import { colors } from './src/theme';
 import { ChatBubbleIcon, PersonIcon, TakaIcon } from './src/icons';
 import { Avatar, Btn, Note } from './src/ui';
+import { AuditPage, MenuPage, RatesPage, type MenuTarget } from './src/Menu';
 
-type Tab = 'chat' | 'money' | 'users' | 'me';
+type Tab = 'menu' | 'chat' | 'money' | 'users' | 'me';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function useOverlayAllowed() {
@@ -34,6 +35,8 @@ function Shell() {
   const { status, name, can, signOut } = useAdmin();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('chat');
+  const [menuPage, setMenuPage] = useState<'rates' | 'audit' | null>(null);
+  const [usersGroup, setUsersGroup] = useState<'' | 'a' | 'b'>('');
   const [open, setOpen] = useState<{ id: string; name: string; role?: string } | null>(null);
   const showChat = can('support.manage');
   const showMoney = can('payouts.read');
@@ -61,16 +64,17 @@ function Shell() {
   }, [status, route]);
 
   useEffect(() => {
-    if (!open && !liveKind && !profileId) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (open) setOpen(null); else if (liveKind) setLiveKind(null); else setProfileId(null); return true; });
+    if (!open && !liveKind && !profileId && !menuPage) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (menuPage) setMenuPage(null); else if (open) setOpen(null); else if (liveKind) setLiveKind(null); else setProfileId(null); return true; });
     return () => sub.remove();
-  }, [open, liveKind, profileId]);
+  }, [open, liveKind, profileId, menuPage]);
 
   if (!configured) return <View style={{ flex: 1, padding: 24, justifyContent: 'center' }}><Note tone="error" text="অ্যাপের সার্ভার সংযোগ সেট করা হয়নি।" /></View>;
   if (status === 'loading') return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.brand} /></View>;
   if (status !== 'ready') return <Login />;
 
   const tabs: { id: Tab; label: string }[] = [
+    ...(showUsers ? [{ id: 'menu' as const, label: 'মেনু' }] : []),
     ...(showChat ? [{ id: 'chat' as const, label: 'চ্যাট' }] : []),
     ...(showMoney ? [{ id: 'money' as const, label: 'টাকা' }] : []),
     ...(showUsers ? [{ id: 'users' as const, label: 'ইউজার' }] : []),
@@ -79,14 +83,24 @@ function Shell() {
   const active = tabs.some((t) => t.id === tab) ? tab : tabs[0]!.id;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: !open && (liveKind || profileId) ? insets.bottom : 0 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: !open && (liveKind || profileId || menuPage) ? insets.bottom : 0 }}>
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
+        {active === 'menu' && !menuPage && (
+          <MenuPage counts={{ users: live.data?.users.length, sessions: live.data?.sessions.length }}
+            onOpen={(t: MenuTarget) => {
+              if (t.page === 'rates' || t.page === 'audit') setMenuPage(t.page);
+              else if (t.page === 'live') { setTab('users'); setLiveKind(t.kind); }
+              else { setUsersGroup(t.group); setProfileId(null); setLiveKind(null); setTab('users'); }
+            }} />
+        )}
+        {active === 'menu' && menuPage === 'rates' && <RatesPage onBack={() => setMenuPage(null)} />}
+        {active === 'menu' && menuPage === 'audit' && <AuditPage onBack={() => setMenuPage(null)} />}
         {active === 'users' && liveKind && (
           <LivePage kind={liveKind} live={live} onBack={() => setLiveKind(null)}
             onOpenChat={(id) => { setLiveKind(null); setProfileId(id); }} />
         )}
-        {active === 'users' && !liveKind && !profileId && <UserList header={<LiveCard live={live} onOpen={setLiveKind} />} onOpen={setProfileId} />}
+        {active === 'users' && !liveKind && !profileId && <UserList key={usersGroup} initialGroup={usersGroup} onOpen={setProfileId} />}
         {active === 'users' && !liveKind && profileId && (
           <UserProfilePage id={profileId} canChat={showChat} onBack={() => setProfileId(null)}
             onChat={(p) => { setProfileId(null); setTab('chat'); setOpen(p); }} />
@@ -108,7 +122,7 @@ function Shell() {
           </View>
         )}
       </View>
-      {!open && !liveKind && !profileId && (
+      {!open && !liveKind && !profileId && !menuPage && (
         <View style={{ flexDirection: 'row', backgroundColor: colors.white, borderTopWidth: 1, borderColor: colors.border, paddingBottom: insets.bottom }}>
           {tabs.map((t) => {
             const on = active === t.id;
@@ -116,7 +130,7 @@ function Shell() {
             return (
               <Pressable key={t.id} onPress={() => setTab(t.id)} accessibilityRole="button" accessibilityLabel={t.label}
                 style={{ flex: 1, alignItems: 'center', gap: 3, paddingTop: 10, paddingBottom: 8 }}>
-                {t.id === 'chat' ? <ChatBubbleIcon color={color} filled={on} /> : t.id === 'money' ? <TakaIcon color={color} /> : t.id === 'users' ? <PersonIcon color={color} /> : <PersonIcon color={color} />}
+                {t.id === 'chat' ? <ChatBubbleIcon color={color} filled={on} /> : t.id === 'money' ? <TakaIcon color={color} /> : t.id === 'users' ? <PersonIcon color={color} /> : t.id === 'menu' ? <Text style={{ fontSize: 22, lineHeight: 24, color }}>☰</Text> : <PersonIcon color={color} />}
                 <Text style={{ fontWeight: on ? '800' : '600', fontSize: 12, color }}>{t.label}</Text>
                 {t.id === 'money' && pendingCount > 0 ? (
                   <View style={{ position: 'absolute', top: 4, left: '55%', minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.orange, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>

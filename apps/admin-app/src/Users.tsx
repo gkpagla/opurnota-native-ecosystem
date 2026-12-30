@@ -22,10 +22,10 @@ const STATUS = { active: 'সক্রিয়', closed: 'বন্ধ', suspen
 const role = (r: string) => (r === 'admin' ? 'অ্যাডমিন' : roleLabel(r));
 
 /** Users & Listeners directory, same functions as the admin website (admin_cash_users, admin_user_profile). View only. */
-export function UserList({ header, onOpen }: { header?: React.ReactElement; onOpen: (id: string) => void }) {
+export function UserList({ header, onOpen, initialGroup = '' }: { header?: React.ReactElement; onOpen: (id: string) => void; initialGroup?: '' | 'a' | 'b' | 'admin' }) {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [search, setSearch] = useState('');
-  const [group, setGroup] = useState<'' | 'a' | 'b' | 'admin'>('');
+  const [group, setGroup] = useState<'' | 'a' | 'b' | 'admin'>(initialGroup);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [more, setMore] = useState(false);
