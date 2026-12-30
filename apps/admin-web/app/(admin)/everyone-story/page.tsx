@@ -154,7 +154,7 @@ function AdminChat() {
         {file && !busy && <Button variant="ghost" onClick={() => { setFile(null); uploaded.current = null; }}>বাদ দিন</Button>}
       </div>
       {progress && <p className="text-sm text-ink-soft">{progress}</p>}
-      <textarea value={draft} rows={3} maxLength={1000} disabled={busy} placeholder={file ? 'ক্যাপশন লিখুন (না লিখলেও চলবে)…' : 'মেসেজ লিখুন…'}
+      <textarea value={draft} rows={3} disabled={busy} placeholder={file ? 'ক্যাপশন লিখুন (না লিখলেও চলবে)…' : 'মেসেজ লিখুন…'}
         className="rounded-xl border border-line bg-surface p-3"
         onChange={event => { setDraft(event.target.value); setNote(null); }} />
       <Button disabled={busy || (!draft.trim() && !file)} onClick={() => void send()}>{busy ? 'পাঠানো হচ্ছে…' : 'পাঠান'}</Button>
