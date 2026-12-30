@@ -210,7 +210,8 @@ begin
   return d.id;
 end $function$;
 
--- Guest list: a Listener with BOTH switches off is shown as not accepting calls (still online for chat).
+-- Guest list. Random OFF => listed as busy (so the random-call check and busy popup are right; chat still sees them online).
+-- Both OFF => also not accepting audio/video (no direct-call option on their card).
 CREATE OR REPLACE FUNCTION public.safety_online_listeners_by_media()
  RETURNS TABLE(id uuid, nickname text, avatar_url text, is_busy boolean, accepts_audio boolean, accepts_video boolean)
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
@@ -224,7 +225,8 @@ begin
   exception when others then null;
   end;
   return query
-    select l.id, l.nickname, l.avatar_url, l.is_busy,
+    select l.id, l.nickname, l.avatar_url,
+           l.is_busy or support_private.lcb_off(l.id,'random'),
            l.accepts_audio and not safety.is_blocked_pair_media(auth.uid(), l.id, 'audio')
              and not (support_private.lcb_off(l.id,'random') and support_private.lcb_off(l.id,'direct')),
            l.accepts_video and not safety.is_blocked_pair_media(auth.uid(), l.id, 'video')
