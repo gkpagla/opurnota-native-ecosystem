@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
+import { AdminCallButton } from '@/src/components/AdminCallButton';
+import { MessageActionSheet } from '@/src/components/MessageActionSheet';
+import { useAdminSession } from '@/src/lib/admin-session';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Notice, PageHeader, Switch } from '@/src/ui/primitives';
 import { useViewOnly } from '@/src/ui/view-only';
@@ -30,10 +33,10 @@ function AdminChat() {
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState('');
   const [usage, setUsage] = useState<Usage | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [sheetFor, setSheetFor] = useState<StoryMessage | null>(null);
   const [openReact, setOpenReact] = useState<string | null>(null);
   const viewOnly = useViewOnly();
+  const { can } = useAdminSession();
   const uploaded = useRef<{ file: File; key: string; thumb: string | null; kind: 'image' | 'video'; w: number; h: number } | null>(null);
 
   const loadUsage = useCallback(async () => {
@@ -63,8 +66,6 @@ function AdminChat() {
   }, [load, loadUsage]);
 
   async function remove(id: string) {
-    if (deleting) return;
-    setDeleting(true);
     setNote(null);
     try {
       const { data, error } = await getSupabase().rpc('admin_story_delete', { p_id: id });
@@ -74,14 +75,13 @@ function AdminChat() {
         const session = (await getSupabase().auth.getSession()).data.session;
         if (session) await deleteMedia(keys, session.access_token).catch(() => undefined);
       }
-      setConfirmId(null);
+      setSheetFor(null);
       setNote({ ok: true, text: 'মেসেজটি সবার জন্য মুছে ফেলা হয়েছে।' });
       await load();
       void loadUsage();
     } catch {
+      setSheetFor(null);
       setNote({ ok: false, text: 'মুছে ফেলা যায়নি। আবার চেষ্টা করুন।' });
-    } finally {
-      setDeleting(false);
     }
   }
 
@@ -145,9 +145,11 @@ function AdminChat() {
         {!loaded && <p className="text-sm text-ink-soft">লোড হচ্ছে…</p>}
         {loaded && ordered.length === 0 && <p className="text-sm text-ink-soft">গত ৭ দিনে কোনো মেসেজ নেই।</p>}
         {ordered.map(m => (
-          <div key={m.id} className="grid gap-1 rounded-xl bg-surface-2 p-3">
+          <div key={m.id} className={'grid gap-1 rounded-xl bg-surface-2 p-3 ' + (viewOnly ? '' : 'cursor-pointer active:bg-surface-3')}
+            onClick={e => { if (!viewOnly && !(e.target as HTMLElement).closest('a,button,video,summary,input,textarea')) setSheetFor(m); }}>
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
               <span className="font-bold text-ink">{m.nickname}</span>
+              {m.role !== 'admin' && can('support.manage') && <AdminCallButton userId={m.sender} name={m.nickname} />}
               {m.role === 'admin' && <span className="rounded-full bg-primary px-2 py-0.5 font-bold text-on-primary">Admin</span>}
               {m.role === 'a' && <span>Guest</span>}
               {m.role === 'b' && <span>শ্রোতা</span>}
@@ -183,20 +185,14 @@ function AdminChat() {
                   ))}
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-2">
-              {confirmId === m.id ? (
-                <>
-                  <span className="text-xs font-semibold text-danger">সবার জন্য মুছে যাবে। নিশ্চিত?</span>
-                  <Button variant="danger" disabled={deleting || viewOnly} onClick={() => void remove(m.id)}>{deleting ? 'মুছছে…' : 'হ্যাঁ, মুছুন'}</Button>
-                  <Button variant="ghost" disabled={deleting} onClick={() => setConfirmId(null)}>না</Button>
-                </>
-              ) : (
-                <Button variant="ghost" disabled={viewOnly} onClick={() => setConfirmId(m.id)}>মুছুন</Button>
-              )}
-            </div>
           </div>
         ))}
       </div>
+      {sheetFor && (
+        <MessageActionSheet preview={sheetFor.media_kind && /^(📷 ছবি|🎬 ভিডিও)$/.test(sheetFor.body) ? sheetFor.body : sheetFor.body.slice(0, 120)}
+          disabled={viewOnly} onClose={() => setSheetFor(null)} onDelete={() => remove(sheetFor.id)} />
+      )}
+      <p className="text-xs text-ink-soft">কোনো মেসেজে চাপ দিলে মুছে ফেলার অপশন আসবে।</p>
       {usage && (
         <p className="text-xs text-ink-soft">
           R2 স্টোরেজ: {gb(usage.used)} / {gb(usage.cap)} (গ্রুপের ফাইল {gb(usage.media)}, অ্যাপ আপডেট ও APK {gb(usage.ota)}, রেকর্ডিং {gb(usage.rec)})। ৭ দিন পর গ্রুপের ফাইল নিজে মুছে যায়।

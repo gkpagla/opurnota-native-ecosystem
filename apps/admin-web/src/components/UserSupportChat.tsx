@@ -9,8 +9,12 @@ import { dhakaTime, taka } from '../lib/format';
 import { METHODS, reviewCash, TRX_PATTERN } from '../lib/operations';
 import { Badge, Button, Card, Field, Input, Notice, Select } from '../ui/primitives';
 import { ReasonDialog } from '../ui/ReasonDialog';
+import { attachError, PrivateMedia, useAttachment } from './AttachPicker';
+import { AdminCallButton } from './AdminCallButton';
+import { MessageActionSheet } from './MessageActionSheet';
+import { deleteMedia } from '../lib/story-media';
 
-type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null; expires_at: string | null; attachment_path?: string | null };
+type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null; expires_at: string | null; attachment_path?: string | null; media_kind?: 'image' | 'video' | null; media_key?: string | null; media_thumb?: string | null };
 type Deposit = { id: string; paisa: number; status: string; created_at: string };
 
 const COLUMNS = 'id,sender_id,kind,body,created_at,source_key,expires_at';
@@ -22,6 +26,8 @@ async function selectMessages(db: ReturnType<typeof getSupabase>, userId: string
     if (before) q = q.lt('created_at', before);
     return q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
   };
+  const withMedia = await run(COLUMNS + ',attachment_path,media_kind,media_key,media_thumb');
+  if (!withMedia.error) return withMedia;
   const withPhotos = await run(COLUMNS + ',attachment_path');
   return withPhotos.error ? run(COLUMNS) : withPhotos;
 }
@@ -38,8 +44,9 @@ function ChatPhoto({ path }: { path: string }) {
 
 export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemporaryPayment = false }: { userId: string; expanded?: boolean; inboxHref?: string; allowTemporaryPayment?: boolean }) {
   const router = useRouter();
-  const { can, session } = useAdminSession();
-  const [removing, setRemoving] = useState<string | null>(null);
+  const { can } = useAdminSession();
+  const [sheetFor, setSheetFor] = useState<Message | null>(null);
+  const sendId = useRef(crypto.randomUUID());
   const chatRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
@@ -50,6 +57,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   const lastRead = useRef('');
   const pendingReads = useRef(new Map<string, Promise<boolean>>());
   const [draft, setDraft] = useState('');
+  const attach = useAttachment();
   const allowPayment = allowTemporaryPayment && can('payouts.manage');
   const [paymentExpiry, setPaymentExpiry] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
@@ -120,17 +128,21 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   }, [messages]);
 
   const removeMessage = async (id: string) => {
-    if (removing || !window.confirm('আপনার পাঠানো এই বার্তাটি চ্যাট থেকে সরাবেন?')) return;
-    setRemoving(id);
     setError('');
     try {
-      const { data, error } = await getSupabase().rpc('admin_remove_own_support_message', { p_user: userId, p_message: id });
-      if (error || data !== true) throw new Error('Message removal failed');
+      const db = getSupabase();
+      const { data, error } = await db.rpc('admin_support_delete_message', { p_user: userId, p_message: id });
+      if (error) throw new Error('Message removal failed');
       setMessages(current => current.filter(message => message.id !== id));
+      const keys = Array.isArray(data) ? (data as string[]) : [];
+      if (keys.length) {
+        const jwt = (await db.auth.getSession()).data.session?.access_token;
+        if (jwt) await deleteMedia(keys, jwt).catch(() => undefined);
+      }
     } catch {
-      setError('বার্তাটি সরানো যায়নি। আবার চেষ্টা করুন।');
+      setError('বার্তাটি মুছে ফেলা যায়নি। আবার চেষ্টা করুন।');
     } finally {
-      setRemoving(null);
+      setSheetFor(null);
     }
   };
 
@@ -217,15 +229,21 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
 
   async function send() {
     const body = draft.trim();
-    if (!body || sending) return;
+    if ((!body && !attach.file) || sending) return;
     setSending(true); setError('');
     const db = getSupabase();
-    const { error: e } = !allowPayment || paymentExpiry === null
-      ? await db.rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' })
-      : await db.rpc('admin_send_temporary_payment_message', { p_user_id: userId, p_body: body, p_minutes: paymentExpiry });
+    let media = null;
+    try { media = await attach.upload(); } catch (err) { setSending(false); setError(attachError(err)); return; }
+    const m = media ? { p_media_kind: media.kind, p_media_key: media.key, p_media_thumb: media.thumb, p_media_w: media.w, p_media_h: media.h } : null;
+    const { error: e } = paymentExpiry !== null && allowPayment
+      ? await db.rpc('admin_send_temporary_payment_message', { p_user_id: userId, p_body: body, p_minutes: paymentExpiry, ...(m ?? {}) })
+      : m
+        ? await db.rpc('admin_send_support_media', { p_id: sendId.current, p_user_id: userId, p_body: body, ...m })
+        : await db.rpc('send_support_message', { p_user_id: userId, p_body: body, p_kind: 'message' });
     setSending(false);
     if (e) { setError('বার্তা পাঠানো যায়নি। অনুমতি ও সংযোগ দেখুন।'); return; }
-    setDraft(''); setPaymentExpiry(null); await load();
+    sendId.current = crypto.randomUUID();
+    setDraft(''); setPaymentExpiry(null); attach.clear(); await load();
   }
 
   async function approve(reason: string) {
@@ -248,6 +266,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
         <div className="flex min-w-0 items-center gap-2">
           {inboxHref && <Button type="button" variant="ghost" className="!min-h-11 !px-2" aria-label="সাপোর্ট ইনবক্সে ফিরুন" disabled={returning || loading} onClick={() => void returnToInbox()}>← <span className="hidden sm:inline">ইনবক্সে ফিরুন</span></Button>}
           <h2 className="font-bold">সাপোর্ট চ্যাট</h2>
+          {can('support.manage') && <AdminCallButton userId={userId} />}
         </div>
         {can('support.manage') && latestMessage && <Button variant="secondary" className="!min-h-11" disabled={resolving || resolvedMessage === latestMessage} onClick={() => void resolve()}>সমাধান হয়েছে</Button>}
       </div>
@@ -286,22 +305,27 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
         {loading && <p>লোড হচ্ছে…</p>}
         {!loading && !messages.length && <p className="text-sm text-ink-soft">এখনও কোনো বার্তা নেই।</p>}
         {messages.map(m => <div key={m.id} className={`flex w-full ${m.sender_id === userId ? 'justify-start' : m.sender_id === null ? 'justify-center' : 'justify-end'}`}>
-          <div className={`min-w-0 max-w-[86%] rounded-2xl border px-3.5 py-2.5 shadow-sm sm:max-w-[75%] ${m.sender_id === userId ? 'rounded-bl-md border-line bg-surface' : m.sender_id === null ? 'border-line bg-surface-3' : 'rounded-br-md border-primary/25 bg-primary/10'}`}>
+          <div onClick={e => { if (can('support.manage') && !(e.target as HTMLElement).closest('a,button,video,summary,input,textarea')) setSheetFor(m); }}
+            className={`${can('support.manage') ? 'cursor-pointer ' : ''}min-w-0 max-w-[86%] rounded-2xl border px-3.5 py-2.5 shadow-sm sm:max-w-[75%] ${m.sender_id === userId ? 'rounded-bl-md border-line bg-surface' : m.sender_id === null ? 'border-line bg-surface-3' : 'rounded-br-md border-primary/25 bg-primary/10'}`}>
             <p className="mb-1 text-xs font-semibold text-ink-soft">{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : m.kind === 'payment' ? 'পেমেন্ট' : m.kind === 'withdrawal' ? 'উত্তোলন' : m.kind === 'report' ? 'রিপোর্ট' : m.sender_id === userId ? 'ব্যবহারকারী' : m.sender_id === null ? 'সিস্টেম' : 'অ্যাডমিন'}</p>
-            {m.attachment_path ? <ChatPhoto path={m.attachment_path} /> : <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{m.body}</p>}
-            {can('support.manage') && m.sender_id === session?.user.id && m.sender_id !== userId && m.kind === 'message' && m.source_key === null && (
-              <button type="button" className="min-h-11 text-xs font-semibold underline" disabled={removing !== null} onClick={() => void removeMessage(m.id)}>
-                {removing === m.id ? 'সরানো হচ্ছে…' : 'মুছুন'}
-              </button>
-            )}
+            {m.attachment_path ? <ChatPhoto path={m.attachment_path} /> : <>
+              {m.media_kind && m.media_key && <PrivateMedia kind={m.media_kind} mediaKey={m.media_key} thumb={m.media_thumb ?? null} />}
+              {!(m.media_kind && /^(📷 ছবি|🎬 ভিডিও)$/.test(m.body)) && <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{m.body}</p>}
+            </>}
             <p className="mt-1 text-right text-[11px] text-ink-soft">{dhakaTime(m.created_at)}</p>
             {seenAt && m.id === lastAdminId && seenAt >= m.created_at && <p className="text-right text-[11px] text-ink-soft">দেখেছে · {dhakaTime(seenAt)}</p>}
           </div>
         </div>)}
       </div>
+      {sheetFor && (
+        <MessageActionSheet preview={sheetFor.media_kind && /^(📷 ছবি|🎬 ভিডিও)$/.test(sheetFor.body) ? sheetFor.body : sheetFor.body.slice(0, 120)}
+          note={sheetFor.kind === 'payment' || sheetFor.kind === 'withdrawal' ? 'শুধু চ্যাটের মেসেজ মুছবে। পেমেন্ট বা উত্তোলনের হিসাব বদলাবে না।' : undefined}
+          onClose={() => setSheetFor(null)} onDelete={() => removeMessage(sheetFor.id)} />
+      )}
       {can('support.manage') && <form className="grid gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e => { e.preventDefault(); void send(); }}>
         <label className="sr-only" htmlFor="support-reply">অ্যাডমিনের বার্তা</label>
-        <textarea id="support-reply" aria-label="অ্যাডমিনের বার্তা" placeholder="বার্তা লিখুন…" className="min-h-14 w-full resize-y rounded-2xl border border-line bg-surface-2 p-3 text-base text-ink placeholder:text-ink-soft" value={draft} onChange={e => setDraft(e.target.value)} required />
+        <textarea id="support-reply" aria-label="অ্যাডমিনের বার্তা" placeholder="বার্তা লিখুন…" className="min-h-14 w-full resize-y rounded-2xl border border-line bg-surface-2 p-3 text-base text-ink placeholder:text-ink-soft" value={draft} onChange={e => setDraft(e.target.value)} required={!attach.file} />
+        {attach.picker(sending)}
         {allowPayment && <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={paymentExpiry !== null} disabled={sending}
             onChange={e => setPaymentExpiry(e.target.checked ? 2 : null)} />
@@ -314,7 +338,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
             <option value={5}>৫ মিনিট</option>
           </Select>
         </Field>}
-        <Button type="submit" className="min-h-12 w-full sm:justify-self-end sm:w-auto" disabled={sending || !draft.trim()}>{sending ? 'পাঠানো হচ্ছে…' : 'বার্তা পাঠান'}</Button>
+        <Button type="submit" className="min-h-12 w-full sm:justify-self-end sm:w-auto" disabled={sending || (!draft.trim() && !attach.file)}>{sending ? 'পাঠানো হচ্ছে…' : 'বার্তা পাঠান'}</Button>
       </form>}
       <ReasonDialog
         reasons={["পেমেন্ট যাচাই করা হয়েছে"]}

@@ -82,8 +82,8 @@ export async function fetchUsage(jwt: string): Promise<Usage> {
 }
 
 /** Uploads the file and returns its key(s). Videos go up in 32 MB parts, so there is no size limit per file. */
-export async function uploadPrepared(p: Prepared, jwt: string, onProgress: (fraction: number) => void): Promise<{ key: string; thumb: string | null }> {
-  const id = crypto.randomUUID();
+export async function uploadPrepared(p: Prepared, jwt: string, onProgress: (fraction: number) => void, prefix = ''): Promise<{ key: string; thumb: string | null }> {
+  const id = prefix + crypto.randomUUID();
   let thumbKey: string | null = null;
   if (p.thumb) {
     thumbKey = `${id}-t.jpg`;
@@ -114,4 +114,13 @@ export async function uploadPrepared(p: Prepared, jwt: string, onProgress: (frac
 export async function deleteMedia(keys: string[], jwt: string): Promise<void> {
   if (!keys.length) return;
   await call('/del', jwt, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }) });
+}
+
+/** Private links (one hour) for support/inbox files. The Worker asks the database whether this user may see each file. */
+export async function signSupportUrls(keys: string[], jwt: string): Promise<Record<string, string>> {
+  const list = keys.filter(Boolean).slice(0, 4);
+  if (!list.length) return {};
+  const r = await fetch(MEDIA_URL + '/s/sign', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}` }, body: JSON.stringify({ keys: list }) });
+  if (!r.ok) throw new Error('sign_failed');
+  return ((await r.json()) as { urls?: Record<string, string> }).urls ?? {};
 }
