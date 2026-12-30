@@ -301,7 +301,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
       </div>
       {can('support.manage') && <form className="grid gap-2 border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" onSubmit={e => { e.preventDefault(); void send(); }}>
         <label className="sr-only" htmlFor="support-reply">অ্যাডমিনের বার্তা</label>
-        <textarea id="support-reply" aria-label="অ্যাডমিনের বার্তা" placeholder="বার্তা লিখুন…" className="min-h-14 w-full resize-y rounded-2xl border border-line bg-surface-2 p-3 text-base text-ink placeholder:text-ink-soft" maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)} required />
+        <textarea id="support-reply" aria-label="অ্যাডমিনের বার্তা" placeholder="বার্তা লিখুন…" className="min-h-14 w-full resize-y rounded-2xl border border-line bg-surface-2 p-3 text-base text-ink placeholder:text-ink-soft" value={draft} onChange={e => setDraft(e.target.value)} required />
         {allowPayment && <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={paymentExpiry !== null} disabled={sending}
             onChange={e => setPaymentExpiry(e.target.checked ? 2 : null)} />
