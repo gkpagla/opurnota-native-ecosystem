@@ -9,7 +9,7 @@ import AgoraRTC, {
 } from 'agora-rtc-sdk-ng';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native-web';
-import { callDiag, takeHeld, unlockAudio } from '../src/call-media';
+import { callDiag, takeHeld, unlockAudio, unlockedAudio } from '../src/call-media';
 
 export const ChannelProfileType = { ChannelProfileCommunication: 0 } as const;
 export const ClientRoleType = { ClientRoleBroadcaster: 1 } as const;
@@ -30,8 +30,18 @@ const publishVideo = (uid: number, track: ILocalVideoTrack | IRemoteVideoTrack |
 };
 
 
-// Sound that the browser refuses to start by itself (autoplay policy): a large Bengali button, pressed once, starts it.
+// Sound that the browser refuses to start by itself (autoplay policy). First try to play the listener's voice through the audio element that was
+// started from the call tap (a browser that wants a tap remembers that element, so no second tap is needed). Only if that fails too, a large Bengali
+// button, pressed once, starts it.
 const replayers = new Set<() => void>();
+const remoteTracks = new Set<IRemoteAudioTrack>();
+let viaElement = false;
+let remoteOff = false;
+function stopElement() {
+  const el = unlockedAudio();
+  if (el && viaElement) { el.pause(); el.srcObject = null; }
+  viaElement = false;
+}
 function showSoundButton() {
   callDiag.autoplayFailed = true;
   if (document.getElementById('opurnota-sound')) return;
@@ -39,10 +49,22 @@ function showSoundButton() {
   b.id = 'opurnota-sound';
   b.textContent = '🔊 শ্রোতার কথা শুনতে এখানে চাপুন';
   b.setAttribute('style', 'position:fixed;left:14px;right:14px;top:38%;z-index:2147483000;padding:22px 16px;font-size:21px;font-weight:800;color:#fff;background:#F97316;border:0;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-family:inherit');
-  b.onclick = () => { unlockAudio(); replayers.forEach((fn) => fn()); b.remove(); };
+  b.onclick = () => { unlockAudio(); stopElement(); replayers.forEach((fn) => fn()); b.remove(); };
   document.body.appendChild(b);
 }
-(AgoraRTC as unknown as { onAutoplayFailed?: () => void }).onAutoplayFailed = showSoundButton;
+function onAutoplayBlocked() {
+  const el = unlockedAudio();
+  const tracks = [...remoteTracks].map((t) => t.getMediaStreamTrack()).filter(Boolean);
+  if (viaElement) return; // already playing through the tap element
+  if (!el || !tracks.length) { showSoundButton(); return; }
+  callDiag.autoplayFailed = true;
+  remoteTracks.forEach((t) => { try { t.stop(); } catch { /* ignore */ } });
+  el.srcObject = new MediaStream(tracks);
+  el.volume = remoteOff ? 0 : 1;
+  viaElement = true;
+  el.play().then(() => { callDiag.viaElement = true; }).catch(() => { stopElement(); showSoundButton(); });
+}
+(AgoraRTC as unknown as { onAutoplayFailed?: () => void }).onAutoplayFailed = onAutoplayBlocked;
 
 /** Waits until the camera really delivers frames (some phones keep the track muted for a moment). */
 async function waitForCameraFrame(stream: MediaStream) {
@@ -98,7 +120,10 @@ class WebEngine {
   private closed = false;
   private remoteAudio = new Map<number, IRemoteAudioTrack>();
   private meterTimer: ReturnType<typeof setInterval> | null = null;
-  private replay = () => { this.remoteAudio.forEach((t) => { try { t.play(); } catch { /* ignore */ } }); };
+  private replay = () => {
+    if (viaElement) { void unlockedAudio()?.play().catch(() => undefined); return; }
+    this.remoteAudio.forEach((t) => { try { t.play(); } catch { /* ignore */ } });
+  };
   private onVisible = () => { if (document.visibilityState === 'visible') this.replay(); };
 
   initialize(options: { appId: string }) { this.appId = options.appId; }
@@ -149,6 +174,7 @@ class WebEngine {
         const id = Number(user.uid);
         if (kind === 'audio' && user.audioTrack) {
           this.remoteAudio.set(id, user.audioTrack);
+          remoteTracks.add(user.audioTrack);
           user.audioTrack.setVolume(this.muteRemote ? 0 : 100);
           user.audioTrack.play();
           callDiag.remote = 'playing';
@@ -162,7 +188,7 @@ class WebEngine {
     });
     client.on('user-unpublished', (user, kind) => {
       const id = Number(user.uid);
-      if (kind === 'audio') { this.remoteAudio.delete(id); emit('onRemoteAudioStateChanged', id, RemoteAudioState.RemoteAudioStateStopped); }
+      if (kind === 'audio') { const gone = this.remoteAudio.get(id); if (gone) remoteTracks.delete(gone); this.remoteAudio.delete(id); emit('onRemoteAudioStateChanged', id, RemoteAudioState.RemoteAudioStateStopped); }
       else { publishVideo(id, null); emit('onRemoteVideoStateChanged', id, RemoteVideoState.RemoteVideoStateStopped); }
     });
     client.on('user-left', (user, reason) => {
@@ -196,6 +222,9 @@ class WebEngine {
   muteAllRemoteAudioStreams(off: boolean) {
     this.muteRemote = off;
     this.remoteAudio.forEach((track) => track.setVolume(off ? 0 : 100));
+    remoteOff = off;
+    const el = unlockedAudio();
+    if (el && viaElement) el.volume = off ? 0 : 1;
   }
   muteLocalVideoStream(off: boolean) { void this.cam?.setMuted(off); }
   enableLocalVideo(_on: boolean) { /* handled by muteLocalVideoStream */ }
@@ -227,6 +256,9 @@ class WebEngine {
     this.mic?.close(); this.mic = null;
     this.cam?.close(); this.cam = null;
     this.remoteAudio.clear();
+    remoteTracks.clear();
+    stopElement();
+    remoteOff = false;
     videoTracks.clear();
     surfaceListeners.forEach((fn) => fn());
   }

@@ -57,6 +57,8 @@ export default function App() {
   const autoStart = useRef<'audio' | 'video' | undefined>(undefined);
   const callAs = useRef<(m: 'audio' | 'video', reuseTap?: string | null) => Promise<void>>(async () => undefined);
   const creating = useRef(false);
+  /** A mic box from an earlier tap may still be on screen (timeout passed, answer pending): another tap must not open a second box. */
+  const lateBox = useRef<{ since: number; tapStart: number } | null>(null);
   const cfgAsk = useRef<Promise<{ error: unknown; data: unknown } | null> | null>(null);
   const leave = useRef<(start?: InitialRoute) => Promise<void>>(async () => undefined);
   const [role, setRole] = useState<Role>(entry.role);
@@ -73,18 +75,23 @@ export default function App() {
     /** The visitor tapped a call button: only now a throw-away Guest account is created (any failure shows a message and keeps the page). */
     callAs.current = async (media, reuseTap) => {
       if (creating.current) return;
+      // The earlier tap's microphone box is probably still on screen: do not open a second one on top of it (30 s at most).
+      if (reuseTap === undefined && lateBox.current && Date.now() - lateBox.current.since < 30000) { if (alive) { setLandingAsk(media); setLandingHelp('inapp'); setLandingError('বক্সে Allow চাপুন। বক্স না এলে উপরের কমলা বাটনে চেপে Chrome-এ খুলুন।'); } return; }
       creating.current = true; setLandingBusy(true); setLandingError(''); setLandingHelp(null); setLandingAsk(null); setLandingMedia(media);
+      // The late Allow of an earlier tap: the microphone is already kept (no second browser box), the same tap continues.
+      const resumed = reuseTap !== undefined;
+      const t0 = resumed && lateBox.current ? lateBox.current.tapStart : Date.now();
+      if (!resumed) visitStep(media, 'mic');
       // The tap is counted RIGHT NOW, before any microphone answer (a person who leaves without answering is still counted). Not awaited.
-      visitStep(media, 'mic');
-      const t0 = Date.now();
-      const tapP: Promise<string | null> = reuseTap !== undefined ? Promise.resolve(reuseTap) : recordTap(supabase, media);
+      const tapP: Promise<string | null> = resumed ? Promise.resolve(reuseTap) : recordTap(supabase, media);
       const before = mediaState(media);
       // The microphone prompt is asked NOW (inside the tap) and at the same time as the account is created, so the listener never waits for the Allow tap.
       // The Bengali "Allow" helper shows only while the browser really is showing its box.
       startGeo();
       const inApp = inAppBrowser();
       let micMs = 0;
-      const allowed = askMedia(media, () => { if (alive) setLandingAsk(media); }).then((r) => { micMs = Date.now() - t0; return r; });
+      const ask = () => askMedia(media, () => { if (alive) setLandingAsk(media); });
+      let allowed: Promise<'ok' | 'denied' | 'missing'> = (resumed ? Promise.resolve<'ok'>('ok') : ask()).then((r) => { micMs = Date.now() - t0; return r; });
       /** Why the microphone was not given. instant = no box was shown (phone/Facebook refused at once); slow = the person pressed Block. An estimate. */
       const why = async (r: 'denied' | 'missing'): Promise<{ outcome: TapOutcome; state: string }> => {
         const state = await before;
@@ -95,14 +102,36 @@ export default function App() {
         // Facebook / Instagram browsers often cannot give the microphone: find out BEFORE an account is created and show the "open in Chrome" help instead.
         // A box nobody answers (Facebook Lite) gives up after 10 s; if it is allowed later the call still goes on (same tap, not counted twice).
         if (inApp) {
-          const first = await Promise.race([allowed, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 10000))]);
+          const wait10 = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 10000));
+          let first = await Promise.race([allowed, wait10]);
+          // A refusal that comes back almost at once is often the page asking while Android's or Facebook's own box is still being answered:
+          // wait for the page to be back in front and ask ONE more time by itself, so one tap is enough. Never more than once (a person who pressed Block is not asked again and again).
+          if (first === 'denied' && micMs < 1500 && (await before) !== 'denied') {
+            await new Promise<void>((done) => {
+              let over = false;
+              const fin = () => { if (over) return; over = true; document.removeEventListener('visibilitychange', onVis); done(); };
+              const onVis = () => { if (document.visibilityState === 'visible') setTimeout(fin, 300); };
+              document.addEventListener('visibilitychange', onVis);
+              setTimeout(fin, document.visibilityState === 'hidden' ? 8000 : 1200);
+            });
+            const t1 = Date.now();
+            allowed = ask().then((r) => { micMs = Date.now() - t1; return r; });
+            first = await Promise.race([allowed, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 10000))]);
+          }
           if (first !== 'ok') {
             const outcome: TapOutcome = first === 'timeout' ? 'mic_timeout' : (await why(first)).outcome;
             const tapId = await tapP;
-            if (first === 'timeout') void allowed.then((r) => { if (r === 'ok' && alive) void callAs.current(media, tapId); });
+            if (first === 'timeout') {
+              // The box may still be on screen: keep the Bengali helper and wait for the answer. If it is allowed later, the call goes on with the same tap.
+              lateBox.current = { since: Date.now(), tapStart: t0 };
+              void allowed.then((r) => { lateBox.current = null; if (alive) setLandingAsk(null); if (r === 'ok' && alive) void callAs.current(media, tapId); });
+            }
             void finishTap(supabase, tapId, outcome, first === 'timeout' ? 10000 : micMs);
             visitStep('mic_fail', 'landing'); visitFlush();
-            if (alive) { setLandingHelp('inapp'); setLandingError('মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।'); }
+            if (alive) {
+              setLandingHelp('inapp');
+              setLandingError(first === 'timeout' ? 'বক্স এলে Allow চাপুন। বক্স না এলে উপরের কমলা বাটনে চেপে Chrome-এ খুলুন।' : 'মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।');
+            }
             return;
           }
         }
@@ -139,7 +168,7 @@ export default function App() {
       } catch {
         void tapP.then((tapId) => finishTap(supabase, tapId, 'error', Date.now() - t0));
         if (alive) setLandingError('এই মুহূর্তে কল শুরু করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন বা লগইন করুন।');
-      } finally { creating.current = false; if (alive) { setLandingBusy(false); setLandingAsk(null); } }
+      } finally { creating.current = false; if (alive) { setLandingBusy(false); if (!lateBox.current) setLandingAsk(null); } }
     };
 
     const follow = async (session: Session | null) => {
