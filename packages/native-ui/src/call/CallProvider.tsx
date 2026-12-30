@@ -326,6 +326,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
         if (fsSession && error?.message.includes('No listener available')) throw new Error(fsSession.listener ? 'এই শ্রোতা এখন কল নিতে পারবেন না। অন্য শ্রোতা বেছে নিন।' : 'এখন কোনো শ্রোতা অনলাইনে নেই।');
         if (fsSession && error?.message.includes('Call rate changed')) throw new Error('সেশনের দাম বদলেছে। আবার খুলে দেখুন।');
         if (requireFree && /Free offer ended|Insufficient/.test(error?.message ?? '')) throw new Error('ফ্রি অফার শেষ হয়েছে। কল পাঠানো হয়নি।');
+        if (!fsSession && !listenerId && error?.message.includes('No listener available')) {
+          // Random request, but the server found nobody to ring: same as nobody free.
+          const list = await onlineListeners();
+          setState({ busy: false, media: null, status: '', busyNotice: busyNoticeFor(kind, list ?? [], false) });
+          return;
+        }
         if (listenerId && error?.message.includes('No listener available')) throw new Error('শ্রোতা এখন কল নিতে পারবেন না।');
         throw new Error(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'সেশন পাঠানো যায়নি। আবার চেষ্টা করুন।');
       }
