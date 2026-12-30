@@ -292,6 +292,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare
   actor uuid := auth.uid();
   cutoff timestamptz;
+  prev timestamptz;
 begin
   if actor is null or (actor is distinct from p_user and public.admin_can('support.manage') is distinct from true) then
     raise exception 'Support access required' using errcode = '42501';
@@ -299,9 +300,13 @@ begin
   select created_at into cutoff from public.support_messages where id = p_message and user_id = p_user;
   if not found then return; end if;
   if actor = p_user then
+    -- the time the user had seen the chat up to before this open (locked, so two opens cannot both stamp the same messages)
+    select user_seen_at into prev from public.support_threads where user_id = p_user for update;
     update public.support_threads set user_seen_at = cutoff where user_id = p_user and (user_seen_at is null or user_seen_at < cutoff);
+    -- only messages that arrived after the previous open (never the old history); if there was no previous open: at most the last 30 days
     update public.support_messages set seen_at = clock_timestamp()
-      where user_id = p_user and seen_at is null and sender_id is distinct from p_user and created_at <= cutoff;
+      where user_id = p_user and seen_at is null and sender_id is distinct from p_user
+        and created_at <= cutoff and created_at > greatest(coalesce(prev, '-infinity'::timestamptz), now() - interval '30 days');
   else
     update public.support_threads set admin_seen_at = cutoff where user_id = p_user and (admin_seen_at is null or admin_seen_at < cutoff);
   end if;
