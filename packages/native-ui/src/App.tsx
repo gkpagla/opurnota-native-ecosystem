@@ -5,7 +5,7 @@ import { RewardsScreen } from './screens/RewardsScreen';
 import { HelpScreen } from './screens/HelpScreen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Appearance, View } from 'react-native';
+import { Appearance, Linking, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from './auth';
 import { readNativeConfig, type AppRole } from './config';
@@ -237,7 +237,13 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsO
     onPress: () => { nav.setTab('home'); nav.push({ name } as SignedInRoute); },
   });
   const has = (k: TabKey) => available.includes(k);
-  const main: DrawerItem[] = [tabItem('home')];
+  const main: DrawerItem[] = [];
+  // Website only (not iPhone/iPad, an APK can't be installed there): first menu item sends to the matching Android app.
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    main.push({ key: 'app-download', label: 'অ্যাপ ডাউনলোড করুন', glyph: '↓', active: false,
+      onPress: () => { void Linking.openURL(role === 'a' ? 'https://opurnota.app/get/guest' : 'https://opurnota.app/get/listener'); } });
+  }
+  main.push(tabItem('home'));
   if (has('booking')) main.push(tabItem('booking', role === 'a' ? 'সেশন বুকিং' : 'বুকিং স্লট'));
   if (has('wallet')) main.push(tabItem('wallet', role === 'a' ? 'ওয়ালেট ও টাকা যোগ' : 'ওয়ালেট ও আয়'));
   if (chatOn) {
