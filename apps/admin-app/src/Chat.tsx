@@ -257,7 +257,7 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
             style={{ width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }}><ImageIcon color={colors.brand} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="ক্যামেরায় ছবি তুলুন" onPress={() => void sendPhoto(true)} disabled={busy} hitSlop={4}
             style={{ width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }}><CameraIcon color={colors.brand} /></Pressable>
-          <TextInput accessibilityLabel="মেসেজ" value={draft} onChangeText={setDraft} multiline maxLength={1000} placeholder="মেসেজ লিখুন" placeholderTextColor={colors.muted}
+          <TextInput accessibilityLabel="মেসেজ" value={draft} onChangeText={setDraft} multiline placeholder="মেসেজ লিখুন" placeholderTextColor={colors.muted}
             style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: colors.bg, color: colors.text, fontSize: 15.5 }} />
           <Pressable accessibilityRole="button" accessibilityLabel="পাঠান" onPress={() => void send()} disabled={busy || !draft.trim()}
             style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', opacity: busy || !draft.trim() ? 0.4 : 1 }}>
