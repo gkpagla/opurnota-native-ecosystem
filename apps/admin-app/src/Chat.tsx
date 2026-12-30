@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Linking, Modal, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { randomUUID } from 'expo-crypto';
 import { useAdmin } from './session';
 import { supabase } from './supabase';
 import { colors } from './theme';
@@ -10,8 +11,10 @@ import { clockTime, dayKey, dayLabel } from './time';
 import { Avatar, Note, roleLabel } from './ui';
 import { useKeyboardLift } from './keyboard';
 import { useAdminCall } from './useAdminCall';
+import { deleteKeys, signKeys, uploadPicked } from './chatMedia';
 
-type Msg = { id: string; side: 'user' | 'admin' | 'system'; admin_name: string | null; kind: string; body: string; created_at: string; attachment_path: string | null; seen_at?: string | null };
+type Msg = { id: string; side: 'user' | 'admin' | 'system'; admin_name: string | null; kind: string; body: string; created_at: string; attachment_path: string | null; seen_at?: string | null;
+  media_kind?: 'image' | 'video' | null; media_key?: string | null; media_thumb?: string | null; msg_seen_at?: string | null };
 
 function PhotoViewer({ url, onClose }: { url: string; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
@@ -56,6 +59,42 @@ function Photo({ path }: { path: string }) {
   );
 }
 
+/** Private photo/video sent through the media Worker (R2). Photo opens big; video opens in the phone's own player. */
+function MediaBox({ m }: { m: Msg }) {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [bad, setBad] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const keys = [m.media_key, m.media_thumb].filter((k): k is string => !!k);
+    void signKeys(keys).then((u) => { if (alive) setUrls(u); }).catch(() => { if (alive) setBad(true); });
+    return () => { alive = false; };
+  }, [m.media_key, m.media_thumb]);
+  const main = m.media_key ? urls[m.media_key] : undefined;
+  const thumb = m.media_thumb ? urls[m.media_thumb] : undefined;
+  if (bad) return <Text style={{ padding: 8, color: colors.muted }}>{m.media_kind === 'video' ? 'ভিডিও' : 'ছবি'} খোলা যায়নি।</Text>;
+  if (!main) return <View style={{ width: 200, height: 140, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator /></View>;
+  if (m.media_kind === 'image') {
+    return (
+      <>
+        <Pressable accessibilityRole="imagebutton" accessibilityLabel="ছবি বড় করে দেখুন" onPress={() => setOpen(true)}>
+          <Image source={{ uri: main }} style={{ width: 240, height: 240, borderRadius: 12 }} resizeMode="cover" />
+        </Pressable>
+        {open ? <PhotoViewer url={main} onClose={() => setOpen(false)} /> : null}
+      </>
+    );
+  }
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="ভিডিও চালান" onPress={() => void Linking.openURL(main)}
+      style={{ width: 240, height: 160, borderRadius: 12, backgroundColor: '#0B1F24', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      {thumb ? <Image source={{ uri: thumb }} style={{ position: 'absolute', width: 240, height: 160 }} resizeMode="cover" /> : null}
+      <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: '#000A', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ marginLeft: 5, borderTopWidth: 11, borderBottomWidth: 11, borderLeftWidth: 18, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: '#fff' }} />
+      </View>
+    </Pressable>
+  );
+}
+
 const KIND_TITLE: Record<string, string> = { payment: 'টাকার রিকোয়েস্ট', withdrawal: 'উত্তোলনের রিকোয়েস্ট', report: 'রিপোর্ট' };
 
 function CallBar({ phase, onEnd }: { phase: 'ringing' | 'live'; onEnd: () => void }) {
@@ -92,11 +131,18 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
   const [payMinutes, setPayMinutes] = useState<number | null>(null);
   const call = useAdminCall(userId);
   const lastRead = useRef('');
+  const [sheet, setSheet] = useState<Msg | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('admin_app_thread', { p_user: userId, p_before: null });
     if (e) { setError('চ্যাট লোড হয়নি।'); return; }
     const latest = (data ?? []) as Msg[];
+    // Media + exact "seen" time per message live in the table itself (SQL 93). Failure here only hides these extras.
+    const { data: extra } = await supabase.from('support_messages').select('id, media_kind, media_key, media_thumb, seen_at')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(100);
+    const ex = new Map(((extra ?? []) as Array<{ id: string; media_kind: 'image' | 'video' | null; media_key: string | null; media_thumb: string | null; seen_at: string | null }>).map((x) => [x.id, x]));
+    latest.forEach((m) => { const x = ex.get(m.id); if (x) { m.media_kind = x.media_kind; m.media_key = x.media_key; m.media_thumb = x.media_thumb; m.msg_seen_at = x.seen_at; } });
     setError('');
     setMsgs((prev) => {
       const map = new Map(prev.map((m) => [m.id, m]));
@@ -141,7 +187,7 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
     setDraft(''); setPayMinutes(null); await load();
   }
 
-  async function sendPhoto(camera: boolean) {
+  async function sendMedia(kind: 'image' | 'video', camera: boolean) {
     if (busy) return;
     setError('');
     try {
@@ -149,26 +195,33 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
         const p = await ImagePicker.requestCameraPermissionsAsync();
         if (!p.granted) { setError('ক্যামেরার অনুমতি দিন।'); return; }
       }
-      const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, exif: false };
+      const options: ImagePicker.ImagePickerOptions = { mediaTypes: [kind === 'video' ? 'videos' : 'images'], quality: 0.85, exif: false };
       const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
       const asset = result.canceled ? null : result.assets[0];
       if (!asset) return;
-      if ((asset.fileSize ?? 0) > 5 * 1024 * 1024) { setError('ছবি ৫ MB এর বেশি।'); return; }
-      setBusy(true);
-      const type = asset.mimeType === 'image/png' ? 'image/png' : asset.mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg';
-      const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
-      const path = `${userId}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const bytes = await (await fetch(asset.uri)).arrayBuffer();
-      const up = await supabase.storage.from('support-photos').upload(path, bytes, { contentType: type });
-      if (up.error) throw up.error;
-      const { error: e } = await supabase.rpc('send_support_photo', { p_user_id: userId, p_path: path });
+      setBusy(true); setProgress(0);
+      const up = await uploadPicked(asset.uri, kind, setProgress);
+      const id = randomUUID();
+      const { error: e } = await supabase.rpc('admin_send_support_media', {
+        p_id: id, p_user_id: userId, p_body: draft.trim() || null, p_media_kind: up.kind, p_media_key: up.key, p_media_thumb: up.thumb,
+        p_media_w: asset.width ?? null, p_media_h: asset.height ?? null,
+      });
       if (e) throw e;
+      setDraft('');
       await load();
-    } catch {
-      setError('ছবি পাঠানো যায়নি।');
+    } catch (err) {
+      setError(err instanceof Error && err.message === 'cap' ? 'ফাইলের জায়গা শেষ (৯ GB)। পুরনো ফাইল ৭ দিনে মুছে যায়।' : kind === 'video' ? 'ভিডিও পাঠানো যায়নি।' : 'ছবি পাঠানো যায়নি।');
     } finally {
-      setBusy(false);
+      setBusy(false); setProgress(null);
     }
+  }
+
+  async function deleteMessage(m: Msg) {
+    setSheet(null);
+    const { data, error: e } = await supabase.rpc('admin_support_delete_message', { p_user: userId, p_message: m.id });
+    if (e) { setError('মেসেজ মুছতে পারেনি।'); return; }
+    setMsgs((prev) => prev.filter((x) => x.id !== m.id));
+    void deleteKeys(Array.isArray(data) ? (data as string[]) : []).catch(() => undefined);
   }
 
   const inCall = call.phase === 'ringing' || call.phase === 'live';
@@ -194,14 +247,31 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
       {call.phase === 'ringing' || call.phase === 'live' ? <CallBar phase={call.phase} onEnd={() => void call.end()} /> : null}
       {call.note ? <View style={{ padding: 8 }}><Note text={call.note} /></View> : null}
       {error ? <View style={{ padding: 8 }}><Note tone="error" text={error} /></View> : null}
+      {progress !== null ? <View style={{ padding: 8 }}><Note text={`আপলোড হচ্ছে… ${Math.round(progress * 100)}%`} /></View> : null}
+      {sheet ? (
+        <Modal transparent animationType="fade" onRequestClose={() => setSheet(null)}>
+          <Pressable onPress={() => setSheet(null)} style={{ flex: 1, backgroundColor: '#0007', justifyContent: 'flex-end' }}>
+            <View style={{ backgroundColor: colors.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: 16 + insets.bottom, gap: 10 }}>
+              <Text numberOfLines={2} style={{ color: colors.muted }}>{sheet.media_kind ? (sheet.media_kind === 'video' ? 'ভিডিও' : 'ছবি') : sheet.body.slice(0, 120)}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="মেসেজ মুছুন" onPress={() => void deleteMessage(sheet)}
+                style={{ minHeight: 50, borderRadius: 25, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: colors.white, fontWeight: '800', fontSize: 16 }}>মেসেজ মুছুন</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => setSheet(null)} style={{ minHeight: 46, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: colors.brandDark, fontWeight: '700' }}>বাতিল</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Modal>
+      ) : null}
       <FlatList inverted data={msgs} keyExtractor={(m) => m.id} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 12, gap: 6 }}
         onEndReached={() => { if (older) void loadOlder(); }}
         renderItem={({ item, index }) => {
           const mine = item.side === 'admin';
           const next = msgs[index + 1]; // older message (the list is inverted)
           const newDay = !next || dayKey(next.created_at) !== dayKey(item.created_at);
-          const lastAdminId = msgs.find((m) => m.side === 'admin')?.id;
-          const seen = mine && item.id === lastAdminId && !!item.seen_at && item.seen_at >= item.created_at;
+          const seenAt = mine ? (item.msg_seen_at ?? null) : null;
+          const seen = !!seenAt;
           const card = KIND_TITLE[item.kind] !== undefined && !item.attachment_path;
           return (
             <View style={{ gap: 6 }}>
@@ -221,18 +291,19 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
                     <Text style={{ fontSize: 11, color: colors.muted, textAlign: 'right' }}>{clockTime(item.created_at)}</Text>
                   </View>
                 ) : (
-                  <View style={{ maxWidth: '82%', borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6,
-                    paddingHorizontal: item.attachment_path ? 4 : 14, paddingVertical: item.attachment_path ? 4 : 9,
+                  <Pressable onPress={() => setSheet(item)} accessibilityLabel="মেসেজ অপশন" style={{ maxWidth: '82%', borderRadius: 20, borderBottomRightRadius: mine ? 6 : 20, borderBottomLeftRadius: mine ? 20 : 6,
+                    paddingHorizontal: item.attachment_path || item.media_kind ? 4 : 14, paddingVertical: item.attachment_path || item.media_kind ? 4 : 9,
                     backgroundColor: mine ? colors.brand : colors.white, borderWidth: mine ? 0 : 1, borderColor: colors.border, gap: 2 }}>
                     {mine && item.admin_name ? <Text style={{ fontSize: 11, fontWeight: '700', color: '#BFEDE5', paddingHorizontal: item.attachment_path ? 8 : 0, paddingTop: item.attachment_path ? 4 : 0 }}>{item.admin_name}</Text> : null}
-                    {item.attachment_path ? <Photo path={item.attachment_path} /> : <Text style={{ color: mine ? colors.white : colors.text, fontSize: 15.5, lineHeight: 22 }}>{item.body}</Text>}
+                    {item.media_kind && item.media_key ? <MediaBox m={item} /> : item.attachment_path ? <Photo path={item.attachment_path} /> : null}
+                    {!item.attachment_path && !(item.media_kind && /^(📷 ছবি|🎬 ভিডিও)$/.test(item.body)) ? <Text style={{ color: mine ? colors.white : colors.text, fontSize: 15.5, lineHeight: 22, paddingHorizontal: item.media_kind ? 8 : 0 }}>{item.body}</Text> : null}
                     <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 4, paddingHorizontal: item.attachment_path ? 8 : 0, paddingBottom: item.attachment_path ? 2 : 0 }}>
                       <Text style={{ fontSize: 11, color: mine ? '#CFF1EA' : colors.muted }}>{clockTime(item.created_at)}</Text>
                       {mine ? <CheckIcon size={12} color="#CFF1EA" /> : null}
                     </View>
-                  </View>
+                  </Pressable>
                 )}
-                {seen ? <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>দেখেছে · {clockTime(item.seen_at as string)}</Text> : null}
+                {seen ? <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>দেখেছে · {clockTime(seenAt as string)}</Text> : null}
               </View>
             </View>
           );
@@ -253,11 +324,17 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
       ) : null}
       {can('support.manage') ? (
         <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.white, alignItems: 'flex-end' }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="গ্যালারি থেকে ছবি" onPress={() => void sendPhoto(false)} disabled={busy} hitSlop={4}
+          <Pressable accessibilityRole="button" accessibilityLabel="গ্যালারি থেকে ছবি" onPress={() => void sendMedia('image', false)} disabled={busy} hitSlop={4}
             style={{ width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }}><ImageIcon color={colors.brand} /></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="ক্যামেরায় ছবি তুলুন" onPress={() => void sendPhoto(true)} disabled={busy} hitSlop={4}
+          <Pressable accessibilityRole="button" accessibilityLabel="ক্যামেরায় ছবি তুলুন" onPress={() => void sendMedia('image', true)} disabled={busy} hitSlop={4}
             style={{ width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }}><CameraIcon color={colors.brand} /></Pressable>
-          <TextInput accessibilityLabel="মেসেজ" value={draft} onChangeText={setDraft} multiline maxLength={1000} placeholder="মেসেজ লিখুন" placeholderTextColor={colors.muted}
+          <Pressable accessibilityRole="button" accessibilityLabel="ভিডিও পাঠান" onPress={() => void sendMedia('video', false)} disabled={busy} hitSlop={4}
+            style={{ width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 22, height: 16, borderRadius: 4, borderWidth: 2, borderColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ marginLeft: 2, borderTopWidth: 4, borderBottomWidth: 4, borderLeftWidth: 6, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderLeftColor: colors.brand }} />
+            </View>
+          </Pressable>
+          <TextInput accessibilityLabel="মেসেজ" value={draft} onChangeText={setDraft} multiline placeholder="মেসেজ লিখুন" placeholderTextColor={colors.muted}
             style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: colors.bg, color: colors.text, fontSize: 15.5 }} />
           <Pressable accessibilityRole="button" accessibilityLabel="পাঠান" onPress={() => void send()} disabled={busy || !draft.trim()}
             style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', opacity: busy || !draft.trim() ? 0.4 : 1 }}>
