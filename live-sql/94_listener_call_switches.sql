@@ -210,8 +210,7 @@ begin
   return d.id;
 end $function$;
 
--- Guest list. Random OFF => listed as busy (so the random-call check and busy popup are right; chat still sees them online).
--- Both OFF => also not accepting audio/video (no direct-call option on their card).
+-- Guest list: Direct OFF => shown as busy with no direct-call option. Random OFF alone changes nothing here (no random ring, direct still works).
 CREATE OR REPLACE FUNCTION public.safety_online_listeners_by_media()
  RETURNS TABLE(id uuid, nickname text, avatar_url text, is_busy boolean, accepts_audio boolean, accepts_video boolean)
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
@@ -226,11 +225,11 @@ begin
   end;
   return query
     select l.id, l.nickname, l.avatar_url,
-           l.is_busy or support_private.lcb_off(l.id,'random'),
+           l.is_busy or support_private.lcb_off(l.id,'direct'),
            l.accepts_audio and not safety.is_blocked_pair_media(auth.uid(), l.id, 'audio')
-             and not (support_private.lcb_off(l.id,'random') and support_private.lcb_off(l.id,'direct')),
+             and not support_private.lcb_off(l.id,'direct'),
            l.accepts_video and not safety.is_blocked_pair_media(auth.uid(), l.id, 'video')
-             and not (support_private.lcb_off(l.id,'random') and support_private.lcb_off(l.id,'direct'))
+             and not support_private.lcb_off(l.id,'direct')
     from public.online_listeners_by_media() l
     where not safety.is_blocked_pair_full(auth.uid(), l.id);
 end $function$;
