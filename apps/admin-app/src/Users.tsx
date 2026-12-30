@@ -7,6 +7,7 @@ import { BackIcon, PhoneIcon, SearchIcon } from './icons';
 import { Avatar, Btn, Card, Note, roleLabel, taka } from './ui';
 import { useKeyboardLift } from './keyboard';
 import { useAdminCall } from './useAdminCall';
+import { AdminCallScreen } from './AdminCallScreen';
 import { useAdmin } from './session';
 import { AccountActions, CallChatHistory, ListenerLocation, ScreenShareCard, SeparateUsers, WalletCredit, WalletDebit, WhatsAppButtons } from './ProfileActions';
 
@@ -108,6 +109,7 @@ export function UserProfilePage({ id, canChat, onBack, onChat }: {
   ] : [];
   return (
     <View ref={kb.ref} collapsable={false} style={{ flex: 1 }}>
+    {user && (inCall || call.phase === 'done') ? <AdminCallScreen name={user.nickname} seed={user.id} role={role(user.role)} call={call} /> : null}
     <View style={{ flex: 1, padding: 12, gap: 10, paddingBottom: kb.lift }}>
       <Pressable accessibilityRole="button" accessibilityLabel="ফিরে যান" onPress={onBack} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <BackIcon color={colors.text} /><Text style={{ fontWeight: '700', color: colors.text }}>ইউজার তালিকা</Text>
@@ -123,8 +125,7 @@ export function UserProfilePage({ id, canChat, onBack, onChat }: {
             {canChat && user.role !== 'admin' ? <Btn label="চ্যাট" style={{ flex: 1 }} onPress={() => onChat({ id: user.id, name: user.nickname, role: user.role })} /> : null}
             {user.role !== 'admin' ? <Btn label={inCall ? 'কল চলছে' : 'কল করুন'} kind="outline" style={{ flex: 1 }} disabled={inCall} onPress={() => void call.start()} /> : null}
           </View>
-          {inCall ? <Btn label="কল শেষ করুন" kind="danger" onPress={() => void call.end()} /> : null}
-          {call.note ? <Note text={call.note} /> : null}
+          {call.note && call.phase !== 'done' ? <Note text={call.note} /> : null}
           {ok ? <Note text={ok} /> : null}
           <WhatsAppButtons phone={user.phone} />
           <View style={{ flexDirection: 'row', gap: 8 }}>

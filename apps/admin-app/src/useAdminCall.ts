@@ -12,6 +12,9 @@ export function useAdminCall(userId: string) {
   const [note, setNote] = useState('');
   const shareId = useRef<string | null>(null);
   const agora = useRef<AgoraSession | null>(null);
+  const [connectedAt, setConnectedAt] = useState<number | null>(null);
+  const [muted, setMutedState] = useState(false);
+  const [speaker, setSpeakerState] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const fetchToken = useCallback(async (id: string): Promise<Token | null> => {
@@ -30,6 +33,7 @@ export function useAdminCall(userId: string) {
     agora.current?.leave();
     agora.current = null;
     shareId.current = null;
+    setConnectedAt(null); setMutedState(false); setSpeakerState(false);
     try { callNative?.setCallMediaActive?.(false, false, null); } catch { /* ignore */ }
     setNote(text);
     setPhase('done');
@@ -40,7 +44,7 @@ export function useAdminCall(userId: string) {
     if (!t) { finish('সংযোগ করা যায়নি।'); return; }
     const session = new AgoraSession({ appId: t.appId, token: t.token, channel: t.channel, uid: t.uid, media: 'audio' }, {
       onConnected: () => undefined,
-      onRemoteAudio: () => undefined,
+      onRemoteAudio: (live) => { if (live) setConnectedAt((prev) => prev ?? Date.now()); },
       onRemoteVideo: () => undefined,
       onRemoteLeft: () => { void Promise.resolve(supabase.rpc('admin_screen_share_end', { p_id: id })).catch(() => undefined); finish('ব্যবহারকারী কল শেষ করেছেন।'); },
       onTokenWillExpire: () => { void fetchToken(id).then((next) => { if (next) session.renewToken(next.token); }); },
@@ -93,5 +97,7 @@ export function useAdminCall(userId: string) {
     agora.current?.leave();
   }, []);
 
-  return { phase, note, start, end };
+  const toggleMute = useCallback(() => { setMutedState((m) => { agora.current?.setMuted(!m); return !m; }); }, []);
+  const toggleSpeaker = useCallback(() => { setSpeakerState((v) => { agora.current?.setSpeaker(!v); return !v; }); }, []);
+  return { phase, note, start, end, connectedAt, muted, speaker, toggleMute, toggleSpeaker };
 }
