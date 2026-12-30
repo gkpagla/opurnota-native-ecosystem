@@ -6,7 +6,7 @@ import * as Application from 'expo-application';
 import * as Updates from 'expo-updates';
 import { callNative } from '@opurnota/call-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, AppState, Image, Linking, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   readUpdateManifest, updateManifestPath, updateStatus,
@@ -367,5 +367,16 @@ export function HomeSupportCard() {
         </>
       ) : null}
     </View>
+  );
+}
+
+/** Website only (not iPhone/iPad): button between the update card and live chat that opens the matching Android app download. */
+export function HomeDownloadButton({ role }: { role: AppRole }) {
+  if (Platform.OS !== 'web' || typeof navigator === 'undefined' || /iPhone|iPad|iPod/i.test(navigator.userAgent)) return null;
+  return (
+    <Pressable accessibilityRole="link" onPress={() => { void Linking.openURL(role === 'a' ? 'https://opurnota.app/get/guest' : 'https://opurnota.app/get/listener'); }}
+      style={{ minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
+      <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 14, textAlign: 'center' }}>অ্যাপ ডাউনলোড করতে এখানে চাপুন</Text>
+    </Pressable>
   );
 }

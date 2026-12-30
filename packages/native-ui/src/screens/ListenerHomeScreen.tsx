@@ -1,5 +1,5 @@
 import { StoryRoom } from '../StoryRoom';
-import { HomeSupportCard, HomeUpdateButton } from '../app-update';
+import { HomeDownloadButton, HomeSupportCard, HomeUpdateButton } from '../app-update';
 import { UpcomingBookingCard } from '../booking/UpcomingBookingCard';
 import { BellIcon, CheckCircleIcon, MicIcon, PowerIcon, VideoIcon } from '../icons';
 import { ListState } from '../ListState';
@@ -273,6 +273,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
       right={<HeaderIcon glyph={<BellIcon color={colors.white} />} label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />}>
       {bookingOn ? <UpcomingBookingCard /> : null}
       <HomeUpdateButton role="b" callBusy={callState.busy || callState.active || Boolean(callState.incoming)} />
+      <HomeDownloadButton role="b" />
       <HomeSupportCard />
       <StoryRoom onPaid={loadWallet} />
       <View style={{ borderRadius: 28, backgroundColor: colors.canopy, borderWidth: 1, borderColor: 'rgba(45,212,191,0.35)', padding: 15, overflow: 'hidden', gap: 11 }}>
