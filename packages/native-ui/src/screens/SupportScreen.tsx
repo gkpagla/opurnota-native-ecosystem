@@ -1,6 +1,6 @@
 import { ListState } from '../ListState';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { Image } from 'react-native';
 import { useSignedIn } from '../auth';
 import { pickPhoto } from '../photo-picker';
@@ -9,7 +9,9 @@ import { colors } from '../theme';
 import { Banner, Button, P, Screen } from '../ui';
 
 export type SupportTopic = 'message' | 'report' | 'withdrawal';
-type Message = { id: string; sender_id: string | null; kind: SupportTopic | 'payment'; body: string; created_at: string; expires_at: string | null; attachment_path?: string | null };
+type Message = { id: string; sender_id: string | null; kind: SupportTopic | 'payment'; body: string; created_at: string; expires_at: string | null; attachment_path?: string | null;
+  media_kind?: 'image' | 'video' | null; media_key?: string | null; media_thumb?: string | null; media_w?: number | null; media_h?: number | null };
+const mediaPlaceholder = /^(📷 ছবি|🎬 ভিডিও)$/;
 const titles: Record<string, string> = { payment: 'পেমেন্ট', withdrawal: 'উত্তোলন', report: 'রিপোর্ট' };
 
 /** Live chat with admin (same tables and RPCs as the live web support chat). */
@@ -20,6 +22,74 @@ function ChatPhoto({ path }: { path: string }) {
     void supabase.storage.from('support-photos').createSignedUrl(path, 3600).then(({ data }) => setUrl(data?.signedUrl ?? null));
   }, [supabase, path]);
   return url ? <Image source={{ uri: url }} style={{ width: 200, height: 200, borderRadius: 12 }} resizeMode="cover" /> : <Text style={{ color: colors.muted }}>ছবি লোড হচ্ছে…</Text>;
+}
+
+let mediaOrigin: string | null = null;
+
+/**
+ * Photo or video the admin sent to this user. The file is private: each time the chat is opened (and again on a
+ * load error or before opening a video) the app asks the media server for a fresh one-hour link. An older app version
+ * never gets here: it shows the placeholder text and the caption instead.
+ */
+function SupportMedia({ m }: { m: Message }) {
+  const { supabase } = useSignedIn();
+  const [urls, setUrls] = useState<Record<string, string> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const keys = [m.media_key, m.media_thumb].filter((k): k is string => !!k);
+
+  const sign = useCallback(async (): Promise<Record<string, string>> => {
+    if (!mediaOrigin) {
+      const base = await supabase.rpc('support_media_base');
+      if (base.error || typeof base.data !== 'string' || !base.data) throw new Error('base');
+      mediaOrigin = base.data.replace(/\/m\/?$/, '');
+    }
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error('auth');
+    const r = await fetch(mediaOrigin + '/s/sign', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ keys }) });
+    if (!r.ok) throw new Error('sign');
+    return ((await r.json()) as { urls?: Record<string, string> }).urls ?? {};
+  }, [supabase, keys.join('|')]);
+
+  useEffect(() => {
+    let live = true;
+    sign().then((u) => { if (live) { setUrls(u); setFailed(false); } }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [sign, round]);
+
+  const ratio = m.media_w && m.media_h ? Math.min(2, Math.max(0.5, m.media_h / m.media_w)) : 0.75;
+  const box = { width: 220, height: Math.round(220 * ratio), borderRadius: 12, backgroundColor: '#0B1F24' } as const;
+  const url = m.media_key ? urls?.[m.media_key] : undefined;
+  if (failed || (urls && !url)) {
+    return <Text style={{ color: colors.muted, fontSize: 13 }}>ফাইলটি এখন খোলা যাচ্ছে না (৭ দিন পর মুছে যায়)।</Text>;
+  }
+  if (!url) return <Text style={{ color: colors.muted, fontSize: 13 }}>লোড হচ্ছে…</Text>;
+  const thumb = m.media_thumb ? urls?.[m.media_thumb] : undefined;
+  const openFresh = async () => {
+    try { const fresh = (await sign())[m.media_key as string]; if (fresh) await Linking.openURL(fresh); } catch { setFailed(true); }
+  };
+  if (m.media_kind === 'image') {
+    return (
+      <Pressable accessibilityRole="imagebutton" accessibilityLabel="ছবি" onPress={() => void openFresh()}>
+        <Image source={{ uri: url }} style={box} resizeMode="cover" onError={() => { if (round < 1) setRound(1); else setFailed(true); }} />
+      </Pressable>
+    );
+  }
+  if (Platform.OS === 'web') {
+    return createElement('video', { src: url, poster: thumb, controls: true, preload: 'none', playsInline: true,
+      style: { width: 220, maxWidth: '100%', borderRadius: 12, backgroundColor: '#0B1F24' } });
+  }
+  // The installed app has no video player: the thumbnail opens the video in the browser.
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="ভিডিও চালু করুন" onPress={() => void openFresh()}
+      style={[box, { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
+      {thumb ? <Image source={{ uri: thumb }} style={[box, { position: 'absolute' }]} resizeMode="cover" /> : null}
+      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: 'white', fontSize: 22 }}>▶</Text>
+      </View>
+    </Pressable>
+  );
 }
 
 export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopic; notice?: string }) {
@@ -38,11 +108,12 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
   const load = useCallback(async () => {
     const query = (columns: string) => supabase.from('support_messages').select(columns).eq('user_id', userId)
       .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
-    const [withPhotos, thread] = await Promise.all([
-      query('id,sender_id,kind,body,created_at,expires_at,attachment_path'),
+    const [withMedia, thread] = await Promise.all([
+      query('id,sender_id,kind,body,created_at,expires_at,attachment_path,media_kind,media_key,media_thumb,media_w,media_h'),
       supabase.from('support_threads').select('blocked').eq('user_id', userId).maybeSingle(),
     ]);
-    // Server without the photo column yet: same chat as before, no photo button.
+    // Server without the media columns yet: the chat as before (photo column), then without it.
+    const withPhotos = withMedia.error ? await query('id,sender_id,kind,body,created_at,expires_at,attachment_path') : withMedia;
     const list = withPhotos.error ? await query('id,sender_id,kind,body,created_at,expires_at') : withPhotos;
     setPhotos(!withPhotos.error);
     setLoading(false);
@@ -142,7 +213,12 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
                 backgroundColor: mine ? colors.brand : colors.card, borderWidth: mine ? 0 : 1, borderColor: colors.border,
               }}>
                 {(m.expires_at || m.kind !== 'message') && <Text style={{ fontWeight: '700', fontSize: 12, color: mine ? colors.white : colors.text }}>{m.expires_at ? 'অস্থায়ী পেমেন্ট তথ্য' : titles[m.kind]}</Text>}
-                {m.attachment_path ? <ChatPhoto path={m.attachment_path} /> : <Text style={{ color: mine ? colors.white : colors.text, fontSize: 14 }}>{m.body}</Text>}
+                {m.attachment_path ? <ChatPhoto path={m.attachment_path} /> : (
+                  <View style={{ gap: 6 }}>
+                    {m.media_kind && m.media_key ? <SupportMedia m={m} /> : null}
+                    {!(m.media_kind && mediaPlaceholder.test(m.body)) && <Text style={{ color: mine ? colors.white : colors.text, fontSize: 14 }}>{m.body}</Text>}
+                  </View>
+                )}
                 <Text style={{ color: mine ? '#CCFBF1' : colors.muted, fontSize: 11, marginTop: 2 }}>{formatTime(m.created_at)}</Text>
               </View>
             </View>
