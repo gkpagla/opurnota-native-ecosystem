@@ -38,7 +38,7 @@ export function SentSeenList({ live, refreshKey }: { live: boolean; refreshKey: 
   if (failed) return <Card className="grid gap-2"><p className="text-sm text-ink-soft">পাঠানো মেসেজের তালিকা লোড হয়নি।</p><Button variant="secondary" onClick={() => void load()}>আবার চেষ্টা করুন</Button></Card>;
   if (!rows) return null;
   return (
-    <Card className="grid gap-2">
+    <Card className="mt-4 grid gap-2">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-bold">সর্বশেষ পাঠানো মেসেজ</h3>
         <Button variant="secondary" onClick={() => void load()}>রিফ্রেশ</Button>
