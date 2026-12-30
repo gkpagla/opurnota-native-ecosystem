@@ -71,6 +71,8 @@ export default function App() {
     if (!config.ok) { setSignedIn(false); return; }
     const supabase = getSupabase(config.config);
     let alive = true;
+    // The approximate area (from the site's own worker, no Supabase request) is asked as soon as the plain website opens, so a page open that taps nothing has it too.
+    if (entryRef.current.landing && !looksLikeBot()) void startGeo();
 
     /** The visitor tapped a call button: only now a throw-away Guest account is created (any failure shows a message and keeps the page). */
     callAs.current = async (media, reuseTap) => {
@@ -189,7 +191,9 @@ export default function App() {
           cfgAsk.current ??= (async () => {
             try {
               // Also creates this page open's visit row (device basics only) and returns its id; older servers answer the old way.
-              let first = await supabase.rpc('web_visitor_config', { p_browser: browserId(), p_info: basicInfo() });
+              // The area was asked at page start; wait for it only a moment (it is normally there already), so the page never opens slower because of it.
+              const geo = await Promise.race([startGeo(), new Promise<Record<string, string>>((r) => setTimeout(() => r({}), 400))]);
+              let first = await supabase.rpc('web_visitor_config', { p_browser: browserId(), p_info: { ...basicInfo(), ...geo } });
               if (first.error) first = await supabase.rpc('web_visitor_config', { p_browser: browserId() });
               return first.error ? await supabase.rpc('web_visitor_config') : first;
             } catch { return null; }

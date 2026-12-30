@@ -190,7 +190,9 @@ export function basicInfo(): Record<string, string | boolean> {
  */
 export async function recordTap(supabase: SupabaseClient, media: 'audio' | 'video'): Promise<string | null> {
   try {
-    const { data, error } = await supabase.rpc('web_visitor_tap', { p_browser: browserId(), p_fp: await deviceFingerprint(), p_media: media, p_info: basicInfo(), p_visit: visitId() });
+    // The area (asked at page start) goes along when it is already there; the tap itself never waits long for it.
+    const geo = await Promise.race([startGeo(), new Promise<Record<string, string>>((r) => setTimeout(() => r({}), 250))]);
+    const { data, error } = await supabase.rpc('web_visitor_tap', { p_browser: browserId(), p_fp: await deviceFingerprint(), p_media: media, p_info: { ...basicInfo(), ...geo }, p_visit: visitId() });
     return error || typeof data !== 'string' ? null : data;
   } catch { return null; }
 }
