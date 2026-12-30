@@ -48,12 +48,30 @@ export interface CallState {
   remoteUid: number | null;
   /** Admin-written text shown to BOTH people when this call is being recorded. Empty = not recorded. */
   recordingNotice: string;
+  /** Guest: shown when nobody can take the session (all busy / nobody online / nobody answered). */
+  busyNotice: BusyNotice | null;
+}
+
+export type BusyNotice = { text: string; offerAudio: boolean };
+
+type OnlineRow = { is_busy: boolean; accepts_audio: boolean; accepts_video: boolean };
+/** Pick the Guest-facing text. afterRing = the request already rang and nobody answered. */
+export function busyNoticeFor(kind: MediaKind, list: OnlineRow[], afterRing: boolean): BusyNotice {
+  if (list.length === 0) return { text: 'এখন কোনো শ্রোতা অনলাইনে নেই। একটু পরে আবার চেষ্টা করুন।', offerAudio: false };
+  const freeA = list.some((l) => !l.is_busy && l.accepts_audio);
+  const freeV = list.some((l) => !l.is_busy && l.accepts_video);
+  if (kind === 'video') {
+    if (freeA) return { text: 'ভিডিও সেশনের সকল শ্রোতা এখন ব্যস্ত আছেন। আপনি অডিও সেশনে চেষ্টা করুন।', offerAudio: true };
+  } else if (afterRing || freeV) {
+    return { text: 'অডিও সেশনের সকল শ্রোতা এখন ব্যস্ত আছেন। একটু অপেক্ষা করুন।', offerAudio: false };
+  }
+  return { text: 'সকল শ্রোতা এখন ব্যস্ত আছেন। একটু অপেক্ষা করে আবার চেষ্টা করুন।', offerAudio: false };
 }
 
 const initial: CallState = {
   busy: false, status: '', receipt: '', lastPeer: null, lastSession: null, lastPaid: null, media: null, requestId: null, callId: null, active: false, incoming: null,
   prepError: null, freeRemaining: null, muted: false, soundOff: false, speakerOn: false, cameraOff: false,
-  remoteVideoReady: false, agoraUid: null, remoteUid: null, recordingNotice: '',
+  remoteVideoReady: false, agoraUid: null, remoteUid: null, recordingNotice: '', busyNotice: null,
 };
 
 interface CallContextValue {
@@ -236,6 +254,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
   // Push token: closed-app ringing (listener) and new-chat-message notifications (Guest and Listener).
   usePushRegistration(true);
 
+  const onlineListeners = useCallback(async (): Promise<OnlineRow[] | null> => {
+    try {
+      let { data, error } = await supabase.rpc('safety_online_listeners_by_media');
+      if (error) ({ data, error } = await supabase.rpc('online_listeners_by_media'));
+      return !error && Array.isArray(data) ? (data as OnlineRow[]) : null;
+    } catch { return null; }
+  }, [supabase]);
+
   // Guest: wait for a listener to accept the request.
   useEffect(() => {
     const requestId = state.requestId;
@@ -249,7 +275,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
         peerRef.current = row.listener_id;
         setState({ callId: row.call_id, active: true, status: 'সেশন সংযোগ হচ্ছে…' });
       } else if (row.state === 'closed' || Date.parse(row.expires_at) <= Date.now()) {
-        void finish(false, 'কেউ সেশন গ্রহণ করেননি। আবার চেষ্টা করুন।');
+        const kind = stateRef.current.media;
+        void (async () => {
+          await finish(false, 'কেউ সেশন গ্রহণ করেননি। আবার চেষ্টা করুন।');
+          if (!kind) return;
+          const list = await onlineListeners();
+          if (list) setState({ busyNotice: busyNoticeFor(kind, list, true) });
+        })();
       }
     };
     const refresh = () => void check();
@@ -259,14 +291,22 @@ export function CallProvider({ children }: { children: ReactNode }) {
     refresh();
     const timer = setInterval(refresh, 1500);
     return () => { alive = false; clearInterval(timer); void supabase.removeChannel(channel); };
-  }, [supabase, role, state.requestId, state.callId, finish, setState]);
+  }, [supabase, role, state.requestId, state.callId, finish, setState, onlineListeners]);
 
   const startCall = useCallback(async (kind: MediaKind, listenerId?: string, requireFree = false, fsSession?: { id: string; guest_paisa: number; listener?: string }) => {
     const expected = fsSession ? fsSession.guest_paisa : rates[kind];
     if (stateRef.current.busy || preparing.current || !expected) return;
     preparing.current = true;
-    setState({ busy: true, receipt: '', lastPeer: null, lastSession: null, lastPaid: null, media: kind, status: 'ক্যামেরা ও মাইক প্রস্তুত হচ্ছে…' });
+    setState({ busy: true, busyNotice: null, receipt: '', lastPeer: null, lastSession: null, lastPaid: null, media: kind, status: 'ক্যামেরা ও মাইক প্রস্তুত হচ্ছে…' });
     try {
+      if (!fsSession && !listenerId) {
+        // Nobody free for this session type: say so at once, no request, no charge, no free minute used.
+        const list = await onlineListeners();
+        if (list && !list.some((l) => !l.is_busy && (kind === 'audio' ? l.accepts_audio : l.accepts_video))) {
+          setState({ busy: false, media: null, status: '', busyNotice: busyNoticeFor(kind, list, false) });
+          return;
+        }
+      }
       if (!(await ensureCallPermissions(kind))) throw new Error(kind === 'video' ? 'ভিডিও সেশনের জন্য ক্যামেরা ও মাইকের অনুমতি দিন।' : 'সেশনের জন্য মাইকের অনুমতি দিন।');
       setState({ status: 'সেশন রিকোয়েস্ট পাঠানো হচ্ছে…' });
       const args = { p_media: kind, p_expected_paisa: expected };
@@ -291,7 +331,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     } finally {
       preparing.current = false;
     }
-  }, [supabase, rates, setState]);
+  }, [supabase, rates, setState, onlineListeners]);
 
   const cancelRequest = useCallback(() => finish(false), [finish]);
 
