@@ -1,5 +1,29 @@
 -- Rollback of 93: old functions (1000 limit, text only), media columns and helpers removed.
 begin;
+delete from admin_core.menu_map where fn in ('admin_story_seen', 'admin_group_message_history', 'admin_group_message_seen');
+drop function if exists public.admin_story_seen(uuid);
+drop function if exists public.story_mark_seen(timestamptz);
+drop function if exists public.admin_group_message_seen(uuid);
+drop function if exists public.admin_group_message_history(boolean);
+drop table if exists chat.story_seen_log;
+drop index if exists public.support_messages_group_idx;
+create or replace function public.mark_support_read(p_user uuid, p_message uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := auth.uid();
+  cutoff timestamptz;
+begin
+  if actor is null or (actor is distinct from p_user and public.admin_can('support.manage') is distinct from true) then
+    raise exception 'Support access required' using errcode = '42501';
+  end if;
+  select created_at into cutoff from public.support_messages where id = p_message and user_id = p_user;
+  if not found then return; end if;
+  if actor = p_user then
+    update public.support_threads set user_seen_at = cutoff where user_id = p_user and (user_seen_at is null or user_seen_at < cutoff);
+  else
+    update public.support_threads set admin_seen_at = cutoff where user_id = p_user and (admin_seen_at is null or admin_seen_at < cutoff);
+  end if;
+end $$;
 delete from admin_core.menu_map where fn in ('admin_send_support_media', 'admin_message_media_gate', 'admin_support_delete_message');
 drop function if exists public.admin_support_delete_message(uuid, uuid);
 drop function if exists public.admin_send_support_media(uuid, uuid, text, text, text, text, integer, integer);
@@ -140,6 +164,7 @@ grant execute on function public.admin_group_message(text, uuid, text, integer),
 
 drop function if exists support_private.post_media(uuid, uuid, text, text, text, text, text, text, integer, integer);
 drop function if exists support_private.media_text(text, text);
+alter table public.support_messages drop column if exists seen_at;
 -- media columns: only drop them when no message uses them (otherwise keep, harmless)
 do $$ begin
   if not exists (select 1 from public.support_messages where media_kind is not null) then

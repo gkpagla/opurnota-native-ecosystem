@@ -1,4 +1,5 @@
--- 93: admin -> user messages: no length limit + photo/video (inbox message, live message, 1:1 support chat, temporary payment message).
+-- 93: admin -> user messages: no length limit + photo/video (inbox message, live message, 1:1 support chat, temporary payment message),
+--     delete any support message, and "who has seen it" (support chat, inbox/live sends, group chat). Replaces the first draft of 93.
 -- Guest/Listener limits are not touched. Files live in R2 (link names only here), keys start with "s-" and are private:
 -- the Worker only gives a short-lived link to the user the message belongs to (or an admin), see support_media_allowed.
 -- Old app versions keep working: they show the placeholder text ("📷 ছবি" / "🎬 ভিডিও") plus the caption.
@@ -279,4 +280,115 @@ end $$;
 insert into admin_core.menu_map (fn, menu, is_write, need_perm) values ('admin_support_delete_message', 'support', true, false) on conflict do nothing;
 revoke all on function public.admin_support_delete_message(uuid, uuid) from public, anon;
 grant execute on function public.admin_support_delete_message(uuid, uuid) to authenticated;
+
+-- 9. who has seen it ---------------------------------------------------------------------------------------------------
+-- 1:1 support / inbox / live / payment messages: one write when the user opens the chat (existing mark_support_read, old apps too).
+alter table public.support_messages add column if not exists seen_at timestamptz;
+grant select (seen_at) on public.support_messages to authenticated;
+create index if not exists support_messages_group_idx on public.support_messages ((split_part(source_key, ':', 2))) where source_key like 'group-message:%';
+
+create or replace function public.mark_support_read(p_user uuid, p_message uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := auth.uid();
+  cutoff timestamptz;
+begin
+  if actor is null or (actor is distinct from p_user and public.admin_can('support.manage') is distinct from true) then
+    raise exception 'Support access required' using errcode = '42501';
+  end if;
+  select created_at into cutoff from public.support_messages where id = p_message and user_id = p_user;
+  if not found then return; end if;
+  if actor = p_user then
+    update public.support_threads set user_seen_at = cutoff where user_id = p_user and (user_seen_at is null or user_seen_at < cutoff);
+    update public.support_messages set seen_at = clock_timestamp()
+      where user_id = p_user and seen_at is null and sender_id is distinct from p_user and created_at <= cutoff;
+  else
+    update public.support_threads set admin_seen_at = cutoff where user_id = p_user and (admin_seen_at is null or admin_seen_at < cutoff);
+  end if;
+end $$;
+
+-- last inbox/live sends with how many have seen them (messages older than this update count as seen when the user had opened the chat later, without a time)
+create or replace function public.admin_group_message_history(p_live boolean default false)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform admin_core.require('notices.manage');
+  return coalesce((select jsonb_agg(row_data order by sent_at desc) from (
+    select g.created_at as sent_at, jsonb_build_object(
+      'id', g.id, 'audience', g.audience, 'sent_at', g.created_at, 'recipients', coalesce(g.recipient_count, 0),
+      'seen', (select count(*) from public.support_messages m left join public.support_threads t on t.user_id = m.user_id
+               where split_part(m.source_key, ':', 2) = g.id::text and m.source_key like 'group-message:%'
+                 and (m.seen_at is not null or t.user_seen_at >= m.created_at)),
+      'body', (select left(m.body, 120) from public.support_messages m where split_part(m.source_key, ':', 2) = g.id::text and m.source_key like 'group-message:%' limit 1),
+      'media', (select m.media_kind from public.support_messages m where split_part(m.source_key, ':', 2) = g.id::text and m.source_key like 'group-message:%' limit 1)
+    ) as row_data
+    from support_private.group_messages g
+    where (left(g.audience, 5) = 'live_') = p_live
+    order by g.created_at desc limit 15
+  ) s), '[]'::jsonb);
+end $$;
+
+create or replace function public.admin_group_message_seen(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare res jsonb;
+begin
+  perform admin_core.require('notices.manage');
+  with r as (
+    select m.user_id, m.seen_at, (m.seen_at is not null or t.user_seen_at >= m.created_at) as seen
+    from public.support_messages m left join public.support_threads t on t.user_id = m.user_id
+    where split_part(m.source_key, ':', 2) = p_id::text and m.source_key like 'group-message:%')
+  select jsonb_build_object(
+    'seen_total', (select count(*) from r where seen),
+    'not_seen_total', (select count(*) from r where not seen),
+    'seen', coalesce((select jsonb_agg(jsonb_build_object('name', p.nickname, 'role', p.role, 'at', x.seen_at) order by x.seen_at nulls last, p.nickname)
+              from (select * from r where seen order by seen_at nulls last limit 300) x join public.profiles p on p.id = x.user_id), '[]'::jsonb),
+    'not_seen', coalesce((select jsonb_agg(jsonb_build_object('name', p.nickname, 'role', p.role) order by p.nickname)
+              from (select * from r where not seen limit 300) x join public.profiles p on p.id = x.user_id), '[]'::jsonb))
+  into res;
+  return res;
+end $$;
+
+-- group chat: the app tells the server once when the user opens the group and there is a newer message than last time
+create table if not exists chat.story_seen_log (
+  user_id uuid not null, seen_upto timestamptz not null, seen_at timestamptz not null default now());
+create index if not exists story_seen_log_user on chat.story_seen_log (user_id, seen_at desc);
+create index if not exists story_seen_log_upto on chat.story_seen_log (seen_upto, seen_at);
+alter table chat.story_seen_log enable row level security;
+revoke all on chat.story_seen_log from public, anon, authenticated;
+
+create or replace function public.story_mark_seen(p_upto timestamptz)
+returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null or p_upto is null or p_upto > now() + interval '1 minute' then return; end if;
+  if exists (select 1 from chat.story_seen_log where user_id = me and seen_upto >= p_upto) then return; end if;
+  insert into chat.story_seen_log (user_id, seen_upto) values (me, p_upto);
+  delete from chat.story_seen_log where user_id = me and seen_at < now() - interval '8 days';
+end $$;
+
+-- who saw one group message and when (first time they opened the group after it was posted)
+create or replace function public.admin_story_seen(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  actor uuid := admin_core.require('settings.manage');
+  m chat.story_messages%rowtype;
+begin
+  select * into m from chat.story_messages where id = p_id;
+  if not found then return jsonb_build_object('seen', '[]'::jsonb); end if;
+  return jsonb_build_object('seen', coalesce((
+    select jsonb_agg(jsonb_build_object('name', case when p.role = 'admin' then 'অ্যাডমিন' else p.nickname end, 'role', p.role, 'at', s.at) order by s.at)
+    from (select distinct on (l.user_id) l.user_id, l.seen_at as at from chat.story_seen_log l
+          where l.seen_upto >= date_trunc('milliseconds', m.sent_at) and l.seen_at >= m.sent_at and l.user_id <> m.sender
+          order by l.user_id, l.seen_at limit 300) s
+    join public.profiles p on p.id = s.user_id), '[]'::jsonb));
+end $$;
+
+insert into admin_core.menu_map (fn, menu, is_write, need_perm) values
+  ('admin_story_seen', 'groupchat', false, false),
+  ('admin_group_message_history', 'appchat', false, false),
+  ('admin_group_message_history', 'broadcast', false, false),
+  ('admin_group_message_seen', 'appchat', false, false),
+  ('admin_group_message_seen', 'broadcast', false, false)
+on conflict do nothing;
+revoke all on function public.admin_group_message_history(boolean), public.admin_group_message_seen(uuid), public.story_mark_seen(timestamptz), public.admin_story_seen(uuid) from public, anon;
+grant execute on function public.admin_group_message_history(boolean), public.admin_group_message_seen(uuid), public.story_mark_seen(timestamptz), public.admin_story_seen(uuid) to authenticated;
 commit;

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button, Card, Field, Notice, Select, Textarea } from '@/src/ui/primitives';
 import { getSupabase } from '@/src/lib/supabase';
 import { attachError, useAttachment } from './AttachPicker';
+import { SentSeenList } from './SentSeenList';
 
 // profiles.role: 'a' = Guest, 'b' = Listener.
 type Group = 'a' | 'b';
@@ -16,6 +17,7 @@ export function InboxMessageCard() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   const attach = useAttachment();
+  const [sentCount, setSentCount] = useState(0);
 
   async function review() {
     setBusy(true); setNote(null); setCount(null);
@@ -36,10 +38,10 @@ export function InboxMessageCard() {
     setBusy(false);
     if (error) { setNote({ tone: 'danger', text: error.message }); setCount(null); return; }
     setNote({ tone: 'ok', text: `Sent to ${data as number} inboxes.` });
-    setBody(''); setCount(null); attach.clear();
+    setBody(''); setCount(null); attach.clear(); setSentCount(n => n + 1);
   }
 
-  return <Card className="grid content-start gap-4">
+  return <><Card className="grid content-start gap-4">
     <h2 className="text-lg font-bold">ইনবক্স মেসেজ</h2>
     <p className="text-sm text-ink-soft">সব Guest বা সব Listener-এর ইনবক্সে একটি টেক্সট। Blocked/suspended বাদ। পাঠালে ফেরানো যায় না.</p>
       <Field label="Recipient">
@@ -61,5 +63,6 @@ export function InboxMessageCard() {
             </div>
           </div>}
       {note && <Notice tone={note.tone}>{note.text}</Notice>}
-  </Card>;
+  </Card>
+    <SentSeenList live={false} refreshKey={sentCount} /></>;
 }

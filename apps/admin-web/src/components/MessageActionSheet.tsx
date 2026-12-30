@@ -7,8 +7,8 @@ import { Button } from '../ui/primitives';
  * Mobile-style bottom sheet that opens when the admin taps a chat message.
  * Step 1: the action ("মেসেজ মুছুন"). Step 2: a clear confirm ("সবার জন্য মুছে যাবে"). The delete itself is done by onDelete.
  */
-export function MessageActionSheet({ preview, note, disabled, onClose, onDelete }: {
-  preview: string; note?: string; disabled?: boolean; onClose: () => void; onDelete: () => Promise<void>;
+export function MessageActionSheet({ preview, note, disabled, onClose, onDelete, children }: {
+  preview: string; note?: string; disabled?: boolean; onClose: () => void; onDelete: () => Promise<void>; children?: React.ReactNode;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -29,6 +29,7 @@ export function MessageActionSheet({ preview, note, disabled, onClose, onDelete 
       <div className="w-full max-w-sm rounded-t-3xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
         <p className="line-clamp-2 break-words rounded-xl bg-surface-2 px-3 py-2 text-sm text-ink-soft">{preview}</p>
+        {!confirming && children && <div className="mt-3 grid max-h-[40vh] gap-3 overflow-y-auto text-sm">{children}</div>}
         {!confirming ? (
           <div className="mt-3 grid gap-2">
             <button type="button" disabled={disabled}

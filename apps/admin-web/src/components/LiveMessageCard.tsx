@@ -5,6 +5,7 @@ import { Button, Card, Field, Notice, Textarea } from '@/src/ui/primitives';
 import { getSupabase } from '@/src/lib/supabase';
 import { useLiveMonitoring } from '@/src/lib/live-monitoring';
 import { attachError, useAttachment } from './AttachPicker';
+import { SentSeenList } from './SentSeenList';
 
 type Group = 'a' | 'b' | 'all';
 const NAME: Record<Group, string> = { a: 'Live Guest', b: 'Live Listener', all: 'Live সবাই' };
@@ -17,6 +18,7 @@ export function LiveMessageCard() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   const attach = useAttachment();
+  const [sentCount, setSentCount] = useState(0);
   const users = data?.users ?? [];
   const shown = (g: Group) => data ? users.filter(u => g === 'all' || u.role === g).length : '—';
   useEffect(() => { setCount(null); }, [group]);
@@ -39,10 +41,10 @@ export function LiveMessageCard() {
     setBusy(false);
     if (error) { setNote({ tone: 'danger', text: error.message === 'No live users' ? 'এখন কেউ live নেই।' : error.message }); setCount(null); return; }
     setNote({ tone: 'ok', text: `${n as number} জন ke pathano hoyeche` });
-    setBody(''); setCount(null); attach.clear();
+    setBody(''); setCount(null); attach.clear(); setSentCount(n => n + 1);
   }
 
-  return <Card className="grid content-start gap-4">
+  return <><Card className="grid content-start gap-4">
     <div className="grid grid-cols-3 gap-2">
       {(['a', 'b', 'all'] as Group[]).map(g => (
         <button key={g} type="button" onClick={() => setGroup(g)} aria-pressed={group === g}
@@ -66,5 +68,6 @@ export function LiveMessageCard() {
           </div>
         </div>}
     {note && <Notice tone={note.tone}>{note.text}</Notice>}
-  </Card>;
+  </Card>
+    <SentSeenList live={true} refreshKey={sentCount} /></>;
 }

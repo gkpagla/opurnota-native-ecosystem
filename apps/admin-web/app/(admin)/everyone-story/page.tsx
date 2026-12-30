@@ -22,6 +22,32 @@ type StoryMessage = {
 const gb = (n: number) => (n / 1073741824).toFixed(2) + ' GB';
 
 /** Read the group and write in it as "অ্যাডমিন". No charge, no daily limit. */
+function GroupSeen({ id }: { id: string }) {
+  const [seen, setSeen] = useState<Array<{ name: string; role: string; at: string }> | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void Promise.resolve(getSupabase().rpc('admin_story_seen', { p_id: id })).then(({ data, error }) => {
+      if (!live) return;
+      if (error) setFailed(true); else setSeen(((data as { seen?: Array<{ name: string; role: string; at: string }> })?.seen) ?? []);
+    });
+    return () => { live = false; };
+  }, [id]);
+  const time = (iso: string) => new Date(iso).toLocaleString('bn-BD', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return (
+    <div>
+      <p className="font-semibold">কে দেখেছেন{seen ? ' (' + seen.length.toLocaleString('bn-BD') + ')' : ''}</p>
+      {failed && <p className="text-ink-soft">লোড হয়নি।</p>}
+      {!failed && !seen && <p className="text-ink-soft">লোড হচ্ছে…</p>}
+      {seen && seen.length === 0 && <p className="text-ink-soft">এখনো কেউ দেখেননি (বা যাদের অ্যাপ আপডেট হয়নি তাদের হিসাব নেই)।</p>}
+      <ul className="mt-1 grid gap-0.5">
+        {seen?.map((p, i) => <li key={i} className="flex justify-between gap-2"><span>{p.name}</span><span className="text-xs text-ink-soft">{time(p.at)}</span></li>)}
+      </ul>
+      {seen && seen.length > 0 && <p className="mt-1 text-xs text-ink-soft">শুধু যাদের অ্যাপ আপডেট হয়েছে তাদের দেখা যায়।</p>}
+    </div>
+  );
+}
+
 function AdminChat() {
   const [rows, setRows] = useState<StoryMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -190,7 +216,17 @@ function AdminChat() {
       </div>
       {sheetFor && (
         <MessageActionSheet preview={sheetFor.media_kind && /^(📷 ছবি|🎬 ভিডিও)$/.test(sheetFor.body) ? sheetFor.body : sheetFor.body.slice(0, 120)}
-          disabled={viewOnly} onClose={() => setSheetFor(null)} onDelete={() => remove(sheetFor.id)} />
+          disabled={viewOnly} onClose={() => setSheetFor(null)} onDelete={() => remove(sheetFor.id)}>
+          {!!sheetFor.reactions?.length && (
+            <div>
+              <p className="font-semibold">রিঅ্যাকশন</p>
+              <ul className="mt-1 grid gap-0.5">
+                {sheetFor.reactions.map((r, i) => <li key={i}>{r.emoji} {r.name}</li>)}
+              </ul>
+            </div>
+          )}
+          <GroupSeen id={sheetFor.id} />
+        </MessageActionSheet>
       )}
       <p className="text-xs text-ink-soft">কোনো মেসেজে চাপ দিলে মুছে ফেলার অপশন আসবে।</p>
       {usage && (

@@ -14,7 +14,7 @@ import { AdminCallButton } from './AdminCallButton';
 import { MessageActionSheet } from './MessageActionSheet';
 import { deleteMedia } from '../lib/story-media';
 
-type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null; expires_at: string | null; attachment_path?: string | null; media_kind?: 'image' | 'video' | null; media_key?: string | null; media_thumb?: string | null };
+type Message = { id: string; sender_id: string | null; kind: string; body: string; created_at: string; source_key: string | null; expires_at: string | null; attachment_path?: string | null; media_kind?: 'image' | 'video' | null; media_key?: string | null; media_thumb?: string | null; seen_at?: string | null };
 type Deposit = { id: string; paisa: number; status: string; created_at: string };
 
 const COLUMNS = 'id,sender_id,kind,body,created_at,source_key,expires_at';
@@ -26,6 +26,8 @@ async function selectMessages(db: ReturnType<typeof getSupabase>, userId: string
     if (before) q = q.lt('created_at', before);
     return q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
   };
+  const withSeen = await run(COLUMNS + ',attachment_path,media_kind,media_key,media_thumb,seen_at');
+  if (!withSeen.error) return withSeen;
   const withMedia = await run(COLUMNS + ',attachment_path,media_kind,media_key,media_thumb');
   if (!withMedia.error) return withMedia;
   const withPhotos = await run(COLUMNS + ',attachment_path');
@@ -73,7 +75,6 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   const [busy, setBusy] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const canReadPayments = can('payouts.read');
-  const lastAdminId = [...messages].reverse().find(m => m.sender_id !== null && m.sender_id !== userId)?.id;
   const canReview = can('payouts.manage');
 
   const load = useCallback(async () => {
@@ -313,7 +314,11 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
               {!(m.media_kind && /^(📷 ছবি|🎬 ভিডিও)$/.test(m.body)) && <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{m.body}</p>}
             </>}
             <p className="mt-1 text-right text-[11px] text-ink-soft">{dhakaTime(m.created_at)}</p>
-            {seenAt && m.id === lastAdminId && seenAt >= m.created_at && <p className="text-right text-[11px] text-ink-soft">দেখেছে · {dhakaTime(seenAt)}</p>}
+            {m.sender_id !== null && m.sender_id !== userId && (
+              m.seen_at ? <p className="text-right text-[11px] text-ink-soft">দেখেছেন · {dhakaTime(m.seen_at)}</p>
+                : seenAt && seenAt >= m.created_at ? <p className="text-right text-[11px] text-ink-soft">দেখেছেন</p>
+                : <p className="text-right text-[11px] text-ink-soft">এখনো দেখেননি</p>
+            )}
           </div>
         </div>)}
       </div>
