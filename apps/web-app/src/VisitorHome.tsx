@@ -88,8 +88,8 @@ function BlockHelp({ onRetry }: { onRetry: () => void }) {
 }
 
 /** The visitor page itself. Pure view: no server calls (nothing is loaded or refreshed on a timer). */
-function VisitorView({ notice, onAudioOffer, used, busy, status, receipt, help, ask, lastMedia, onCall, onRegister, onLogin, onLegal }: {
-  notice?: { text: string; offerAudio: boolean } | null; onAudioOffer?: () => void;
+function VisitorView({ notice, onClose, used, busy, status, receipt, help, ask, lastMedia, onCall, onRegister, onLogin, onLegal }: {
+  notice?: { text: string } | null; onClose?: () => void;
   used: boolean; help?: Help; ask?: Media | null; lastMedia?: Media; busy: boolean; status: string; receipt?: string;
   onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void; onLegal: (doc: 'terms' | 'privacy' | 'refund') => void;
 }) {
@@ -138,8 +138,8 @@ function VisitorView({ notice, onAudioOffer, used, busy, status, receipt, help, 
         </View>
       )}
 
-      <BusyNoticeCard busyNotice={notice ?? null} busy={busy} onAudio={() => onAudioOffer?.()} />
-      {status && !notice ? <Text style={{ color: ink, textAlign: 'center', fontWeight: '700' }}>{status}</Text> : null}
+      <BusyNoticeCard busyNotice={notice ?? null} onClose={() => onClose?.()} />
+      {status ? <Text style={{ color: ink, textAlign: 'center', fontWeight: '700' }}>{status}</Text> : null}
       {receipt ? <Text style={{ color: '#41605b', textAlign: 'center' }}>{receipt}</Text> : null}
 
       {!used ? (
@@ -240,7 +240,7 @@ function useCallTrail(supabase: SupabaseClient, state: { busy: boolean; active: 
 export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister: () => void; onLogin: () => void; takeAutoStart: () => Media | undefined }) {
   const { supabase, profile } = useSignedIn();
   const nav = useNav();
-  const { state, rates, startCall, onSettled } = useCall();
+  const { state, rates, startCall, onSettled, dismissBusyNotice } = useCall();
   const [freeUsed, setFreeUsed] = useState<number | null>(null);
   const pending = useRef<Media | undefined>(takeAutoStart());
   const [starting, setStarting] = useState(pending.current !== undefined);
@@ -304,7 +304,7 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
     void startCall(m, undefined, false);
   };
 
-  return <VisitorView notice={!inCall ? state.busyNotice : null} onAudioOffer={() => void call('audio')} used={used && !starting} help={help} ask={ask} lastMedia={lastMedia} busy={inCall || starting} status={starting && !inCall ? 'কল প্রস্তুত হচ্ছে…' : denied || (!inCall ? state.status : '')} receipt={!inCall ? state.receipt : ''}
+  return <VisitorView notice={!inCall ? state.busyNotice : null} onClose={dismissBusyNotice} used={used && !starting} help={help} ask={ask} lastMedia={lastMedia} busy={inCall || starting} status={starting && !inCall ? 'কল প্রস্তুত হচ্ছে…' : denied || (!inCall ? state.status : '')} receipt={!inCall ? state.receipt : ''}
     onCall={(m) => void call(m)} onRegister={onRegister} onLogin={onLogin}
     onLegal={(doc) => nav.push({ name: 'policy', doc })} />;
 }
