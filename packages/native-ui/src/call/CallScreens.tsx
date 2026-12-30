@@ -112,7 +112,7 @@ function FullFriendlyCard() {
 
 /** Guest home: start an audio or video session at the live rate, and see the last session's receipt. */
 export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: number | null; online?: { audio: number; video: number } | null }) {
-  const { state, rates, startCall } = useCall();
+  const { state, rates, startCall, dismissBusyNotice } = useCall();
   const isFree = useGuestFreeOffer();
   return (
     <View style={{ gap: 8 }}>
@@ -135,8 +135,8 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
         })}
       </View>
       <FullFriendlyCard />
-      <BusyNoticeCard busyNotice={state.busyNotice} busy={state.busy} onAudio={() => void startCall('audio', undefined, isFree('audio'))} />
-      {!state.busy && state.status && !state.busyNotice ? <P light small>{state.status}</P> : null}
+      <BusyNoticeCard busyNotice={state.busyNotice} onClose={dismissBusyNotice} />
+      {!state.busy && state.status ? <P light small>{state.status}</P> : null}
       {state.receipt ? <P light small bold>{state.receipt}</P> : null}
       {balancePaisa === 0 && !isFree('audio') && !isFree('video') ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
     </View>

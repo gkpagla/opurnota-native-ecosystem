@@ -79,6 +79,7 @@ interface CallContextValue {
   rates: Partial<Record<MediaKind, number>>;
   startCall: (media: MediaKind, listenerId?: string, requireFree?: boolean, fsSession?: { id: string; guest_paisa: number; listener?: string }) => Promise<void>;
   cancelRequest: () => Promise<void>;
+  dismissBusyNotice: () => void;
   respond: (accept: boolean) => Promise<void>;
   finish: (notify?: boolean, message?: string) => Promise<void>;
   toggleMute: () => void;
@@ -337,6 +338,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, [supabase, rates, setState, onlineListeners]);
 
   const cancelRequest = useCallback(() => finish(false), [finish]);
+  const dismissBusyNotice = useCallback(() => setState({ busyNotice: null, status: '' }), [setState]);
 
   const respond = useCallback(async (accept: boolean) => {
     const offer = stateRef.current.incoming;
@@ -643,6 +645,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     rates,
     startCall,
     cancelRequest,
+    dismissBusyNotice,
     respond,
     finish,
     toggleMute: () => { const next = !stateRef.current.muted; agoraRef.current?.setMuted(next); setState({ muted: next }); },

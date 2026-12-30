@@ -1,16 +1,24 @@
-import { Pressable, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { Modal, Pressable, Text, View } from 'react-native';
 
-/** Guest: nobody can take the session now. Text from the server's online list; optional one-tap audio button. */
-export function BusyNoticeCard({ busyNotice, busy, onAudio }: { busyNotice: { text: string; offerAudio: boolean } | null; busy: boolean; onAudio: () => void }) {
+/** Guest: nobody can take the session now. Centred popup with one "ঠিক আছে" button; closes by itself after 10 seconds. */
+export function BusyNoticeCard({ busyNotice, onClose }: { busyNotice: { text: string } | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!busyNotice) return;
+    const t = setTimeout(onClose, 10000);
+    return () => clearTimeout(t);
+  }, [busyNotice, onClose]);
   if (!busyNotice) return null;
   return (
-    <View accessibilityRole="alert" style={{ backgroundColor: '#FFF7ED', borderColor: '#F97316', borderWidth: 1.5, borderRadius: 16, padding: 14, gap: 10 }}>
-      <Text style={{ color: '#7C2D12', fontSize: 14.5, fontWeight: '700', lineHeight: 21, textAlign: 'center' }}>{busyNotice.text}</Text>
-      {busyNotice.offerAudio ? (
-        <Pressable accessibilityRole="button" disabled={busy} onPress={onAudio} style={{ backgroundColor: '#0E8679', borderRadius: 14, paddingVertical: 12, alignItems: 'center', opacity: busy ? 0.55 : 1 }}>
-          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>অডিও সেশন শুরু করুন</Text>
-        </Pressable>
-      ) : null}
-    </View>
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <View accessibilityRole="alert" style={{ backgroundColor: '#FFFFFF', borderRadius: 20, padding: 22, gap: 18, width: '100%', maxWidth: 360 }}>
+          <Text style={{ color: '#1F2937', fontSize: 16, fontWeight: '700', lineHeight: 24, textAlign: 'center' }}>{busyNotice.text}</Text>
+          <Pressable accessibilityRole="button" onPress={onClose} style={{ backgroundColor: '#0E8679', borderRadius: 14, paddingVertical: 13, alignItems: 'center' }}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>ঠিক আছে</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
   );
 }
