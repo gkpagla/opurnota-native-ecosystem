@@ -135,6 +135,13 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
   useEffect(() => {
     if (seenLoaded && seen !== null) AsyncStorage.setItem(seenKey, String(seen)).catch(() => undefined);
   }, [seenLoaded, seen, seenKey]);
+  // Tell the server once when the user opens the group and there is a newer message than last time, so the admin can see who has seen a message.
+  const reported = useRef(0);
+  useEffect(() => {
+    if (!feed?.ready || !expanded || newest <= reported.current) return;
+    reported.current = newest;
+    void Promise.resolve(supabase.rpc('story_mark_seen', { p_upto: new Date(newest).toISOString() })).catch(() => undefined);
+  }, [feed?.ready, expanded, newest, supabase]);
 
   async function send() {
     const text = draft.trim();
