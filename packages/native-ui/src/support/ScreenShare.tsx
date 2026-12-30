@@ -137,6 +137,8 @@ export function ScreenShareSupport() {
       e.initialize({ appId: t.appId, channelProfile: ChannelProfileType.ChannelProfileCommunication });
       // No time limit: renew the 30-minute token shortly before it expires, for as long as the share is open.
       e.registerEventHandler({
+        // Admin call: when the admin leaves the channel, end the call here too (no "stuck" call on this phone).
+        onUserOffline: () => { if (kindRef.current === 'call' && shareId.current === id) void stopAll(true); },
         onTokenPrivilegeWillExpire: () => {
           const current = shareId.current;
           if (current) void fetchToken(current).then((next) => engine.current?.renewToken(next.token)).catch(() => undefined);
