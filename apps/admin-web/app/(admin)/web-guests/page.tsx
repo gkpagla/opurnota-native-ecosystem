@@ -1,29 +1,39 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { dhakaTime } from '@/src/lib/format';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Button, Card, EmptyState, Notice, PageHeader, Stat } from '@/src/ui/primitives';
 
-/** public.admin_web_guests (live-sql/77_web_guests_admin.sql). Web visitors who got an automatic Guest account. */
+/** public.admin_web_guests (live-sql/83_web_taps_guests_split.sql). Website visitors (not registered = "অতিথি"): connected calls and taps that did not connect, in one list. */
 interface DeviceInfo { model?: string; os?: string; os_version?: string; browser?: string; browser_version?: string; screen?: string; mobile?: boolean; stuck?: string; country?: string; region?: string; city?: string; net?: string }
 interface GuestCall { media: 'audio' | 'video'; at: string; seconds: number; listener: string | null }
 interface GuestRow {
   user_id: string; joined_at: string; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null;
   status: 'blocked' | 'used' | 'none'; reason: string | null; by_joined_at: string | null; by_info: DeviceInfo | null;
-  calls: GuestCall[]; no_device?: boolean; ends?: { at: string; end: string; trail: string }[]; registered_name: string | null; registered_at: string | null;
+  calls: GuestCall[]; tap?: { outcome: string | null; ms: number | null; at: string; media: 'audio' | 'video' } | null; no_device?: boolean; ends?: { at: string; end: string; trail: string }[]; registered_name: string | null; registered_at: string | null;
 }
-interface TapRow { at: string; media: 'audio' | 'video'; reason: string; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null }
-interface Result { day: string; tap_fails?: number; tap_rows?: TapRow[]; opens?: number; unique_opens?: number; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
+interface TapRow { at: string; media: 'audio' | 'video'; reason: string; outcome?: string; ms?: number | null; legacy?: boolean; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null }
+interface Result { day: string; taps?: number; tap_fails?: number; tap_rows?: TapRow[]; opens?: number; unique_opens?: number; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
 
 const PAGE = 30;
-const TAP_REASON: Record<string, string> = {
-  mic_missing: 'এই ব্রাউজারে মাইকের সুবিধাই নেই',
-  mic_refused: 'মাইকের অনুমতি দেয়নি বা বন্ধ করা ছিল',
-  mic_timeout: 'অনুমতির বক্সে কোনো উত্তর দেয়নি (৪৫ সেকেন্ড)',
+/** Why a tap did not become a call. "আন্দাজ" = an estimate from how fast the answer came: the server cannot know for sure. */
+const TAP: Record<string, { badge: string; tone?: 'ok' | 'danger'; text: string }> = {
+  left: { badge: 'ছেড়ে চলে গেছে', tone: 'danger', text: 'কল বাটন চেপে মাইকের বক্সে উত্তর না দিয়েই পেজ ছেড়ে গেছে (আন্দাজ)।' },
+  pending: { badge: 'এইমাত্র চেপেছে', text: 'মাইকের উত্তরের অপেক্ষায় আছে বা মাত্র চেপেছে।' },
+  mic_instant: { badge: 'মাইক সঙ্গে সঙ্গে নাকচ', tone: 'danger', text: 'এক সেকেন্ডের কম সময়ে নাকচ হয়েছে: সম্ভবত ফোন বা Facebook নিজেই মাইক আটকে দিয়েছে, কোনো বক্স দেখায়নি (আন্দাজ, নিশ্চিত নয়)।' },
+  mic_blocked: { badge: 'মাইকে "না" চেপেছে', tone: 'danger', text: 'কিছুক্ষণ পরে নাকচ হয়েছে: সম্ভবত ব্যক্তি নিজেই বক্সে "Block" চেপেছে (আন্দাজ, নিশ্চিত নয়)।' },
+  mic_denied_before: { badge: 'আগে থেকেই ব্লক', tone: 'danger', text: 'এই সাইটের মাইক ব্রাউজারে আগে থেকেই বন্ধ করা ছিল।' },
+  mic_timeout: { badge: 'বক্সে উত্তর দেয়নি', tone: 'danger', text: 'মাইকের অনুমতির বক্সে ১০ সেকেন্ডে কোনো উত্তর দেয়নি।' },
+  mic_missing: { badge: 'মাইকের সুবিধা নেই', tone: 'danger', text: 'এই ব্রাউজারে মাইকের সুবিধাই নেই।' },
+  mic_refused: { badge: 'মাইক পায়নি', tone: 'danger', text: 'মাইকের অনুমতি দেয়নি বা বন্ধ করা ছিল।' },
+  error: { badge: 'কল শুরু হয়নি', tone: 'danger', text: 'কল শুরু করতে সমস্যা হয়েছে (সার্ভার বা নেটওয়ার্ক)।' },
+  call: { badge: 'কল শুরু করেছে', tone: 'ok', text: 'মাইক পেয়েছে, কল শুরু করেছে।' },
 };
+const tapInfo = (outcome: string | null | undefined) => TAP[outcome ?? ''] ?? { badge: 'অজানা', text: outcome ?? '' };
+const secs = (ms: number | null | undefined) => (ms && ms >= 200 ? ` (বক্স দেখানোর ${(ms / 1000).toFixed(1)} সেকেন্ড পরে নাকচ)` : '');
 const END_TEXT: Record<string, string> = {
   remote_quit: 'অপর পক্ষ (শ্রোতা) কলের চ্যানেল ছেড়ে গেছে',
   remote_signal: 'অপর পক্ষ কল কেটেছে (কাটার সংকেত এসেছে)',
@@ -87,6 +97,16 @@ function WebGuests() {
     });
     return () => { alive = false; };
   }, [day, offset, tick]);
+  // One list: visitor accounts (calls that connected or stopped later) and taps that never got an account, newest first.
+  type Item = { kind: 'acct'; at: string; r: GuestRow } | { kind: 'tap'; at: string; t: TapRow; i: number };
+  const items = useMemo<Item[]>(() => {
+    if (!data) return [];
+    const all: Item[] = [
+      ...data.rows.map((r): Item => ({ kind: 'acct', at: r.joined_at, r })),
+      ...(offset === 0 ? (data.tap_rows ?? []).map((t, i): Item => ({ kind: 'tap', at: t.at, t, i })) : []),
+    ];
+    return all.sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+  }, [data, offset]);
   const today = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
   const canReset = can('users.manage') && data?.day === today;
   // Gives today's free minute back (live-sql/81): one guest, or every web guest of today. Server checks permission, skips guests in a call, and writes the audit log.
@@ -108,8 +128,8 @@ function WebGuests() {
 
   return (
     <>
-      <PageHeader title="ওয়েব গেস্ট" description="opurnota.app-এ রেজিস্ট্রেশন ছাড়া যারা ১ মিনিট ফ্রি কল করেছে বা করতে এসেছে।" />
-      {problem === 'missing' && <Notice tone="warn" title="এখনও চালু হয়নি">ওয়েব গেস্ট তালিকার SQL এই ডাটাবেসে নেই।</Notice>}
+      <PageHeader title="অতিথি" description="opurnota.app-এ রেজিস্ট্রেশন ছাড়া যারা কল বাটন চেপেছে, কল হয়েছে বা আটকে গেছে — সব একই তালিকায়, নতুন আগে। রেজিস্ট্রেশন করলে তারা গেস্ট তালিকায় যায়।" />
+      {problem === 'missing' && <Notice tone="warn" title="এখনও চালু হয়নি">অতিথি তালিকার SQL এই ডাটাবেসে নেই।</Notice>}
       {problem === 'failed' && <Notice tone="danger">তালিকা লোড করা যায়নি।</Notice>}
       <div className="mt-3 flex items-center gap-2">
         <Button variant="ghost" className="min-w-10 px-3" disabled={!data} onClick={() => go(-1)} aria-label="আগের দিন">‹</Button>
@@ -119,7 +139,7 @@ function WebGuests() {
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="col-span-2"><Stat label="পেজ খুলেছে (আলাদা ব্রাউজার)" value={data ? (data.unique_opens ?? '—') : '—'} hint={data && data.opens ? `মোট ${data.opens} বার খুলেছে` : 'নতুন ভার্সন চালু হওয়ার পর থেকে গোনা শুরু'} /></div>
-        <Stat label="কল বাটন চেপেছে" value={data ? data.visitors + (data.tap_fails ?? 0) : '—'} />
+        <Stat label="কল বাটন চেপেছে" value={data ? (data.taps ?? data.visitors + (data.tap_fails ?? 0)) : '—'} />
         <Stat label="কল করল" value={data ? data.called : '—'} />
         <Stat label="রেজিস্ট্রেশন করল" value={data ? data.registered : '—'} />
         <Stat label="ফ্রি বন্ধ হলো" value={data ? data.blocked : '—'} />
@@ -127,7 +147,7 @@ function WebGuests() {
       {done && <div className="mt-3"><Notice tone={done.tone}>{done.text}</Notice></div>}
       {canReset && data && data.rows.some((r) => r.status !== 'none') && (
         <Card className="mt-3 grid gap-2 !p-4 text-sm">
-          <p className="font-semibold text-ink">আজকের ওয়েব গেস্টদের ফ্রি মিনিট আবার দিন</p>
+          <p className="font-semibold text-ink">আজকের অতিথিদের ফ্রি মিনিট আবার দিন</p>
           <p className="text-xs text-ink-soft">যারা আজকের ফ্রি মিনিট নিয়েছে বা আটকে গেছে, সবাই আবার ১ মিনিট ফ্রি কল পাবে। রেজিস্টার্ড ইউজারের কিছু বদলাবে না।</p>
           {ask === 'all' ? (
             <div className="flex gap-2">
@@ -141,12 +161,26 @@ function WebGuests() {
       )}
       {data === null ? (
         problem ? null : <p role="status" className="text-sm text-ink-soft">লোড হচ্ছে…</p>
-      ) : data.rows.length === 0 && !(data.tap_rows ?? []).length ? (
-        <EmptyState>এই দিনে কোনো ওয়েব গেস্ট নেই।</EmptyState>
+      ) : items.length === 0 ? (
+        <EmptyState>এই দিনে কোনো অতিথি নেই।</EmptyState>
       ) : (
         <ul className="mt-3 grid gap-3">
-          {data.rows.map((r) => (
-            <li key={r.user_id}>
+          {items.map((it) => it.kind === 'tap' ? (
+            <li key={'t' + it.at + (it.t.browser_id ?? '') + it.i}>
+              <Card className="grid gap-2 !p-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <b className="text-ink">{dhakaTime(it.t.at)}</b>
+                  <Badge tone={tapInfo(it.t.outcome ?? it.t.reason).tone}>{it.t.media === 'video' ? 'ভিডিও' : 'অডিও'} · {tapInfo(it.t.outcome ?? it.t.reason).badge}</Badge>
+                </div>
+                <p className="text-ink">{deviceText(it.t.info)}</p>
+                {areaText(it.t.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(it.t.info)}</p>}
+                <p className="font-semibold text-ink">{tapInfo(it.t.outcome ?? it.t.reason).text}{it.t.outcome === 'mic_blocked' ? secs(it.t.ms) : ''}</p>
+                <p className="text-xs text-ink-soft">অ্যাকাউন্ট তৈরি হয়নি · IP {it.t.ip ?? '—'} · ব্রাউজার ID {shortId(it.t.browser_id)}</p>
+              </Card>
+            </li>
+          ) : (
+            (() => { const r = it.r; return (
+            <li key={'a' + r.user_id}>
               <Card className="grid gap-2 !p-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <b className="text-ink">{dhakaTime(r.joined_at)}</b>
@@ -158,6 +192,10 @@ function WebGuests() {
                 </div>
                 <p className="text-ink">{r.no_device ? 'ডিভাইসের তথ্য নেই (মাইকের আগেই থেমেছে)' : deviceText(r.info)}</p>
                 {areaText(r.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(r.info)}</p>}
+                {r.tap?.outcome && r.tap.outcome !== 'call' && (
+                  <p className="rounded-xl bg-surface-2 px-3 py-2 font-semibold text-ink">{tapInfo(r.tap.outcome).text}{r.tap.outcome === 'mic_blocked' ? secs(r.tap.ms) : ''}</p>
+                )}
+                {r.tap?.outcome === 'call' && r.tap.ms && r.tap.ms >= 1000 && <p className="text-xs text-ink-soft">মাইকের বক্সে উত্তর দিতে লেগেছে {(r.tap.ms / 1000).toFixed(1)} সেকেন্ড।</p>}
                 <p className="text-xs text-ink-soft">IP {r.ip ?? '—'} · ব্রাউজার ID {shortId(r.browser_id)} · ফোন ছাপ {shortId(r.fp)}</p>
                 {r.status === 'blocked' && (
                   <div className="rounded-xl bg-surface-2 p-3">
@@ -202,26 +240,9 @@ function WebGuests() {
                 )}
               </Card>
             </li>
+            ); })()
           ))}
         </ul>
-      )}
-      {data && (data.tap_rows ?? []).length > 0 && offset === 0 && (
-        <div className="mt-3 grid gap-3">
-          <h2 className="text-base font-bold text-ink">অ্যাকাউন্ট তৈরির আগেই আটকেছে ({data.tap_fails})</h2>
-          <p className="text-xs text-ink-soft">কল বাটন চেপেছে, কিন্তু মাইক না পাওয়ায় অ্যাকাউন্টই তৈরি হয়নি (বেশিরভাগ Facebook-এর ব্রাউজার)।</p>
-          {(data.tap_rows ?? []).map((t, i) => (
-            <Card key={i} className="grid gap-2 !p-4 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <b className="text-ink">{dhakaTime(t.at)}</b>
-                <Badge tone="danger">{t.media === 'video' ? 'ভিডিও' : 'অডিও'} · মাইক পায়নি</Badge>
-              </div>
-              <p className="text-ink">{deviceText(t.info)}</p>
-              {areaText(t.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(t.info)}</p>}
-              <p className="font-semibold text-ink">{TAP_REASON[t.reason] ?? t.reason}</p>
-              <p className="text-xs text-ink-soft">IP {t.ip ?? '—'} · ব্রাউজার ID {shortId(t.browser_id)}</p>
-            </Card>
-          ))}
-        </div>
       )}
       {data && (offset > 0 || data.rows.length >= PAGE) && (
         <div className="mt-3 flex gap-2">

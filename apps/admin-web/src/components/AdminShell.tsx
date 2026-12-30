@@ -52,7 +52,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: '/', label: 'Dashboard', Icon: LayoutDashboard },
   { href: '/users', label: 'Users & Listeners', Icon: Users, menu: 'users' },
-  { href: '/web-guests', label: 'ওয়েব গেস্ট', Icon: Users, menu: 'webguests' },
+  { href: '/web-guests', label: 'অতিথি', Icon: Users, menu: 'webguests' },
   { href: '/guest-free-mode', label: 'Guest ফ্রি মোড', Icon: Gift, menu: 'guestfree' },
   { href: '/rates', label: 'Rates', Icon: Tags, menu: 'rates' },
   { href: '/full-friendly-session', label: 'Full Friendly Session', Icon: Gift, menu: 'friendly' },
