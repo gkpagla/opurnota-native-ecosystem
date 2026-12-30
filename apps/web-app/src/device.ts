@@ -1,5 +1,6 @@
 import { holdMedia, unlockAudio } from './call-media';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { visitId } from './visit';
 
 /**
  * Website only. Sends a browser ID and a device fingerprint to the server so "one free minute per phone per day"
@@ -166,7 +167,7 @@ export async function askMedia(media: 'audio' | 'video', onAsking?: () => void):
 }
 
 /** Device details that need no waiting (model, system, browser) so the tap itself can be recorded at once. */
-function basicInfo(): Record<string, string | boolean> {
+export function basicInfo(): Record<string, string | boolean> {
   const ua = navigator.userAgent || '';
   const pick = (re: RegExp) => ua.match(re)?.[1] ?? '';
   const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS X/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : '';
@@ -189,7 +190,7 @@ function basicInfo(): Record<string, string | boolean> {
  */
 export async function recordTap(supabase: SupabaseClient, media: 'audio' | 'video'): Promise<string | null> {
   try {
-    const { data, error } = await supabase.rpc('web_visitor_tap', { p_browser: browserId(), p_fp: await deviceFingerprint(), p_media: media, p_info: basicInfo() });
+    const { data, error } = await supabase.rpc('web_visitor_tap', { p_browser: browserId(), p_fp: await deviceFingerprint(), p_media: media, p_info: basicInfo(), p_visit: visitId() });
     return error || typeof data !== 'string' ? null : data;
   } catch { return null; }
 }

@@ -8,8 +8,9 @@ import { WebPush } from './src/WebPush';
 import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
 import type { Session } from '@supabase/supabase-js';
-import { askMedia, browserId, finishTap, inAppBrowser, looksLikeBot, mediaState, recordTap, registerWebDevice, startGeo } from './src/device';
+import { askMedia, basicInfo, browserId, finishTap, inAppBrowser, looksLikeBot, mediaState, recordTap, registerWebDevice, startGeo } from './src/device';
 import type { TapOutcome } from './src/device';
+import { visitBegin, visitFlush, visitStep } from './src/visit';
 import { VisitorLanding } from './src/VisitorHome';
 
 type Role = 'a' | 'b';
@@ -74,6 +75,7 @@ export default function App() {
       if (creating.current) return;
       creating.current = true; setLandingBusy(true); setLandingError(''); setLandingHelp(null); setLandingAsk(null); setLandingMedia(media);
       // The tap is counted RIGHT NOW, before any microphone answer (a person who leaves without answering is still counted). Not awaited.
+      visitStep(media, 'mic');
       const t0 = Date.now();
       const tapP: Promise<string | null> = reuseTap !== undefined ? Promise.resolve(reuseTap) : recordTap(supabase, media);
       const before = mediaState(media);
@@ -99,6 +101,7 @@ export default function App() {
             const tapId = await tapP;
             if (first === 'timeout') void allowed.then((r) => { if (r === 'ok' && alive) void callAs.current(media, tapId); });
             void finishTap(supabase, tapId, outcome, first === 'timeout' ? 10000 : micMs);
+            visitStep('mic_fail', 'landing'); visitFlush();
             if (alive) { setLandingHelp('inapp'); setLandingError('মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।'); }
             return;
           }
@@ -117,6 +120,7 @@ export default function App() {
           const tapId = await tapP;
           await registerWebDevice(supabase, data.user.id, { stuck: 'mic' });
           await finishTap(supabase, tapId, w.outcome, micMs);
+          visitStep('mic_fail', 'landing'); visitFlush();
           await supabase.auth.signOut();
           if (alive) {
             // No box was shown (instant refusal) or the permission is blocked: show the matching help with the big "open in Chrome" button.
@@ -126,6 +130,7 @@ export default function App() {
           return;
         }
         void tapP.then((tapId) => finishTap(supabase, tapId, 'call', micMs));
+        visitStep('mic_ok', 'call');
         const blocked = await registerWebDevice(supabase, data.user.id);
         // This phone's free minute is already used today: no call is started, the visitor page shows the register card.
         autoStart.current = blocked ? undefined : media;
@@ -154,12 +159,16 @@ export default function App() {
           // The browser ID lets the server count each browser once a day ("পেজ খুলেছে" on the admin page). Server without that argument yet: ask the old way.
           cfgAsk.current ??= (async () => {
             try {
-              const first = await supabase.rpc('web_visitor_config', { p_browser: browserId() });
+              // Also creates this page open's visit row (device basics only) and returns its id; older servers answer the old way.
+              let first = await supabase.rpc('web_visitor_config', { p_browser: browserId(), p_info: basicInfo() });
+              if (first.error) first = await supabase.rpc('web_visitor_config', { p_browser: browserId() });
               return first.error ? await supabase.rpc('web_visitor_config') : first;
             } catch { return null; }
           })();
           const cfg = await cfgAsk.current;
           on = !!cfg && !cfg.error && (cfg.data as { enabled?: boolean } | null)?.enabled === true;
+          const vid = (cfg?.data as { visit?: string | null } | null)?.visit;
+          if (vid && config.ok) visitBegin(vid, config.config.supabaseUrl, config.config.supabaseAnonKey);
         }
         if (alive) { setLandingOn(on); setRole(entryRef.current.role); setSignedIn(false); }
         return;
@@ -181,6 +190,7 @@ export default function App() {
       setSignedIn(true);
     };
     leave.current = async (start) => {
+      visitStep(start === 'register' ? 'register' : 'login', start === 'register' ? 'register' : 'login'); visitFlush();
       // From the visitor home: go to registration or login. The visitor account is dropped; the device record keeps today's free minute used.
       // The visitor already saw the site: no intro slides before registration/login.
       try { window.localStorage.setItem('opurnota:intro:v1:a', 'yes'); } catch { /* private mode */ }

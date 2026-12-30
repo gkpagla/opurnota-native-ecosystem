@@ -6,7 +6,8 @@ import { useSignedIn } from '../../../packages/native-ui/src/auth';
 import { useCall } from '../../../packages/native-ui/src/call/CallProvider';
 import { useNav } from '../../../packages/native-ui/src/nav';
 import { dhakaToday } from '../../../packages/native-ui/src/format';
-import { askMedia, clockSkew, inAppBrowser, mediaState } from './device';
+import { askMedia, clockSkew, finishTap, inAppBrowser, mediaState, recordTap } from './device';
+import { visitStep } from './visit';
 import { diagText, releaseHeld } from './call-media';
 
 const teal = '#0E8679';
@@ -257,6 +258,12 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
   useEffect(() => onSettled(() => { void loadFree(); }), [onSettled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useCallTrail(supabase, state, onSettled);
+  // For the visit report: the call really running (the server saw the media) and its end.
+  const ran = useRef(false);
+  useEffect(() => {
+    if (state.active && state.freeRemaining !== null && !ran.current) { ran.current = true; visitStep('connected', 'call'); }
+    if (!state.active && ran.current) { ran.current = false; visitStep('call_end', 'after_call'); }
+  }, [state.active, state.freeRemaining]);
 
   const used = freeUsed !== null && freeUsed >= DAILY_FREE_SECONDS;
   const inCall = state.busy || state.active || Boolean(state.incoming);
@@ -273,13 +280,24 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
   // A returning visitor taps a button here: ask the browser first (inside the tap), then send the request.
   const call = async (m: Media) => {
     setDenied(''); setHelp(null); setLastMedia(m);
+    // This tap is counted at the tap too (same as on the landing page).
+    visitStep(m, 'mic');
+    const t0 = Date.now();
+    const tap = recordTap(supabase, m);
+    const before = mediaState(m);
     const r = await askMedia(m, () => setAsk(m));
+    const took = Date.now() - t0;
     setAsk(null);
     if (r !== 'ok') {
-      setHelp(inAppBrowser() ? 'inapp' : (await mediaState(m)) === 'denied' ? 'blocked' : null);
+      const st = await before;
+      void tap.then((id) => finishTap(supabase, id, r === 'missing' ? 'mic_missing' : st === 'denied' ? 'mic_denied_before' : took < 800 ? 'mic_instant' : 'mic_blocked', took));
+      visitStep('mic_fail', 'landing');
+      setHelp(inAppBrowser() || (took < 800 && st !== 'denied') ? 'inapp' : st === 'denied' ? 'blocked' : null);
       setDenied('কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
       return;
     }
+    void tap.then((id) => finishTap(supabase, id, 'call', took));
+    visitStep('mic_ok', 'call');
     void startCall(m, undefined, false);
   };
 
