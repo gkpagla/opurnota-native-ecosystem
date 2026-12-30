@@ -4,7 +4,7 @@ import { avatarColor, colors } from './theme';
 import type { useAdminCall } from './useAdminCall';
 
 type Call = ReturnType<typeof useAdminCall>;
-const BG = '#0B1F24';
+const BG = '#2E1065';
 
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
