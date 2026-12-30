@@ -12,6 +12,7 @@ import { CallChatHistory } from '@/src/components/CallChatHistory';
 import { SeparateUsers } from '@/src/components/SeparateUsers';
 import { ListenerMoneySummary, ListenerMoneyHistory, type MoneyCard } from '@/src/components/ListenerMoney';
 import { UserBlocks } from '@/src/components/UserBlocks';
+import { ListenerCallSwitches } from '@/src/components/ListenerCallSwitches';
 import { WalletCredit, WalletDebit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
@@ -245,6 +246,7 @@ function UserDetail() {
             </Card>
           </div>
           {user.role !== 'admin' && can('users.manage') && <SeparateUsers key={'sep' + user.id} userId={user.id} nickname={user.nickname} />}
+          {user.role === 'b' && can('users.manage') && <ListenerCallSwitches key={'lcs' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('users.manage') && <UserBlocks key={'blk' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('support.manage') && <CallChatHistory key={'cch' + user.id} userId={user.id} />}
           {user.role !== 'admin' && <ListenerLocation key={user.id} userId={user.id} />}
