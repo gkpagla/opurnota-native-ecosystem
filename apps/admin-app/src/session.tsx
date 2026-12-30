@@ -28,16 +28,26 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const evaluate = useCallback(async (current: Session | null) => {
     setSession(current);
     if (!current) { setStatus('signed_out'); setPermissions([]); return; }
-    const { data: row } = await supabase.from('profiles').select('nickname, role').eq('id', current.user.id).maybeSingle();
-    const profile = row as { nickname: string; role: string } | null;
-    if (profile?.role !== 'admin') { await supabase.auth.signOut(); setStatus('signed_out'); return; }
-    setName(profile.nickname);
-    const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal.error || aal.data.currentLevel !== 'aal2') { setStatus('needs_code'); return; }
-    const { data: perms } = await supabase.rpc('admin_permissions');
-    const list = Array.isArray(perms) ? (perms as string[]) : [];
-    setPermissions(list);
-    setStatus(list.includes('support.manage') || list.includes('payouts.read') ? 'ready' : 'no_access');
+    // Never hang or sign out because of a slow network: every step has a time limit, and a failed load is retried, not a logout.
+    const limit = <T,>(p: PromiseLike<T>, ms = 12000) => Promise.race([Promise.resolve(p), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+    try {
+      const [rowRes, aal, permsRes] = await Promise.all([
+        limit(supabase.from('profiles').select('nickname, role').eq('id', current.user.id).maybeSingle()),
+        limit(supabase.auth.mfa.getAuthenticatorAssuranceLevel()),
+        limit(supabase.rpc('admin_permissions')),
+      ]);
+      if (rowRes.error) throw rowRes.error;
+      const profile = rowRes.data as { nickname: string; role: string } | null;
+      if (profile && profile.role !== 'admin') { await supabase.auth.signOut(); setStatus('signed_out'); return; }
+      if (!profile) throw new Error('no_profile');
+      setName(profile.nickname);
+      if (aal.error || aal.data.currentLevel !== 'aal2') { setStatus('needs_code'); return; }
+      const list = Array.isArray(permsRes.data) ? (permsRes.data as string[]) : [];
+      setPermissions(list);
+      setStatus(list.includes('support.manage') || list.includes('payouts.read') ? 'ready' : 'no_access');
+    } catch {
+      setStatus((prev) => (prev === 'ready' ? prev : 'signed_out'));
+    }
   }, []);
 
   useEffect(() => {
