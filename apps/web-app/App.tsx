@@ -8,7 +8,8 @@ import { WebPush } from './src/WebPush';
 import { RegisteredPage } from './src/RegisteredPage';
 import { parseReferPath } from '../../packages/native-ui/src/refer';
 import type { Session } from '@supabase/supabase-js';
-import { askMedia, browserId, inAppBrowser, looksLikeBot, mediaState, recordTapFail, registerWebDevice, startGeo } from './src/device';
+import { askMedia, browserId, finishTap, inAppBrowser, looksLikeBot, mediaState, recordTap, registerWebDevice, startGeo } from './src/device';
+import type { TapOutcome } from './src/device';
 import { VisitorLanding } from './src/VisitorHome';
 
 type Role = 'a' | 'b';
@@ -53,7 +54,7 @@ export default function App() {
   const [landingAsk, setLandingAsk] = useState<'audio' | 'video' | null>(null);
   const [landingMedia, setLandingMedia] = useState<'audio' | 'video'>('audio');
   const autoStart = useRef<'audio' | 'video' | undefined>(undefined);
-  const callAs = useRef<(m: 'audio' | 'video') => Promise<void>>(async () => undefined);
+  const callAs = useRef<(m: 'audio' | 'video', reuseTap?: string | null) => Promise<void>>(async () => undefined);
   const creating = useRef(false);
   const cfgAsk = useRef<Promise<{ error: unknown; data: unknown } | null> | null>(null);
   const leave = useRef<(start?: InitialRoute) => Promise<void>>(async () => undefined);
@@ -69,22 +70,35 @@ export default function App() {
     let alive = true;
 
     /** The visitor tapped a call button: only now a throw-away Guest account is created (any failure shows a message and keeps the page). */
-    callAs.current = async (media) => {
+    callAs.current = async (media, reuseTap) => {
       if (creating.current) return;
       creating.current = true; setLandingBusy(true); setLandingError(''); setLandingHelp(null); setLandingAsk(null); setLandingMedia(media);
+      // The tap is counted RIGHT NOW, before any microphone answer (a person who leaves without answering is still counted). Not awaited.
+      const t0 = Date.now();
+      const tapP: Promise<string | null> = reuseTap !== undefined ? Promise.resolve(reuseTap) : recordTap(supabase, media);
+      const before = mediaState(media);
       // The microphone prompt is asked NOW (inside the tap) and at the same time as the account is created, so the listener never waits for the Allow tap.
       // The Bengali "Allow" helper shows only while the browser really is showing its box.
       startGeo();
       const inApp = inAppBrowser();
-      const allowed = askMedia(media, () => { if (alive) setLandingAsk(media); });
+      let micMs = 0;
+      const allowed = askMedia(media, () => { if (alive) setLandingAsk(media); }).then((r) => { micMs = Date.now() - t0; return r; });
+      /** Why the microphone was not given. instant = no box was shown (phone/Facebook refused at once); slow = the person pressed Block. An estimate. */
+      const why = async (r: 'denied' | 'missing'): Promise<{ outcome: TapOutcome; state: string }> => {
+        const state = await before;
+        if (r === 'missing') return { outcome: 'mic_missing', state };
+        return { outcome: state === 'denied' ? 'mic_denied_before' : micMs < 800 ? 'mic_instant' : 'mic_blocked', state };
+      };
       try {
         // Facebook / Instagram browsers often cannot give the microphone: find out BEFORE an account is created and show the "open in Chrome" help instead.
-        // A box nobody answers (Facebook Lite) gives up after 45 s; if it is allowed later the call still goes on.
+        // A box nobody answers (Facebook Lite) gives up after 10 s; if it is allowed later the call still goes on (same tap, not counted twice).
         if (inApp) {
-          const first = await Promise.race([allowed, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 45000))]);
+          const first = await Promise.race([allowed, new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 10000))]);
           if (first !== 'ok') {
-            if (first === 'timeout') void allowed.then((r) => { if (r === 'ok' && alive) void callAs.current(media); });
-            void recordTapFail(supabase, media, first === 'timeout' ? 'mic_timeout' : first === 'missing' ? 'mic_missing' : 'mic_refused');
+            const outcome: TapOutcome = first === 'timeout' ? 'mic_timeout' : (await why(first)).outcome;
+            const tapId = await tapP;
+            if (first === 'timeout') void allowed.then((r) => { if (r === 'ok' && alive) void callAs.current(media, tapId); });
+            void finishTap(supabase, tapId, outcome, first === 'timeout' ? 10000 : micMs);
             if (alive) { setLandingHelp('inapp'); setLandingError('মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।'); }
             return;
           }
@@ -98,22 +112,27 @@ export default function App() {
         const { data, error } = signed;
         if (error || !data.session || !data.user) throw error ?? new Error('no session');
         if (ok !== 'ok') {
-          // Keep a record that this visitor stopped at the microphone (admin page "ওয়েব গেস্ট"), then sign the throw-away account out.
+          // Keep a record that this visitor stopped at the microphone (admin page "অতিথি"), then sign the throw-away account out.
+          const w = await why(ok);
+          const tapId = await tapP;
           await registerWebDevice(supabase, data.user.id, { stuck: 'mic' });
+          await finishTap(supabase, tapId, w.outcome, micMs);
           await supabase.auth.signOut();
-          const state = await mediaState(media);
           if (alive) {
-            setLandingHelp(state === 'denied' ? 'blocked' : null);
+            // No box was shown (instant refusal) or the permission is blocked: show the matching help with the big "open in Chrome" button.
+            setLandingHelp(w.state === 'denied' ? 'blocked' : w.outcome === 'mic_instant' ? 'inapp' : null);
             setLandingError(media === 'video' ? 'ভিডিও কলের জন্য ক্যামেরা ও মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।' : 'কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
           }
           return;
         }
+        void tapP.then((tapId) => finishTap(supabase, tapId, 'call', micMs));
         const blocked = await registerWebDevice(supabase, data.user.id);
         // This phone's free minute is already used today: no call is started, the visitor page shows the register card.
         autoStart.current = blocked ? undefined : media;
         if (!alive) return;
         setRole('a'); setVisitor(true); setLandingOn(false); setSignedIn(true);
       } catch {
+        void tapP.then((tapId) => finishTap(supabase, tapId, 'error', Date.now() - t0));
         if (alive) setLandingError('এই মুহূর্তে কল শুরু করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন বা লগইন করুন।');
       } finally { creating.current = false; if (alive) { setLandingBusy(false); setLandingAsk(null); } }
     };

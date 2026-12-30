@@ -97,6 +97,8 @@ export async function deviceInfo(geoWaitMs = 300): Promise<Record<string, string
   const [browser, browserVersion] = /Edg\/([\d.]+)/.test(ua) ? ['Edge', pick(/Edg\/([\d.]+)/)]
     : /OPR\/([\d.]+)/.test(ua) ? ['Opera', pick(/OPR\/([\d.]+)/)]
     : /SamsungBrowser\/([\d.]+)/.test(ua) ? ['Samsung Browser', pick(/SamsungBrowser\/([\d.]+)/)]
+    : /FBAN\/EMA/.test(ua) ? ['Facebook Lite', pick(/FBAV\/([\d.]+)/)]
+    : /MESSENGER|Orca-Android|FBAN\/Orca/i.test(ua) ? ['Messenger', pick(/FBAV\/([\d.]+)/)]
     : /FBAV\/([\d.]+)/.test(ua) ? ['Facebook app', pick(/FBAV\/([\d.]+)/)]
     : /Instagram ([\d.]+)/.test(ua) ? ['Instagram app', pick(/Instagram ([\d.]+)/)]
     : /Firefox\/([\d.]+)/.test(ua) ? ['Firefox', pick(/Firefox\/([\d.]+)/)]
@@ -163,10 +165,43 @@ export async function askMedia(media: 'audio' | 'video', onAsking?: () => void):
   } finally { if (timer) clearTimeout(timer); }
 }
 
-/** A call tap that failed before any account existed (Facebook browsers): one small anonymous record, capped by the server. Never throws. */
-export async function recordTapFail(supabase: SupabaseClient, media: 'audio' | 'video', reason: 'mic_missing' | 'mic_refused' | 'mic_timeout'): Promise<void> {
+/** Device details that need no waiting (model, system, browser) so the tap itself can be recorded at once. */
+function basicInfo(): Record<string, string | boolean> {
+  const ua = navigator.userAgent || '';
+  const pick = (re: RegExp) => ua.match(re)?.[1] ?? '';
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS X/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : '';
+  let model = '';
+  if (os === 'Android') { const m = pick(/Android [\d.]+; ([^;)]+?)(?: Build|\))/); if (m && m !== 'K') model = m; }
+  if (os === 'iOS') model = /iPad/i.test(ua) ? 'iPad' : 'iPhone';
+  const browser = /FBAN\/EMA/.test(ua) ? 'Facebook Lite' : /MESSENGER|Orca-Android|FBAN\/Orca/i.test(ua) ? 'Messenger' : /FBAV\//.test(ua) ? 'Facebook app'
+    : /Instagram/.test(ua) ? 'Instagram app' : /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Browser'
+    : /Firefox\//.test(ua) ? 'Firefox' : /(?:Chrome|CriOS)\//.test(ua) ? 'Chrome' : /Version\/[\d.]+.*Safari/.test(ua) ? 'Safari' : '';
+  const info: Record<string, string | boolean> = { mobile: /Mobi|Android|iPhone|iPad/i.test(ua), screen: `${screen.width}x${screen.height}` };
+  if (model) info.model = model;
+  if (os) info.os = os;
+  if (browser) info.browser = browser;
+  return info;
+}
+
+/**
+ * Counts the call-button tap AT the tap, before any microphone answer (so a person who leaves without answering is still counted).
+ * Returns the tap id (null when the server did not take it). Never throws; the call never waits for it beyond the single request.
+ */
+export async function recordTap(supabase: SupabaseClient, media: 'audio' | 'video'): Promise<string | null> {
   try {
-    await supabase.rpc('web_visitor_tap_fail', { p_browser: browserId(), p_fp: await deviceFingerprint(), p_media: media, p_reason: reason, p_info: await deviceInfo() });
+    const { data, error } = await supabase.rpc('web_visitor_tap', { p_browser: browserId(), p_fp: await deviceFingerprint(), p_media: media, p_info: basicInfo() });
+    return error || typeof data !== 'string' ? null : data;
+  } catch { return null; }
+}
+
+export type TapOutcome = 'call' | 'mic_denied_before' | 'mic_instant' | 'mic_blocked' | 'mic_timeout' | 'mic_missing' | 'error';
+
+/** Adds how the tap ended (and the area, when known). Never throws. */
+export async function finishTap(supabase: SupabaseClient, tapId: string | null, outcome: TapOutcome, ms: number): Promise<void> {
+  if (!tapId) return;
+  try {
+    const geo = await Promise.race([startGeo(), new Promise<Record<string, string>>((r) => setTimeout(() => r({}), 400))]);
+    await supabase.rpc('web_visitor_tap_done', { p_id: tapId, p_outcome: outcome, p_ms: Math.round(ms), p_info: Object.keys(geo).length ? geo : null });
   } catch { /* diagnostics only */ }
 }
 

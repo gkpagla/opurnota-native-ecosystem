@@ -32,8 +32,8 @@ function InAppHelp() {
     <View style={{ backgroundColor: '#FFF4E5', borderRadius: 16, padding: 14, gap: 10, borderWidth: 1, borderColor: '#FBD38D' }}>
       <Text style={{ color: '#9A3412', fontWeight: '800', fontSize: 16 }}>এই ব্রাউজারে মাইক চালু করা যাচ্ছে না</Text>
       <Text style={{ color: '#7C2D12', lineHeight: 20 }}>কল করতে এই পাতাটি Chrome-এ খুলুন, তারপর কল করুন।</Text>
-      <Pressable accessibilityRole="button" onPress={open} style={{ backgroundColor: orange, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}>
-        <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>Chrome-এ খুলুন</Text>
+      <Pressable accessibilityRole="button" onPress={open} style={{ backgroundColor: orange, borderRadius: 16, minHeight: 68, paddingVertical: 18, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#fff', fontWeight: '900', fontSize: 22 }}>Chrome-এ খুলুন</Text>
       </Pressable>
       {tried || copied ? (
         <View style={{ gap: 8 }}>
