@@ -200,6 +200,7 @@ function WebGuests() {
                   <Badge>{it.v.steps.some((x) => x === 'register' || x === 'login') ? 'পেজ খুলেছে · রেজিস্ট্রেশন/লগইনে গেছে' : 'পেজ খুলেছে · কল বাটন চাপেনি'}</Badge>
                 </div>
                 <p className="text-ink">{deviceText(it.v.info)}</p>
+                {areaText(it.v.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(it.v.info)}</p>}
                 <VisitLines v={it.v} />
                 <p className="text-xs text-ink-soft">IP {it.v.ip ?? '—'} · ব্রাউজার ID {shortId(it.v.browser_id)}</p>
               </Card>
