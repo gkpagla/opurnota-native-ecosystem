@@ -7,7 +7,8 @@ import { callNative } from '@opurnota/call-native';
 import { ensureCallPermissions } from '../call/agora';
 import { useApp } from '../auth';
 import { useV3 } from '../v3';
-import { Button, Card, H2, P } from '../ui';
+import { BrandLogo, Button, Card, H2, P } from '../ui';
+import { CALL_VIOLET, CallBackdrop, HandsetIcon, PulseRings } from './callKit';
 import { colors } from '../theme';
 
 /** Token route lives on the live web (only it holds the Agora key). Override per build if needed. */
@@ -177,31 +178,32 @@ export function ScreenShareSupport() {
     <>
       {request?.kind === 'call' ? (
         <Modal visible transparent={false} animationType="slide" statusBarTranslucent onRequestClose={() => void decline()}>
-          <View style={{ flex: 1, backgroundColor: '#2E1065', paddingTop: 80, paddingBottom: 56, alignItems: 'center', justifyContent: 'space-between' }}>
+          <CallBackdrop style={{ paddingTop: 80, paddingBottom: 56, alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ alignItems: 'center', gap: 10, paddingHorizontal: 28 }}>
-              <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, backgroundColor: '#C4B5FD' }}>
-                <Text style={{ color: '#2E1065', fontWeight: '800', fontSize: 13 }}>✔ অফিসিয়াল অপূর্নতা অ্যাডমিন কল</Text>
+              <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(196,181,253,0.18)', borderWidth: 1, borderColor: CALL_VIOLET.accent }}>
+                <Text style={{ color: CALL_VIOLET.accent, fontWeight: '800', fontSize: 13 }}>অফিসিয়াল অপূর্ণতা অ্যাডমিন কল</Text>
               </View>
-              <View style={{ marginTop: 28, width: 140, height: 140, borderRadius: 70, borderWidth: 4, borderColor: '#C4B5FD', backgroundColor: '#6D28D9', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 60 }}>🛡️</Text>
+              <View style={{ marginTop: 34, width: 150, height: 150, alignItems: 'center', justifyContent: 'center' }}>
+                <PulseRings size={150} active />
+                <View style={{ borderWidth: 3, borderColor: CALL_VIOLET.accent, borderRadius: 78, padding: 3 }}><BrandLogo size={138} round={69} /></View>
               </View>
-              <Text style={{ marginTop: 16, color: '#fff', fontSize: 27, fontWeight: '800' }}>অপূর্নতা সাপোর্ট</Text>
-              <Text style={{ color: '#C4B5FD', fontSize: 16, fontWeight: '700' }}>বিনামূল্যের কল · কোনো টাকা কাটা হবে না</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.75)', textAlign: 'center', fontSize: 14, marginTop: 6 }}>এটি সাধারণ কল নয়। অ্যাডমিন টিম আপনার সাথে কথা বলতে চাইছে। কিছু রেকর্ড হবে না।</Text>
+              <Text style={{ marginTop: 22, color: '#fff', fontSize: 27, fontWeight: '800' }}>অপূর্ণতা সাপোর্ট</Text>
+              <Text style={{ color: CALL_VIOLET.accent, fontSize: 16, fontWeight: '700' }}>বিনামূল্যের কল · কোনো টাকা কাটা হবে না</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.72)', textAlign: 'center', fontSize: 14, marginTop: 6 }}>এটি সাধারণ কল নয়। অ্যাডমিন টিম আপনার সাথে কথা বলতে চাইছে।</Text>
               {error ? <Text style={{ color: '#FDBA74', fontSize: 13 }}>{error}</Text> : null}
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>{left > 0 ? `${left} সেকেন্ডের মধ্যে ধরুন` : 'অনুরোধের মেয়াদ শেষ'}</Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-around', width: '100%', paddingHorizontal: 40 }}>
               <Pressable accessibilityRole="button" accessibilityLabel="কেটে দিন" disabled={busy} onPress={() => void decline()} style={{ alignItems: 'center', gap: 8 }}>
-                <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#DC2626', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 30, color: '#fff', transform: [{ rotate: '135deg' }] }}>📞</Text></View>
+                <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#E11D48', alignItems: 'center', justifyContent: 'center' }}><HandsetIcon size={32} down /></View>
                 <Text style={{ color: '#fff' }}>কেটে দিন</Text>
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="কল ধরুন" disabled={busy || left <= 0} onPress={() => void accept()} style={{ alignItems: 'center', gap: 8, opacity: left <= 0 ? 0.4 : 1 }}>
-                <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 30, color: '#fff' }}>📞</Text></View>
+                <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center' }}><HandsetIcon size={32} /></View>
                 <Text style={{ color: '#fff' }}>কল ধরুন</Text>
               </Pressable>
             </View>
-          </View>
+          </CallBackdrop>
         </Modal>
       ) : null}
       <Modal visible={Boolean(request) && request?.kind !== 'call'} transparent animationType="fade" onRequestClose={() => void decline()}>
@@ -219,8 +221,8 @@ export function ScreenShareSupport() {
         </View>
       </Modal>
       {live ? (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: liveKind === 'call' ? '#2E1065' : colors.danger, paddingTop: 36, paddingBottom: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 9999, elevation: 20 }}>
-          <Text style={{ color: '#fff', flex: 1, fontSize: 13, fontWeight: '600' }}>{liveKind === 'call' ? '🛡️ অপূর্নতা সাপোর্ট · বিনামূল্যের কল চলছে' : 'আপনার স্ক্রিন সাপোর্টকে দেখানো হচ্ছে · মাইক চালু'}</Text>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: liveKind === 'call' ? '#1E0B4B' : colors.danger, paddingTop: 36, paddingBottom: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 9999, elevation: 20 }}>
+          <Text style={{ color: '#fff', flex: 1, fontSize: 13, fontWeight: '600' }}>{liveKind === 'call' ? 'অপূর্ণতা সাপোর্ট · বিনামূল্যের কল চলছে' : 'আপনার স্ক্রিন সাপোর্টকে দেখানো হচ্ছে · মাইক চালু'}</Text>
           <Button label={liveKind === 'call' ? 'কল শেষ' : 'বন্ধ করুন'} variant="light" onPress={() => void stopAll(true)} />
         </View>
       ) : null}
