@@ -5,7 +5,7 @@ import { RequirePermission } from '@/src/components/AdminShell';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Notice, PageHeader, Switch } from '@/src/ui/primitives';
 import { useViewOnly } from '@/src/ui/view-only';
-import { fetchUsage, prepareImage, prepareVideo, uploadPrepared, type Usage } from '@/src/lib/story-media';
+import { deleteMedia, fetchUsage, prepareImage, prepareVideo, uploadPrepared, type Usage } from '@/src/lib/story-media';
 
 export default function StorySettings() {
   return <RequirePermission permission="settings.manage"><Allowance /><AdminChat /></RequirePermission>;
@@ -14,6 +14,7 @@ export default function StorySettings() {
 type StoryMessage = {
   id: string; body: string; sent_at: string; sender: string; nickname: string; role: 'a' | 'b' | 'admin';
   media_kind: 'image' | 'video' | null; media_key: string | null; media_thumb: string | null; media_w: number | null; media_h: number | null;
+  reactions?: Array<{ emoji: string; name: string; role: 'a' | 'b' | 'admin' }>;
 };
 const gb = (n: number) => (n / 1073741824).toFixed(2) + ' GB';
 
@@ -29,6 +30,9 @@ function AdminChat() {
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState('');
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [openReact, setOpenReact] = useState<string | null>(null);
   const viewOnly = useViewOnly();
   const uploaded = useRef<{ file: File; key: string; thumb: string | null; kind: 'image' | 'video'; w: number; h: number } | null>(null);
 
@@ -57,6 +61,29 @@ function AdminChat() {
     const timer = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 30000);
     return () => clearInterval(timer);
   }, [load, loadUsage]);
+
+  async function remove(id: string) {
+    if (deleting) return;
+    setDeleting(true);
+    setNote(null);
+    try {
+      const { data, error } = await getSupabase().rpc('admin_story_delete', { p_id: id });
+      if (error) throw new Error(error.message);
+      const keys = Array.isArray(data) ? (data as string[]) : [];
+      if (keys.length) {
+        const session = (await getSupabase().auth.getSession()).data.session;
+        if (session) await deleteMedia(keys, session.access_token).catch(() => undefined);
+      }
+      setConfirmId(null);
+      setNote({ ok: true, text: 'মেসেজটি সবার জন্য মুছে ফেলা হয়েছে।' });
+      await load();
+      void loadUsage();
+    } catch {
+      setNote({ ok: false, text: 'মুছে ফেলা যায়নি। আবার চেষ্টা করুন।' });
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   async function send() {
     const text = draft.trim();
@@ -136,6 +163,37 @@ function AdminChat() {
               <video src={base + m.media_key} poster={m.media_thumb ? base + m.media_thumb : undefined} controls preload="none" className="max-h-72 rounded-xl" />
             )}
             {!(m.media_kind && /^(📷 ছবি|🎬 ভিডিও)$/.test(m.body)) && <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>}
+            {!!m.reactions?.length && (
+              <div className="grid gap-1">
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.entries(m.reactions.reduce<Record<string, string[]>>((acc, r) => { (acc[r.emoji] ??= []).push(r.name); return acc; }, {})).map(([emoji, names]) => {
+                    const key = m.id + emoji;
+                    return (
+                      <button key={emoji} type="button" onClick={() => setOpenReact(openReact === key ? null : key)}
+                        className={'inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 text-sm ' + (openReact === key ? 'border-primary bg-surface-2' : 'border-line bg-surface')}>
+                        <span>{emoji}</span><span className="text-xs font-semibold">{names.length}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {Object.entries(m.reactions.reduce<Record<string, string[]>>((acc, r) => { (acc[r.emoji] ??= []).push(r.name); return acc; }, {}))
+                  .filter(([emoji]) => openReact === m.id + emoji)
+                  .map(([emoji, names]) => (
+                    <p key={emoji} className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-ink-soft">{emoji} {names.join(', ')}</p>
+                  ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {confirmId === m.id ? (
+                <>
+                  <span className="text-xs font-semibold text-danger">সবার জন্য মুছে যাবে। নিশ্চিত?</span>
+                  <Button variant="danger" disabled={deleting || viewOnly} onClick={() => void remove(m.id)}>{deleting ? 'মুছছে…' : 'হ্যাঁ, মুছুন'}</Button>
+                  <Button variant="ghost" disabled={deleting} onClick={() => setConfirmId(null)}>না</Button>
+                </>
+              ) : (
+                <Button variant="ghost" disabled={viewOnly} onClick={() => setConfirmId(m.id)}>মুছুন</Button>
+              )}
+            </div>
           </div>
         ))}
       </div>

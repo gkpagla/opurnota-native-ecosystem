@@ -131,6 +131,13 @@ export default {
         await env.MEDIA_BUCKET.resumeMultipartUpload(id + '.mp4', uploadId).abort();
         return json(env, req, { ok: true });
       }
+      // Moderation: remove the files of a message the admin deleted.
+      if (req.method === 'POST' && url.pathname === '/del') {
+        const { keys } = await req.json() as { keys?: string[] };
+        const list = Array.isArray(keys) ? keys.filter(k => typeof k === 'string' && KEY.test(k)).slice(0, 4) : [];
+        if (list.length) await env.MEDIA_BUCKET.delete(list);
+        return json(env, req, { ok: true, deleted: list.length });
+      }
       return json(env, req, { error: 'not_found' }, 404);
     } catch (e) {
       return json(env, req, { error: 'failed', detail: String(e).slice(0, 200) }, 500);

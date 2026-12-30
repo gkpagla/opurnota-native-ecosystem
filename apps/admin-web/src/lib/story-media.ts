@@ -109,3 +109,9 @@ export async function uploadPrepared(p: Prepared, jwt: string, onProgress: (frac
   }
   return { key: `${id}.mp4`, thumb: thumbKey };
 }
+
+/** Removes the files of a deleted message from R2 (best effort: they also expire after 7 days). */
+export async function deleteMedia(keys: string[], jwt: string): Promise<void> {
+  if (!keys.length) return;
+  await call('/del', jwt, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }) });
+}
