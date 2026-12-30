@@ -121,6 +121,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const peerRef = useRef<string | null>(null);
   const finishing = useRef(false);
   const preparing = useRef(false);
+  /** True only for a normal random request (not a chosen listener, not a friendly session). */
+  const randomReq = useRef(false);
   const agoraRef = useRef<AgoraSession | null>(null);
   const settledListeners = useRef(new Set<() => void>());
 
@@ -278,7 +280,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         peerRef.current = row.listener_id;
         setState({ callId: row.call_id, active: true, status: 'সেশন সংযোগ হচ্ছে…' });
       } else if (row.state === 'closed' || Date.parse(row.expires_at) <= Date.now()) {
-        const kind = stateRef.current.media;
+        const kind = randomReq.current ? stateRef.current.media : null;
         void (async () => {
           await finish(false, 'কেউ সেশন গ্রহণ করেননি। আবার চেষ্টা করুন।');
           if (!kind) return;
@@ -300,6 +302,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const expected = fsSession ? fsSession.guest_paisa : rates[kind];
     if (stateRef.current.busy || preparing.current || !expected) return;
     preparing.current = true;
+    randomReq.current = !fsSession && !listenerId;
     setState({ busy: true, busyNotice: null, receipt: '', lastPeer: null, lastSession: null, lastPaid: null, media: kind, status: 'ক্যামেরা ও মাইক প্রস্তুত হচ্ছে…' });
     try {
       if (!fsSession && !listenerId) {
