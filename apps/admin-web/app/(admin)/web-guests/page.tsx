@@ -9,14 +9,16 @@ import { Badge, Button, Card, EmptyState, Notice, PageHeader, Stat } from '@/src
 
 /** public.admin_web_guests (live-sql/83_web_taps_guests_split.sql). Website visitors (not registered = "অতিথি"): connected calls and taps that did not connect, in one list. */
 interface DeviceInfo { model?: string; os?: string; os_version?: string; browser?: string; browser_version?: string; screen?: string; mobile?: boolean; stuck?: string; country?: string; region?: string; city?: string; net?: string }
+interface Visit { at: string; seconds: number | null; steps: string[]; last: string | null }
+interface VisitRow extends Visit { ip: string | null; browser_id: string | null; info: DeviceInfo | null }
 interface GuestCall { media: 'audio' | 'video'; at: string; seconds: number; listener: string | null }
 interface GuestRow {
   user_id: string; joined_at: string; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null;
   status: 'blocked' | 'used' | 'none'; reason: string | null; by_joined_at: string | null; by_info: DeviceInfo | null;
-  calls: GuestCall[]; tap?: { outcome: string | null; ms: number | null; at: string; media: 'audio' | 'video' } | null; no_device?: boolean; ends?: { at: string; end: string; trail: string }[]; registered_name: string | null; registered_at: string | null;
+  calls: GuestCall[]; visit?: Visit | null; tap?: { outcome: string | null; ms: number | null; at: string; media: 'audio' | 'video' } | null; no_device?: boolean; ends?: { at: string; end: string; trail: string }[]; registered_name: string | null; registered_at: string | null;
 }
-interface TapRow { at: string; media: 'audio' | 'video'; reason: string; outcome?: string; ms?: number | null; legacy?: boolean; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null }
-interface Result { day: string; taps?: number; tap_fails?: number; tap_rows?: TapRow[]; opens?: number; unique_opens?: number; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
+interface TapRow { at: string; media: 'audio' | 'video'; reason: string; outcome?: string; ms?: number | null; legacy?: boolean; visit?: Visit | null; ip: string | null; browser_id: string | null; fp: string | null; info: DeviceInfo | null }
+interface Result { day: string; visits?: number; visit_known?: number; visit_avg?: number | null; visit_rows?: VisitRow[]; taps?: number; tap_fails?: number; tap_rows?: TapRow[]; opens?: number; unique_opens?: number; visitors: number; called: number; blocked: number; registered: number; rows: GuestRow[] }
 
 const PAGE = 30;
 /** Why a tap did not become a call. "আন্দাজ" = an estimate from how fast the answer came: the server cannot know for sure. */
@@ -34,6 +36,30 @@ const TAP: Record<string, { badge: string; tone?: 'ok' | 'danger'; text: string 
 };
 const tapInfo = (outcome: string | null | undefined) => TAP[outcome ?? ''] ?? { badge: 'অজানা', text: outcome ?? '' };
 const secs = (ms: number | null | undefined) => (ms && ms >= 200 ? ` (বক্স দেখানোর ${(ms / 1000).toFixed(1)} সেকেন্ড পরে নাকচ)` : '');
+/** What the visitor did on the page (reported once when they left or hid the page). No typed text, only these fixed steps. */
+const STEP: Record<string, string> = {
+  audio: 'অডিও কল বাটন', video: 'ভিডিও কল বাটন', mic_ok: 'মাইক পেয়েছে', mic_fail: 'মাইক পায়নি', connected: 'কল সংযুক্ত হয়েছে', call_end: 'কল শেষ',
+  register: 'রেজিস্ট্রেশন বাটন', login: 'লগইন বাটন',
+};
+const LAST: Record<string, string> = { landing: 'শুরুর পাতায়', mic: 'মাইকের ধাপে', call: 'কলের ধাপে', after_call: 'কলের পরে', register: 'রেজিস্ট্রেশন পাতায়', login: 'লগইন পাতায়' };
+function visitText(v: Visit | null | undefined): { stay: string; did: string; left: string } | null {
+  if (!v) return null;
+  if (v.seconds === null || v.seconds === undefined) return { stay: 'কতক্ষণ ছিল: জানা নেই', did: '', left: 'কোথায় ছেড়েছে: জানা নেই (ব্রাউজার ছাড়ার খবর পাঠায়নি)' };
+  const stay = v.seconds >= 60 ? `${Math.floor(v.seconds / 60)} মিনিট ${v.seconds % 60} সেকেন্ড` : `${v.seconds} সেকেন্ড`;
+  const did = v.steps.length ? v.steps.map((x) => STEP[x] ?? x).join(' → ') : 'কিছুই চাপেনি';
+  return { stay: `পেজে ছিল: ${stay}`, did: `কী করেছে: ${did}`, left: `ছেড়েছে: ${LAST[v.last ?? ''] ?? '—'}` };
+}
+function VisitLines({ v }: { v: Visit | null | undefined }) {
+  const t = visitText(v);
+  if (!t) return null;
+  return (
+    <div className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-ink-soft">
+      <p className="font-semibold text-ink">{t.stay}</p>
+      {t.did && <p>{t.did}</p>}
+      <p>{t.left}</p>
+    </div>
+  );
+}
 const END_TEXT: Record<string, string> = {
   remote_quit: 'অপর পক্ষ (শ্রোতা) কলের চ্যানেল ছেড়ে গেছে',
   remote_signal: 'অপর পক্ষ কল কেটেছে (কাটার সংকেত এসেছে)',
@@ -98,12 +124,13 @@ function WebGuests() {
     return () => { alive = false; };
   }, [day, offset, tick]);
   // One list: visitor accounts (calls that connected or stopped later) and taps that never got an account, newest first.
-  type Item = { kind: 'acct'; at: string; r: GuestRow } | { kind: 'tap'; at: string; t: TapRow; i: number };
+  type Item = { kind: 'acct'; at: string; r: GuestRow } | { kind: 'tap'; at: string; t: TapRow; i: number } | { kind: 'visit'; at: string; v: VisitRow; i: number };
   const items = useMemo<Item[]>(() => {
     if (!data) return [];
     const all: Item[] = [
       ...data.rows.map((r): Item => ({ kind: 'acct', at: r.joined_at, r })),
       ...(offset === 0 ? (data.tap_rows ?? []).map((t, i): Item => ({ kind: 'tap', at: t.at, t, i })) : []),
+      ...(offset === 0 ? (data.visit_rows ?? []).map((v, i): Item => ({ kind: 'visit', at: v.at, v, i })) : []),
     ];
     return all.sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
   }, [data, offset]);
@@ -138,7 +165,7 @@ function WebGuests() {
         <Button variant="ghost" onClick={() => setTick((t) => t + 1)}>রিফ্রেশ</Button>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <div className="col-span-2"><Stat label="পেজ খুলেছে (আলাদা ব্রাউজার)" value={data ? (data.unique_opens ?? '—') : '—'} hint={data && data.opens ? `মোট ${data.opens} বার খুলেছে` : 'নতুন ভার্সন চালু হওয়ার পর থেকে গোনা শুরু'} /></div>
+        <div className="col-span-2"><Stat label="পেজ খুলেছে (আলাদা ব্রাউজার)" value={data ? (data.unique_opens ?? '—') : '—'} hint={data && data.opens ? `মোট ${data.opens} বার খুলেছে${data.visit_avg != null ? ` · গড় ${data.visit_avg} সেকেন্ড থেকেছে (${data.visit_known ?? 0}টির রিপোর্ট পাওয়া গেছে)` : ''}` : 'নতুন ভার্সন চালু হওয়ার পর থেকে গোনা শুরু'} /></div>
         <Stat label="কল বাটন চেপেছে" value={data ? (data.taps ?? data.visitors + (data.tap_fails ?? 0)) : '—'} />
         <Stat label="কল করল" value={data ? data.called : '—'} />
         <Stat label="রেজিস্ট্রেশন করল" value={data ? data.registered : '—'} />
@@ -165,7 +192,19 @@ function WebGuests() {
         <EmptyState>এই দিনে কোনো অতিথি নেই।</EmptyState>
       ) : (
         <ul className="mt-3 grid gap-3">
-          {items.map((it) => it.kind === 'tap' ? (
+          {items.map((it) => it.kind === 'visit' ? (
+            <li key={'v' + it.at + (it.v.browser_id ?? '') + it.i}>
+              <Card className="grid gap-2 !p-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <b className="text-ink">{dhakaTime(it.v.at)}</b>
+                  <Badge>{it.v.steps.some((x) => x === 'register' || x === 'login') ? 'পেজ খুলেছে · রেজিস্ট্রেশন/লগইনে গেছে' : 'পেজ খুলেছে · কল বাটন চাপেনি'}</Badge>
+                </div>
+                <p className="text-ink">{deviceText(it.v.info)}</p>
+                <VisitLines v={it.v} />
+                <p className="text-xs text-ink-soft">IP {it.v.ip ?? '—'} · ব্রাউজার ID {shortId(it.v.browser_id)}</p>
+              </Card>
+            </li>
+          ) : it.kind === 'tap' ? (
             <li key={'t' + it.at + (it.t.browser_id ?? '') + it.i}>
               <Card className="grid gap-2 !p-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
@@ -175,6 +214,7 @@ function WebGuests() {
                 <p className="text-ink">{deviceText(it.t.info)}</p>
                 {areaText(it.t.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(it.t.info)}</p>}
                 <p className="font-semibold text-ink">{tapInfo(it.t.outcome ?? it.t.reason).text}{it.t.outcome === 'mic_blocked' ? secs(it.t.ms) : ''}</p>
+                <VisitLines v={it.t.visit} />
                 <p className="text-xs text-ink-soft">অ্যাকাউন্ট তৈরি হয়নি · IP {it.t.ip ?? '—'} · ব্রাউজার ID {shortId(it.t.browser_id)}</p>
               </Card>
             </li>
@@ -186,8 +226,9 @@ function WebGuests() {
                   <b className="text-ink">{dhakaTime(r.joined_at)}</b>
                   {r.status === 'blocked' && <Badge tone="danger">ফ্রি বন্ধ</Badge>}
                   {r.status === 'used' && <Badge tone="ok">ফ্রি মিনিট নিয়েছে</Badge>}
-                  {r.status === 'none' && r.info?.stuck === 'mic' && <Badge tone="danger">মাইক চালু হয়নি</Badge>}
-                  {r.status === 'none' && r.info?.stuck !== 'mic' && <Badge>{r.calls.length === 0 ? 'কল শুরু হয়নি' : 'কল হয়েছে'}</Badge>}
+                  {r.status === 'none' && r.tap?.outcome && r.tap.outcome !== 'call' && <Badge tone="danger">{tapInfo(r.tap.outcome).badge}</Badge>}
+                  {r.status === 'none' && !(r.tap?.outcome && r.tap.outcome !== 'call') && r.info?.stuck === 'mic' && <Badge tone="danger">মাইক চালু হয়নি</Badge>}
+                  {r.status === 'none' && !(r.tap?.outcome && r.tap.outcome !== 'call') && r.info?.stuck !== 'mic' && <Badge>{r.calls.length === 0 ? 'কল শুরু হয়নি' : 'কল হয়েছে'}</Badge>}
                   {r.registered_at && <Badge tone="ok">রেজিস্ট্রেশন করেছে</Badge>}
                 </div>
                 <p className="text-ink">{r.no_device ? 'ডিভাইসের তথ্য নেই (মাইকের আগেই থেমেছে)' : deviceText(r.info)}</p>
@@ -196,6 +237,7 @@ function WebGuests() {
                   <p className="rounded-xl bg-surface-2 px-3 py-2 font-semibold text-ink">{tapInfo(r.tap.outcome).text}{r.tap.outcome === 'mic_blocked' ? secs(r.tap.ms) : ''}</p>
                 )}
                 {r.tap?.outcome === 'call' && r.tap.ms && r.tap.ms >= 1000 && <p className="text-xs text-ink-soft">মাইকের বক্সে উত্তর দিতে লেগেছে {(r.tap.ms / 1000).toFixed(1)} সেকেন্ড।</p>}
+                <VisitLines v={r.visit} />
                 <p className="text-xs text-ink-soft">IP {r.ip ?? '—'} · ব্রাউজার ID {shortId(r.browser_id)} · ফোন ছাপ {shortId(r.fp)}</p>
                 {r.status === 'blocked' && (
                   <div className="rounded-xl bg-surface-2 p-3">

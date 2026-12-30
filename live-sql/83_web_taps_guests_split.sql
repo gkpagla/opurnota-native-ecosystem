@@ -1,6 +1,8 @@
 -- 83_web_taps_guests_split.sql — (1) every call-button tap on the website is counted AT the tap (before any microphone answer, also when the person leaves),
 -- (2) admin page "অতিথি" (was "ওয়েব গেস্ট") shows connected calls and taps that did not connect in ONE list, newest first, with the reason,
--- (3) people who did not register ("visitor-%" accounts) leave the admin Users list "All"/"Guest" and have their own chip "অতিথি".
+-- (3) people who did not register ("visitor-%" accounts) leave the admin Users list "All"/"Guest" and have their own chip "অতিথি",
+-- (4) every page open is recorded once (webvisitor.visits) and the page reports ONCE when the person leaves or hides the page: how long they stayed, what they tapped
+--     (audio, video, register, login), the step where they left. A visit with no leave report is shown as "not known", never as 0 seconds. No typed text, name or phone number.
 -- Paste in the LIVE Supabase SQL Editor AFTER 82. Safe to run twice. Rollback: 83_web_taps_guests_split_rollback.sql.
 -- No billing / call rule / reset button is touched. No account or call is deleted.
 --  * webvisitor.taps: one small row per tap (day, time, browser ID, fingerprint, IP, audio/video, device details, outcome, how many ms the microphone answer took).
@@ -26,7 +28,26 @@ create table if not exists webvisitor.taps (
 create index if not exists taps_day_at_idx on webvisitor.taps (day, at desc);
 create index if not exists taps_browser_idx on webvisitor.taps (browser_id, day);
 create index if not exists taps_user_idx on webvisitor.taps (user_id) where user_id is not null;
+alter table webvisitor.taps add column if not exists visit_id uuid;
 alter table webvisitor.taps enable row level security;
+
+create table if not exists webvisitor.visits (
+  id uuid primary key default gen_random_uuid(),
+  day date not null default ((now() at time zone 'Asia/Dhaka')::date),
+  at timestamptz not null default now(),
+  browser_id text not null,
+  ip text,
+  info jsonb,
+  seconds integer,           -- null until the page reports (then "not known")
+  steps text[] not null default '{}',
+  last_step text,
+  reports integer not null default 0,
+  reported_at timestamptz
+);
+create index if not exists visits_day_at_idx on webvisitor.visits (day, at desc);
+alter table webvisitor.visits enable row level security;
+revoke all on webvisitor.visits from public, anon, authenticated;
+create index if not exists taps_visit_idx on webvisitor.taps (visit_id) where visit_id is not null;
 revoke all on webvisitor.taps from public, anon, authenticated;
 
 create or replace function webvisitor.clean_info(p_info jsonb)
@@ -58,7 +79,8 @@ end;
 $$;
 
 -- Written at the tap itself. Returns the tap id, or null when a limit is reached / the input is not valid (the page then simply goes on).
-create or replace function public.web_visitor_tap(p_browser text, p_fp text, p_media text, p_info jsonb default null)
+drop function if exists public.web_visitor_tap(text, text, text, jsonb);
+create or replace function public.web_visitor_tap(p_browser text, p_fp text, p_media text, p_info jsonb default null, p_visit uuid default null)
 returns uuid language plpgsql volatile security definer set search_path = '' as $$
 declare
   today date := (now() at time zone 'Asia/Dhaka')::date;
@@ -70,17 +92,18 @@ begin
   if b is null or m is null then return null; end if;
   if (select count(*) from webvisitor.taps where day = today) >= 5000 then return null; end if;
   if (select count(*) from webvisitor.taps where day = today and browser_id = b) >= 30 then return null; end if;
-  insert into webvisitor.taps(day, browser_id, fp, ip, media, info)
+  insert into webvisitor.taps(day, browser_id, fp, ip, media, info, visit_id)
   values (today, b, f, webvisitor.client_ip(), m,
-    case when p_info is not null and jsonb_typeof(p_info) = 'object' then webvisitor.clean_info(p_info) end)
+    case when p_info is not null and jsonb_typeof(p_info) = 'object' then webvisitor.clean_info(p_info) end,
+    (select v.id from webvisitor.visits v where v.id = p_visit and v.browser_id = b))
   returning id into new_id;
   return new_id;
 exception when others then
   return null;
 end;
 $$;
-revoke all on function public.web_visitor_tap(text, text, text, jsonb) from public;
-grant execute on function public.web_visitor_tap(text, text, text, jsonb) to anon, authenticated;
+revoke all on function public.web_visitor_tap(text, text, text, jsonb, uuid) from public;
+grant execute on function public.web_visitor_tap(text, text, text, jsonb, uuid) to anon, authenticated;
 
 -- Adds the outcome (and later details such as the area) to a tap written in the last hour. An outcome is set once; the only change allowed later is
 -- "no answer in 10 s" -> "call" (the person pressed Allow late and the call went on).
@@ -108,6 +131,58 @@ $$;
 revoke all on function public.web_visitor_tap_done(uuid, text, integer, jsonb) from public;
 grant execute on function public.web_visitor_tap_done(uuid, text, integer, jsonb) to anon, authenticated;
 
+
+-- The call the website already makes once per page open (web_visitor_config) now also writes ONE visit row and returns its id. No extra request.
+drop function if exists public.web_visitor_config(text);
+create or replace function public.web_visitor_config(p_browser text default null, p_info jsonb default null)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  today date := (now() at time zone 'Asia/Dhaka')::date;
+  b text := nullif(left(btrim(coalesce(p_browser, '')), 80), '');
+  on_ boolean;
+  vid uuid := null;
+begin
+  on_ := coalesce((select f.enabled and not f.kill_switch and f.rollout_percent > 0 from growth.feature_flags f where f.key = 'web.visitor_call'), false);
+  if b is not null then
+    begin
+      insert into webvisitor.open_totals(day, opens) values (today, 1) on conflict (day) do update set opens = webvisitor.open_totals.opens + 1;
+      if (select count(*) from webvisitor.opens where day = today) < 20000 then
+        insert into webvisitor.opens(day, browser_id) values (today, b) on conflict do nothing;
+      end if;
+      if (select count(*) from webvisitor.visits where day = today) < 20000 then
+        insert into webvisitor.visits(day, browser_id, ip, info)
+        values (today, b, webvisitor.client_ip(), case when p_info is not null and jsonb_typeof(p_info) = 'object' then webvisitor.clean_info(p_info) end)
+        returning id into vid;
+      end if;
+    exception when others then null;
+    end;
+  end if;
+  return jsonb_build_object('enabled', on_, 'visit', vid);
+end;
+$$;
+revoke all on function public.web_visitor_config(text, jsonb) from public;
+grant execute on function public.web_visitor_config(text, jsonb) to anon, authenticated;
+
+-- The page reports when the person hides or leaves it (at most 8 reports per visit): seconds on the page, the words of what was tapped, the step where they were.
+-- Only fixed words are kept; anything else is dropped.
+create or replace function public.web_visitor_visit(p_id uuid, p_seconds integer, p_steps text[] default null, p_last text default null)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if p_id is null then return; end if;
+  update webvisitor.visits v set
+    seconds = least(greatest(coalesce(p_seconds, 0), 0), 86400),
+    steps = coalesce((select array_agg(w) from (select w from unnest(p_steps) with ordinality as x(w, n)
+      where w in ('audio', 'video', 'mic_ok', 'mic_fail', 'connected', 'call_end', 'register', 'login') order by n limit 20) y), '{}'::text[]),
+    last_step = case when p_last in ('landing', 'mic', 'call', 'after_call', 'register', 'login') then p_last else v.last_step end,
+    reports = v.reports + 1, reported_at = now()
+  where v.id = p_id and v.at > now() - interval '12 hours' and v.reports < 8;
+exception when others then
+  null;
+end;
+$$;
+revoke all on function public.web_visitor_visit(uuid, integer, text[], text) from public;
+grant execute on function public.web_visitor_visit(uuid, integer, text[], text) to anon, authenticated;
+
 -- Admin page "অতিথি": same keys as before + taps / per-row tap. tap_rows = taps without an account (+ the older tap_fails rows), newest first, only on the first page.
 create or replace function public.admin_web_guests(p_day date default null, p_offset integer default 0)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -133,7 +208,8 @@ begin
   ), full_rows as (
     select v.*, coalesce(calls.list, '[]'::jsonb) as calls, reg.nickname as reg_name, reg.created_at as reg_at,
       byv.joined_at as by_joined, byv.info as by_info,
-      case when tp.id is not null then jsonb_build_object('outcome', tp.outcome, 'ms', tp.outcome_ms, 'at', tp.at, 'media', tp.media) end as tap
+      case when tp.id is not null then jsonb_build_object('outcome', tp.outcome, 'ms', tp.outcome_ms, 'at', tp.at, 'media', tp.media) end as tap,
+      case when tvi.id is not null then jsonb_build_object('at', tvi.at, 'seconds', tvi.seconds, 'steps', tvi.steps, 'last', tvi.last_step) end as visit
     from v
     left join calls on calls.user_id = v.user_id
     left join lateral (
@@ -142,16 +218,19 @@ begin
       where v.browser_id is not null and d2.browser_id = v.browser_id and p2.phone not like 'visitor-%' and p2.created_at >= v.joined_at
       order by p2.created_at limit 1) reg on true
     left join lateral (
-      select t.id, t.outcome, t.outcome_ms, t.at, t.media from webvisitor.taps t where t.user_id = v.user_id order by t.at desc limit 1) tp on true
+      select t.id, t.outcome, t.outcome_ms, t.at, t.media, t.visit_id from webvisitor.taps t where t.user_id = v.user_id order by t.at desc limit 1) tp on true
+    left join webvisitor.visits tvi on tvi.id = tp.visit_id
     left join v byv on byv.user_id = v.blocked_by
   ), page as (
     select * from full_rows order by joined_at desc limit 30 offset greatest(coalesce(p_offset, 0), 0)
   ), loose as (
     select t.at, t.media, t.outcome, t.outcome_ms as ms, t.ip, t.browser_id, t.fp, t.info, false as legacy,
-      case when t.outcome is not null then t.outcome when t.at < now() - interval '2 minutes' then 'left' else 'pending' end as shown
-    from webvisitor.taps t where t.day = d and t.user_id is null
+      case when t.outcome is not null then t.outcome when t.at < now() - interval '2 minutes' then 'left' else 'pending' end as shown,
+      case when vi.id is not null then jsonb_build_object('at', vi.at, 'seconds', vi.seconds, 'steps', vi.steps, 'last', vi.last_step) end as visit
+    from webvisitor.taps t left join webvisitor.visits vi on vi.id = t.visit_id
+    where t.day = d and t.user_id is null
     union all
-    select t.at, t.media, t.reason, null, t.ip, t.browser_id, t.fp, t.info, true, t.reason
+    select t.at, t.media, t.reason, null, t.ip, t.browser_id, t.fp, t.info, true, t.reason, null::jsonb
     from webvisitor.tap_fails t where t.day = d
   )
   select jsonb_build_object(
@@ -162,8 +241,14 @@ begin
     'tap_rows', case when coalesce(p_offset, 0) > 0 then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object(
         'at', x.at, 'media', x.media, 'outcome', x.shown, 'ms', x.ms, 'legacy', x.legacy,
         'reason', case when x.shown in ('mic_missing', 'mic_timeout') then x.shown else 'mic_refused' end,
-        'ip', x.ip, 'browser_id', x.browser_id, 'fp', x.fp, 'info', x.info) order by x.at desc)
+        'ip', x.ip, 'browser_id', x.browser_id, 'fp', x.fp, 'info', x.info, 'visit', x.visit) order by x.at desc)
       from (select * from loose order by at desc limit 150) x), '[]'::jsonb) end,
+    'visits', (select count(*) from webvisitor.visits vv where vv.day = d),
+    'visit_known', (select count(*) from webvisitor.visits vv where vv.day = d and vv.seconds is not null),
+    'visit_avg', (select round(avg(vv.seconds))::int from webvisitor.visits vv where vv.day = d and vv.seconds is not null),
+    'visit_rows', case when coalesce(p_offset, 0) > 0 then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object(
+        'at', y.at, 'seconds', y.seconds, 'steps', y.steps, 'last', y.last_step, 'ip', y.ip, 'browser_id', y.browser_id, 'info', y.info) order by y.at desc)
+      from (select * from webvisitor.visits vv where vv.day = d and not exists (select 1 from webvisitor.taps tt where tt.visit_id = vv.id) order by vv.at desc limit 150) y), '[]'::jsonb) end,
     'opens', coalesce((select t.opens from webvisitor.open_totals t where t.day = d), 0),
     'unique_opens', (select count(*) from webvisitor.opens o where o.day = d),
     'called', (select count(*) from full_rows where jsonb_array_length(calls) > 0),
