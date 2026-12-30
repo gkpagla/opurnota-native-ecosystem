@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BusyNoticeCard } from './BusyNoticeCard';
 import { AfterCallCard } from '../safety/SafetyPanels';
 import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
 import { callNative } from '@opurnota/call-native';
@@ -134,7 +135,8 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
         })}
       </View>
       <FullFriendlyCard />
-      {!state.busy && state.status ? <P light small>{state.status}</P> : null}
+      <BusyNoticeCard busyNotice={state.busyNotice} busy={state.busy} onAudio={() => void startCall('audio', undefined, isFree('audio'))} />
+      {!state.busy && state.status && !state.busyNotice ? <P light small>{state.status}</P> : null}
       {state.receipt ? <P light small bold>{state.receipt}</P> : null}
       {balancePaisa === 0 && !isFree('audio') && !isFree('video') ? <P light small>সেশন শুরু করতে আগে টাকা যোগ করুন।</P> : null}
     </View>
