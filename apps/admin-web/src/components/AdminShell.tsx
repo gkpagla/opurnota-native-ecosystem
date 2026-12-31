@@ -62,6 +62,7 @@ const NAV: NavItem[] = [
   { href: '/bookings', label: 'Bookings', Icon: CalendarClock, menu: 'bookings' },
   { href: '/kyc', label: 'KYC', Icon: IdCard, menu: 'kyc' },
   { href: '/payouts', label: 'Deposit Wallet', Icon: Banknote, menu: 'wallet' },
+  { href: '/pay-auto', label: 'অটো পেমেন্ট', Icon: Banknote, menu: 'wallet' },
   { href: '/app-payouts', label: 'App payouts', Icon: Wallet, menu: 'apppayouts' },
   { href: '/account', label: 'Main Account', Icon: ChartColumn, menu: 'account', children: [
     { href: '/account', label: 'Overview' }, { href: '/account/profit', label: 'Profit & Loss' }, { href: '/account/income', label: 'Platform income' }, { href: '/account/expenses', label: 'All expenses' }, { href: '/account/flow', label: 'Money in & out' }, { href: '/account/withdraw', label: 'Withdrawals' }, { href: '/account/balances', label: 'Available balance' }, { href: '/account/balance', label: 'Admin balance' }, { href: '/account/monthly', label: 'Monthly expenses' },

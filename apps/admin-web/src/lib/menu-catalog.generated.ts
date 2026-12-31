@@ -22,7 +22,7 @@ export const MENUS: MenuDef[] = [
   { id: 'chathistory', label: 'User Chat History', category: 'chat', hasEdit: false, legacyRead: ['users.manage'], legacyEdit: [], routes: ['/user-chat-history'] },
   { id: 'groupchat', label: 'Group chat', category: 'chat', hasEdit: true, legacyRead: ['settings.manage'], legacyEdit: ['settings.manage'], routes: ['/everyone-story'] },
   { id: 'account', label: 'Main Account & Reports', category: 'money', hasEdit: true, legacyRead: ['finance.read'], legacyEdit: ['finance.export'], routes: ['/account', '/reports'] },
-  { id: 'wallet', label: 'Deposit Wallet', category: 'money', hasEdit: true, legacyRead: ['payouts.read'], legacyEdit: ['payouts.manage', 'wallet.adjust'], routes: ['/payouts'] },
+  { id: 'wallet', label: 'Deposit Wallet', category: 'money', hasEdit: true, legacyRead: ['payouts.read'], legacyEdit: ['payouts.manage', 'wallet.adjust'], routes: ['/payouts', '/pay-auto'] },
   { id: 'apppayouts', label: 'App payouts', category: 'money', hasEdit: true, legacyRead: ['payouts.read'], legacyEdit: ['payouts.manage'], routes: ['/app-payouts'] },
   { id: 'refer', label: 'Refer system', category: 'money', hasEdit: true, legacyRead: ['rewards.read'], legacyEdit: ['rewards.manage'], routes: ['/referral-tree', '/rewards'] },
   { id: 'rates', label: 'Rates', category: 'app', hasEdit: true, legacyRead: ['rates.read'], legacyEdit: ['rates.manage'], routes: ['/rates'] },
