@@ -1,0 +1,45 @@
+package app.opurnota.paysms
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import androidx.core.content.ContextCompat
+
+/** Keeps the phone alive: every 5 min a tiny health ping, retries the queue, rescans the inbox every 30 min. */
+class SyncService : Service() {
+  @Volatile private var running = false
+  override fun onBind(i: Intent?): IBinder? = null
+  override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+    val n = Notify.keep(this)
+    if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(1, n)
+    if (!running) { running = true; Thread { loop() }.start() }
+    return START_STICKY
+  }
+  private fun loop() {
+    var tick = 0
+    while (running) {
+      try {
+        if (tick % 6 == 0) rescan()
+        Api.flush(this); Api.ping(this)
+        getSystemService(android.app.NotificationManager::class.java).notify(1, Notify.keep(this))
+      } catch (_: Exception) {}
+      tick++
+      try { Thread.sleep(300_000) } catch (_: InterruptedException) {}
+    }
+  }
+  /** Catch-up: last 24 h of the allowed senders. The server ignores anything it already has. */
+  private fun rescan() {
+    if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_SMS) != 0) return
+    val since = maxOf(Store.lastScan(this), System.currentTimeMillis() - 86_400_000L)
+    val cur = contentResolver.query(Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date"), "date > ?", arrayOf(since.toString()), "date ASC") ?: return
+    var last = since
+    cur.use { while (it.moveToNext()) { val a = it.getString(0); if (Store.allowed(a)) { Store.push(this, a ?: "", it.getString(1) ?: "", it.getLong(2)); last = maxOf(last, it.getLong(2)) } } }
+    Store.setLastScan(this, last)
+  }
+  override fun onDestroy() { running = false; super.onDestroy() }
+  companion object { fun start(c: Context) { try { ContextCompat.startForegroundService(c, Intent(c, SyncService::class.java)) } catch (_: Exception) {} } }
+}
