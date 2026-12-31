@@ -181,3 +181,38 @@ begin
 end $$;
 revoke all on function public.admin_pay_auto_get(),public.admin_pay_auto_set(text,jsonb,text),public.admin_pay_auto_approve(bigint,text),public.admin_pay_auto_device_new(text) from public,anon;
 grant execute on function public.admin_pay_auto_get(),public.admin_pay_auto_set(text,jsonb,text),public.admin_pay_auto_approve(bigint,text),public.admin_pay_auto_device_new(text) to authenticated;
+
+-- MANY numbers: each number has its own method + on/off. Turning one off never stops reading its SMS.
+create table if not exists pay_auto.numbers(
+  id uuid primary key default gen_random_uuid(),
+  method text not null check(method in('bkash','nagad','rocket')),
+  number text not null check(number ~ '^[0-9+ -]{6,20}$'), label text,
+  on_ boolean not null default true, created_at timestamptz not null default now(),
+  unique(method,number));
+alter table pay_auto.numbers enable row level security;
+
+create or replace function public.admin_pay_auto_number_set(p_id uuid,p_method text,p_number text,p_on boolean,p_remove boolean,p_reason text) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare actor uuid:=admin_core.require('payouts.manage'); rid uuid;
+begin
+  if nullif(btrim(p_reason),'') is null then raise exception 'invalid' using errcode='22023'; end if;
+  if p_remove then delete from pay_auto.numbers where id=p_id; rid:=p_id;
+  elsif p_id is null then insert into pay_auto.numbers(method,number,on_) values(p_method,btrim(p_number),coalesce(p_on,true)) returning id into rid;
+  else update pay_auto.numbers set on_=coalesce(p_on,on_) where id=p_id returning id into rid; end if;
+  perform admin_core.write_audit(actor,'pay_auto.number','number',coalesce(rid::text,''),p_reason,'{}'::jsonb,jsonb_build_object('method',p_method,'on',p_on,'remove',p_remove),'rpc');
+  return rid;
+end $$;
+
+-- GUEST: only the ON numbers, and only while auto is enabled (else old Add Money page is shown)
+create or replace function public.pay_auto_public() returns jsonb
+language sql stable security definer set search_path='' as $$
+  select jsonb_build_object('enabled',coalesce((pay_auto.setting('auto_enabled'))::text::boolean,false),
+    'numbers',case when coalesce((pay_auto.setting('auto_enabled'))::text::boolean,false) then
+      (select coalesce(jsonb_agg(jsonb_build_object('method',method,'number',number) order by method),'[]') from pay_auto.numbers where on_) else '[]'::jsonb end) $$;
+
+create or replace function public.admin_pay_auto_numbers() returns jsonb
+language plpgsql security definer set search_path='' as $$
+begin perform admin_core.require('payouts.read');
+  return (select coalesce(jsonb_agg(jsonb_build_object('id',id,'method',method,'number',number,'on',on_) order by method,number),'[]') from pay_auto.numbers); end $$;
+revoke all on function public.admin_pay_auto_number_set(uuid,text,text,boolean,boolean,text),public.pay_auto_public(),public.admin_pay_auto_numbers() from public,anon;
+grant execute on function public.admin_pay_auto_number_set(uuid,text,text,boolean,boolean,text),public.pay_auto_public(),public.admin_pay_auto_numbers() to authenticated;
