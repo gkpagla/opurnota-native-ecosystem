@@ -34,4 +34,14 @@ object Store {
     for (i in n until q.length()) keep.put(q.get(i))
     p(c).edit().putString("q", keep.toString()).apply()
   }
+  // Server-controlled list of payment-app packages (fallback until the first reply)
+  private val DEFAULT_APPS = setOf("com.konasl.nagad", "com.bkash.customerapp", "com.bKash.customerapp", "com.dbbl.mbs.apps.main", "com.dbbl.rocket", "com.dutchbanglabank.nexuspay")
+  fun apps(c: Context): Set<String> = p(c).getStringSet("apps", null) ?: DEFAULT_APPS
+  fun setApps(c: Context, s: Set<String>) = p(c).edit().putStringSet("apps", s).apply()
+  fun latest(c: Context) = p(c).getString("latest", "")!!
+
+  fun apkUrl(c: Context) = p(c).getString("apk", "")!!
+  fun setLatest(c: Context, v: String, u: String) = p(c).edit().putString("latest", v).putString("apk", u).apply()
+  fun lastOk(c: Context) = p(c).getLong("ok", 0L)
+  fun setOk(c: Context) = p(c).edit().putLong("ok", System.currentTimeMillis()).apply()
 }

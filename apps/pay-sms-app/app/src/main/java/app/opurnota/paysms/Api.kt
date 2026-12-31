@@ -12,11 +12,26 @@ object Api {
       val con = URL(Store.url(c)).openConnection() as HttpURLConnection
       con.requestMethod = "POST"; con.connectTimeout = 15000; con.readTimeout = 20000; con.doOutput = true
       con.setRequestProperty("content-type", "application/json"); con.setRequestProperty("x-device-token", t)
+      body.put("info", JSONObject().put("v", version(c)).put("problems", problems(c)))
       con.outputStream.use { it.write(body.toString().toByteArray()) }
-      if (con.responseCode in 200..299) JSONObject(con.inputStream.bufferedReader().readText()) else null
+      if (con.responseCode in 200..299) {
+        val r = JSONObject(con.inputStream.bufferedReader().readText())
+        r.optJSONArray("apps")?.let { a -> val s = HashSet<String>(); for (i in 0 until a.length()) s.add(a.getString(i)); if (s.isNotEmpty()) Store.setApps(c, s) }
+        Store.setLatest(c, r.optString("latest"), r.optString("url")); Store.setOk(c); r
+      } else null
     }
   } catch (e: Exception) { null }
 
+  fun version(c: Context): String = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
+  /** Plain-words list of what is wrong on this phone (shown in Admin). Empty = all fine. */
+  fun problems(c: Context): String {
+    val l = ArrayList<String>()
+    if (c.checkSelfPermission(android.Manifest.permission.READ_SMS) != 0 || c.checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != 0) l.add("SMS অনুমতি বন্ধ")
+    if (!(android.provider.Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners") ?: "").contains(c.packageName)) l.add("নোটিফিকেশন অনুমতি বন্ধ")
+    if (!c.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)) l.add("ব্যাটারি সেভার চালু")
+    val q = Store.queue(c).length(); if (q > 20) l.add("$q টি পাঠানো বাকি")
+    return l.joinToString(", ")
+  }
   /** Send everything queued (oldest first). Safe to call often: server ignores duplicates. */
   @Synchronized fun flush(c: Context): Boolean {
     val q = Store.queue(c)
