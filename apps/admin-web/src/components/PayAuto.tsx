@@ -109,6 +109,7 @@ function Page() {
       </form>}
       {token && <Notice tone="warn" title="ফোনে এই কোডটি বসান (এটি আর দেখা যাবে না)"><code className="break-all select-all">{token}</code></Notice>}
     </Card>
+    <Link href="/pay-auto/pending" className="flex items-center justify-between rounded-2xl border border-line bg-surface p-4"><b>অপেক্ষমাণ পেমেন্ট ও কারণ</b><span className="text-sm font-bold text-primary-ink">দেখুন ›</span></Link>
     <Card className="grid gap-2">
       <Link href="/pay-auto/today" className="flex items-center justify-between"><h2 className="font-bold">আজকের অটো যোগ</h2><span className="text-sm font-bold text-primary-ink">বিস্তারিত ›</span></Link>
       {!d?.today.length && <p className="text-sm text-ink-soft">আজ এখনো কিছু নেই।</p>}
