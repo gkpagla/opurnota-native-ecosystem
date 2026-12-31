@@ -53,12 +53,19 @@ function shared<T>(client: object, key: string, make: () => Promise<T>): Promise
   return p;
 }
 
+/** Run `fn`; if it throws, try again a few times (3 s apart). A single failed read must not hide the chat header icons for the whole visit. */
+async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i += 1) {
+    try { return await fn(); } catch (e) { if (i >= tries) throw e; await new Promise((r) => setTimeout(r, 3000)); }
+  }
+}
+
 /** poll = seconds between checks (0 = no timer: loads once and when reload() is called). */
 function useChatStatus(on = true, pollMs = 0) {
   const { supabase } = useSignedIn();
   const [status, setStatus] = useState<ChatStatus | null>(null);
   const reload = useCallback(async () => {
-    try { setStatus(await shared(supabase, 'status', () => chatApi.status(supabase))); } catch { /* keep last */ }
+    try { setStatus(await withRetry(() => shared(supabase, 'status', () => chatApi.status(supabase)))); } catch { /* keep last */ }
   }, [supabase]);
   usePoll(reload, pollMs || 3_600_000, on && pollMs > 0);
   useEffect(() => { if (on && pollMs === 0) void reload(); }, [on, pollMs, reload]);
@@ -264,7 +271,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
   const scroller = useRef<ScrollViewInstance>(null);
 
   const loadConv = useCallback(async () => {
-    try { setConv((await chatApi.conversations(supabase)).find((r) => r.conversation_id === conversationId) ?? null); } catch { /* keep */ }
+    try { setConv((await withRetry(() => chatApi.conversations(supabase))).find((r) => r.conversation_id === conversationId) ?? null); } catch { /* keep */ }
   }, [supabase, conversationId]);
 
   const load = useCallback(async () => {
