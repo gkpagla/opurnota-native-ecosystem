@@ -335,10 +335,10 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
             return (
               <Pressable key={m} accessibilityRole="switch" accessibilityLabel={m === 'audio' ? 'অডিও সেশন প্রস্তুতি' : 'ভিডিও সেশন প্রস্তুতি'} accessibilityState={{ checked: on, disabled: statusLoading || isBusy }}
                 disabled={statusLoading || isBusy} onPress={() => void toggle(m)}
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 16, borderWidth: 1.5, borderColor: on ? c : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12, opacity: statusLoading || isBusy ? 0.5 : 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 16, borderWidth: 1.5, borderColor: on ? c : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12, minHeight: 56, gap: 6, opacity: statusLoading || isBusy ? 0.5 : 1 }}>
+                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   {m === 'audio' ? <MicIcon size={20} color={c} /> : <VideoIcon size={20} color={c} />}
-                  <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>{m === 'audio' ? 'অডিও' : 'ভিডিও'}</Text>
+                  <Text numberOfLines={2} style={{ flex: 1, color: '#F8FAFC', fontWeight: '800', fontSize: 13, lineHeight: 17 }}>{m === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন'}</Text>
                 </View>
                 <CheckCircleIcon size={20} color={on ? c : colors.muted} on={on} />
               </Pressable>);
