@@ -40,6 +40,7 @@ language sql stable security definer set search_path to '' as $$
                    from safety.user_blocks b where b.blocker_id = p_blocker and b.blocked_id = p_blocked), 'ff')
       || case when exists (select 1 from chat.message_blocks m where m.blocker_id = p_blocker and m.blocked_id = p_blocked) then 't' else 'f' end;
 $$;
+revoke all on function safety.block_state(uuid, uuid) from public, anon, authenticated;
 
 create or replace function safety.block_what(p_a boolean, p_v boolean, p_c boolean) returns text
 language sql immutable set search_path to '' as $$
@@ -184,7 +185,7 @@ $$;
 revoke all on function public.safety_block_with_reason(uuid, boolean, boolean, boolean, text, text) from public, anon;
 grant execute on function public.safety_block_with_reason(uuid, boolean, boolean, boolean, text, text) to authenticated;
 
--- Admin: same list as before, plus the reason (list reason + hand-written text) of the latest block.
+-- Admin: same list as before, plus the reason of the CURRENT block (a reason older than this block does not count).
 create or replace function public.admin_user_blocks_checked(p_user uuid) returns jsonb
 language plpgsql stable security definer set search_path to '' as $$
 begin
@@ -196,7 +197,7 @@ begin
         'audio',b.audio,'video',b.video,'created_at',b.created_at,
         'reason_code',rr.code,'reason_note',rr.note) x
       from safety.user_blocks b join public.profiles pa on pa.id=b.blocker_id join public.profiles pb on pb.id=b.blocked_id
-      left join lateral (select r.code, r.note from safety.block_reasons r where r.blocker_id=b.blocker_id and r.blocked_id=b.blocked_id
+      left join lateral (select r.code, r.note from safety.block_reasons r where r.blocker_id=b.blocker_id and r.blocked_id=b.blocked_id and r.created_at >= b.created_at - interval '1 minute'
                          order by r.id desc limit 1) rr on true
       where p_user in (b.blocker_id,b.blocked_id) and (b.audio or b.video)
       union all
@@ -205,7 +206,7 @@ begin
         'audio',false,'video',false,'created_at',m.created_at,
         'reason_code',rr.code,'reason_note',rr.note)
       from chat.message_blocks m join public.profiles pa on pa.id=m.blocker_id join public.profiles pb on pb.id=m.blocked_id
-      left join lateral (select r.code, r.note from safety.block_reasons r where r.blocker_id=m.blocker_id and r.blocked_id=m.blocked_id
+      left join lateral (select r.code, r.note from safety.block_reasons r where r.blocker_id=m.blocker_id and r.blocked_id=m.blocked_id and r.created_at >= m.created_at - interval '1 minute'
                          order by r.id desc limit 1) rr on true
       where p_user in (m.blocker_id,m.blocked_id)
     ) t), '[]'::jsonb);
