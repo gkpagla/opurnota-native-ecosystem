@@ -68,19 +68,21 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     if (/^(\+?88)?01\d{9}$/.test(id)) { setError('এটি ফোন নম্বর, ট্রানজেকশন আইডি নয়। পেমেন্টের মেসেজে থাকা TrxID / Txn ID লিখুন।'); return; }
     const shape: PayNumber['method'] | '' = /^\d+$/.test(id) ? 'rocket' : id.length === 8 ? 'nagad' : id.length === 10 ? 'bkash' : '';
     if (shape && shape !== method) { setError(`এই আইডি দেখে ${names[shape]}-এর মনে হচ্ছে, কিন্তু আপনি ${names[method]} বেছেছেন। সঠিক মাধ্যম বেছে নিন।`); return; }
-    const num = from.replace(/[০-৯]/g, (c) => String('০১২৩৪৫৬৭৮৯'.indexOf(c))).replace(/\D/g, '').replace(/^88/, '');
-    if (method === 'nagad' && !/^01\d{9}$/.test(num)) { setError('নগদের ক্ষেত্রে যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটি সঠিকভাবে লিখুন (১১ সংখ্যা)।'); return; }
+    let num = from.replace(/[০-৯]/g, (c) => String('০১২৩৪৫৬৭৮৯'.indexOf(c))).replace(/\D/g, '');
+    if (num.length > 12 && num.startsWith('88')) num = num.slice(2);
+    const okNum = method === 'rocket' ? /^01\d{9,10}$/.test(num) : /^01\d{9}$/.test(num);   // Rocket accounts can have 12 digits
+    if (!okNum) { setError(`${names[method]}-এ যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটি সঠিকভাবে লিখুন (${method === 'rocket' ? '১১ বা ১২' : '১১'} সংখ্যা)।`); return; }
     attempt.current ??= randomId();
     setBusy(true); setError('');
     const made = await supabase.rpc('cash_request', { p_id: attempt.current, p_kind: 'deposit', p_paisa: value, p_method: null, p_account: null });
     if (made.error) { setBusy(false); setError('রিকোয়েস্ট পাঠানো যায়নি। আবার চেষ্টা করুন।'); return; }
-    const res = await supabase.rpc('pay_submit_trx', { p_request: attempt.current, p_method: method, p_trx: id, p_from: method === 'nagad' ? num : null });
+    const res = await supabase.rpc('pay_submit_trx', { p_request: attempt.current, p_method: method, p_trx: id, p_from: num });
     setBusy(false);
     const r = String(res.data ?? '');
     if (res.error) { setError('আইডি জমা হয়নি। আবার চেষ্টা করুন।'); return; }
     if (r === 'invalid') { setError('আইডি সঠিক নয়। দেখে আবার লিখুন।'); return; }
     if (r === 'bad_id') { setError('এই আইডি সঠিক নয়। ফোন নম্বর নয়, মেসেজে থাকা ট্রানজেকশন আইডি দিন এবং সঠিক মাধ্যম বেছে নিন।'); return; }
-    if (r === 'need_number') { setError('নগদের নম্বর দিতে হবে।'); return; }
+    if (r === 'need_number') { setError('যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বর দিতে হবে।'); return; }
     if (r === 'used') { setError('এই আইডি আগেই ব্যবহার হয়েছে।'); return; }
     if (r === 'locked') { setError('অনেকবার ভুল হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।'); return; }
     setReq({ id: attempt.current, at: Date.now() });
@@ -126,9 +128,9 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
       <Field label="কত টাকা পাঠিয়েছেন" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="১০০" />
       <P bold>৩. ট্রানজেকশন আইডি লিখুন</P>
       <Field label="ট্রানজেকশন আইডি (TrxID)" value={trx} onChangeText={(v) => setTrx(v.toUpperCase())} autoCapitalize="characters" maxLength={20} placeholder="9K2L8M3P" />
-      {method === 'nagad' && (<>
-        <Field label="যে নগদ নম্বর থেকে টাকা পাঠিয়েছেন" value={from} onChangeText={setFrom} keyboardType="phone-pad" maxLength={14} placeholder="01XXXXXXXXX" />
-        <Banner tone="info" text="নগদে টাকা পাঠালে ট্রানজেকশন আইডির সাথে যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটিও অবশ্যই দিতে হবে। দুটি না দিলে টাকা যোগ হবে না।" />
+      {method && (<>
+        <Field label={`যে ${names[method]} নম্বর থেকে টাকা পাঠিয়েছেন`} value={from} onChangeText={setFrom} keyboardType="phone-pad" maxLength={14} placeholder="01XXXXXXXXX" />
+        <Banner tone="info" text={`${names[method]}-এ টাকা পাঠালে ট্রানজেকশন আইডির সাথে যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটিও অবশ্যই দিতে হবে। দুটি না দিলে টাকা যোগ হবে না।`} />
       </>)}
       {Platform.OS === 'web' && <Button label={reading ? 'স্ক্রিনশট পড়া হচ্ছে…' : 'স্ক্রিনশট থেকে আইডি নিন'} onPress={() => void pick()} busy={reading} />}
       <Banner tone="info" text="আইডি দেওয়ার পর সাধারণত ৫ মিনিটের মধ্যে টাকা যোগ হয়। যোগ হবে আপনার আসলে পাঠানো টাকা অনুযায়ী।" />
