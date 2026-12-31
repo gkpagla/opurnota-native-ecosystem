@@ -38,11 +38,11 @@ function Profit() {
         </div>
       </Group>
       <Group title="Platform income">
-        <Row title="Calls (audio, video, Friendly)" value={v(i?.calls)} />
+        <Row title="Sessions (audio, video, Friendly)" value={v(i?.calls)} />
         <Row title="Booking sessions" value={v(i?.booking)} />
         <Row title="Advance bookings" value={v(i?.advance_booking)} />
         <Row title="Paid chat messages" value={v(i?.chat)} />
-        <Row title="Video-call chat messages" value={v(i?.video_chat)} />
+        <Row title="Video-session chat messages" value={v(i?.video_chat)} />
         <Row title="SMS gifts" value={v(i?.sms_gift)} />
         <Row title="Group story" value={v(i?.story)} />
         <Row title="No-show penalties" value={v(i?.penalty)} />

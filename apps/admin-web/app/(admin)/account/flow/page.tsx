@@ -32,13 +32,13 @@ function FlowPage() {
         <Row title="Admin balance added" value={v(f?.admin_added)} />
       </Group>
       <Group title="Listener pay (money in to Listener wallets)">
-        <Row title="Calls" value={v(f?.listener_pay_calls)} />
+        <Row title="Sessions" value={v(f?.listener_pay_calls)} />
         <Row title="Friendly sessions" value={v(f?.listener_pay_sessions)} />
         <Row title="Bookings" value={v(f?.listener_pay_booking)} />
         <Row title="Other Listener pay" value={v(f?.listener_pay_other)} />
       </Group>
       <Group title="Money out">
-        <Row title="Guest spending (calls, chat, sessions, gifts)" value={v(f?.guest_spending)} valueTone={tone(f?.guest_spending)} />
+        <Row title="Guest spending (sessions, chat, gifts)" value={v(f?.guest_spending)} valueTone={tone(f?.guest_spending)} />
         <Row title="Withdrawals requested" sub="Wallet money left when it was requested" value={v(f?.withdrawals_requested)} valueTone={tone(f?.withdrawals_requested)} />
         <Row title="Booking penalties / dues" value={v(f?.booking_penalty_dues)} valueTone={tone(f?.booking_penalty_dues)} />
         <Row title="Admin balance removed" value={v(f?.admin_removed)} valueTone={tone(f?.admin_removed)} />

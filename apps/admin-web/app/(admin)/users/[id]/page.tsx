@@ -263,7 +263,7 @@ function UserDetail() {
             }
             summary={
               pending === 'suspend'
-                ? `${user.nickname}: calls, requests and presence stop (live rule).`
+                ? `${user.nickname}: sessions, requests and presence stop (live rule).`
                 : `${user.nickname} (${ROLE_NAMES[user.role]})`
             }
             danger={pending === 'suspend'}

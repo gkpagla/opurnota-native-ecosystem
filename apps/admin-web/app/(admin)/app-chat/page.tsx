@@ -177,7 +177,7 @@ function AppChat() {
                               </span>
                             );
                           })}
-                          {r.status === 'open' && <Button onClick={() => setPending({ kind: 'act', row: r, action: 'separate', target: r.reported_id, who: 'Both' })}>Dujoner call o message bondho</Button>}
+                          {r.status === 'open' && <Button onClick={() => setPending({ kind: 'act', row: r, action: 'separate', target: r.reported_id, who: 'Both' })}>Dujoner session o message bondho</Button>}
                           {r.status === 'open' && <Button variant="secondary" onClick={() => setPending({ kind: 'review', row: r, status: 'dismissed' })}>Dismiss</Button>}
                         </div>
                       )}
@@ -250,7 +250,7 @@ function AppChat() {
       <ReasonDialog
         reasons={pending?.kind === "act" ? ["রিপোর্টের তথ্য যাচাই করে ব্যবস্থা নেওয়া হয়েছে", "নিয়ম ভঙ্গের প্রমাণ পাওয়া গেছে"] : pending?.kind === "review" ? ["রিপোর্টের তথ্য পর্যালোচনা করা হয়েছে"] : pending?.kind === "suspend" ? ["চ্যাটের নীতি লঙ্ঘন"] : pending?.kind === "lift" ? ["চ্যাট পর্যালোচনা সম্পন্ন"] : ["চ্যাটের সেটিংস হালনাগাদ"]}
         open={pending !== null}
-        title={pending?.kind === 'act' ? (pending.action === 'chat_suspend' ? 'Suspend chat for 7 days' : pending.action === 'ban' ? 'Close the full account' : 'Stop calls and messages between the two') : pending?.kind === 'review' ? "Report review" : pending?.kind === 'suspend' ? "Chat suspended" : pending?.kind === 'lift' ? "Lift suspension" : "Change chat price and rules"}
+        title={pending?.kind === 'act' ? (pending.action === 'chat_suspend' ? 'Suspend chat for 7 days' : pending.action === 'ban' ? 'Close the full account' : 'Stop sessions and messages between the two') : pending?.kind === 'review' ? "Report review" : pending?.kind === 'suspend' ? "Chat suspended" : pending?.kind === 'lift' ? "Lift suspension" : "Change chat price and rules"}
         summary={pending?.kind === 'act' ? `${pending.who}: both people get an inbox message and the report is marked Action taken.` : pending?.kind === 'review' ? `${pending.row.reported_name ?? "Users"}: ${pending.status === 'actioned' ? 'Action taken' : 'Dismiss'}`
           : pending?.kind === 'suspend' ? (
             <span className="grid gap-2">

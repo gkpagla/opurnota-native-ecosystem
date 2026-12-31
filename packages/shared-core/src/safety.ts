@@ -76,7 +76,7 @@ export function canRateSession(
   ctx: { role: SafetyRole; now: number; blocked: boolean },
 ): SafetyCheck {
   if (ctx.role !== 'a') return fail('শুধু গেস্ট রেটিং দিতে পারেন।');
-  if (session.connectedSeconds <= 0) return fail('কল কানেক্ট হয়নি, তাই রেটিং দেওয়া যাবে না।');
+  if (session.connectedSeconds <= 0) return fail('সেশন কানেক্ট হয়নি, তাই রেটিং দেওয়া যাবে না।');
   if (session.alreadyRated) return fail('এই সেশনে রেটিং দেওয়া হয়ে গেছে।');
   if (ctx.now - session.endedAt >= SAFETY_RULES.ratingWindowMs) return fail('রেটিং দেওয়ার সময় (৭ দিন) শেষ।');
   if (ctx.blocked) return fail('এই সেশনে রেটিং দেওয়া যাবে না।');

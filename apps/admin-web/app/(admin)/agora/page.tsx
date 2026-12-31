@@ -31,7 +31,7 @@ function Agora() {
       setSwitchTo(null);
       setSettings(await loadAgora());
       await refreshAccounts();
-      setNote({ tone: 'ok', text: 'Switched. New calls use this account. Calls already running finish on the old one.' });
+      setNote({ tone: 'ok', text: 'Switched. New sessions use this account. Sessions already running finish on the old one.' });
     } catch {
       setNote({ tone: 'danger', text: 'Could not switch. Nothing changed.' });
     } finally { setBusy(false); }
@@ -64,7 +64,7 @@ function Agora() {
       void refreshAccounts();
       setAppId('');
       setCertificate('');
-      setNote({ tone: 'ok', text: 'Saved. New calls use this Agora account. Calls already running finish on the old one.' });
+      setNote({ tone: 'ok', text: 'Saved. New sessions use this Agora account. Sessions already running finish on the old one.' });
     } catch {
       setNote({ tone: 'danger', text: 'Not saved. Check the App ID and Certificate.' });
     } finally {
@@ -74,11 +74,11 @@ function Agora() {
   }
 
   async function disable() {
-    if (busy || !window.confirm('Send new calls back to WebRTC?')) return;
+    if (busy || !window.confirm('Send new sessions back to WebRTC?')) return;
     setBusy(true);
     try {
       setSettings(await disableAgora());
-      setNote({ tone: 'ok', text: 'New calls now use WebRTC.' });
+      setNote({ tone: 'ok', text: 'New sessions now use WebRTC.' });
     } catch {
       setNote({ tone: 'danger', text: 'Could not switch to WebRTC.' });
     } finally {
@@ -88,7 +88,7 @@ function Agora() {
 
   return (
     <>
-      <PageHeader title="Agora settings" description="Change the Agora account for calls. The server, live web and both apps pick it up automatically; nothing else needs changing." />
+      <PageHeader title="Agora settings" description="Change the Agora account for sessions. The server, live web and both apps pick it up automatically; nothing else needs changing." />
       <div className="grid max-w-xl gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
         <Card className="grid gap-3">
@@ -96,7 +96,7 @@ function Agora() {
           <p className="text-sm text-ink-soft">
             {!ready ? 'Loading…' : settings
               ? <>App ID <code>{settings.app_id}</code> · since {new Date(settings.activated_at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })}</>
-              : 'Agora is not configured (calls use WebRTC).'}
+              : 'Agora is not configured (sessions use WebRTC).'}
           </p>
           {settings && <div><Button variant="secondary" disabled={busy} onClick={() => void disable()}>Switch back to WebRTC</Button></div>}
         </Card>
@@ -145,7 +145,7 @@ function Agora() {
             <Field label="App Certificate" hint="Secret. Saved encrypted and never shown again.">
               <Input type="password" value={certificate} maxLength={32} autoComplete="new-password" onChange={(e) => { setCertificate(e.target.value); setConfirming(false); }} />
             </Field>
-            {confirming && <Notice tone="danger">Every new call will use this account. Press again to confirm.</Notice>}
+            {confirming && <Notice tone="danger">Every new session will use this account. Press again to confirm.</Notice>}
             <div>
               <Button type="submit" variant={confirming ? 'danger' : 'primary'} disabled={!ready || !valid || busy}>
                 {confirming ? 'Confirm and activate' : 'Save and activate'}

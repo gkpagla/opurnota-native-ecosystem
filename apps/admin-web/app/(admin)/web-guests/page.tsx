@@ -23,7 +23,7 @@ interface Result { day: string; visits?: number; visit_known?: number; visit_avg
 const PAGE = 30;
 /** Why a tap did not become a call. "আন্দাজ" = an estimate from how fast the answer came: the server cannot know for sure. */
 const TAP: Record<string, { badge: string; tone?: 'ok' | 'danger'; text: string }> = {
-  left: { badge: 'ছেড়ে চলে গেছে', tone: 'danger', text: 'কল বাটন চেপে মাইকের বক্সে উত্তর না দিয়েই পেজ ছেড়ে গেছে (আন্দাজ)।' },
+  left: { badge: 'ছেড়ে চলে গেছে', tone: 'danger', text: 'সেশন বাটন চেপে মাইকের বক্সে উত্তর না দিয়েই পেজ ছেড়ে গেছে (আন্দাজ)।' },
   pending: { badge: 'এইমাত্র চেপেছে', text: 'মাইকের উত্তরের অপেক্ষায় আছে বা মাত্র চেপেছে।' },
   mic_instant: { badge: 'মাইক সঙ্গে সঙ্গে নাকচ', tone: 'danger', text: 'এক সেকেন্ডের কম সময়ে নাকচ হয়েছে: সম্ভবত ফোন বা Facebook নিজেই মাইক আটকে দিয়েছে, কোনো বক্স দেখায়নি (আন্দাজ, নিশ্চিত নয়)।' },
   mic_blocked: { badge: 'মাইকে "না" চেপেছে', tone: 'danger', text: 'কিছুক্ষণ পরে নাকচ হয়েছে: সম্ভবত ব্যক্তি নিজেই বক্সে "Block" চেপেছে (আন্দাজ, নিশ্চিত নয়)।' },
@@ -31,17 +31,17 @@ const TAP: Record<string, { badge: string; tone?: 'ok' | 'danger'; text: string 
   mic_timeout: { badge: 'বক্সে উত্তর দেয়নি', tone: 'danger', text: 'মাইকের অনুমতির বক্সে ১০ সেকেন্ডে কোনো উত্তর দেয়নি।' },
   mic_missing: { badge: 'মাইকের সুবিধা নেই', tone: 'danger', text: 'এই ব্রাউজারে মাইকের সুবিধাই নেই।' },
   mic_refused: { badge: 'মাইক পায়নি', tone: 'danger', text: 'মাইকের অনুমতি দেয়নি বা বন্ধ করা ছিল।' },
-  error: { badge: 'কল শুরু হয়নি', tone: 'danger', text: 'কল শুরু করতে সমস্যা হয়েছে (সার্ভার বা নেটওয়ার্ক)।' },
-  call: { badge: 'কল শুরু করেছে', tone: 'ok', text: 'মাইক পেয়েছে, কল শুরু করেছে।' },
+  error: { badge: 'সেশন শুরু হয়নি', tone: 'danger', text: 'সেশন শুরু করতে সমস্যা হয়েছে (সার্ভার বা নেটওয়ার্ক)।' },
+  call: { badge: 'সেশন শুরু করেছে', tone: 'ok', text: 'মাইক পেয়েছে, সেশন শুরু করেছে।' },
 };
 const tapInfo = (outcome: string | null | undefined) => TAP[outcome ?? ''] ?? { badge: 'অজানা', text: outcome ?? '' };
 const secs = (ms: number | null | undefined) => (ms && ms >= 200 ? ` (বক্স দেখানোর ${(ms / 1000).toFixed(1)} সেকেন্ড পরে নাকচ)` : '');
 /** What the visitor did on the page (reported once when they left or hid the page). No typed text, only these fixed steps. */
 const STEP: Record<string, string> = {
-  audio: 'অডিও কল বাটন', video: 'ভিডিও কল বাটন', mic_ok: 'মাইক পেয়েছে', mic_fail: 'মাইক পায়নি', connected: 'কল সংযুক্ত হয়েছে', call_end: 'কল শেষ',
+  audio: 'অডিও সেশন বাটন', video: 'ভিডিও সেশন বাটন', mic_ok: 'মাইক পেয়েছে', mic_fail: 'মাইক পায়নি', connected: 'সেশন সংযুক্ত হয়েছে', call_end: 'সেশন শেষ',
   register: 'রেজিস্ট্রেশন বাটন', login: 'লগইন বাটন',
 };
-const LAST: Record<string, string> = { landing: 'শুরুর পাতায়', mic: 'মাইকের ধাপে', call: 'কলের ধাপে', after_call: 'কলের পরে', register: 'রেজিস্ট্রেশন পাতায়', login: 'লগইন পাতায়' };
+const LAST: Record<string, string> = { landing: 'শুরুর পাতায়', mic: 'মাইকের ধাপে', call: 'সেশনের ধাপে', after_call: 'সেশনের পরে', register: 'রেজিস্ট্রেশন পাতায়', login: 'লগইন পাতায়' };
 function visitText(v: Visit | null | undefined): { stay: string; did: string; left: string } | null {
   if (!v) return null;
   if (v.seconds === null || v.seconds === undefined) return { stay: 'কতক্ষণ ছিল: জানা নেই', did: '', left: 'কোথায় ছেড়েছে: জানা নেই (ব্রাউজার ছাড়ার খবর পাঠায়নি)' };
@@ -61,22 +61,22 @@ function VisitLines({ v }: { v: Visit | null | undefined }) {
   );
 }
 const END_TEXT: Record<string, string> = {
-  remote_quit: 'অপর পক্ষ (শ্রোতা) কলের চ্যানেল ছেড়ে গেছে',
-  remote_signal: 'অপর পক্ষ কল কেটেছে (কাটার সংকেত এসেছে)',
-  remote: 'অপর পক্ষ কল শেষ করেছে',
-  closed: 'সার্ভারে কল বন্ধ হয়েছে',
+  remote_quit: 'অপর পক্ষ (শ্রোতা) সেশনের চ্যানেল ছেড়ে গেছে',
+  remote_signal: 'অপর পক্ষ সেশন কেটেছে (কাটার সংকেত এসেছে)',
+  remote: 'অপর পক্ষ সেশন শেষ করেছে',
+  closed: 'সার্ভারে সেশন বন্ধ হয়েছে',
   deadline: 'সময়সীমা পার হয়েছে',
   lost: 'সংযোগ বিচ্ছিন্ন হয়েছে',
-  nobody: 'কেউ কল ধরেনি',
-  setup_timeout: 'কল সংযুক্ত হয়নি (৩৫ সেকেন্ড)',
-  join_failed: 'কলের মিডিয়া সংযোগ হয়নি',
+  nobody: 'কেউ সেশন গ্রহণ করেনি',
+  setup_timeout: 'সেশন সংযুক্ত হয়নি (৩৫ সেকেন্ড)',
+  join_failed: 'সেশনের মিডিয়া সংযোগ হয়নি',
   other: 'অন্য কারণ',
 };
 const REASON: Record<string, string> = {
   same_browser: 'এই ফোনের একই ব্রাউজার আজ আগে ফ্রি মিনিট নিয়েছে',
   same_phone_ip: 'একই মডেলের ফোন ও একই ইন্টারনেট থেকে আজ আগে ফ্রি মিনিট নেওয়া হয়েছে',
   ip_cap: 'এই ইন্টারনেট থেকে আজকের সীমা পূর্ণ',
-  daily_cap: 'আজকের মোট ফ্রি কলের সীমা পূর্ণ',
+  daily_cap: 'আজকের মোট ফ্রি সেশনের সীমা পূর্ণ',
 };
 
 function deviceText(i: DeviceInfo | null): string {
@@ -147,7 +147,7 @@ function WebGuests() {
       return;
     }
     const res = (r ?? {}) as { reset?: number; skipped_in_call?: number };
-    const skip = res.skipped_in_call ? ` (${res.skipped_in_call} জন এখন কলে আছে, তাদের বাদ দেওয়া হয়েছে)` : '';
+    const skip = res.skipped_in_call ? ` (${res.skipped_in_call} জন এখন সেশনে আছে, তাদের বাদ দেওয়া হয়েছে)` : '';
     setDone({ tone: 'ok', text: res.reset ? `${res.reset} জন গেস্টকে আজকের ফ্রি মিনিট আবার দেওয়া হয়েছে।${skip}` : `কাউকে ফেরত দেওয়ার মতো পাওয়া যায়নি।${skip}` });
     setTick((t) => t + 1);
   }, []);
@@ -155,7 +155,7 @@ function WebGuests() {
 
   return (
     <>
-      <PageHeader title="অতিথি" description="opurnota.app-এ রেজিস্ট্রেশন ছাড়া যারা কল বাটন চেপেছে, কল হয়েছে বা আটকে গেছে — সব একই তালিকায়, নতুন আগে। রেজিস্ট্রেশন করলে তারা গেস্ট তালিকায় যায়।" />
+      <PageHeader title="অতিথি" description="opurnota.app-এ রেজিস্ট্রেশন ছাড়া যারা সেশন বাটন চেপেছে, সেশন হয়েছে বা আটকে গেছে — সব একই তালিকায়, নতুন আগে। রেজিস্ট্রেশন করলে তারা গেস্ট তালিকায় যায়।" />
       {problem === 'missing' && <Notice tone="warn" title="এখনও চালু হয়নি">অতিথি তালিকার SQL এই ডাটাবেসে নেই।</Notice>}
       {problem === 'failed' && <Notice tone="danger">তালিকা লোড করা যায়নি।</Notice>}
       <div className="mt-3 flex items-center gap-2">
@@ -166,8 +166,8 @@ function WebGuests() {
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="col-span-2"><Stat label="পেজ খুলেছে (আলাদা ব্রাউজার)" value={data ? (data.unique_opens ?? '—') : '—'} hint={data && data.opens ? `মোট ${data.opens} বার খুলেছে${data.visit_avg != null ? ` · গড় ${data.visit_avg} সেকেন্ড থেকেছে (${data.visit_known ?? 0}টির রিপোর্ট পাওয়া গেছে)` : ''}` : 'নতুন ভার্সন চালু হওয়ার পর থেকে গোনা শুরু'} /></div>
-        <Stat label="কল বাটন চেপেছে" value={data ? (data.taps ?? data.visitors + (data.tap_fails ?? 0)) : '—'} />
-        <Stat label="কল করল" value={data ? data.called : '—'} />
+        <Stat label="সেশন বাটন চেপেছে" value={data ? (data.taps ?? data.visitors + (data.tap_fails ?? 0)) : '—'} />
+        <Stat label="সেশন নিল" value={data ? data.called : '—'} />
         <Stat label="রেজিস্ট্রেশন করল" value={data ? data.registered : '—'} />
         <Stat label="ফ্রি বন্ধ হলো" value={data ? data.blocked : '—'} />
       </div>
@@ -175,7 +175,7 @@ function WebGuests() {
       {canReset && data && data.rows.some((r) => r.status !== 'none') && (
         <Card className="mt-3 grid gap-2 !p-4 text-sm">
           <p className="font-semibold text-ink">আজকের অতিথিদের ফ্রি মিনিট আবার দিন</p>
-          <p className="text-xs text-ink-soft">যারা আজকের ফ্রি মিনিট নিয়েছে বা আটকে গেছে, সবাই আবার ১ মিনিট ফ্রি কল পাবে। রেজিস্টার্ড ইউজারের কিছু বদলাবে না।</p>
+          <p className="text-xs text-ink-soft">যারা আজকের ফ্রি মিনিট নিয়েছে বা আটকে গেছে, সবাই আবার ১ মিনিট ফ্রি সেশন পাবে। রেজিস্টার্ড ইউজারের কিছু বদলাবে না।</p>
           {ask === 'all' ? (
             <div className="flex gap-2">
               <Button variant="danger" className="flex-1" disabled={busy} onClick={() => void reset('all')}>{busy ? 'হচ্ছে…' : 'হ্যাঁ, সবাইকে দিন'}</Button>
@@ -197,7 +197,7 @@ function WebGuests() {
               <Card className="grid gap-2 !p-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <b className="text-ink">{dhakaTime(it.v.at)}</b>
-                  <Badge>{it.v.steps.some((x) => x === 'register' || x === 'login') ? 'পেজ খুলেছে · রেজিস্ট্রেশন/লগইনে গেছে' : 'পেজ খুলেছে · কল বাটন চাপেনি'}</Badge>
+                  <Badge>{it.v.steps.some((x) => x === 'register' || x === 'login') ? 'পেজ খুলেছে · রেজিস্ট্রেশন/লগইনে গেছে' : 'পেজ খুলেছে · সেশন বাটন চাপেনি'}</Badge>
                 </div>
                 <p className="text-ink">{deviceText(it.v.info)}</p>
                 {areaText(it.v.info) && <p className="text-xs text-ink-soft">আনুমানিক এলাকা: {areaText(it.v.info)}</p>}
@@ -229,7 +229,7 @@ function WebGuests() {
                   {r.status === 'used' && <Badge tone="ok">ফ্রি মিনিট নিয়েছে</Badge>}
                   {r.status === 'none' && r.tap?.outcome && r.tap.outcome !== 'call' && <Badge tone="danger">{tapInfo(r.tap.outcome).badge}</Badge>}
                   {r.status === 'none' && !(r.tap?.outcome && r.tap.outcome !== 'call') && r.info?.stuck === 'mic' && <Badge tone="danger">মাইক চালু হয়নি</Badge>}
-                  {r.status === 'none' && !(r.tap?.outcome && r.tap.outcome !== 'call') && r.info?.stuck !== 'mic' && <Badge>{r.calls.length === 0 ? 'কল শুরু হয়নি' : 'কল হয়েছে'}</Badge>}
+                  {r.status === 'none' && !(r.tap?.outcome && r.tap.outcome !== 'call') && r.info?.stuck !== 'mic' && <Badge>{r.calls.length === 0 ? 'সেশন শুরু হয়নি' : 'সেশন হয়েছে'}</Badge>}
                   {r.registered_at && <Badge tone="ok">রেজিস্ট্রেশন করেছে</Badge>}
                 </div>
                 <p className="text-ink">{r.no_device ? 'ডিভাইসের তথ্য নেই (মাইকের আগেই থেমেছে)' : deviceText(r.info)}</p>

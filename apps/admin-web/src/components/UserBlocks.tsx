@@ -29,7 +29,7 @@ export function UserBlocks({ userId }: { userId: string }) {
     if (r.error) { setError('Not done. Try again.'); return; }
     setNote('Block removed.'); setPending(null); void load();
   }
-  const label = (b: Blk) => (b.kind === 'chat' ? 'Chat' : [b.audio && 'Audio', b.video && 'Video'].filter(Boolean).join(' + ') + ' call');
+  const label = (b: Blk) => (b.kind === 'chat' ? 'Chat' : [b.audio && 'Audio', b.video && 'Video'].filter(Boolean).join(' + ') + ' session');
 
   return (
     <div className="grid gap-3 rounded-xl border border-line p-3">

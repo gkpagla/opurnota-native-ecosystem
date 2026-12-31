@@ -326,7 +326,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>Full Friendly Session</Text>
               {fsOffers[0] ? <Text style={{ color: '#F5C451', fontSize: 12.5, fontWeight: '800' }}>{`${fsOffers[0].name} · ${Math.round(fsOffers[0].seconds / 60)} মিনিট · আপনি পাবেন ${taka(fsOffers[0].listener_paisa)}`}{fsOffers.length > 1 ? ` (আরও ${fsOffers.length - 1}টি অফার)` : ''}</Text> : null}
-              <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{fsEnabled ? (isOnline && modes.video ? 'চালু আছে, অনলাইন থাকলে কল পাবেন' : 'চালু আছে। কল পেতে অনলাইনে থাকুন ও ভিডিও চালু রাখুন') : 'বন্ধ আছে। চালু করতে চাপুন'}</Text>
+              <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{fsEnabled ? (isOnline && modes.video ? 'চালু আছে, অনলাইন থাকলে সেশনের অনুরোধ পাবেন' : 'চালু আছে। সেশন পেতে অনলাইনে থাকুন ও ভিডিও চালু রাখুন') : 'বন্ধ আছে। চালু করতে চাপুন'}</Text>
             </View>
             <CheckCircleIcon size={20} color={fsEnabled ? '#F5C451' : colors.muted} on={fsEnabled} />
           </Pressable>
@@ -367,7 +367,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.coral, fontWeight: '700', fontSize: 12.5 }}>পরবর্তী বুকিং</Text>
-            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{nextBooking.media === 'video' ? 'ভিডিও কল' : 'অডিও কল'}</Text>
+            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{nextBooking.media === 'video' ? 'ভিডিও সেশন' : 'অডিও সেশন'}</Text>
             <Text style={{ color: colors.textSoft, fontSize: 12 }}>{`${clock(nextBooking.startsAt)} – ${clock(nextBooking.endsAt)}`}</Text>
           </View>
           <Text style={{ color: colors.mint, fontSize: 22 }}>›</Text>

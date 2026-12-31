@@ -99,7 +99,7 @@ export function ScreenShareCard({ userId, kind = 'screen' }: { userId: string; k
     const { data, error } = await getSupabase().rpc(call ? 'admin_call_request' : 'admin_screen_share_request', { p_user: userId });
     setBusy(false);
     if (error) {
-      setNote({ tone: 'danger', text: /user_in_session/.test(error.message) ? 'User is in a call or booked session right now.'
+      setNote({ tone: 'danger', text: /user_in_session/.test(error.message) ? 'User is in a live or booked session right now.'
         : /already_open/.test(error.message) ? 'A request is already open for this user.'
         : /screen_share_off/.test(error.message) ? 'Screen share is switched off.' : 'Could not send the request.' });
       return;
@@ -127,7 +127,7 @@ export function ScreenShareCard({ userId, kind = 'screen' }: { userId: string; k
     <Card className="mt-4">
       <h2 className="text-sm font-bold">{call ? 'Call user (free audio)' : 'Screen share (with voice)'}</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        {call ? 'Rings on the user phone like a normal call. Free: no wallet or earnings change. Not possible while the user is in a paid call or session.' : 'The user must accept in the app. They see a clear banner and can stop any time. Both sides can talk. Nothing is recorded.'}
+        {call ? 'Rings on the user phone like a normal call. Free: no wallet or earnings change. Not possible while the user is in a paid session.' : 'The user must accept in the app. They see a clear banner and can stop any time. Both sides can talk. Nothing is recorded.'}
       </p>
       {note && <div className="mt-2"><Notice tone={note.tone}>{note.text}</Notice></div>}
       {(phase === 'idle' || phase === 'done') && (

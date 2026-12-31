@@ -66,7 +66,7 @@ export function VideoCallChat({ callKey, myId }: { callKey: string; myId: string
     const msg = error?.message ?? '';
     if (error || !r) {
       setNote(/chat_suspended/.test(msg) ? 'আপনার চ্যাট সাময়িক বন্ধ আছে।' : /too_long/.test(msg) ? 'মেসেজ অনেক বড়।'
-        : /low_balance/.test(msg) ? 'ব্যালেন্স কম। মেসেজ যায়নি, কল চলছে।' : /app_update_needed/.test(msg) ? 'মেসেজ পাঠাতে অ্যাপ আপডেট করুন।' : 'পাঠানো যায়নি।');
+        : /low_balance/.test(msg) ? 'ব্যালেন্স কম। মেসেজ যায়নি, সেশন চলছে।' : /app_update_needed/.test(msg) ? 'মেসেজ পাঠাতে অ্যাপ আপডেট করুন।' : 'পাঠানো যায়নি।');
       void loadInfo();
       return;
     }

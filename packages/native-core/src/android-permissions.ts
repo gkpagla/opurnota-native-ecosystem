@@ -3,7 +3,7 @@ import type { UserRole } from '@opurnota/shared-core';
 export const ANDROID_NOTIFICATION_CHANNELS = {
   incomingCalls: {
     id: 'opurnota_incoming_calls_v1',
-    nameBn: 'ইনকামিং কল (ফুল-স্ক্রিন)',
+    nameBn: 'ইনকামিং সেশন (ফুল-স্ক্রিন)',
     descriptionBn: 'সিম ও হোয়াটসঅ্যাপের মতো ফুল-স্ক্রিন রিংটোন পপ-আপ',
     importance: 'MAX',
     soundUsage: 'NOTIFICATION_RINGTONE',
@@ -14,8 +14,8 @@ export const ANDROID_NOTIFICATION_CHANNELS = {
   },
   activeCall: {
     id: 'opurnota_active_call_v1',
-    nameBn: 'চলমান কল',
-    descriptionBn: 'কল চলাকালীন মাইক্রোফোন ও অডিও সংযোগ সচল রাখে',
+    nameBn: 'চলমান সেশন',
+    descriptionBn: 'সেশন চলাকালীন মাইক্রোফোন ও অডিও সংযোগ সচল রাখে',
     importance: 'LOW',
     ongoing: true,
     lockscreenVisibility: 'PUBLIC',
@@ -104,7 +104,7 @@ export function buildCallReliabilityChecklist(
       required: true,
       ok: status.microphoneGranted,
       titleBn: 'মাইক্রোফোন অনুমতি',
-      actionHintBn: 'ভয়েস কলের জন্য মাইক্রোফোন চালু করুন।',
+      actionHintBn: 'ভয়েস সেশনের জন্য মাইক্রোফোন চালু করুন।',
       androidSettingsAction: 'android.settings.APPLICATION_DETAILS_SETTINGS',
     },
     {
@@ -112,7 +112,7 @@ export function buildCallReliabilityChecklist(
       required: isListener || status.androidApiLevel >= 33,
       ok: status.androidApiLevel < 33 || status.notificationsGranted,
       titleBn: 'নোটিফিকেশন অনুমতি',
-      actionHintBn: 'যেকোনো সময় কল রিং হতে নোটিফিকেশন অনুমতি দিন।',
+      actionHintBn: 'যেকোনো সময় সেশনের অনুরোধ রিং হতে নোটিফিকেশন অনুমতি দিন।',
       androidSettingsAction: 'android.settings.APP_NOTIFICATION_SETTINGS',
     },
   ];
@@ -123,8 +123,8 @@ export function buildCallReliabilityChecklist(
         key: 'full_screen_intent',
         required: true,
         ok: status.androidApiLevel < 34 || status.fullScreenIntentGranted,
-        titleBn: 'ফুল-স্ক্রিন কল পপ-আপ (লক স্ক্রিন)',
-        actionHintBn: 'ফোন লক থাকলেও সিম/হোয়াটসঅ্যাপের মতো ফুল-স্ক্রিন কল দেখাতে এটি চালু করুন।',
+        titleBn: 'ফুল-স্ক্রিন সেশন পপ-আপ (লক স্ক্রিন)',
+        actionHintBn: 'ফোন লক থাকলেও সিম/হোয়াটসঅ্যাপের মতো ফুল-স্ক্রিন সেশনের অনুরোধ দেখাতে এটি চালু করুন।',
         androidSettingsAction: 'android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT',
       },
       {
@@ -143,8 +143,8 @@ export function buildCallReliabilityChecklist(
       key: 'camera',
       required: false,
       ok: status.cameraGranted,
-      titleBn: 'ক্যামেরা অনুমতি (ভিডিও কল)',
-      actionHintBn: 'ভিডিও কল চালু করতে ক্যামেরা অনুমতি দিন।',
+      titleBn: 'ক্যামেরা অনুমতি (ভিডিও সেশন)',
+      actionHintBn: 'ভিডিও সেশন চালু করতে ক্যামেরা অনুমতি দিন।',
       androidSettingsAction: 'android.settings.APPLICATION_DETAILS_SETTINGS',
     },
     {
@@ -152,7 +152,7 @@ export function buildCallReliabilityChecklist(
       required: false,
       ok: status.androidApiLevel < 31 || status.bluetoothGranted,
       titleBn: 'ব্লুটুথ হেডসেট অডিও',
-      actionHintBn: 'ব্লুটুথ ইয়ারবাডে কল শুনতে অনুমতি দিন।',
+      actionHintBn: 'ব্লুটুথ ইয়ারবাডে সেশন শুনতে অনুমতি দিন।',
       androidSettingsAction: 'android.settings.APPLICATION_DETAILS_SETTINGS',
     },
   );
@@ -163,7 +163,7 @@ export function buildCallReliabilityChecklist(
 function buildOemBatteryHint(manufacturer?: string): string {
   const brand = (manufacturer ?? '').trim().toLowerCase();
   if (brand.includes('xiaomi') || brand.includes('redmi') || brand.includes('poco')) {
-    return 'Xiaomi/Redmi-তে Battery Saver = No restrictions এবং Autostart চালু করুন যাতে অ্যাপ বন্ধ থাকলেও কল আসে।';
+    return 'Xiaomi/Redmi-তে Battery Saver = No restrictions এবং Autostart চালু করুন যাতে অ্যাপ বন্ধ থাকলেও সেশন আসে।';
   }
   if (brand.includes('oppo') || brand.includes('realme') || brand.includes('oneplus')) {
     return 'Oppo/Realme/OnePlus-এ Allow background activity ও Auto-launch চালু করুন।';
@@ -172,7 +172,7 @@ function buildOemBatteryHint(manufacturer?: string): string {
     return 'Vivo/iQOO-তে High background power consumption ও Autostart চালু করুন।';
   }
   if (brand.includes('samsung')) {
-    return 'Samsung-এ Battery = Unrestricted দিন যাতে Deep Sleep কল আটকে না দেয়।';
+    return 'Samsung-এ Battery = Unrestricted দিন যাতে Deep Sleep সেশন আটকে না দেয়।';
   }
-  return 'ব্যাটারি অপ্টিমাইজেশন বন্ধ (Unrestricted) রাখুন যাতে অ্যাপ বন্ধ থাকলেও যেকোনো সময় কল আসে।';
+  return 'ব্যাটারি অপ্টিমাইজেশন বন্ধ (Unrestricted) রাখুন যাতে অ্যাপ বন্ধ থাকলেও যেকোনো সময় সেশন আসে।';
 }

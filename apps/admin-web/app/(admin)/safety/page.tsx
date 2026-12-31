@@ -60,12 +60,12 @@ interface ThresholdRow {
 type ReviewStatus = 'open' | 'reviewing' | 'actioned' | 'dismissed';
 type ReportAction = 'chat_suspend' | 'ban' | 'separate';
 const ACTION_TITLE: Record<ReportAction, string> = {
-  chat_suspend: 'Suspend chat for 7 days', ban: 'Close the full account', separate: 'Stop calls and messages between the two',
+  chat_suspend: 'Suspend chat for 7 days', ban: 'Close the full account', separate: 'Stop sessions and messages between the two',
 };
 const ACTION_NOTE: Record<ReportAction, string> = {
   chat_suspend: 'The reported person’s chat is stopped for 7 days. Both get an inbox message.',
   ban: 'The reported person cannot log in (the message shows on the login screen). Both get an inbox message.',
-  separate: 'The two can no longer call or message each other. Both get an inbox message.',
+  separate: 'The two can no longer start sessions or message each other. Both get an inbox message.',
 };
 type Tab = 'reports' | 'review' | 'thresholds';
 
@@ -214,7 +214,7 @@ function Reports({ onMissing }: { onMissing: () => void }) {
               </p>
               <p className="whitespace-pre-wrap break-words text-ink-soft">{row.details ?? row.live_reason}</p>
               {row.session_kind && (
-                <p className="text-xs text-ink-soft">Session: {row.session_kind === 'instant' ? "Instant call" : "Booking"} · {row.session_id}</p>
+                <p className="text-xs text-ink-soft">Session: {row.session_kind === 'instant' ? "Instant session" : "Booking"} · {row.session_id}</p>
               )}
               {row.review_note && (
                 <p className="text-xs text-ink-soft">Admin note ({row.reviewed_at ? dhakaTime(row.reviewed_at) : ''}): {row.review_note}</p>
@@ -234,7 +234,7 @@ function Reports({ onMissing }: { onMissing: () => void }) {
                           </span>
                         );
                       })}
-                      <Button onClick={() => setActing({ row, action: 'separate' })}>Dujoner call o message bondho</Button>
+                      <Button onClick={() => setActing({ row, action: 'separate' })}>Dujoner session o message bondho</Button>
                     </>
                   )}
                   {row.review_status !== 'dismissed' && <Button variant="ghost" onClick={() => setDeciding({ row, to: 'dismissed' })}>Cancel</Button>}

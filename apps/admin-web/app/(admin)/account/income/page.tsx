@@ -10,7 +10,7 @@ import { usePeriodData } from '../_use';
 
 const PAGE = 50;
 export const INCOME_LABELS: Record<string, string> = {
-  audio_call: 'Audio calls', video_call: 'Video calls', friendly: 'Friendly sessions', chat: 'Chat messages', video_chat: 'Video call chat',
+  audio_call: 'Audio sessions', video_call: 'Video sessions', friendly: 'Friendly sessions', chat: 'Chat messages', video_chat: 'Video session chat',
   sms_gift: 'SMS gifts', story: 'Group story', booking: 'Booking sessions', advance_booking: 'Advance booking', penalty: 'No-show penalties',
   referral: 'Referral bonus (cost)', other: 'Other',
 };
