@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
@@ -94,6 +95,7 @@ export function CashRequestQueue() {
               </button>
             ))}
           </div>
+          <Link href="/payouts/history" className="inline-flex items-center rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-primary-ink">অনুমোদিত ও বাতিল তালিকা ›</Link>
         </div>
 
         {!visible ? (
