@@ -24,6 +24,7 @@ import {
   type ReportRow,
   type SettlementRow,
 } from '@/src/lib/finance';
+import { rpc } from '@/src/lib/account';
 import { taka } from '@/src/lib/format';
 import { Badge, Button, Card, cx, EmptyState, Field, Input, Notice, PageHeader, Stat } from '@/src/ui/primitives';
 
@@ -75,6 +76,7 @@ function Reports() {
   const [bucket, setBucket] = useState<Bucket>('day');
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [mkt, setMkt] = useState<{ cost: number; calls: number } | null>(null);
   const [settlement, setSettlement] = useState<SettlementRow[] | null>(null);
   const [problem, setProblem] = useState<'missing' | 'error' | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
@@ -94,6 +96,8 @@ function Reports() {
   const load = useCallback(async () => {
     setRows(null);
     setSummary(null);
+    setMkt(null);
+    void rpc<{ cost: number; calls: number }>('admin_account_marketing_total', { p_from: range.from, p_to: range.to }).then((m) => { if (m.ok) setMkt(m.data); });
     setSettlement(null);
     setProblem(null);
     const [report, total, settle] = await Promise.all([
@@ -221,6 +225,9 @@ function Reports() {
             hint="Platform share − gifts − admin deposits − rewards − direct cost"
           />
         </div>
+        {mkt && mkt.cost > 0 && (
+          <p className="text-xs text-ink-soft">Platform share here is after free minutes: {taka(mkt.cost)} ({mkt.calls} calls) went to Listeners for free minutes. In Main Account this is shown as Marketing purpose.</p>
+        )}
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>

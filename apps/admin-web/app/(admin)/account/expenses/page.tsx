@@ -10,7 +10,8 @@ import { Button, Notice } from '@/src/ui/primitives';
 import { usePeriodData } from '../_use';
 
 const PAGE = 50;
-const LABEL: Record<string, string> = { monthly: 'Monthly expenses', daily: 'Daily expenses', test: 'Test purpose', bonus: 'Bonus' };
+const LABEL: Record<string, string> = { monthly: 'Monthly expenses', daily: 'Daily expenses', test: 'Test purpose', bonus: 'Bonus', marketing: 'Marketing purpose' };
+const SUB: Record<string, string> = { marketing: 'Free minutes' };
 const TOTALS_ONLY: Record<string, string> = { direct_cost: 'Direct cost', rewards: 'Rewards', gifts: 'Gifts' };
 
 export default function Page() {
@@ -42,12 +43,12 @@ function Expenses() {
       <PeriodTabs value={period} onChange={(k) => { setPeriod(k); setD(null); }} custom={custom} onCustom={(c) => { setCustom(c); setD(null); }} />
       {error && <Notice tone="danger">{error}</Notice>}
       <Hero tone="amber" label="All expenses in this period" value={d ? taka(d.total) : '…'}>
-        <p className="text-xs opacity-80">Same figure as the Main Account box. Tap a type to see only its entries.</p>
+        <p className="text-xs opacity-80">Same figure as the Main Account box. Tap a type to see only its entries. Marketing purpose is what the platform paid Listeners for free minutes.</p>
       </Hero>
       <Group title="By type">
         <Row title="All types" value={d ? taka(d.total) : '…'} onClick={() => { setType(null); setD(null); }} trailing={type === null ? showing : undefined} />
         {Object.keys(LABEL).map((k) => (
-          <Row key={k} title={LABEL[k] ?? k} value={d ? taka(d.by_type[k] ?? 0) : '…'} onClick={() => { setType(k); setD(null); }} trailing={type === k ? showing : undefined} />
+          <Row key={k} title={LABEL[k] ?? k} sub={SUB[k]} value={d ? taka(d.by_type[k] ?? 0) : '…'} onClick={() => { setType(k); setD(null); }} trailing={type === k ? showing : undefined} />
         ))}
         {d && Object.keys(TOTALS_ONLY).filter((k) => (d.by_type[k] ?? 0) !== 0).map((k) => (
           <Row key={k} title={TOTALS_ONLY[k] ?? k} sub="Total only, no separate entries" value={taka(d.by_type[k] ?? 0)} />
@@ -62,7 +63,11 @@ function Expenses() {
                 <p className="min-w-0 truncate text-sm font-semibold text-ink">{r.name}</p>
                 <p className={`text-sm font-bold tabular-nums ${r.paisa < 0 ? 'text-mint-ink' : 'text-ink'}`}>{taka(r.paisa)}</p>
               </div>
-              <p className="mt-0.5 break-words text-xs text-ink-soft">{LABEL[r.type] ?? r.type}{r.who ? ` · ${r.who}` : ''}{r.note ? ` · ${r.note}` : ''}</p>
+              {r.type === 'marketing' ? (
+                <p className="mt-0.5 break-words text-xs text-ink-soft">{r.guest ? `Guest ${r.guest}` : 'Guest'} → {r.listener ? `Listener ${r.listener}` : 'Listener'} · {r.media === 'video' ? 'Video' : 'Audio'} · {r.seconds ?? 0} sec · {r.note}</p>
+              ) : (
+                <p className="mt-0.5 break-words text-xs text-ink-soft">{LABEL[r.type] ?? r.type}{r.who ? ` · ${r.who}` : ''}{r.note ? ` · ${r.note}` : ''}</p>
+              )}
               <p className="mt-0.5 text-xs text-ink-soft">{r.type === 'monthly' || r.type === 'daily' ? r.day : dhakaTime(r.at)}</p>
             </>
           );

@@ -45,7 +45,7 @@ function Income() {
       <PeriodTabs value={period} onChange={(k) => { setPeriod(k); setD(null); }} custom={custom} onCustom={(c) => { setCustom(c); setD(null); }} />
       {error && <Notice tone="danger">{error}</Notice>}
       <Hero label="Platform income in this period" value={d ? taka(d.total) : '…'}>
-        <p className="text-xs opacity-80">Same figure as the Main Account box. Tap a source to see only its entries.</p>
+        <p className="text-xs opacity-80">Same figure as the Main Account box. Tap a source to see only its entries. Income is before free minutes; those are in All expenses › Marketing purpose.</p>
       </Hero>
       <Group title="By source">
         <Row title="All sources" value={d ? taka(d.total) : '…'} onClick={() => { setSource(null); setD(null); }} trailing={source === null ? <span className="text-xs font-bold text-primary-ink">Showing</span> : undefined} />

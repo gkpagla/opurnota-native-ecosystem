@@ -14,8 +14,8 @@ export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promis
 
 export interface Overview {
   from: string; to: string;
-  income: { calls: number; booking: number; penalty: number; chat: number; video_chat: number; sms_gift: number; story: number; referral: number; other: number; advance_booking: number; total: number };
-  expenses: { direct_cost: number; rewards: number; gifts: number; monthly_paid: number; daily: number; test_purpose: number; bonus: number; total: number };
+  income: { calls: number; booking: number; penalty: number; chat: number; video_chat: number; sms_gift: number; story: number; referral: number; other: number; advance_booking: number; free_minutes: number; total: number };
+  expenses: { direct_cost: number; rewards: number; gifts: number; monthly_paid: number; daily: number; test_purpose: number; bonus: number; marketing: number; total: number };
   test: { test_spent: number; listener_part: number; platform_part: number; other_part: number; test_unspent: number; untagged_unspent: number; reset_taken_back: number;
     bonus_spent: number; bonus_listener_part: number; bonus_platform_part: number; bonus_other_part: number; bonus_unspent: number; bonus_reset_taken_back: number; bonus_to_listeners: number };
   admin_balance: { added: number; removed: number };
@@ -54,5 +54,5 @@ export interface BalanceRow { user_id: string; name: string; balance: number; la
 export interface Balances { role: 'guest' | 'listener'; total: number; people: number; rows: BalanceRow[] }
 export interface IncomeRow { id: string; source: string; note: string | null; paisa: number; at: string; guest: string | null; listener: string | null }
 export interface IncomeList { total: number; by_source: Record<string, number>; count: number; rows: IncomeRow[] }
-export interface ExpenseRow { id: string; type: 'monthly' | 'daily' | 'test' | 'bonus'; name: string; who: string | null; note: string | null; paisa: number; at: string; day: string; ref: string | null }
+export interface ExpenseRow { id: string; type: 'monthly' | 'daily' | 'test' | 'bonus' | 'marketing'; guest: string | null; listener: string | null; media: string | null; seconds: number | null; name: string; who: string | null; note: string | null; paisa: number; at: string; day: string; ref: string | null }
 export interface ExpenseList { total: number; by_type: Record<string, number>; count: number; rows: ExpenseRow[] }

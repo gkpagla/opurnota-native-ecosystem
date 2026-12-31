@@ -58,6 +58,7 @@ function Profit() {
         <Row title="Daily expenses" value={v(e?.daily)} href="/account/daily" />
         <Row title="Test purpose" sub="Free / test money that was spent" value={v(e?.test_purpose)} />
         <Row title="Bonus" sub="Direct bonus that was spent or paid to a Listener" value={v(e?.bonus)} />
+        <Row title="Marketing purpose" sub="Free minutes paid to Listeners" value={v(e?.marketing)} href="/account/expenses" />
         <Row title="Total expenses" value={v(e?.total)} />
       </Group>
       <Group title="Test purpose (included in expenses above)">
