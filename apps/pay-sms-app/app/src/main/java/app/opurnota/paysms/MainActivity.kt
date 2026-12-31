@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     col.addView(code); col.addView(url)
     val status = text(Store.diag(this) + "\n" + Store.status(this), 14f)
     val perm = text("", 14f, true)
+    val notif = text("", 14f, true)
     fun mk(label: String, f: () -> Unit) = Button(this).apply { text = label; setOnClickListener { f() } }
     col.addView(mk("সেভ করে চালু করুন") {
       Store.save(this, url.text.toString(), code.text.toString())
@@ -40,13 +41,19 @@ class MainActivity : Activity() {
     col.addView(mk("টেস্ট করুন") {
       Thread { val ok = Api.ping(this) >= 0; runOnUiThread { Toast.makeText(this, if (ok) "✅ সার্ভারের সাথে যুক্ত" else "❌ যুক্ত হয়নি: কোড বা ইন্টারনেট দেখুন", Toast.LENGTH_LONG).show() } }.start()
     })
-    col.addView(perm); col.addView(status)
+    col.addView(perm); col.addView(notif); col.addView(status)
     fun refresh() {
       val ok = checkSelfPermission(Manifest.permission.READ_SMS) == 0 && checkSelfPermission(Manifest.permission.RECEIVE_SMS) == 0
-      perm.text = if (ok) "✅ SMS অনুমতি আছে" else "⚠ SMS অনুমতি নেই — নিচের বোতাম চাপুন"
+      perm.text = if (ok) "✅ SMS অনুমতি আছে" else "⚠ SMS অনুমতি বন্ধ আছে — SMS পড়া যাবে না, টাকা অটো যোগ হবে না।\nঠিক করতে: নিচের বোতাম → অনুমতি → SMS = Allow। না পেলে: অ্যাপের ৩ ডট (⋮) → \"Allow restricted settings\" চাপুন, তারপর আবার অনুমতি দিন।"
+      val nl = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: ""
+      notif.text = if (nl.contains(packageName)) "✅ নগদ নোটিফিকেশন পড়ার অনুমতি আছে" else "⚠ নগদ নোটিফিকেশন পড়ার অনুমতি বন্ধ — নিচের বোতাম চেপে \"Opurnota SMS\" চালু করুন। বন্ধ থাকলে নগদে দেরি হবে (SMS আসা পর্যন্ত)।"
       status.text = Store.diag(this) + "\n" + Store.status(this)
     }
     col.addView(mk("অ্যাপের অনুমতি খুলুন (SMS = Allow)") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) })
+    col.addView(mk("নগদ নোটিফিকেশন অনুমতি (চালু করুন)") {
+      try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (e: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+      Toast.makeText(this, "না খুললে বা ধূসর থাকলে: অ্যাপের অনুমতি খুলুন → ⋮ → Allow restricted settings", Toast.LENGTH_LONG).show()
+    })
     refresh()
     window.decorView.postDelayed(object : Runnable { override fun run() { refresh(); window.decorView.postDelayed(this, 3000) } }, 3000)
     setContentView(ScrollView(this).apply { addView(col) })
