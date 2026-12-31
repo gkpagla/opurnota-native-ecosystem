@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
       continue;
     }
     const p = parseSms(from, text);
-    if (!p) continue;
+    if (!p) { if (!OTP.test(text)) raws.push({ pkg: 'sms:' + from, body: text, time: new Date(Number(m.at) || Date.now()).toISOString() }); continue; }   // unknown format: keep raw text (not OTP) so the format can be added later; never credits
     const deviceTime = new Date(Number(m.at) || Date.now()).toISOString();
     if (p.kind === 'payment' && p.trx && p.paisa) {
       items.push({ type: 'pay', method: p.method, trx: p.trx, paisa: p.paisa, balance: p.balance != null ? String(p.balance) : '', sender_no: p.sender ?? '', from, raw: text, time: new Date(p.timeMs ?? (Number(m.at) || Date.now())).toISOString() });
