@@ -6,6 +6,7 @@ import { useAdminSession } from '@/src/lib/admin-session';
 import { useLiveMonitoring, elapsed } from '@/src/lib/live-monitoring';
 import { dhakaTime } from '@/src/lib/format';
 import { Card, PageHeader } from '@/src/ui/primitives';
+import { SessionStatCards } from '@/src/components/SessionStats';
 
 function LiveLabel() {
   return <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary-ink"><span className="size-2 rounded-full bg-emerald-500" />Live</span>;
@@ -35,6 +36,7 @@ export function LiveMonitoringCard() {
           </div>
         ))}
       </div>
+      <SessionStatCards />
       {can('notices.manage') && (
         <Link href="/live/message" className="mt-4 block rounded-2xl border border-line bg-surface-2 p-3 font-semibold text-primary-ink">
           লাইভ মেসেজ পাঠান →
