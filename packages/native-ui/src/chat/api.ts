@@ -12,6 +12,11 @@ export interface ChatStatus {
   listenerFreePerDay: number;
   maxWords: number;
   freeLeft: number;
+  giftLeft?: number;
+  callAudioOn?: boolean;
+  callVideoOn?: boolean;
+  giftOn?: boolean;
+  giftPacks?: number[];
   balancePaisa: number;
   suspendedUntil: string | null;
   warnings: number;
@@ -81,6 +86,9 @@ export const chatApi = {
     unwrap<SendResult>(await s.rpc('chat_send', { p_conversation: conversationId, p_client_id: clientId, p_body: body })),
   myBlocks: async (s: SupabaseClient) => unwrap<{ user_id: string; nickname: string; avatar_url: string | null; blocked_at: string }[]>(await s.rpc('chat_my_blocks')) ?? [],
   markRead: async (s: SupabaseClient, conversationId: string) => { await s.rpc('chat_mark_read', { p_conversation: conversationId }); },
+  gift: async (s: SupabaseClient, conversationId: string, clientId: string, count: number) =>
+    unwrap<{ ok: true; paidPaisa?: number; balancePaisa: number } | { ok: false; error: 'low_balance'; needPaisa: number }>(
+      await s.rpc('chat_gift_send', { p_conversation: conversationId, p_client_id: clientId, p_count: count })),
   setMessageBlock: async (s: SupabaseClient, userId: string, blocked: boolean) => {
     unwrap(await s.rpc('chat_set_message_block', { p_user: userId, p_blocked: blocked }));
   },
