@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { SupportWhatsappCard } from '@/src/components/SupportWhatsappCard';
 import { SupportTelegramCard } from '@/src/components/SupportTelegramCard';
+import { ScreenShareSwitchCard } from '@/src/components/ScreenShareSwitchCard';
 import { FoundationNotice } from '@/src/components/FoundationNotice';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { loadRuntimeConfig, type MaintenanceSetting } from '@/src/lib/runtime-config';
@@ -70,7 +71,7 @@ function Maintenance() {
 
   return (
     <>
-      <PageHeader title="Maintenance" description="When maintenance is on, new calls and bookings are blocked in the selected apps and a message is shown. The admin panel always stays open." />
+      <PageHeader title="Maintenance" description="When maintenance is on, new sessions and bookings are blocked in the selected apps and a message is shown. The admin panel always stays open." />
       <div className="grid gap-4">
         <FoundationNotice />
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -116,6 +117,7 @@ function Maintenance() {
 
           <SupportWhatsappCard disabled={disabled} />
           <SupportTelegramCard disabled={disabled} />
+          <ScreenShareSwitchCard disabled={disabled} />
 
           <Card className="grid content-start gap-3">
             <h2 className="text-base font-bold">Terms version</h2>

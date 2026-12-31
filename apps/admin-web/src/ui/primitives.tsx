@@ -1,6 +1,7 @@
 'use client';
 
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { looksLikeChange, useViewOnly } from './view-only';
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
@@ -15,15 +16,25 @@ const BUTTON: Record<ButtonVariant, string> = {
   ghost: 'text-ink-soft hover:bg-surface-2 hover:text-ink',
 };
 
+function textOf(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  return '';
+}
+
 export function Button({
   variant = 'primary',
   className,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  const viewOnly = useViewOnly();
+  const blocked = viewOnly && variant !== 'ghost' && looksLikeChange(textOf(props.children));
   return (
     <button
       type="button"
       {...props}
+      disabled={props.disabled || blocked}
+      title={blocked ? 'See only access: you cannot change this' : props.title}
       className={cx(
         'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
@@ -86,13 +97,15 @@ export function Switch({
   label: string;
   disabled?: boolean;
 }) {
+  const viewOnly = useViewOnly();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      disabled={disabled}
+      disabled={disabled || viewOnly}
+      title={viewOnly ? 'See only access: you cannot change this' : undefined}
       onClick={() => onChange(!checked)}
       className={cx(
         'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition',

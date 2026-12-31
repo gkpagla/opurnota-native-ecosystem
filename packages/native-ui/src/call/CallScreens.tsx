@@ -51,7 +51,7 @@ function FullFriendlyCard() {
   const biggest = list.reduce((a, b) => (b.guest_paisa < a.guest_paisa ? b : a), list[0]!);
   const pick = async (s: FsSession) => {
     setOpen(false);
-    let note = 'ব্যালেন্সে পুরো টাকা না থাকলে কল যাবে না।';
+    let note = 'ব্যালেন্সে পুরো টাকা না থাকলে সেশন শুরু হবে না।';
     try {
       const t = await supabase.rpc('fs_terms');
       const txt = (t.data as { guest?: string | null } | null)?.guest;
@@ -85,8 +85,8 @@ function FullFriendlyCard() {
                 {people.map((p) => (
                   <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
                     <Text style={{ color: '#F8FAFC', fontWeight: '800', flex: 1 }}>{p.nickname || 'শ্রোতা'}</Text>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`${p.nickname ?? 'শ্রোতা'} কে কল করুন`} onPress={() => setTarget(p)} style={{ backgroundColor: '#F5C451', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
-                      <Text style={{ color: '#1B1B1B', fontWeight: '800' }}>কল</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`${p.nickname ?? 'শ্রোতা'}-এর সাথে সেশন শুরু করুন`} onPress={() => setTarget(p)} style={{ backgroundColor: '#F5C451', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
+                      <Text style={{ color: '#1B1B1B', fontWeight: '800' }}>সেশন</Text>
                     </Pressable>
                   </View>
                 ))}
@@ -124,7 +124,7 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
                 <Text style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 16 }}>{m === 'audio' ? '✆' : '▶'}</Text>
               </View>
               <View style={{ alignSelf: 'stretch' }}>
-                <Text style={{ textAlign: 'center', color: '#F8FAFC', fontSize: 13, fontWeight: '800' }}>{m === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</Text>
+                <Text style={{ textAlign: 'center', color: '#F8FAFC', fontSize: 13, fontWeight: '800' }}>{m === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন'}</Text>
                 <Text style={{ textAlign: 'center', color: m === 'audio' ? colors.mint : colors.coral, fontSize: 11.5, fontWeight: '700' }}>{isFree(m) ? 'ফ্রি' : rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
                 {online ? <Text style={{ textAlign: 'center', color: online[m] > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online[m] > 0 ? `${count(online[m])} জন অনলাইন` : 'এখন কেউ নেই'}</Text> : null}
               </View>

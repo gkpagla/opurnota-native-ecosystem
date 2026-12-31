@@ -37,7 +37,7 @@ export function RingReadinessCard() {
   const missing = [
     !media && { label: 'মাইক ও ক্যামেরার অনুমতি দিন', run: () => void ensureCallPermissions('video').then(load) },
     !r.notifications && { label: 'নোটিফিকেশন চালু করুন', run: () => void askNotifications() },
-    !r.fullScreen && { label: 'লক স্ক্রিনে ফুল-স্ক্রিন কল চালু করুন', run: () => native.openSettings('fullScreen') },
+    !r.fullScreen && { label: 'লক স্ক্রিনে ফুল-স্ক্রিন সেশনের অনুরোধ চালু করুন', run: () => native.openSettings('fullScreen') },
     !r.batteryUnrestricted && { label: 'ব্যাটারি সীমা তুলে দিন', run: () => native.openSettings('battery') },
   ].filter(Boolean) as { label: string; run: () => void }[];
   const oem = /xiaomi|redmi|poco|oppo|realme|vivo|huawei|honor|infinix|tecno|itel|oneplus/i.test(r.manufacturer);

@@ -65,7 +65,7 @@ export default function DashboardPage() {
         <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
           {(rates ?? []).map((rate) => (
             <div key={rate.media} className={`rounded-2xl border-2 bg-[#0B1926]/60 p-4 ${rate.media === 'audio' ? 'border-[#2DD4BF]/70' : 'border-[#F4937A]/70'}`}>
-              <p className="font-bold">{rate.media === 'audio' ? 'Audio call' : 'Video call'}</p>
+              <p className="font-bold">{rate.media === 'audio' ? 'Audio session' : 'Video session'}</p>
               <p className={`text-sm ${rate.media === 'audio' ? 'text-[#2DD4BF]' : 'text-[#F4937A]'}`}>{taka(rate.customer_paisa)} / minute · Listener {taka(rate.listener_paisa)}</p>
             </div>
           ))}

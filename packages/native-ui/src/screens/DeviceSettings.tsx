@@ -44,7 +44,7 @@ export function DeviceSettings() {
     <P soft small>নোটিফিকেশনের অনুমতি ফোনের অ্যাপ সেটিংস থেকে বদলান।</P>
     <Button label="ফোনের অ্যাপ সেটিংস খুলুন" variant="outline" onPress={() => void openNotifications()} />
     {callNative && <>
-      <P soft small>ফোন লক থাকলে অনলাইন অবস্থা ও কল পেতে ব্যাটারি ব্যবহারের সীমা তুলে দিন এবং স্বয়ংক্রিয়ভাবে চালু হওয়ার অনুমতি দিন। জোর করে বন্ধ করলে অ্যাপ আবার খুলতে হবে।</P>
+      <P soft small>ফোন লক থাকলে অনলাইন অবস্থা ও সেশন পেতে ব্যাটারি ব্যবহারের সীমা তুলে দিন এবং স্বয়ংক্রিয়ভাবে চালু হওয়ার অনুমতি দিন। জোর করে বন্ধ করলে অ্যাপ আবার খুলতে হবে।</P>
       <Button label="ব্যাকগ্রাউন্ডের ব্যাটারি সীমা তুলে দিন" variant="outline" onPress={() => callNative?.openSettings('battery')} />
     </>}
     {feedback ? <P soft small>{feedback}</P> : null}

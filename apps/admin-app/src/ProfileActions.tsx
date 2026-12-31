@@ -68,7 +68,7 @@ export function AccountActions({ user, onDone }: {
       {user.status === 'suspended' ? <Btn label="আবার চালু করুন" onPress={() => setPending('unsuspend')} /> : null}
       <Btn label={user.is_verified ? 'যাচাই তুলে নিন' : 'যাচাইকৃত করুন'} kind="outline" onPress={() => setPending(user.is_verified ? 'unverify' : 'verify')} />
       {pending ? (
-        <ConfirmSheet title={TITLE[pending]} summary={`${user.nickname}${pending === 'suspend' ? ' — কল, রিকুয়েস্ট ও অনলাইন বন্ধ হবে।' : ''}`}
+        <ConfirmSheet title={TITLE[pending]} summary={`${user.nickname}${pending === 'suspend' ? ' — সেশন, রিকুয়েস্ট ও অনলাইন বন্ধ হবে।' : ''}`}
           reasons={REASONS[pending]} confirmLabel="নিশ্চিত করুন" danger={pending === 'suspend'} busy={busy} error={error}
           onConfirm={(r) => void confirm(r)} onClose={() => { if (!busy) { setPending(null); setError(''); } }} />
       ) : null}
@@ -192,7 +192,7 @@ export function SeparateUsers({ user, onDone }: { user: { id: string; nickname: 
   return (
     <Card>
       <Text style={{ fontWeight: '800', color: colors.text }}>দুজনকে আলাদা করুন</Text>
-      <Text style={{ color: colors.muted, fontSize: 12 }}>এই ইউজার ও অন্য ইউজারের মধ্যে কল, বুকিং ও মেসেজ বন্ধ হবে। চলমান কল কাটবে না; আগামী বুকিং বাতিল হয়ে পুরো টাকা ফেরত যাবে।</Text>
+      <Text style={{ color: colors.muted, fontSize: 12 }}>এই ইউজার ও অন্য ইউজারের মধ্যে সেশন, বুকিং ও মেসেজ বন্ধ হবে। চলমান সেশন কাটবে না; আগামী বুকিং বাতিল হয়ে পুরো টাকা ফেরত যাবে।</Text>
       {list.map((s) => (
         <View key={s.id} style={{ gap: 4, paddingVertical: 4 }}>
           <Text style={{ color: colors.text, fontWeight: '600' }}>{s.other_name} · {s.other_phone}</Text>
@@ -280,7 +280,7 @@ export function ScreenShareCard({ userId }: { userId: string }) {
   );
 }
 
-/** Video call chat history of one user (kept only in our database; users cannot see it after the call). */
+/** Video session chat history of one user (kept only in our database; users cannot see it after the call). */
 export function CallChatHistory({ userId }: { userId: string }) {
   const [rows, setRows] = useState<{ id: string; call_key: string; body: string; created_at: string; sender_name: string; recipient_name: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -291,7 +291,7 @@ export function CallChatHistory({ userId }: { userId: string }) {
   }
   return (
     <Card>
-      <Text style={{ fontWeight: '800', color: colors.text }}>ভিডিও কলের চ্যাট ইতিহাস</Text>
+      <Text style={{ fontWeight: '800', color: colors.text }}>ভিডিও সেশনের চ্যাট ইতিহাস</Text>
       {rows === null ? <Btn label="দেখুন" kind="outline" busy={busy} onPress={() => void load()} /> : null}
       {rows?.length === 0 ? <Text style={{ color: colors.muted }}>কোনো চ্যাট নেই।</Text> : null}
       {rows?.map((m) => (

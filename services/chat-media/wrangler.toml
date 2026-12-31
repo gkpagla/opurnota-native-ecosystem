@@ -1,0 +1,27 @@
+# Group chat photos and videos posted by the admin (services/chat-media). Own bucket on purpose:
+# the 7-day cleanup only ever looks at this bucket, never at APK/OTA files.
+name = "opurnota-chat-media"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "opurnota-chat-media"
+
+# Read-only use: only to add their size to the 10 GB free limit shown/checked here.
+[[r2_buckets]]
+binding = "OTA_BUCKET"
+bucket_name = "opurnota-ota"
+
+[[r2_buckets]]
+binding = "REC_BUCKET"
+bucket_name = "opurnota-call-recordings"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[vars]
+SUPABASE_URL = "https://vjtiidrjhlscirhwcufa.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_gz4bCajzkBw8QlYd_4zf_A_cG8oUoIK"
+ADMIN_ORIGIN = "https://opurnota-admin-native.opurnota-bd.workers.dev"

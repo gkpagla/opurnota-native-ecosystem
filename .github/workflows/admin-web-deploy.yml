@@ -24,6 +24,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Chat media Worker (own R2 bucket, created if missing). A failure here never blocks the admin deploy.
+        continue-on-error: true
+        working-directory: services/chat-media
+        run: |
+          npx --yes wrangler@4 r2 bucket create opurnota-chat-media || echo "bucket exists or already created"
+          npx --yes wrangler@4 deploy
       - name: Add OpenNext Cloudflare adapter (deploy-only, not saved in repo)
         run: npm install --no-save --workspace=apps/admin-web @opennextjs/cloudflare@1.20.20 wrangler@4.148.0
       - name: Build

@@ -35,10 +35,10 @@ function CallFeedback() {
   return (
     <>
       <PageHeader
-        title="Call feedback"
-        description="What Guests and Listeners answered after a call (liked / did not like), newest first. Only admin sees this. It is not a star rating and does not change anyone's public rating."
+        title="Session feedback"
+        description="What Guests and Listeners answered after a session (liked / did not like), newest first. Only admin sees this. It is not a star rating and does not change anyone's public rating."
       />
-      {problem === 'missing' && <Notice tone="warn" title="Not set up yet">The call feedback functions are not in this database yet.</Notice>}
+      {problem === 'missing' && <Notice tone="warn" title="Not set up yet">The session feedback functions are not in this database yet.</Notice>}
       {problem === 'failed' && <Notice tone="danger">Could not load the feedback.</Notice>}
       <Card>
         <Field label="Show">

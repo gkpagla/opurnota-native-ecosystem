@@ -36,7 +36,7 @@ function UsersList() {
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [counts, setCounts] = useState<{ all: number; a: number; b: number; admin: number } | null>(null);
+  const [counts, setCounts] = useState<{ all: number; a: number; b: number; admin: number; visitor: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,8 +44,8 @@ function UsersList() {
       getSupabase()
         .rpc('admin_cash_users', { p_search: search, p_group: g, p_offset: 0 })
         .then(({ data }) => (Array.isArray(data) ? Number((data as UserRow[])[0]?.matching_count ?? 0) : 0));
-    void Promise.all([count(''), count('a'), count('b'), count('admin')]).then(([all, a, b, admin]) => {
-      if (active) setCounts({ all, a, b, admin });
+    void Promise.all([count(''), count('a'), count('b'), count('admin'), count('visitor')]).then(([all, a, b, admin, visitor]) => {
+      if (active) setCounts({ all, a, b, admin, visitor });
     });
     return () => {
       active = false;
@@ -85,7 +85,7 @@ function UsersList() {
             <Button type="submit" aria-label="Khujun"><Search size={16} /></Button>
           </form>
           <div role="group" aria-label="Group" className="flex flex-wrap gap-2">
-            {([['', 'All', counts?.all], ['a', 'Guest', counts?.a], ['b', 'Listener', counts?.b], ['admin', 'Admin', counts?.admin]] as const).map(([value, label, n]) => (
+            {([['', 'All', counts?.all], ['a', 'Guest', counts?.a], ['b', 'Listener', counts?.b], ['admin', 'Admin', counts?.admin], ['visitor', 'অতিথি', counts?.visitor]] as const).map(([value, label, n]) => (
               <button key={value} type="button" aria-pressed={group === value} onClick={() => { setGroup(value); setOffset(0); }}
                 className={`rounded-xl border px-4 py-2 text-sm font-semibold ${group === value ? 'border-primary bg-primary/10 text-primary-ink' : 'border-line text-ink-soft'}`}>
                 {label}{n === undefined ? '' : ` (${n})`}
@@ -119,7 +119,7 @@ function UsersList() {
                         </span>
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-ink-soft">{ROLE_NAMES[user.role]}</td>
+                    <td className="px-4 py-3 text-ink-soft">{group === 'visitor' ? 'অতিথি' : ROLE_NAMES[user.role]}</td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">{user.balance === null ? '—' : taka(user.balance)}</td>
                   </tr>
                 ))}

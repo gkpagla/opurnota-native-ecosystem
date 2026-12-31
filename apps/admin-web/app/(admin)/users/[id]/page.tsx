@@ -10,7 +10,9 @@ import { ScreenShareCard } from '@/src/components/ScreenShareCard';
 import { UserSupportChat } from '@/src/components/UserSupportChat';
 import { CallChatHistory } from '@/src/components/CallChatHistory';
 import { SeparateUsers } from '@/src/components/SeparateUsers';
+import { ListenerMoneySummary, ListenerMoneyHistory, type MoneyCard } from '@/src/components/ListenerMoney';
 import { UserBlocks } from '@/src/components/UserBlocks';
+import { ListenerCallSwitches } from '@/src/components/ListenerCallSwitches';
 import { WalletCredit, WalletDebit } from '@/src/components/WalletCredit';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
@@ -82,6 +84,7 @@ function UserDetail() {
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [busy, setBusy] = useState(false);
+  const [moneyCard, setMoneyCard] = useState<MoneyCard | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
 
@@ -126,8 +129,23 @@ function UserDetail() {
         <p role="status" className="text-sm text-ink-soft">Loading…</p>
       ) : failed || !user ? (
         <Notice tone="danger">Could not load the profile or the user does not exist.</Notice>
+      ) : moneyCard ? (
+        <ListenerMoneyHistory userId={user.id} card={moneyCard} onBack={() => setMoneyCard(null)} />
       ) : (
         <>
+          {user.role === 'b' ? (
+            <div className="mb-4 grid gap-3">
+              <ListenerMoneySummary userId={user.id} nickname={user.nickname} phone={user.phone}
+                active={user.status === 'active' ? 'সক্রিয়' : STATUS[user.status].label} verified={user.is_verified} joined={user.registered_at} onOpen={setMoneyCard} />
+              {whatsappNumber(user.phone) && (
+                <div className="grid grid-cols-2 gap-2">
+                  <a className="rounded-xl bg-green-100 py-2 text-center text-sm font-semibold text-green-800" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${whatsappNumber(user.phone)}`}>WhatsApp</a>
+                  {manage && user.status === 'active' && <Button variant="danger" onClick={() => setPending('suspend')}>স্থগিত করুন</Button>}
+                </div>
+              )}
+            </div>
+          ) : (
+          <>
           <PageHeader
             title={user.nickname}
             description={user.id}
@@ -195,7 +213,10 @@ function UserDetail() {
                 </div>
               )}
             </Card>
-
+          </div>
+          </>
+          )}
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <Card className="grid content-start gap-3">
               <h2 className="text-sm font-bold">Account actions</h2>
               {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -205,7 +226,7 @@ function UserDetail() {
                 <p className="text-sm text-ink-soft">Admin accounts cannot be changed here. See the Staff roles page.</p>
               ) : (
                 <>
-                  {user.status === 'active' && <Button variant="danger" onClick={() => setPending('suspend')}>Suspend</Button>}
+                  {user.status === 'active' && user.role !== 'b' && <Button variant="danger" onClick={() => setPending('suspend')}>Suspend</Button>}
                   {user.status === 'suspended' && <Button onClick={() => setPending('unsuspend')}>Reactivate</Button>}
                   <Button variant="secondary" onClick={() => setPending(user.is_verified ? 'unverify' : 'verify')}>
                     {user.is_verified ? "Withdraw verification" : "Mark as verified"}
@@ -225,12 +246,13 @@ function UserDetail() {
             </Card>
           </div>
           {user.role !== 'admin' && can('users.manage') && <SeparateUsers key={'sep' + user.id} userId={user.id} nickname={user.nickname} />}
+          {user.role === 'b' && can('users.manage') && <ListenerCallSwitches key={'lcs' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('users.manage') && <UserBlocks key={'blk' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('support.manage') && <CallChatHistory key={'cch' + user.id} userId={user.id} />}
-          {user.role !== 'admin' && <ListenerLocation key={user.id} userId={user.id} />}
+          {user.role !== 'admin' && <ListenerLocation key={'loc' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('support.manage') && <ScreenShareCard key={'call' + user.id} userId={user.id} kind="call" />}
           {user.role !== 'admin' && can('support.manage') && <ScreenShareCard key={'ss' + user.id} userId={user.id} />}
-          {user.role !== 'admin' && <UserSupportChat key={user.id} userId={user.id} allowTemporaryPayment={user.role === 'a'} />}
+          {user.role !== 'admin' && <UserSupportChat key={'chat' + user.id} userId={user.id} allowTemporaryPayment={user.role === 'a'} />}
           <ReasonDialog
             reasons={pending === "suspend" ? ["ব্যবহারের নীতি লঙ্ঘন", "অ্যাকাউন্টের নিরাপত্তা যাচাই"] : pending === "unsuspend" ? ["পর্যালোচনা সম্পন্ন", "সাময়িক নিষেধাজ্ঞা শেষ"] : pending === "verify" ? ["পরিচয় যাচাই করা হয়েছে"] : ["যাচাইয়ের তথ্য সংশোধন দরকার", "পরিচয়ের তথ্য মেলেনি"]}
             open={pending !== null}
@@ -241,7 +263,7 @@ function UserDetail() {
             }
             summary={
               pending === 'suspend'
-                ? `${user.nickname}: calls, requests and presence stop (live rule).`
+                ? `${user.nickname}: sessions, requests and presence stop (live rule).`
                 : `${user.nickname} (${ROLE_NAMES[user.role]})`
             }
             danger={pending === 'suspend'}

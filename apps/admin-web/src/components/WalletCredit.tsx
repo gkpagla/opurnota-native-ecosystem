@@ -14,6 +14,7 @@ import { ReasonDialog } from '../ui/ReasonDialog';
  */
 export function WalletCredit({ userId, nickname, onDone }: { userId: string; nickname: string; onDone: () => void }) {
   const [amount, setAmount] = useState('');
+  const [tag, setTag] = useState<'' | 'bkash' | 'bonus' | 'test'>('');
   const [paisa, setPaisa] = useState<number | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,11 +44,16 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
       }
       return;
     }
+    // Only a tag is stored for the Main Account; the credit above is unchanged.
+    const tagged = await getSupabase().rpc('admin_account_tag_credit', { p_source: id, p_tag: tag });
     setBusy(false);
     setPaisa(null);
     setRequestId(null);
     setAmount('');
-    setResult({ tone: 'ok', text: `${taka(paisa)} Added and written to the audit log.` });
+    setTag('');
+    setResult(tagged.error
+      ? { tone: 'warn', text: `${taka(paisa)} Added. It could not be tagged (it will show as "Not sorted yet" in Main Account > Admin balance).` }
+      : { tone: 'ok', text: `${taka(paisa)} Added (${tag === 'bkash' ? 'bKash' : tag === 'bonus' ? 'Bonus' : 'Test purpose'}) and written to the audit log.` });
     onDone();
   }
 
@@ -64,12 +70,24 @@ export function WalletCredit({ userId, nickname, onDone }: { userId: string; nic
             setResult({ tone: 'danger', text: "Enter the amount correctly." });
             return;
           }
+          if (!tag) {
+            setResult({ tone: 'danger', text: "Choose bKash, Bonus or Test purpose." });
+            return;
+          }
           setResult(null);
           setPaisa(value);
         }}
       >
         <Field label="Amount (taka)">
           <Input inputMode="decimal" required value={amount} readOnly={Boolean(requestId)} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="What is this money?" hint="bKash = the Guest really paid. Bonus = a direct bonus. Test purpose = free or test money. Bonus and test money count as an expense when spent.">
+          <select value={tag} disabled={Boolean(requestId)} onChange={(e) => setTag(e.target.value as '' | 'bkash' | 'bonus' | 'test')} className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm">
+            <option value="">Choose…</option>
+            <option value="bkash">bKash (real deposit)</option>
+            <option value="bonus">Bonus (direct bonus)</option>
+            <option value="test">Test purpose</option>
+          </select>
         </Field>
         <Button type="submit" variant="secondary">Add money</Button>
       </form>

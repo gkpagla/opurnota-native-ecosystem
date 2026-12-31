@@ -60,7 +60,7 @@ function Profiles() {
     setBusy(true); setNote(null);
     try {
       await saveSettings({ ...settings, selectedUsers: chosen.map(p => p.id), allGuests, allListeners });
-      setNote({ tone: 'ok', text: 'Saved. A running call of these people starts recording within seconds.' });
+      setNote({ tone: 'ok', text: 'Saved. A running session of these people starts recording within seconds.' });
     } catch (e) {
       const m = e instanceof Error ? e.message : '';
       setNote({ tone: 'danger', text: m.includes('at least one user') ? 'Recording is On, so choose at least one person (or All).' : 'Not saved. ' + m.slice(0, 120) });
@@ -69,7 +69,7 @@ function Profiles() {
 
   return (
     <>
-      <PageHeader title="Selected profiles" description="Choose whose calls are recorded."
+      <PageHeader title="Selected profiles" description="Choose whose sessions are recorded."
         actions={<Link href="/call-recordings" className="text-sm font-semibold text-primary-ink">← Back</Link>} />
       <div className="grid max-w-2xl gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
@@ -81,7 +81,7 @@ function Profiles() {
             <Button variant="secondary" onClick={() => { setAllGuests(true); setAllListeners(true); }}>Select everyone</Button>
             <Button variant="secondary" onClick={() => { setAllGuests(false); setAllListeners(false); setChosen([]); }}>Clear all</Button>
           </div>
-          <p className="text-xs text-ink-soft">Every call has one Guest and one Listener, so All Guests or All Listeners alone already records every call. Use them for a full test; choose individual people for a small one.</p>
+          <p className="text-xs text-ink-soft">Every session has one Guest and one Listener, so All Guests or All Listeners alone already records every session. Use them for a full test; choose individual people for a small one.</p>
         </Card>
         <Card className="grid gap-3">
           <h2 className="text-base font-bold">Find profiles</h2>

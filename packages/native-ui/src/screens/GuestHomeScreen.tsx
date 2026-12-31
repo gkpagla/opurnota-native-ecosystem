@@ -123,7 +123,7 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
         <Text style={{ color: colors.gold, fontSize: 18, fontWeight: '800' }}>এখনই মন খুলে কথা বলুন</Text>
         <Text style={{ color: 'rgba(248,250,252,0.85)', fontSize: 13, lineHeight: 19 }}>সম্পূর্ণ নিরাপদ ও গোপনীয় পরিবেশে আপনার মনের কথা শেয়ার করুন। যিনি আগে রিং ধরবেন তাঁর সাথেই সংযুক্ত হবেন।</Text>
         {callSlot ? callSlot(rates, () => void refreshAll()) : <GuestCallButtons balancePaisa={balance} online={listenerLoading ? null : { audio: listeners.filter((l) => l.accepts_audio).length, video: listeners.filter((l) => l.accepts_video).length }} />}
-        <Text style={{ color: colors.onDeep, fontSize: 12 }}>{hasFreeOffer ? 'ফ্রি অফারের কল করতে ব্যালান্সে টাকা লাগবে না।' : freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</Text>
+        <Text style={{ color: colors.onDeep, fontSize: 12 }}>{hasFreeOffer ? 'ফ্রি অফারের সেশন শুরু করতে ব্যালান্সে টাকা লাগবে না।' : freeLeft !== null && freeLeft > 0 ? `প্রথম সংযুক্ত সেশনে আজ ${count(freeLeft)} সেকেন্ড ফ্রি, তারপর প্রতি শুরু হওয়া মিনিটে চার্জ।` : 'প্রতি শুরু হওয়া মিনিটে চার্জ।'}</Text>
         {lowBalance ? <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '600' }}>ব্যালেন্স এক মিনিটের জন্য যথেষ্ট নয়। টাকা যোগ করুন।</Text> : null}
         {walletError ? <Text style={{ color: '#FDE68A', fontSize: 12 }}>{walletError}</Text> : null}
       </View>
@@ -151,13 +151,13 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
               const rate = callRates[media];
               const accepts = media === 'audio' ? l.accepts_audio : l.accepts_video;
               if (!accepts || !rate) return [];
-              const label = media === 'audio' ? 'অডিও কল' : 'ভিডিও কল';
+              const label = media === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন';
               const free = isFree(media);
               return [{
                 text: free ? label + ' · ফ্রি' : label,
                 onPress: () => Alert.alert(label, free ? 'ফ্রি · ব্যালান্সে টাকা লাগবে না।' : `নিয়মিত ফি ${taka(rate)}/মিনিট`, [
                   { text: 'বাতিল', style: 'cancel' },
-                  { text: 'কল করুন', onPress: () => void startCall(media, l.id, free) },
+                  { text: 'সেশন শুরু করুন', onPress: () => void startCall(media, l.id, free) },
                 ]),
               }];
             });
@@ -177,10 +177,10 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <KnockButton userId={l.id} compact />
                   {directOptions.length > 0 && !l.is_busy && !onBreak ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel="কল করুন" disabled={callState.busy}
+                    <Pressable accessibilityRole="button" accessibilityLabel="সেশন শুরু করুন" disabled={callState.busy}
                       onPress={() => {
                         if (directOptions.length === 1) directOptions[0]?.onPress();
-                        else Alert.alert('কলের ধরন বেছে নিন', undefined, [
+                        else Alert.alert('সেশনের ধরন বেছে নিন', undefined, [
                           { text: 'বাতিল', style: 'cancel' }, ...directOptions,
                         ]);
                       }}

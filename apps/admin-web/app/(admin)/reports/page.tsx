@@ -24,6 +24,7 @@ import {
   type ReportRow,
   type SettlementRow,
 } from '@/src/lib/finance';
+import { rpc } from '@/src/lib/account';
 import { taka } from '@/src/lib/format';
 import { Badge, Button, Card, cx, EmptyState, Field, Input, Notice, PageHeader, Stat } from '@/src/ui/primitives';
 
@@ -75,6 +76,7 @@ function Reports() {
   const [bucket, setBucket] = useState<Bucket>('day');
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [mkt, setMkt] = useState<{ cost: number; calls: number } | null>(null);
   const [settlement, setSettlement] = useState<SettlementRow[] | null>(null);
   const [problem, setProblem] = useState<'missing' | 'error' | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn' | 'danger'; text: string } | null>(null);
@@ -94,6 +96,8 @@ function Reports() {
   const load = useCallback(async () => {
     setRows(null);
     setSummary(null);
+    setMkt(null);
+    void rpc<{ cost: number; calls: number }>('admin_account_marketing_total', { p_from: range.from, p_to: range.to }).then((m) => { if (m.ok) setMkt(m.data); });
     setSettlement(null);
     setProblem(null);
     const [report, total, settle] = await Promise.all([
@@ -104,7 +108,7 @@ function Reports() {
     const states = [report.state, total.state, settle.state];
     if (states.includes('missing')) setProblem('missing');
     else if (states.includes('error')) setProblem('error');
-    setRows(report.state === 'ok' ? report.data : []);
+    setRows(report.state === 'ok' ? [...report.data].reverse() : []);
     setSummary(total.state === 'ok' ? total.data : null);
     setSettlement(settle.state === 'ok' ? settle.data : []);
   }, [range, bucket]);
@@ -159,11 +163,11 @@ function Reports() {
     <>
       <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
         <PageHeader
-        title="Reports and settlement"
+        title="Reports & CSV"
         description="View only. Figures come from the live money ledger. Live rules and balances are not changed. Dates and times are in Dhaka time, amounts in taka."
       />
       </div>
-      <div className="grid gap-4">
+      <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
         {problem === 'missing' && (
           <Notice tone="warn" title="The report function is not available yet">
             The sandbox migration 20261216000000_finance_reports.sql has not been applied. Reports will show once applied.
@@ -192,7 +196,7 @@ function Reports() {
               <Input type="date" value={draft.to} max={today} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
             </Field>
             <Button variant="secondary" disabled={!!draftError} onClick={() => apply(draft)}>
-              Dekhao
+              Show
             </Button>
             <div className="inline-flex rounded-xl border border-line bg-surface p-1">
               {(['day', 'month'] as const).map((b) => (
@@ -221,11 +225,14 @@ function Reports() {
             hint="Platform share − gifts − admin deposits − rewards − direct cost"
           />
         </div>
+        {mkt && mkt.cost > 0 && (
+          <p className="text-xs text-ink-soft">Platform share here is after free minutes: {taka(mkt.cost)} ({mkt.calls} calls) went to Listeners for free minutes. In Main Account this is shown as Marketing purpose.</p>
+        )}
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-ink">Marketing profit protection ({profit ? profit.share_bps / 100 : 20}% see)</h2>
+              <h2 className="text-base font-bold text-ink">Marketing profit protection ({profit ? profit.share_bps / 100 : 20}% limit)</h2>
               {profit && <Badge tone={profit.within_limit ? 'ok' : 'danger'}>{profit.within_limit ? "Within limit" : "Exceeded limit"}</Badge>}
             </div>
             {profit && t ? (

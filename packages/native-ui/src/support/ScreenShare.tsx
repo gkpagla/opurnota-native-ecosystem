@@ -112,7 +112,7 @@ export function ScreenShareSupport() {
       // 2) Only now tell the server "accepted"; the admin sees the screen after this.
       const { error: acceptError } = await supabase.rpc('screen_share_respond', { p_id: id, p_accept: true });
       if (acceptError) throw new Error(/user_in_session/.test(acceptError.message)
-        ? 'এখন কল বা সেশন চলছে। শেষ হলে আবার চেষ্টা করুন।' : 'অনুরোধটির মেয়াদ শেষ হয়েছে।');
+        ? 'এখন সেশন চলছে। শেষ হলে আবার চেষ্টা করুন।' : 'অনুরোধটির মেয়াদ শেষ হয়েছে।');
       shareId.current = id;
       const t = await fetchToken(id);
       const e = createAgoraRtcEngine();
