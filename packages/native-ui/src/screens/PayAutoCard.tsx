@@ -36,6 +36,7 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
   const [method, setMethod] = useState<PayNumber['method']>(methods[0] ?? 'bkash');
   const [amount, setAmount] = useState('');
   const [trx, setTrx] = useState('');
+  const [from, setFrom] = useState('');
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
@@ -63,15 +64,18 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     const id = trx.trim().toUpperCase();
     if (value === null || value < 1 || value > 100000000) { setError('টাকার পরিমাণ সঠিকভাবে লিখুন।'); return; }
     if (!/^[A-Z0-9]{6,20}$/.test(id)) { setError('ট্রানজেকশন আইডি সঠিকভাবে লিখুন (ইংরেজি অক্ষর ও সংখ্যা)।'); return; }
+    const num = from.replace(/[০-৯]/g, (c) => String('০১২৩৪৫৬৭৮৯'.indexOf(c))).replace(/\D/g, '').replace(/^88/, '');
+    if (method === 'nagad' && !/^01\d{9}$/.test(num)) { setError('নগদের ক্ষেত্রে যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটি সঠিকভাবে লিখুন (১১ সংখ্যা)।'); return; }
     attempt.current ??= randomId();
     setBusy(true); setError('');
     const made = await supabase.rpc('cash_request', { p_id: attempt.current, p_kind: 'deposit', p_paisa: value, p_method: null, p_account: null });
     if (made.error) { setBusy(false); setError('রিকোয়েস্ট পাঠানো যায়নি। আবার চেষ্টা করুন।'); return; }
-    const res = await supabase.rpc('pay_submit_trx', { p_request: attempt.current, p_method: method, p_trx: id });
+    const res = await supabase.rpc('pay_submit_trx', { p_request: attempt.current, p_method: method, p_trx: id, p_from: method === 'nagad' ? num : null });
     setBusy(false);
     const r = String(res.data ?? '');
     if (res.error) { setError('আইডি জমা হয়নি। আবার চেষ্টা করুন।'); return; }
     if (r === 'invalid') { setError('আইডি সঠিক নয়। দেখে আবার লিখুন।'); return; }
+    if (r === 'need_number') { setError('নগদের নম্বর দিতে হবে।'); return; }
     if (r === 'used') { setError('এই আইডি আগেই ব্যবহার হয়েছে।'); return; }
     if (r === 'locked') { setError('অনেকবার ভুল হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।'); return; }
     setReq({ id: attempt.current, at: Date.now() });
@@ -92,7 +96,7 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     };
     input.click();
   }
-  function again() { attempt.current = undefined; setReq(undefined); setTrx(''); setAmount(''); setState('form'); }
+  function again() { attempt.current = undefined; setReq(undefined); setTrx(''); setFrom(''); setAmount(''); setState('form'); }
 
   if (state === 'done') return <Card><H2>✅ টাকা যোগ হয়েছে</H2><P soft>আপনার ওয়ালেটে টাকা যোগ হয়ে গেছে।</P><Button label="আরও টাকা যোগ করুন" onPress={again} /></Card>;
   if (state === 'rejected') return <Card><H2>রিকোয়েস্ট বাতিল হয়েছে</H2><P soft>সমস্যা হলে সাপোর্টে জানান।</P><Button label="আবার চেষ্টা করুন" onPress={again} /></Card>;
@@ -116,6 +120,10 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
       <Field label="কত টাকা পাঠিয়েছেন" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="১০০" />
       <P bold>৩. ট্রানজেকশন আইডি লিখুন</P>
       <Field label="ট্রানজেকশন আইডি (TrxID)" value={trx} onChangeText={(v) => setTrx(v.toUpperCase())} autoCapitalize="characters" maxLength={20} placeholder="9K2L8M3P" />
+      {method === 'nagad' && (<>
+        <Field label="যে নগদ নম্বর থেকে টাকা পাঠিয়েছেন" value={from} onChangeText={setFrom} keyboardType="phone-pad" maxLength={14} placeholder="01XXXXXXXXX" />
+        <Banner tone="info" text="নগদে টাকা পাঠালে ট্রানজেকশন আইডির সাথে যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটিও অবশ্যই দিতে হবে। দুটি না দিলে টাকা যোগ হবে না।" />
+      </>)}
       {Platform.OS === 'web' && <Button label={reading ? 'স্ক্রিনশট পড়া হচ্ছে…' : 'স্ক্রিনশট থেকে আইডি নিন'} onPress={() => void pick()} busy={reading} />}
       <Banner tone="info" text="আইডি দেওয়ার পর সাধারণত ৫ মিনিটের মধ্যে টাকা যোগ হয়। যোগ হবে আপনার আসলে পাঠানো টাকা অনুযায়ী।" />
       <Button label="জমা দিন" onPress={() => void submit()} busy={busy} />
