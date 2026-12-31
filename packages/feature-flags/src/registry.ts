@@ -24,7 +24,7 @@ export const FEATURE_FLAGS = {
   'ux.haptics': {
     key: 'ux.haptics',
     defaultEnabled: true,
-    description: 'Native haptic feedback on primary actions and incoming calls',
+    description: 'Native haptic feedback on primary actions and incoming sessions',
   },
   'ux.skeleton_loaders': {
     key: 'ux.skeleton_loaders',
@@ -39,13 +39,13 @@ export const FEATURE_FLAGS = {
   'calls.native_incoming_ui': {
     key: 'calls.native_incoming_ui',
     defaultEnabled: true,
-    description: 'Android ConnectionService / full-screen incoming call experience',
+    description: 'Android ConnectionService / full-screen incoming session experience',
     allowedRoles: ['b'],
   },
   'calls.fullscreen_incoming_popup': {
     key: 'calls.fullscreen_incoming_popup',
     defaultEnabled: true,
-    description: 'SIM/WhatsApp-style wake & lock-screen full-screen incoming call popup',
+    description: 'SIM/WhatsApp-style wake & lock-screen full-screen incoming session popup',
     allowedRoles: ['b'],
   },
   'calls.oem_battery_guard_prompt': {
@@ -57,7 +57,7 @@ export const FEATURE_FLAGS = {
   'calls.proximity_earpiece_routing': {
     key: 'calls.proximity_earpiece_routing',
     defaultEnabled: true,
-    description: 'Auto earpiece + proximity sensor for voice calls and speaker for video calls',
+    description: 'Auto earpiece + proximity sensor for voice sessions and speaker for video sessions',
     allowedRoles: ['a', 'b'],
   },
   'ux.auto_responsive_scale': {
@@ -68,7 +68,7 @@ export const FEATURE_FLAGS = {
   'calls.scheduled_bookings': {
     key: 'calls.scheduled_bookings',
     defaultEnabled: false,
-    description: 'Advance call slot booking with listeners',
+    description: 'Advance session slot booking with listeners',
     allowedRoles: ['a', 'b'],
   },
   'chat.paid_messages': {

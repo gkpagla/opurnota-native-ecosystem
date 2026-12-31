@@ -40,14 +40,14 @@ export function GuestFreeOfferProvider({ children }: { children: ReactNode }) {
         const key = (active.id ?? active.ends_at) + ':' + (active.popup?.revision ?? 'default');
         if (shown.current.has(key)) return;
         shown.current.add(key);
-        const mode = active.mode === 'both' ? 'অডিও ও ভিডিও কল' : active.mode === 'audio' ? 'অডিও কল' : 'ভিডিও কল';
+        const mode = active.mode === 'both' ? 'অডিও ও ভিডিও সেশন' : active.mode === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন';
         const until = new Intl.DateTimeFormat('bn-BD', {
           timeZone: 'Asia/Dhaka', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true,
         }).format(new Date(active.ends_at));
         const limit = active.daily_minutes_limit;
         const quota = limit == null ? 'সম্পূর্ণ ফ্রি' : 'প্রতিদিন ' + limit.toLocaleString('bn-BD') + ' মিনিট পর্যন্ত ফ্রি';
         Alert.alert(
-          active.popup?.title ?? 'আপনার জন্য ফ্রি কল!',
+          active.popup?.title ?? 'আপনার জন্য ফ্রি সেশন!',
           active.popup?.body ?? until + ' পর্যন্ত অপূর্ণতায় ' + mode + ' ' + quota + '।',
           [{ text: 'বুঝেছি' }],
         );

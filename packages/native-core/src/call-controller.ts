@@ -122,14 +122,14 @@ export class NativeCallController {
 
   async startOutgoingCall(params: { media: CallMedia; expectedPaisa: number }): Promise<string> {
     if (this.state.phase !== 'idle') {
-      throw new Error('Another call is already in progress.');
+      throw new Error('Another session is already in progress.');
     }
     this.setState({ phase: 'ringing_outgoing', media: params.media, errorMessage: null });
 
     const { data: callId, error } = await this.deps.rpc.startCall(params);
     if (error || !callId) {
-      this.setState({ phase: 'idle', media: null, errorMessage: error?.message ?? 'কল শুরু করা যায়নি।' });
-      throw new Error(error?.message ?? 'Failed to start call.');
+      this.setState({ phase: 'idle', media: null, errorMessage: error?.message ?? 'সেশন শুরু করা যায়নি।' });
+      throw new Error(error?.message ?? 'Failed to start session.');
     }
 
     this.setState({ callId });
@@ -161,13 +161,13 @@ export class NativeCallController {
         token,
       });
       if (reservation.error) {
-        throw new Error('কল গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
+        throw new Error('সেশন গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
       }
       if (reservation.data === 'held') {
-        throw new Error('অন্য একজন কলটি গ্রহণ করছেন। কলটি খোলা থাকলে আবার চেষ্টা করুন।');
+        throw new Error('অন্য একজন সেশনটি গ্রহণ করছেন। সেশনটি খোলা থাকলে আবার চেষ্টা করুন।');
       }
       if (reservation.data !== 'reserved') {
-        throw new Error(reservation.data === 'taken' ? 'অন্য একজন কলটি গ্রহণ করেছেন।' : 'রিকোয়েস্টটি আর উপলব্ধ নেই।');
+        throw new Error(reservation.data === 'taken' ? 'অন্য একজন সেশনটি গ্রহণ করেছেন।' : 'রিকোয়েস্টটি আর উপলব্ধ নেই।');
       }
       reserved = true;
 
@@ -176,7 +176,7 @@ export class NativeCallController {
         token,
       });
       if (confirmed.error || !confirmed.data) {
-        throw new Error(confirmed.error?.message || 'কল গ্রহণ নিশ্চিত করা যায়নি।');
+        throw new Error(confirmed.error?.message || 'সেশন গ্রহণ নিশ্চিত করা যায়নি।');
       }
 
       const activeCallId = confirmed.data;
@@ -195,7 +195,7 @@ export class NativeCallController {
         callId: null,
         dispatchId: null,
         media: null,
-        errorMessage: err instanceof Error ? err.message : 'কল সংযুক্ত করা যায়নি।',
+        errorMessage: err instanceof Error ? err.message : 'সেশন সংযুক্ত করা যায়নি।',
       });
       throw err;
     }

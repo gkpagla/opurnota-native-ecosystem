@@ -72,8 +72,8 @@ export function WaitingScreen({ phase, media, status, requestId, topInset, botto
   const connecting = phase === 'connecting';
   const inner = BADGE - 10;
   const S = inner * 1.5; // the logo is shown cropped to the heart, centred in the round badge
-  const sub = connecting ? 'কল সংযুক্ত হচ্ছে… একটু অপেক্ষা করুন'
-    : status && status !== DEFAULT_STATUS && !/প্রস্তুত হচ্ছে|পাঠানো হচ্ছে/.test(status) ? status : 'কেউ ধরলেই কল শুরু হবে। অনুগ্রহ করে এই পাতায় থাকুন।';
+  const sub = connecting ? 'সেশন সংযুক্ত হচ্ছে… একটু অপেক্ষা করুন'
+    : status && status !== DEFAULT_STATUS && !/প্রস্তুত হচ্ছে|পাঠানো হচ্ছে/.test(status) ? status : 'কেউ ধরলেই সেশন শুরু হবে। অনুগ্রহ করে এই পাতায় থাকুন।';
   const freeText = free === null ? '' : free >= 60 ? '১ মিনিট ফ্রি' : `ফ্রি ${count(free)} সেকেন্ড`;
 
   return (

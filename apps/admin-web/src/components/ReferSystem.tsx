@@ -76,7 +76,7 @@ function Panel() {
 
   return (
     <>
-      <PageHeader title="রেফার সিস্টেম" description="একজনকে আনলে আজীবন। প্রতিটি পেইড কলের পর প্ল্যাটফর্মের আয়ের একটি অংশ রেফারারের ওয়ালেটে যায়। ইউজার নিজে রেফার বদলাতে পারে না। ভুল হলে শুধু এখান থেকে সংশোধন হয়।" />
+      <PageHeader title="রেফার সিস্টেম" description="একজনকে আনলে আজীবন। প্রতিটি পেইড সেশনের পর প্ল্যাটফর্মের আয়ের একটি অংশ রেফারারের ওয়ালেটে যায়। ইউজার নিজে রেফার বদলাতে পারে না। ভুল হলে শুধু এখান থেকে সংশোধন হয়।" />
       {problem === 'missing' && <Notice tone="warn" title="এখনো সেট আপ হয়নি">রেফার সিস্টেমের SQL (live-sql/54) এই ডাটাবেসে নেই।</Notice>}
       {problem === 'failed' && <Notice tone="danger">তথ্য পাওয়া যায়নি।</Notice>}
       {message && <Notice tone="primary">{message}</Notice>}
@@ -91,7 +91,7 @@ function Panel() {
         <Card className="grid gap-4 p-5">
           <h2 className="font-bold">সেটিংস</h2>
           <div className="flex items-center gap-3"><Switch checked={enabled} onChange={setEnabled} label="রেফার চালু" disabled={!manage} /><span className="font-semibold">{enabled ? 'চালু' : 'বন্ধ'}</span></div>
-          <Field label="বোনাসের হার (%)" hint="প্রতিটি পেইড কলে প্ল্যাটফর্মের আয়ের এই অংশ রেফারার পান। ইউজারকে প্ল্যাটফর্মের আয় দেখানো হয় না।">
+          <Field label="বোনাসের হার (%)" hint="প্রতিটি পেইড সেশনে প্ল্যাটফর্মের আয়ের এই অংশ রেফারার পান। ইউজারকে প্ল্যাটফর্মের আয় দেখানো হয় না।">
             <Input type="number" min="0" max="50" step="0.5" value={rate} onChange={(e) => setRate(e.target.value)} disabled={!manage} />
           </Field>
           <Button disabled={!manage || !rateOk} onClick={() => setDialog({ kind: 'settings' })}>সংরক্ষণ করুন</Button>
@@ -111,7 +111,7 @@ function Panel() {
         <Card className="grid gap-3 p-5">
           <h2 className="font-bold">বোনাসের হিসাব (শুধু অ্যাডমিন দেখে)</h2>
           {bonuses.length === 0 ? <EmptyState>এখনো কোনো বোনাস হয়নি।</EmptyState> : <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="text-left text-ink-soft"><th className="p-2">সময়</th><th className="p-2">পেয়েছেন</th><th className="p-2">কার কল</th><th className="p-2">প্ল্যাটফর্মের আয়</th><th className="p-2">বোনাস</th><th /></tr></thead>
+            <thead><tr className="text-left text-ink-soft"><th className="p-2">সময়</th><th className="p-2">পেয়েছেন</th><th className="p-2">কার সেশন</th><th className="p-2">প্ল্যাটফর্মের আয়</th><th className="p-2">বোনাস</th><th /></tr></thead>
             <tbody>{bonuses.slice(0, 50).map((b) => <tr key={b.id} className="border-t border-line">
               <td className="p-2">{dhakaTime(b.created_at)}</td><td className="p-2">{b.referrer_name}</td>
               <td className="p-2">{b.referred_name} <Badge>{role(b.referred_role)}</Badge></td>
@@ -119,7 +119,7 @@ function Panel() {
               <td className="p-2 font-semibold">{b.reversed_paisa > 0 ? <span title={b.reversed_reason ?? ''}>ফেরত নেওয়া হয়েছে</span> : taka(b.paisa)}</td>
               <td className="p-2">{manage && b.reversed_paisa === 0 && <Button onClick={() => { setDialogError(''); setDialog({ kind: 'reverse', row: b }); }}>ফেরত নিন</Button>}</td>
             </tr>)}</tbody></table></div>}
-          <p className="text-xs text-ink-soft">কল বাতিল বা টাকা ফেরত হলে এখান থেকে সেই বোনাস ফেরত নিন। রেফারারের ওয়ালেটে যা আছে ততটুকুই কাটা যায়।</p>
+          <p className="text-xs text-ink-soft">সেশন বাতিল বা টাকা ফেরত হলে এখান থেকে সেই বোনাস ফেরত নিন। রেফারারের ওয়ালেটে যা আছে ততটুকুই কাটা যায়।</p>
         </Card>
       </div>}
       <ReasonDialog
@@ -128,9 +128,9 @@ function Panel() {
         summary={dialog?.kind === 'settings' ? `${enabled ? 'চালু' : 'বন্ধ'} · হার ${rate}%` : dialog?.kind === 'edit' ? <div className="grid gap-2">
           <p>{dialog.row.user_name}-এর বর্তমান রেফারার: {dialog.row.referrer_name}</p>
           <Field label="নতুন রেফারারের ৬ ডিজিট কোড (ফাঁকা রাখলে রেফার সরে যাবে)"><Input value={newCode} onChange={(e) => setNewCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" /></Field>
-          <p className="text-xs">আগের বোনাস যেমন আছে থাকবে। নতুন রেফার শুধু পরের কল থেকে কাজ করবে।</p></div>
+          <p className="text-xs">আগের বোনাস যেমন আছে থাকবে। নতুন রেফার শুধু পরের সেশন থেকে কাজ করবে।</p></div>
           : dialog?.kind === 'reverse' ? `${dialog.row.referrer_name}-এর ${taka(dialog.row.paisa)} বোনাস ফেরত নেওয়া হবে।` : ''}
-        reasons={['ভুল রেফার যুক্ত হয়েছিল', 'কল ফেরত হয়েছে', 'ভুয়া অ্যাকাউন্ট ধরা পড়েছে', 'হার পরিবর্তন']}
+        reasons={['ভুল রেফার যুক্ত হয়েছিল', 'সেশন ফেরত হয়েছে', 'ভুয়া অ্যাকাউন্ট ধরা পড়েছে', 'হার পরিবর্তন']}
         confirmLabel="নিশ্চিত করুন" busy={busy} error={dialogError}
         onConfirm={(reason) => void confirm(reason)} onClose={() => setDialog(null)}
       />

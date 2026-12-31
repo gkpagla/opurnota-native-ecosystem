@@ -33,7 +33,7 @@ function InAppHelp() {
   return (
     <View style={{ backgroundColor: '#FFF4E5', borderRadius: 16, padding: 14, gap: 10, borderWidth: 1, borderColor: '#FBD38D' }}>
       <Text style={{ color: '#9A3412', fontWeight: '800', fontSize: 16 }}>এই ব্রাউজারে মাইক চালু করা যাচ্ছে না</Text>
-      <Text style={{ color: '#7C2D12', lineHeight: 20 }}>কল করতে এই পাতাটি Chrome-এ খুলুন, তারপর কল করুন।</Text>
+      <Text style={{ color: '#7C2D12', lineHeight: 20 }}>সেশন শুরু করতে এই পাতাটি Chrome-এ খুলুন, তারপর আবার চেষ্টা করুন।</Text>
       <Pressable accessibilityRole="button" onPress={open} style={{ backgroundColor: orange, borderRadius: 16, minHeight: 68, paddingVertical: 18, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#fff', fontWeight: '900', fontSize: 22 }}>Chrome-এ খুলুন</Text>
       </Pressable>
@@ -79,7 +79,7 @@ function BlockHelp({ onRetry }: { onRetry: () => void }) {
       <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 22 }}>ভুল করে Block চাপলে চিন্তা নেই। আবার চালু করুন:</Text>
       <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 23 }}>১. ঠিকানার পাশে তালা 🔒 (বা ⚙) চিহ্নে চাপুন</Text>
       <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 23 }}>২. “Permissions” বা “অনুমতি” → “Microphone” বা “মাইক্রোফোন” → Allow বেছে নিন</Text>
-      <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 23 }}>৩. পাতাটি রিলোড করে আবার কল চাপুন</Text>
+      <Text style={{ color: '#41605b', fontSize: 15, lineHeight: 23 }}>৩. পাতাটি রিলোড করে আবার সেশন শুরু করুন</Text>
       <Pressable accessibilityRole="button" onPress={onRetry} style={{ backgroundColor: orange, borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 4 }}>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>আবার চেষ্টা করুন</Text>
       </Pressable>
@@ -97,10 +97,10 @@ function VisitorView({ notice, onClose, used, busy, status, receipt, help, ask, 
     const audio = media === 'audio';
     const color = audio ? teal : orange;
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={audio ? 'অডিও কল শুরু করুন' : 'ভিডিও কল শুরু করুন'}
+      <Pressable accessibilityRole="button" accessibilityLabel={audio ? 'অডিও সেশন শুরু করুন' : 'ভিডিও সেশন শুরু করুন'}
         disabled={busy} onPress={() => onCall(media)}
         style={{ backgroundColor: color, borderRadius: 20, paddingVertical: 20, paddingHorizontal: 16, alignItems: 'center', gap: 2, opacity: busy ? 0.55 : 1, shadowColor: color, shadowOpacity: 0.3, shadowRadius: 10, elevation: 4 }}>
-        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }}>{audio ? '✆ অডিও কল' : '▶ ভিডিও কল'}</Text>
+        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }}>{audio ? '✆ অডিও সেশন' : '▶ ভিডিও সেশন'}</Text>
         <Text style={{ color: 'rgba(255,255,255,0.95)', fontSize: 14, fontWeight: '700' }}>১ মিনিট ফ্রি</Text>
       </Pressable>
     );
@@ -122,7 +122,7 @@ function VisitorView({ notice, onClose, used, busy, status, receipt, help, ask, 
         <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 18, gap: 10, shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 8, elevation: 2 }}>
           <Text style={{ fontSize: 40, textAlign: 'center' }}>✅</Text>
           <Text style={{ color: ink, fontSize: 19, fontWeight: '800', textAlign: 'center' }}>আপনার ফ্রি ১ মিনিট শেষ</Text>
-          <Text style={{ color: '#41605b', textAlign: 'center', lineHeight: 21 }}>আবার কথা বলতে রেজিস্ট্রেশন করুন। রেজিস্ট্রেশনের পর টাকা যোগ করে কল করতে পারবেন। আগামীকাল থেকে প্রতিদিন নিয়ম অনুযায়ী ফ্রি সময় পাবেন।</Text>
+          <Text style={{ color: '#41605b', textAlign: 'center', lineHeight: 21 }}>আবার কথা বলতে রেজিস্ট্রেশন করুন। রেজিস্ট্রেশনের পর টাকা যোগ করে সেশন নিতে পারবেন। আগামীকাল থেকে প্রতিদিন নিয়ম অনুযায়ী ফ্রি সময় পাবেন।</Text>
           <Pressable accessibilityRole="button" onPress={onRegister} style={{ backgroundColor: orange, borderRadius: 14, paddingVertical: 16, alignItems: 'center' }}>
             <Text style={{ color: '#fff', fontWeight: '900', fontSize: 17 }}>রেজিস্ট্রেশন করে আবার কথা বলুন</Text>
           </Pressable>
@@ -167,7 +167,7 @@ function VisitorView({ notice, onClose, used, busy, status, receipt, help, ask, 
 export function VisitorLanding({ busy, error, help, ask, lastMedia, onCall, onRegister, onLogin }: {
   busy: boolean; error: string; help?: Help; ask?: Media | null; lastMedia?: Media; onCall: (m: Media) => void; onRegister: () => void; onLogin: () => void;
 }) {
-  return <VisitorView used={false} help={help} ask={ask} lastMedia={lastMedia} busy={busy} status={busy ? 'কল প্রস্তুত হচ্ছে…' : error} onCall={onCall} onRegister={onRegister} onLogin={onLogin}
+  return <VisitorView used={false} help={help} ask={ask} lastMedia={lastMedia} busy={busy} status={busy ? 'সেশন প্রস্তুত হচ্ছে…' : error} onCall={onCall} onRegister={onRegister} onLogin={onLogin}
     onLegal={(doc) => { window.location.href = '/' + doc; }} />;
 }
 
@@ -296,7 +296,7 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
       void tap.then((id) => finishTap(supabase, id, r === 'missing' ? 'mic_missing' : st === 'denied' ? 'mic_denied_before' : took < 800 ? 'mic_instant' : 'mic_blocked', took));
       visitStep('mic_fail', 'landing');
       setHelp(inAppBrowser() || (took < 800 && st !== 'denied') ? 'inapp' : st === 'denied' ? 'blocked' : null);
-      setDenied('কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
+      setDenied('সেশনের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
       return;
     }
     void tap.then((id) => finishTap(supabase, id, 'call', took));
@@ -304,7 +304,7 @@ export function VisitorHome({ onRegister, onLogin, takeAutoStart }: { onRegister
     void startCall(m, undefined, false);
   };
 
-  return <VisitorView notice={!inCall ? state.busyNotice : null} onClose={dismissBusyNotice} used={used && !starting} help={help} ask={ask} lastMedia={lastMedia} busy={inCall || starting} status={starting && !inCall ? 'কল প্রস্তুত হচ্ছে…' : denied || (!inCall ? state.status : '')} receipt={!inCall ? state.receipt : ''}
+  return <VisitorView notice={!inCall ? state.busyNotice : null} onClose={dismissBusyNotice} used={used && !starting} help={help} ask={ask} lastMedia={lastMedia} busy={inCall || starting} status={starting && !inCall ? 'সেশন প্রস্তুত হচ্ছে…' : denied || (!inCall ? state.status : '')} receipt={!inCall ? state.receipt : ''}
     onCall={(m) => void call(m)} onRegister={onRegister} onLogin={onLogin}
     onLegal={(doc) => nav.push({ name: 'policy', doc })} />;
 }

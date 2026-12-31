@@ -82,7 +82,7 @@ export function useScreenShare(userId: string) {
     if (!(await ensureCallPermissions('audio'))) { setNote('মাইক্রোফোনের অনুমতি দিন।'); return; }
     const { data, error } = await supabase.rpc('admin_screen_share_request', { p_user: userId });
     if (error) {
-      setNote(/user_in_session/.test(error.message) ? 'ব্যবহারকারী এখন কল বা সেশনে আছেন।'
+      setNote(/user_in_session/.test(error.message) ? 'ব্যবহারকারী এখন সেশনে আছেন।'
         : /already_open/.test(error.message) ? 'এই ব্যবহারকারীর জন্য রিকুয়েস্ট আগেই খোলা আছে।' : 'রিকুয়েস্ট পাঠানো যায়নি।');
       return;
     }

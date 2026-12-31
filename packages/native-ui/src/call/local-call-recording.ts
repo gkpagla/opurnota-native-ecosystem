@@ -19,7 +19,7 @@ export class LocalCallRecording {
 
   constructor(private readonly engine: IRtcEngine, private readonly target: RecordingTarget) {}
 
-  /** Tells the server why this phone's file did not arrive (shown in admin Call Recordings). Never throws. */
+  /** Tells the server why this phone's file did not arrive (shown in admin Session Recordings). Never throws. */
   private async report(reason: string) {
     try {
       await fetch(this.target.endpoint + '/fail', {

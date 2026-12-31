@@ -64,7 +64,7 @@ export function useAdminCall(userId: string) {
     if (!(await ensureCallPermissions('audio'))) { setNote('মাইক্রোফোনের অনুমতি দিন।'); return; }
     const { data, error } = await supabase.rpc('admin_call_request', { p_user: userId });
     if (error) {
-      setNote(/user_in_session/.test(error.message) ? 'ব্যবহারকারী এখন পেইড কল বা সেশনে আছেন।'
+      setNote(/user_in_session/.test(error.message) ? 'ব্যবহারকারী এখন পেইড সেশনে আছেন।'
         : /already_open/.test(error.message) ? 'এই ব্যবহারকারীর জন্য কল আগেই চলছে।' : 'কল করা যায়নি।');
       return;
     }

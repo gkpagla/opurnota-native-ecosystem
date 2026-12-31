@@ -70,7 +70,7 @@ function Maintenance() {
 
   return (
     <>
-      <PageHeader title="Maintenance" description="When maintenance is on, new calls and bookings are blocked in the selected apps and a message is shown. The admin panel always stays open." />
+      <PageHeader title="Maintenance" description="When maintenance is on, new sessions and bookings are blocked in the selected apps and a message is shown. The admin panel always stays open." />
       <div className="grid gap-4">
         <FoundationNotice />
         {message && <Notice tone={message.tone}>{message.text}</Notice>}

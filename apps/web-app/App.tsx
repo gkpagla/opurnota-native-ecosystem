@@ -132,7 +132,7 @@ export default function App() {
             visitStep('mic_fail', 'landing'); visitFlush();
             if (alive) {
               setLandingHelp('inapp');
-              setLandingError(first === 'timeout' ? 'বক্স এলে Allow চাপুন। বক্স না এলে উপরের কমলা বাটনে চেপে Chrome-এ খুলুন।' : 'মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর কল করুন।');
+              setLandingError(first === 'timeout' ? 'বক্স এলে Allow চাপুন। বক্স না এলে উপরের কমলা বাটনে চেপে Chrome-এ খুলুন।' : 'মাইক চালু হয়নি। উপরের কমলা বাটনে চেপে Chrome-এ খুলুন, তারপর সেশন শুরু করুন।');
             }
             return;
           }
@@ -156,7 +156,7 @@ export default function App() {
           if (alive) {
             // No box was shown (instant refusal) or the permission is blocked: show the matching help with the big "open in Chrome" button.
             setLandingHelp(w.state === 'denied' ? 'blocked' : w.outcome === 'mic_instant' ? 'inapp' : null);
-            setLandingError(media === 'video' ? 'ভিডিও কলের জন্য ক্যামেরা ও মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।' : 'কলের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
+            setLandingError(media === 'video' ? 'ভিডিও সেশনের জন্য ক্যামেরা ও মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।' : 'সেশনের জন্য মাইকের অনুমতি দিন (ব্রাউজারের অনুমতি চালু করে আবার চাপুন)।');
           }
           return;
         }
@@ -169,7 +169,7 @@ export default function App() {
         setRole('a'); setVisitor(true); setLandingOn(false); setSignedIn(true);
       } catch {
         void tapP.then((tapId) => finishTap(supabase, tapId, 'error', Date.now() - t0));
-        if (alive) setLandingError('এই মুহূর্তে কল শুরু করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন বা লগইন করুন।');
+        if (alive) setLandingError('এই মুহূর্তে সেশন শুরু করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন বা লগইন করুন।');
       } finally { creating.current = false; if (alive) { setLandingBusy(false); if (!lateBox.current) setLandingAsk(null); } }
     };
 
