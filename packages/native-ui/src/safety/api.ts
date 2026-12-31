@@ -52,7 +52,29 @@ async function call<T>(supabase: SupabaseClient, fn: string, args: Record<string
   return data as T;
 }
 
+export type BlockReasonCode = 'none' | 'rude' | 'obscene' | 'annoying' | 'other';
+/** Reasons the other person is told (the server maps the code to these words; typed text stays with admin). */
+export const BLOCK_REASON_CHOICES: { code: Exclude<BlockReasonCode, 'none'>; label: string }[] = [
+  { code: 'rude', label: 'ভালোভাবে কথা বলেননি' },
+  { code: 'obscene', label: 'অশালীন কথা বা অনুরোধ' },
+  { code: 'annoying', label: 'বারবার বিরক্ত করা' },
+  { code: 'other', label: 'অন্য কারণ' },
+];
+
 export const safetyApi = {
+  /** One block action with an optional reason (live-sql/100). Falls back to the old calls if the server part is not live yet. */
+  blockWithReason: async (s: SupabaseClient, userId: string, o: { audio: boolean; video: boolean; chat: boolean; code: BlockReasonCode; note: string }) => {
+    const { error } = await s.rpc('safety_block_with_reason', {
+      p_user: userId, p_audio: o.audio, p_video: o.video, p_chat: o.chat, p_code: o.code, p_note: o.note.trim() || null,
+    });
+    if (!error) return;
+    if (error.code === '42883' || error.code === 'PGRST202') {
+      if (o.audio || o.video) await call<void>(s, 'safety_set_call_block', { p_user: userId, p_audio: o.audio, p_video: o.video });
+      if (o.chat) await call<void>(s, 'chat_set_message_block', { p_user: userId, p_blocked: true });
+      return;
+    }
+    throw Object.assign(new Error(safetyErrorText(error)), { code: error.code });
+  },
   blockUser: (s: SupabaseClient, userId: string) => call<void>(s, 'safety_block_user', { p_user: userId }),
   unblockUser: (s: SupabaseClient, userId: string) => call<void>(s, 'safety_unblock_user', { p_user: userId }),
   myBlocks: (s: SupabaseClient) => call<BlockedRow[]>(s, 'safety_my_blocks'),
