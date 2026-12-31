@@ -91,12 +91,12 @@ function FreeMode({ history }: { history: boolean }) {
     <Card className="grid gap-3">
       <h2 className="font-bold">সময়সূচি সেট করুন</h2>
       {can('rates.manage') && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); void save(true); }}>
-        <Select aria-label="কলের ধরন" value={mode} onChange={e => setMode(e.target.value)}>
+        <Select aria-label="সেশনের ধরন" value={mode} onChange={e => setMode(e.target.value)}>
           {Object.entries(labels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
         <label className="grid gap-1">শুরুর তারিখ ও সময় (ঢাকা)<Input required type="datetime-local" value={start} onChange={e => setStart(e.target.value)} /></label>
         <label className="grid gap-1">শেষের তারিখ ও সময় (ঢাকা)<Input required type="datetime-local" value={end} onChange={e => setEnd(e.target.value)} /></label>
-        <label className="grid gap-1">প্রতি গেস্টের দৈনিক ফ্রি কল সীমা (মিনিট)
+        <label className="grid gap-1">প্রতি গেস্টের দৈনিক ফ্রি সেশন সীমা (মিনিট)
           <Input type="number" min={1} max={1440} step={1} placeholder="খালি রাখলে সীমাহীন" value={dailyLimit} onChange={e => setDailyLimit(e.target.value)} />
         </label>
         <div className="flex gap-2">
@@ -140,7 +140,7 @@ function FreeMode({ history }: { history: boolean }) {
             <p className="font-semibold">{row.guest_name || 'গেস্ট'} → {row.listener_name || 'শ্রোতা নেই'}</p>
             <p className="text-sm">{labels[row.media]} · {row.media_at ? duration(row.free_offer_seconds ?? 0) : 'সংযোগ হয়নি'} · {dhakaTime(row.closed_at)} · আয় {taka(row.earning)}</p>
           </div>)}
-          {!report.rows.length && <p>এই অফারে এখনো কোনো কল শেষ হয়নি। চলমান সেশন উপরে দেখুন।</p>}
+          {!report.rows.length && <p>এই অফারে এখনো কোনো সেশন শেষ হয়নি। চলমান সেশন উপরে দেখুন।</p>}
         </div>
         <div className="flex justify-between gap-2">
           <Button disabled={!offset} variant="secondary" onClick={() => setOffset(n => Math.max(0,n-25))}>আগের পৃষ্ঠা</Button>

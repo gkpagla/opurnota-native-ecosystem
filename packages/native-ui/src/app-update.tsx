@@ -141,7 +141,7 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
       })().catch(() => { apkCheckFailed = true; return null; });
 
       if (callBusyRef.current) {
-        setMessage('কল শেষ হলে আবার চাপুন।');
+        setMessage('সেশন শেষ হলে আবার চাপুন।');
         return;
       }
       if (apk && apk.kind !== 'none') {
@@ -172,7 +172,7 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
         await Updates.fetchUpdateAsync();
       }
       if (callBusyRef.current) {
-        setMessage('কল শেষ হলে আবার চাপুন।');
+        setMessage('সেশন শেষ হলে আবার চাপুন।');
         return;
       }
       await Updates.reloadAsync();

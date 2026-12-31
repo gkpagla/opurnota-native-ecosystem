@@ -123,7 +123,7 @@ export function ReportBlockCard({ user, session, onBlocked }: {
       if (!blkAudio && !blkVideo && !(chatOn && blkChat)) { setError('অন্তত একটি ব্লক বেছে নিন।'); setBusy(false); return; }
       if (blkAudio || blkVideo) await safetyApi.setCallBlock(supabase, user.id, blkAudio, blkVideo);
       if (chatOn && blkChat) await chatApi.setMessageBlock(supabase, user.id, true);
-      const parts = [blkAudio && 'অডিও কল', blkVideo && 'ভিডিও কল', chatOn && blkChat && 'চ্যাট'].filter(Boolean).join(', ');
+      const parts = [blkAudio && 'অডিও সেশন', blkVideo && 'ভিডিও সেশন', chatOn && blkChat && 'চ্যাট'].filter(Boolean).join(', ');
       setMessage(`${user.nickname}-এর জন্য ব্লক করা হয়েছে: ${parts}। বাকিগুলো আগের মতো চলবে।`);
       setMode('idle');
       onBlocked?.();
@@ -172,8 +172,8 @@ export function ReportBlockCard({ user, session, onBlocked }: {
           <H2>{user.nickname}-কে ব্লক করবেন?</H2>
           <P soft>কোনটা ব্লক করবেন বেছে নিন। প্রতিটি আলাদা: একটি ব্লক করলে বাকিগুলো বন্ধ হবে না। পরে ব্লক তালিকা থেকে পরিবর্তন করা যাবে।</P>
           <ChipRow gap={8}>
-            <Chip label={blkAudio ? '✓ অডিও কল' : 'অডিও কল'} active={blkAudio} onPress={() => setBlkAudio((v) => !v)} />
-            <Chip label={blkVideo ? '✓ ভিডিও কল' : 'ভিডিও কল'} active={blkVideo} onPress={() => setBlkVideo((v) => !v)} />
+            <Chip label={blkAudio ? '✓ অডিও সেশন' : 'অডিও সেশন'} active={blkAudio} onPress={() => setBlkAudio((v) => !v)} />
+            <Chip label={blkVideo ? '✓ ভিডিও সেশন' : 'ভিডিও সেশন'} active={blkVideo} onPress={() => setBlkVideo((v) => !v)} />
             {chatOn ? <Chip label={blkChat ? '✓ চ্যাট' : 'চ্যাট'} active={blkChat} onPress={() => setBlkChat((v) => !v)} /> : null}
           </ChipRow>
           {error && <Banner text={error} />}
@@ -230,8 +230,8 @@ export function BlockedList() {
           <P bold>{r.nickname}</P>
           <P soft small>{formatDate(r.blocked_at)} থেকে</P>
           <ChipRow gap={8}>
-            <Chip label={r.audio ? '✓ অডিও কল ব্লক' : 'অডিও কল'} active={r.audio} onPress={() => void change(r, { audio: !r.audio, video: r.video, chat: r.chat })} />
-            <Chip label={r.video ? '✓ ভিডিও কল ব্লক' : 'ভিডিও কল'} active={r.video} onPress={() => void change(r, { audio: r.audio, video: !r.video, chat: r.chat })} />
+            <Chip label={r.audio ? '✓ অডিও সেশন ব্লক' : 'অডিও সেশন'} active={r.audio} onPress={() => void change(r, { audio: !r.audio, video: r.video, chat: r.chat })} />
+            <Chip label={r.video ? '✓ ভিডিও সেশন ব্লক' : 'ভিডিও সেশন'} active={r.video} onPress={() => void change(r, { audio: r.audio, video: !r.video, chat: r.chat })} />
             {chatOn ? <Chip label={r.chat ? '✓ চ্যাট ব্লক' : 'চ্যাট'} active={r.chat} onPress={() => void change(r, { audio: r.audio, video: r.video, chat: !r.chat })} /> : null}
           </ChipRow>
         </View>
@@ -293,14 +293,14 @@ export function AfterCallCard({ peerId, sessionId, paidSeconds, role, onClose }:
         </>
       )}
       {error ? <Banner text={error} /> : null}
-      <QuickCallBlock userId={peerId} onDone={() => setBlocked(true)} label={guest ? 'উনার কাছে আর কল না যাক' : 'উনার আর কল না আসুক'}
-        doneText={guest ? 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না।' : 'ব্লক করা হয়েছে। উনার আর কল আপনার কাছে আসবে না।'} />
+      <QuickCallBlock userId={peerId} onDone={() => setBlocked(true)} label={guest ? 'উনার কাছে আর সেশনের অনুরোধ না যাক' : 'উনার আর সেশনের অনুরোধ না আসুক'}
+        doneText={guest ? 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর সেশনের অনুরোধ যাবে না।' : 'ব্লক করা হয়েছে। উনার আর সেশনের অনুরোধ আপনার কাছে আসবে না।'} />
     </View>
   );
 }
 
 /** One-tap "no more random calls to this Listener" (audio + video). Chat is not touched. Unblock: Rating & block list. */
-export function QuickCallBlock({ userId, label = 'আর কল না যাক', doneText = 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর কল যাবে না।', onDone }: { userId: string; label?: string; doneText?: string; onDone?: () => void }) {
+export function QuickCallBlock({ userId, label = 'আর সেশন না যাক', doneText = 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর সেশনের অনুরোধ যাবে না।', onDone }: { userId: string; label?: string; doneText?: string; onDone?: () => void }) {
   const { supabase } = useSignedIn();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);

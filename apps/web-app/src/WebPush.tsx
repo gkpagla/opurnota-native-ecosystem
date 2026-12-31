@@ -48,8 +48,8 @@ export function WebPush({ supabase, role }: { supabase: SupabaseClient; role: 'a
     <View style={styles.bar}>
       <Text style={styles.text}>
         {needsInstall
-          ? 'iPhone-এ কল আসলে বাজার জন্য: Safari-তে Share চেপে "Add to Home Screen" করে সেখান থেকে খুলুন।'
-          : 'ট্যাব বন্ধ থাকলেও কল আসলে বাজার জন্য নোটিফিকেশন চালু করুন।'}
+          ? 'iPhone-এ সেশনের অনুরোধ এলে বাজার জন্য: Safari-তে Share চেপে "Add to Home Screen" করে সেখান থেকে খুলুন।'
+          : 'ট্যাব বন্ধ থাকলেও সেশনের অনুরোধ এলে বাজার জন্য নোটিফিকেশন চালু করুন।'}
       </Text>
       {needsInstall ? null : (
         <Pressable style={styles.btn} onPress={() => void subscribe(supabase, true).then((ok) => { setPushActive(ok); setPerm(Notification.permission); })}>

@@ -103,10 +103,10 @@ function Page() {
       const connected = (history?.calls ?? []).filter(c => c.state === 'connected').length;
       const items = [
         { href: '/full-friendly-session/connected', icon: '📹', title: 'লাইভ কানেক্ট সেশন', value: connected, note: 'এখন যেসব সেশনে কথা চলছে, সাথে কানেক্ট ইতিহাস', tone: 'from-rose-500/15' },
-        { href: '/full-friendly-session/direct', icon: '📞', title: 'সরাসরি কল পারমিশন', value: directCount, note: 'যে Guest শ্রোতা বেছে কল দিতে পারবেন', tone: 'from-violet-500/15' },
+        { href: '/full-friendly-session/direct', icon: '📞', title: 'সরাসরি সেশন পারমিশন', value: directCount, note: 'যে Guest শ্রোতা বেছে সেশন শুরু করতে পারবেন', tone: 'from-violet-500/15' },
         { href: '/full-friendly-session/live', icon: '🟢', title: 'এখন লাইভ কে কে', value: live.length, note: 'চালু আছেন ও অনলাইনে', tone: 'from-emerald-500/15' },
         { href: '/full-friendly-session/enabled', icon: '✅', title: 'কে কে চালু করেছেন', value: enabled.length, note: `নির্বাচিত ${sel.length} জনের মধ্যে`, tone: 'from-sky-500/15' },
-        { href: '/full-friendly-session/history', icon: '🕘', title: 'ইতিহাস', value: history?.calls.length ?? 0, note: 'সেশন কল ও চালু/বন্ধের তালিকা', tone: 'from-amber-500/15' },
+        { href: '/full-friendly-session/history', icon: '🕘', title: 'ইতিহাস', value: history?.calls.length ?? 0, note: 'সেশন ও চালু/বন্ধের তালিকা', tone: 'from-amber-500/15' },
       ];
       return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{items.map(it => <Link key={it.href} href={it.href} className={`group rounded-3xl border border-line bg-gradient-to-br ${it.tone} to-surface p-5 shadow-card transition hover:-translate-y-0.5 hover:border-primary`}>
         <div className="flex items-center justify-between"><span className="text-2xl">{it.icon}</span><span className="text-sm text-ink-soft group-hover:text-primary">খুলুন →</span></div>
@@ -117,7 +117,7 @@ function Page() {
     })()}
     <Card className="grid gap-3">
       <h2 className="font-bold">সেশন তালিকা</h2>
-      <p className="text-sm text-ink-soft">Guest ভিডিও কলে এই সেশনগুলো দেখবে। টাকা কাটার নিয়ম যখন বদলাবেন, তখন থেকে নতুন কলে সেটাই চলবে। চলমান কল আগের নিয়মেই শেষ হবে।</p>
+      <p className="text-sm text-ink-soft">Guest ভিডিও সেশনে এই সেশনগুলো দেখবে। টাকা কাটার নিয়ম যখন বদলাবেন, তখন থেকে নতুন সেশনে সেটাই চলবে। চলমান সেশন আগের নিয়মেই শেষ হবে।</p>
       {(data?.sessions ?? []).map(s => <div key={s.id} className="rounded-xl border border-line p-3">
         <p className="font-semibold">{s.name} {s.active ? '' : '(বন্ধ)'}</p>
         <p className="text-sm">{s.seconds / 60} মিনিট · Guest {taka(s.guest_paisa)} · শ্রোতা পাবেন {taka(s.listener_paisa)}</p>

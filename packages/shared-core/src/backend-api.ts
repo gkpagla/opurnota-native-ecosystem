@@ -45,7 +45,7 @@ export function createBackendApiClient(options: BackendApiClientOptions) {
         signal,
       });
       if (!response.ok) {
-        throw new Error(`Call media token request failed (${response.status}).`);
+        throw new Error(`Session media token request failed (${response.status}).`);
       }
       return (await response.json()) as AgoraTokenResponse;
     },

@@ -53,7 +53,7 @@ function FullFriendlyCard() {
   const biggest = list.reduce((a, b) => (b.guest_paisa < a.guest_paisa ? b : a), list[0]!);
   const pick = async (s: FsSession) => {
     setOpen(false);
-    let note = 'ব্যালেন্সে পুরো টাকা না থাকলে কল যাবে না।';
+    let note = 'ব্যালেন্সে পুরো টাকা না থাকলে সেশন শুরু হবে না।';
     try {
       const t = await supabase.rpc('fs_terms');
       const txt = (t.data as { guest?: string | null } | null)?.guest;
@@ -87,8 +87,8 @@ function FullFriendlyCard() {
                 {people.map((p) => (
                   <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
                     <Text style={{ color: '#F8FAFC', fontWeight: '800', flex: 1 }}>{p.nickname || 'শ্রোতা'}</Text>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`${p.nickname ?? 'শ্রোতা'} কে কল করুন`} onPress={() => setTarget(p)} style={{ backgroundColor: '#F5C451', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
-                      <Text style={{ color: '#1B1B1B', fontWeight: '800' }}>কল</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`${p.nickname ?? 'শ্রোতা'}-এর সাথে সেশন শুরু করুন`} onPress={() => setTarget(p)} style={{ backgroundColor: '#F5C451', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
+                      <Text style={{ color: '#1B1B1B', fontWeight: '800' }}>সেশন</Text>
                     </Pressable>
                   </View>
                 ))}
@@ -126,7 +126,7 @@ export function GuestCallButtons({ balancePaisa, online }: { balancePaisa?: numb
                 <Text style={{ color: m === 'audio' ? colors.mint : colors.coral, fontSize: 16 }}>{m === 'audio' ? '✆' : '▶'}</Text>
               </View>
               <View style={{ alignSelf: 'stretch' }}>
-                <Text style={{ textAlign: 'center', color: '#F8FAFC', fontSize: 13, fontWeight: '800' }}>{m === 'audio' ? 'অডিও কল' : 'ভিডিও কল'}</Text>
+                <Text style={{ textAlign: 'center', color: '#F8FAFC', fontSize: 13, fontWeight: '800' }}>{m === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন'}</Text>
                 <Text style={{ textAlign: 'center', color: m === 'audio' ? colors.mint : colors.coral, fontSize: 11.5, fontWeight: '700' }}>{isFree(m) ? 'ফ্রি' : rate ? `${taka(rate)}/মিনিট` : '—'}</Text>
                 {online ? <Text style={{ textAlign: 'center', color: online[m] > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online[m] > 0 ? `${count(online[m])} জন অনলাইন` : 'এখন কেউ নেই'}</Text> : null}
               </View>
@@ -255,7 +255,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               {fsInfo ? (
                 <View style={{ alignItems: 'center', gap: 8, marginTop: 6 }}>
                   <Text style={{ color: '#F5C451', fontSize: 20, fontWeight: '900', textAlign: 'center' }}>⭐ ফুল ফ্রেন্ডলি সেশন ⭐</Text>
-                  <Text style={{ color: '#FDE68A', fontWeight: '700', textAlign: 'center' }}>এটি সাধারণ কল নয়</Text>
+                  <Text style={{ color: '#FDE68A', fontWeight: '700', textAlign: 'center' }}>এটি সাধারণ সেশন নয়</Text>
                   <View style={{ borderColor: '#F5C451', borderWidth: 1.5, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: 'rgba(245,196,81,0.12)', alignItems: 'center', gap: 2 }}>
                     <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{fsInfo.name || 'Full Friendly Session'}</Text>
                     <Text style={{ color: '#F5C451', fontWeight: '800', textAlign: 'center' }}>{`${count(Math.round(fsInfo.seconds / 60))} মিনিট • আপনি পাবেন ${taka(fsInfo.listener_paisa)}`}</Text>
@@ -264,7 +264,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               ) : null}
               {incomingNormalVideo ? (
                 <View style={{ alignItems: 'center', gap: 4, marginTop: 6 }}>
-                  <Text style={{ color: colors.mintSoft, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>সাধারণ ভিডিও কল</Text>
+                  <Text style={{ color: colors.mintSoft, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>সাধারণ ভিডিও সেশন</Text>
                   <Text style={{ color: '#E2E8F0', fontSize: 12.5, textAlign: 'center' }}>এটি ফ্রেন্ডলি সেশন নয়</Text>
                 </View>
               ) : null}
@@ -296,7 +296,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
                 <View pointerEvents="none" style={{ position: 'absolute', left: 10, top: 10, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10,
                   backgroundColor: state.fsLive ? 'rgba(245,196,81,0.92)' : 'rgba(14,134,121,0.85)' }}>
                   <Text style={{ color: state.fsLive ? '#2B1D00' : '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
-                    {state.fsLive ? `⭐ ফ্রেন্ডলি${state.fsRemaining !== null ? ` • ${mmss(state.fsRemaining)}` : ''}` : 'সাধারণ কল'}
+                    {state.fsLive ? `⭐ ফ্রেন্ডলি${state.fsRemaining !== null ? ` • ${mmss(state.fsRemaining)}` : ''}` : 'সাধারণ সেশন'}
                   </Text>
                 </View>
               ) : null}

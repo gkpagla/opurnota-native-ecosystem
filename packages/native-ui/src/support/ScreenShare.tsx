@@ -130,7 +130,7 @@ export function ScreenShareSupport() {
       // 2) Only now tell the server "accepted"; the admin sees the screen after this.
       const { error: acceptError } = await supabase.rpc('screen_share_respond', { p_id: id, p_accept: true });
       if (acceptError) throw new Error(/user_in_session/.test(acceptError.message)
-        ? 'এখন কল বা সেশন চলছে। শেষ হলে আবার চেষ্টা করুন।' : 'অনুরোধটির মেয়াদ শেষ হয়েছে।');
+        ? 'এখন সেশন চলছে। শেষ হলে আবার চেষ্টা করুন।' : 'অনুরোধটির মেয়াদ শেষ হয়েছে।');
       shareId.current = id;
       const t = await fetchToken(id);
       const e = createAgoraRtcEngine();
@@ -189,7 +189,7 @@ export function ScreenShareSupport() {
               </View>
               <Text style={{ marginTop: 22, color: '#fff', fontSize: 27, fontWeight: '800' }}>অপূর্ণতা সাপোর্ট</Text>
               <Text style={{ color: CALL_VIOLET.accent, fontSize: 16, fontWeight: '700' }}>বিনামূল্যের কল · কোনো টাকা কাটা হবে না</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.72)', textAlign: 'center', fontSize: 14, marginTop: 6 }}>এটি সাধারণ কল নয়। অ্যাডমিন টিম আপনার সাথে কথা বলতে চাইছে।</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.72)', textAlign: 'center', fontSize: 14, marginTop: 6 }}>এটি সাধারণ সেশন নয়। অ্যাডমিন টিম আপনার সাথে কথা বলতে চাইছে।</Text>
               {error ? <Text style={{ color: '#FDBA74', fontSize: 13 }}>{error}</Text> : null}
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>{left > 0 ? `${left} সেকেন্ডের মধ্যে ধরুন` : 'অনুরোধের মেয়াদ শেষ'}</Text>
             </View>

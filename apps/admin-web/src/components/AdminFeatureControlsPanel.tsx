@@ -154,7 +154,7 @@ export function AdminFeatureControlsPanel({
 
       {/* Tunable Native Operational Values */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900">Call, network and display values (non-financial)</h3>
+        <h3 className="text-sm font-bold text-slate-900">Session, network and display values (non-financial)</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
             Ring timeout (20–90 seconds)

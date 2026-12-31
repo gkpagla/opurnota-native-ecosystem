@@ -74,14 +74,14 @@ export function FullFriendlyEnabled() {
 export function FullFriendlyHistory() {
   const { data, error, loading, load } = useFs('history');
   const h = data as History | undefined;
-  return <Shell title="ইতিহাস" description="Full Friendly Session এর কল এবং শ্রোতার চালু/বন্ধের তালিকা।" load={load} loading={loading} error={error}>
+  return <Shell title="ইতিহাস" description="Full Friendly Session এর সেশন এবং শ্রোতার চালু/বন্ধের তালিকা।" load={load} loading={loading} error={error}>
     <Card className="grid gap-3">
       <h2 className="font-bold">সেশন কল ({h?.calls.length ?? 0})</h2>
       <div className="grid gap-2">{(h?.calls ?? []).map((c, i) => <div key={i} className="rounded-2xl border border-line bg-surface-2 p-3 text-sm">
         <p className="font-semibold text-ink">{c.guest || 'গেস্ট'} → {c.listener || 'শ্রোতা'} · {c.name}</p>
         <p className="text-ink-soft">{dhakaTime(c.at)} · {c.state === 'closed' ? 'শেষ' : 'চলমান'} · {Math.round((c.connected_seconds ?? 0) / 60)}/{c.seconds / 60} মিনিট</p>
         <p className="text-ink-soft">গেস্ট দিয়েছে {taka(c.charged)}{c.refunded ? ` (ফেরত ${taka(c.refunded)})` : ''} · শ্রোতা পেয়েছে {taka(c.earned)}</p>
-      </div>)}{h && !h.calls.length && <p className="text-sm text-ink-soft">এখনো কোনো সেশন কল হয়নি।</p>}</div>
+      </div>)}{h && !h.calls.length && <p className="text-sm text-ink-soft">এখনো কোনো সেশন হয়নি।</p>}</div>
     </Card>
     <Card className="grid gap-3">
       <h2 className="font-bold">শ্রোতার চালু/বন্ধ ({h?.log.length ?? 0})</h2>
@@ -163,7 +163,7 @@ export function FullFriendlyDirect() {
     <span><span className="font-semibold text-ink">{g.nickname || 'Guest'}</span> <span className="text-sm text-ink-soft">{g.phone}</span></span>
     {manage && <Button variant={on ? 'secondary' : 'primary'} disabled={busy} onClick={() => void set(g, !on)}>{on ? 'বাদ দিন' : 'অনুমতি দিন'}</Button>}
   </div>;
-  return <Shell title="সরাসরি কল পারমিশন" description="এই Guest রা Full Friendly কার্ডে চালু ও অনলাইন শ্রোতাদের তালিকা দেখে একজনকে বেছে শুধু তাঁকেই কল দিতে পারবেন। বাকি Guest আগের মতো random।" load={() => void load()} loading={loading} error={error}>
+  return <Shell title="সরাসরি সেশন পারমিশন" description="এই Guest রা Full Friendly কার্ডে চালু ও অনলাইন শ্রোতাদের তালিকা দেখে একজনকে বেছে শুধু তাঁর সাথেই সেশন শুরু করতে পারবেন। বাকি Guest আগের মতো random।" load={() => void load()} loading={loading} error={error}>
     <Card className="grid gap-3">
       <h2 className="font-bold">Guest খুঁজে অনুমতি দিন</h2>
       {manage && <label className="grid gap-1">কারণ (অনুমতি দিতে/বাদ দিতে লাগবে)<Input placeholder="যেমন: VIP Guest" value={reason} onChange={e => setReason(e.target.value)} /></label>}

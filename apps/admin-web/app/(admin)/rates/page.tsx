@@ -96,7 +96,7 @@ function Rates() {
       return;
     }
     setPending(null);
-    setMessage({ tone: 'ok', text: "The new rate takes effect from the next call. Written to the audit log." });
+    setMessage({ tone: 'ok', text: "The new rate takes effect from the next session. Written to the audit log." });
     await load();
   }
 
@@ -106,8 +106,8 @@ function Rates() {
     <>
       <div className="mb-5 rounded-2xl border border-line bg-gradient-to-br from-primary/10 via-surface to-surface p-4 sm:p-6">
         <PageHeader
-        title="Call rate"
-        description="The per-minute rate is shown in taka. It is saved after checking permission and reason via admin_set_rate_checked. The new rate applies from the next call."
+        title="Session rate"
+        description="The per-minute rate is shown in taka. It is saved after checking permission and reason via admin_set_rate_checked. The new rate applies from the next session."
       />
       </div>
       <div className="grid gap-4">
@@ -120,7 +120,7 @@ function Rates() {
             return (
               <Card key={rate.media} className="grid gap-4">
                 <div className="flex items-baseline justify-between">
-                  <h2 className="text-lg font-bold">{rate.media === 'audio' ? "Audio call" : "Video call"}</h2>
+                  <h2 className="text-lg font-bold">{rate.media === 'audio' ? "Audio session" : "Video session"}</h2>
                   <span className="text-xs text-ink-soft">Platform profit margin {taka(margin)} / minute ({marginPercent}%)</span>
                 </div>
                 {(['customer', 'listener'] as const).map((side) => (
@@ -147,7 +147,7 @@ function Rates() {
         </Notice>
       </div>
       <ReasonDialog
-        reasons={["কলের রেট হালনাগাদ", "আগের রেট সংশোধন"]}
+        reasons={["সেশনের রেট হালনাগাদ", "আগের রেট সংশোধন"]}
         open={pending !== null}
         title="Confirm rate change"
         summary={pending && (

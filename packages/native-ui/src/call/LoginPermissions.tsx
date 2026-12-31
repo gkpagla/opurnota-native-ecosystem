@@ -30,10 +30,10 @@ export function LoginPermissions() {
     if (Number(Platform.Version) >= 31 && !(await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT))) {
       next.push({ key: 'app', label: 'ব্লুটুথ হেডসেটের জন্য কাছাকাছি ডিভাইসের অনুমতি দিন' });
     }
-    if (!r.fullScreen) next.push({ key: 'fullScreen', label: 'লক স্ক্রিনে কল দেখানোর অনুমতি দিন' });
+    if (!r.fullScreen) next.push({ key: 'fullScreen', label: 'লক স্ক্রিনে সেশনের অনুরোধ দেখানোর অনুমতি দিন' });
     if (!r.batteryUnrestricted) next.push({ key: 'battery', label: 'ব্যাটারি ব্যবহারের সীমা তুলে দিন' });
     const loc = await Location.getForegroundPermissionsAsync().catch(() => null);
-    if (loc && loc.status !== 'granted') next.push({ key: 'location', label: 'আনুমানিক লোকেশন (প্রায় ১ কিমি) দিন। শুধু অ্যাডমিন দেখবেন, কল চলার সময় নেওয়া হয় না। না দিলেও অ্যাপ চলবে।' });
+    if (loc && loc.status !== 'granted') next.push({ key: 'location', label: 'আনুমানিক লোকেশন (প্রায় ১ কিমি) দিন। শুধু অ্যাডমিন দেখবেন, সেশন চলার সময় নেওয়া হয় না। না দিলেও অ্যাপ চলবে।' });
     if (alive.current) setMissing(next);
   }, []);
   useEffect(() => {
@@ -61,8 +61,8 @@ export function LoginPermissions() {
   return <Modal visible={!dismissed && missing.length > 0 && !state.incoming && !state.active && !state.busy}
     animationType="slide" onRequestClose={() => setDismissed(true)}>
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 16, backgroundColor: colors.bg }}>
-      <H2>কল ও বার্তার অনুমতি</H2>
-      <P>ফোন লক থাকলেও কল, বার্তা ও অনলাইন সংযোগ পেতে অনুমতিগুলো চালু করুন। না দিলেও অ্যাপ ব্যবহার করতে পারবেন। পরের লগইনে আবার মনে করিয়ে দেওয়া হবে।</P>
+      <H2>সেশন ও বার্তার অনুমতি</H2>
+      <P>ফোন লক থাকলেও সেশন, বার্তা ও অনলাইন সংযোগ পেতে অনুমতিগুলো চালু করুন। না দিলেও অ্যাপ ব্যবহার করতে পারবেন। পরের লগইনে আবার মনে করিয়ে দেওয়া হবে।</P>
       {missing.map(item => <Card key={item.label}>
         <P bold>{item.label}</P>
         <Button label={item.key === 'location' ? 'লোকেশন অনুমতি দিন' : 'সেটিংসে গিয়ে চালু করুন'} variant="outline" onPress={() => {
