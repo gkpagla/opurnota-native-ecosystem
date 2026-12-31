@@ -7,6 +7,7 @@ import {
   loadSessionRows, minutes, minutesLabel, rangeFor, STAT_KINDS, STAT_TITLES, todayDhaka, useSessionStats,
   type Period, type SessionRow, type SessionStats, type StatKind,
 } from '@/src/lib/session-stats';
+import { BusyHoursBox } from '@/src/components/BusyHours';
 import { Button, Card, EmptyState, Input, PageHeader, Stat } from '@/src/ui/primitives';
 
 function cardInfo(kind: StatKind, s: SessionStats | null): { value: string; hint: string } {
@@ -39,6 +40,7 @@ export function SessionStatCards() {
           );
         })}
       </div>
+      <BusyHoursBox />
     </>
   );
 }
