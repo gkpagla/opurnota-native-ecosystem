@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { parseTaka } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
 import { randomId } from '../supabase';
@@ -10,6 +10,25 @@ export type PayNumber = { method: 'bkash' | 'nagad' | 'rocket'; number: string }
 const names = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' } as const;
 const WAIT_MS = 5 * 60_000;
 
+/** Web only, free, runs in the user's browser: reads the Transaction ID from a payment screenshot. Never credits by itself. */
+async function readTrxFromImage(file: File): Promise<string | null> {
+  const w = window as unknown as { Tesseract?: { recognize: (f: File, l: string) => Promise<{ data: { text: string } }> } };
+  if (!w.Tesseract) {
+    await new Promise<void>((ok, bad) => {
+      const el = document.createElement('script');
+      el.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      el.onload = () => ok(); el.onerror = () => bad(new Error('load'));
+      document.head.appendChild(el);
+    });
+  }
+  const { data } = await w.Tesseract!.recognize(file, 'eng');
+  const text = data.text.replace(/[ \t]+/g, ' ');
+  const labelled = text.match(/(?:TrxID|Trx\s*ID|Transaction\s*ID|TxnID|Txn\s*ID)\s*[:\-]?\s*([A-Z0-9]{6,20})/i);
+  if (labelled?.[1]) return labelled[1].toUpperCase();
+  const loose = (text.match(/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,12}\b/g) ?? []);
+  return loose[0] ?? null;
+}
+
 /** Guest "Add money" when auto payment is ON: send money, give the Transaction ID, wait. Only shown while admin has auto ON. */
 export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone: () => void }) {
   const { supabase } = useSignedIn();
@@ -18,6 +37,7 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
   const [amount, setAmount] = useState('');
   const [trx, setTrx] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const [req, setReq] = useState<{ id: string; at: number } | undefined>();
   const [state, setState] = useState<'form' | 'waiting' | 'late' | 'done' | 'rejected'>('form');
@@ -57,6 +77,21 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     setReq({ id: attempt.current, at: Date.now() });
     if (r === 'credited') { setState('done'); onDone(); } else setState('waiting');
   }
+  async function pick() {
+    if (Platform.OS !== 'web' || reading) return;
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*';
+    input.onchange = async () => {
+      const f = input.files?.[0]; if (!f) return;
+      setReading(true); setError('');
+      try {
+        const id = await readTrxFromImage(f);
+        if (id) setTrx(id); else setError('স্ক্রিনশট থেকে আইডি পড়া যায়নি। আইডি নিজে লিখুন।');
+      } catch { setError('স্ক্রিনশট পড়া যায়নি। আইডি নিজে লিখুন।'); }
+      setReading(false);
+    };
+    input.click();
+  }
   function again() { attempt.current = undefined; setReq(undefined); setTrx(''); setAmount(''); setState('form'); }
 
   if (state === 'done') return <Card><H2>✅ টাকা যোগ হয়েছে</H2><P soft>আপনার ওয়ালেটে টাকা যোগ হয়ে গেছে।</P><Button label="আরও টাকা যোগ করুন" onPress={again} /></Card>;
@@ -81,6 +116,7 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
       <Field label="কত টাকা পাঠিয়েছেন" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="১০০" />
       <P bold>৩. ট্রানজেকশন আইডি লিখুন</P>
       <Field label="ট্রানজেকশন আইডি (TrxID)" value={trx} onChangeText={(v) => setTrx(v.toUpperCase())} autoCapitalize="characters" maxLength={20} placeholder="9K2L8M3P" />
+      {Platform.OS === 'web' && <Button label={reading ? 'স্ক্রিনশট পড়া হচ্ছে…' : 'স্ক্রিনশট থেকে আইডি নিন'} onPress={() => void pick()} busy={reading} />}
       <Banner tone="info" text="আইডি দেওয়ার পর সাধারণত ৫ মিনিটের মধ্যে টাকা যোগ হয়। যোগ হবে আপনার আসলে পাঠানো টাকা অনুযায়ী।" />
       <Button label="জমা দিন" onPress={() => void submit()} busy={busy} />
       {error ? <Banner text={error} /> : null}
