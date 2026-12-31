@@ -10,7 +10,7 @@ type Message = {
   id: string; sender: string; nickname: string; role: 'a' | 'b';
   avatar_url: string | null; sent_at: string; body: string;
 };
-type Feed = { messages: Message[]; ready: boolean; price: number; left: number; balance: number };
+type Feed = { messages: Message[]; ready: boolean; price: number; left: number; balance: number; admin_only?: boolean };
 const digits = '০১২৩৪৫৬৭৮৯';
 const money = (paisa: number) => (paisa / 100).toFixed(2) + '৳';
 const warning = 'নম্বর বা লিংক পাঠানো যাবে না।';
@@ -120,7 +120,7 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
 
   async function send() {
     const text = draft.trim();
-    if (!text || sending.current || !feed?.ready) return;
+    if (!text || sending.current || !feed?.ready || feed.admin_only) return;
     if (blocked(text)) return setError(warning);
     sending.current = true;
     setBusy(true);
@@ -133,7 +133,9 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
         setError(reason.includes('contact_blocked') ? warning
           : reason.includes('balance') ? 'ব্যালেন্স যথেষ্ট নয়।'
           : reason.includes('invalid_length') ? 'আরও ছোট করে লিখুন।'
-          : reason.includes('chat_suspended') ? 'চ্যাট সাময়িক বন্ধ।' : 'পাঠানো যায়নি। আবার চেষ্টা করুন।');
+          : reason.includes('chat_suspended') ? 'চ্যাট সাময়িক বন্ধ।'
+          : reason.includes('story_admin_only') ? 'এখন শুধু অ্যাডমিন মেসেজ দিতে পারবেন।' : 'পাঠানো যায়নি। আবার চেষ্টা করুন।');
+        if (reason.includes('story_admin_only')) void refresh();
         return;
       }
       retry.current = null;
@@ -220,20 +222,26 @@ export function StoryRoom({ onPaid }: { standalone?: boolean; onPaid: () => void
             }} />
           {!!typing && <Text style={styles.small}>{typing}</Text>}
           <View style={styles.line} />
-          <View style={{ padding: 12, gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ color: colors.gold, fontSize: 13, fontWeight: '700' }}>{profile.role === 'b' && feed.left > 0 ? 'আজ ফ্রি বাকি ' + bn(feed.left) + 'টি · এরপর ' : ''}{money(feed.price)} / মেসেজ</Text>
-              <Text style={{ color: colors.coral, fontSize: 13, fontWeight: '700' }}>নম্বর ও লিংক নিষিদ্ধ</Text>
+          {feed.admin_only ? (
+            <View style={{ padding: 14 }}>
+              <Text style={{ color: colors.gold, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>এখন শুধু অ্যাডমিন মেসেজ দিতে পারবেন।</Text>
             </View>
-            {!!error && <Text style={{ color: '#FFB09D', fontSize: 12 }}>{error}</Text>}
-            <View style={styles.inputRow}>
-              <TextInput value={draft} onChangeText={value => { setDraft(value); setError(''); if (value) announce.current(); }}
-                editable={!busy} maxLength={1000} placeholder="লিখুন…" placeholderTextColor="#7FA3A8"
-                onSubmitEditing={() => void send()} style={{ flex: 1, color: 'white', fontSize: 15, paddingVertical: 10 }} />
-              <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="পাঠান"
-                style={styles.send} onPress={() => void send()}><Text style={{ color: '#062024', fontSize: 18, fontWeight: '800' }}>{busy ? '…' : '➤'}</Text></Pressable>
+          ) : (
+            <View style={{ padding: 12, gap: 8 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ color: colors.gold, fontSize: 13, fontWeight: '700' }}>{profile.role === 'b' && feed.left > 0 ? 'আজ ফ্রি বাকি ' + bn(feed.left) + 'টি · এরপর ' : ''}{money(feed.price)} / মেসেজ</Text>
+                <Text style={{ color: colors.coral, fontSize: 13, fontWeight: '700' }}>নম্বর ও লিংক নিষিদ্ধ</Text>
+              </View>
+              {!!error && <Text style={{ color: '#FFB09D', fontSize: 12 }}>{error}</Text>}
+              <View style={styles.inputRow}>
+                <TextInput value={draft} onChangeText={value => { setDraft(value); setError(''); if (value) announce.current(); }}
+                  editable={!busy} maxLength={1000} placeholder="লিখুন…" placeholderTextColor="#7FA3A8"
+                  onSubmitEditing={() => void send()} style={{ flex: 1, color: 'white', fontSize: 15, paddingVertical: 10 }} />
+                <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="পাঠান"
+                  style={styles.send} onPress={() => void send()}><Text style={{ color: '#062024', fontSize: 18, fontWeight: '800' }}>{busy ? '…' : '➤'}</Text></Pressable>
+              </View>
             </View>
-          </View>
+          )}
         </View>
       )}
     </View>
