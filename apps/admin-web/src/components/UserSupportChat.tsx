@@ -49,6 +49,8 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
   const { can } = useAdminSession();
   const [sheetFor, setSheetFor] = useState<Message | null>(null);
   const sendId = useRef(crypto.randomUUID());
+  const currentUser = useRef(userId);
+  currentUser.current = userId;
   const chatRef = useRef<HTMLDivElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
@@ -85,6 +87,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
         .eq('user_id', userId).eq('kind', 'deposit').order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [], error: null }),
       db.from('support_threads').select('user_seen_at').eq('user_id', userId).maybeSingle(),
     ]);
+    if (currentUser.current !== userId) return; // late answer for a previous chat
     setSeenAt((th.data as { user_seen_at: string | null } | null)?.user_seen_at ?? null);
     setLoading(false);
     if (m.error) setError('চ্যাট লোড হয়নি। আবার চেষ্টা করুন।');
