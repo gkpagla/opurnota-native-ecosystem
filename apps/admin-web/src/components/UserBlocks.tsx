@@ -5,7 +5,8 @@ import { getSupabase } from '../lib/supabase';
 import { Button, Notice } from '../ui/primitives';
 import { ReasonDialog } from '../ui/ReasonDialog';
 
-type Blk = { kind: 'call' | 'chat'; blocker_id: string; blocked_id: string; blocker_name: string; blocked_name: string; audio: boolean; video: boolean };
+type Blk = { kind: 'call' | 'chat'; blocker_id: string; blocked_id: string; blocker_name: string; blocked_name: string; audio: boolean; video: boolean; reason_code?: string | null; reason_note?: string | null };
+const REASON_LABELS: Record<string, string> = { rude: 'ভালোভাবে কথা বলেননি', obscene: 'অশালীন কথা বা অনুরোধ', annoying: 'বারবার বিরক্ত করা', other: 'অন্য কারণ' };
 
 /** Who blocked whom (call + chat) for this user, with audited removal (users.manage). */
 export function UserBlocks({ userId }: { userId: string }) {
@@ -37,9 +38,13 @@ export function UserBlocks({ userId }: { userId: string }) {
       {note && <Notice tone="ok">{note}</Notice>}
       {list.length === 0 && <p className="text-xs text-ink-soft">No blocks.</p>}
       {list.map((b) => (
-        <div key={b.kind + b.blocker_id + b.blocked_id} className="flex items-center justify-between gap-2 text-sm">
-          <span>{b.blocker_name} blocked {b.blocked_name} · {label(b)}</span>
-          <Button variant="secondary" onClick={() => setPending(b)}>Remove block</Button>
+        <div key={b.kind + b.blocker_id + b.blocked_id} className="grid gap-1 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span>{b.blocker_name} blocked {b.blocked_name} · {label(b)}</span>
+            <Button variant="secondary" onClick={() => setPending(b)}>Remove block</Button>
+          </div>
+          {REASON_LABELS[b.reason_code ?? ''] && <p className="text-xs text-ink-soft">Reason (told to {b.blocked_name}): {REASON_LABELS[b.reason_code ?? '']}</p>}
+          {b.reason_note && <p className="text-xs text-ink-soft">Written by {b.blocker_name} (admin only): {b.reason_note}</p>}
         </div>
       ))}
       <ReasonDialog
