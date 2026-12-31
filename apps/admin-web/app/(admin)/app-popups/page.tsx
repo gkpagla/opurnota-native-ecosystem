@@ -8,7 +8,7 @@ import { Button, Card, Input, Notice, PageHeader, Textarea } from '@/src/ui/prim
 type Popup = { audience: 'a' | 'b'; enabled: boolean; title: string; body: string };
 
 const defaults: Popup[] = [
-  { audience: 'a', enabled: true, title: 'আপনার জন্য ফ্রি কল!', body: 'আপনার জন্য ফ্রি কলের অফার চলছে।' },
+  { audience: 'a', enabled: true, title: 'আপনার জন্য ফ্রি সেশন!', body: 'আপনার জন্য ফ্রি সেশনের অফার চলছে।' },
   { audience: 'b', enabled: false, title: 'শ্রোতাদের জন্য বার্তা', body: '' },
 ];
 

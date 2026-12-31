@@ -332,7 +332,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
 
   async function toggleBlock() {
     setMenu(false);
-    try { await chatApi.setMessageBlock(supabase, otherId, !blockedByMe); await loadConv(); setNotice({ tone: 'info', text: blockedByMe ? 'চ্যাট ব্লক তুলে নেওয়া হয়েছে।' : 'চ্যাট ব্লক করা হয়েছে। অডিও/ভিডিও কল আগের মতো থাকবে।' }); }
+    try { await chatApi.setMessageBlock(supabase, otherId, !blockedByMe); await loadConv(); setNotice({ tone: 'info', text: blockedByMe ? 'চ্যাট ব্লক তুলে নেওয়া হয়েছে।' : 'চ্যাট ব্লক করা হয়েছে। অডিও/ভিডিও সেশন আগের মতো থাকবে।' }); }
     catch (e) { setNotice({ tone: 'error', text: chatErrorText(e) }); }
   }
   async function closeChat() {
@@ -344,12 +344,12 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
     const on = media === 'audio' ? status?.callAudioOn : status?.callVideoOn;
     const rate = call.rates[media];
     if (!on || !rate) return null;
-    const label = media === 'audio' ? 'অডিও কল' : 'ভিডিও কল';
+    const label = media === 'audio' ? 'অডিও সেশন' : 'ভিডিও সেশন';
     return (
       <Pressable key={media} accessibilityRole="button" accessibilityLabel={`${nickname} কে ${label}`} hitSlop={6} disabled={call.state.busy}
-        onPress={() => Alert.alert(label, `নিয়মিত ফি ${taka(rate)}/মিনিট। শ্রোতা অনলাইনে না থাকলে কল যাবে না।`, [
+        onPress={() => Alert.alert(label, `নিয়মিত ফি ${taka(rate)}/মিনিট। শ্রোতা অনলাইনে না থাকলে সেশন শুরু হবে না।`, [
           { text: 'বাতিল', style: 'cancel' },
-          { text: 'কল করুন', onPress: () => { setTried(true); setNotice(null); void call.startCall(media, otherId); } },
+          { text: 'সেশন শুরু করুন', onPress: () => { setTried(true); setNotice(null); void call.startCall(media, otherId); } },
         ])}
         style={{ minWidth: 46, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft, opacity: call.state.busy ? 0.4 : 1 }}>
         <Text style={{ fontSize: 17 }}>{media === 'audio' ? '📞' : '🎥'}</Text>
@@ -431,7 +431,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
             <H2>{nickname}</H2>
             <Button variant="outline" label="রিপোর্ট করুন" onPress={() => { setMenu(false); setReportFor(null); }} />
             <Button variant="outline" label={blockedByMe ? 'চ্যাট ব্লক তুলে নিন' : 'চ্যাট ব্লক করুন'} onPress={() => void toggleBlock()} />
-            <P soft small>চ্যাট ব্লক করলে সে আপনাকে বার্তা পাঠাতে পারবে না, চ্যাটে আপনাকে অনলাইনেও দেখবে না। অডিও/ভিডিও কল আলাদা, সেগুলো বন্ধ হবে না।</P>
+            <P soft small>চ্যাট ব্লক করলে সে আপনাকে বার্তা পাঠাতে পারবে না, চ্যাটে আপনাকে অনলাইনেও দেখবে না। অডিও/ভিডিও সেশন আলাদা, সেগুলো বন্ধ হবে না।</P>
             {active ? <Button variant="ghost" label="চ্যাট শেষ করুন" onPress={() => void closeChat()} /> : null}
           </SheetBody>
         </Pressable>

@@ -65,7 +65,7 @@ function Hub() {
 
   return (
     <>
-      <PageHeader title="Call Recordings" description="Manage recording settings for instant calls." />
+      <PageHeader title="Session Recordings" description="Manage recording settings for instant sessions." />
       <div className="grid max-w-2xl gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
         {!recorderConfigured && <Notice tone="danger">Recorder service address is not set (NEXT_PUBLIC_CALL_RECORDER_URL). Downloads are unavailable.</Notice>}
@@ -94,15 +94,15 @@ function Hub() {
             Call type to record
             <select className="rounded-xl border border-line bg-surface p-2" value={mediaFilter}
               onChange={event => setMediaFilter(event.target.value as RecordingMediaFilter)} disabled={busy}>
-              <option value="both">Audio and video calls</option>
-              <option value="audio">Audio calls only</option>
-              <option value="video">Video calls only</option>
+              <option value="both">Audio and video sessions</option>
+              <option value="audio">Audio sessions only</option>
+              <option value="video">Video sessions only</option>
             </select>
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Notice shown to both people during a recorded call
             <Textarea rows={4} maxLength={600} value={notice} onChange={event => setNotice(event.target.value)} disabled={busy} />
-            <span className="text-xs font-normal text-ink-soft">Shown once on the call screen of both people for the whole recording. If you add someone during a running call, recording starts in that call after both people see the label.</span>
+            <span className="text-xs font-normal text-ink-soft">Shown once on the session screen of both people for the whole recording. If you add someone during a running session, recording starts in that session after both people see the label.</span>
           </label>
           <div><Button onClick={() => void save()} disabled={busy || !settings || (enabled && !notice.trim())}>Save</Button></div>
           {settings && <p className="text-xs text-ink-soft">Last saved {new Date(settings.updatedAt).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })}</p>}

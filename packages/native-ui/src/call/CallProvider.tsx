@@ -282,13 +282,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
           if (fresh) setRates(Object.fromEntries((fresh as { media: MediaKind; customer_paisa: number }[]).map((r) => [r.media, Number(r.customer_paisa)])));
           throw new Error('সেশন ফি বদলেছে। নতুন ফি দেখে আবার চাপুন।');
         }
-        if (fsSession && error?.message.includes('No listener available')) throw new Error(fsSession.listener ? 'এই শ্রোতা এখন কল নিতে পারবেন না। অন্য শ্রোতা বেছে নিন।' : 'এখন কোনো শ্রোতা অনলাইনে নেই।');
+        if (fsSession && error?.message.includes('No listener available')) throw new Error(fsSession.listener ? 'এই শ্রোতা এখন সেশন নিতে পারবেন না। অন্য শ্রোতা বেছে নিন।' : 'এখন কোনো শ্রোতা অনলাইনে নেই।');
         if (fsSession && error?.message.includes('Call rate changed')) throw new Error('সেশনের দাম বদলেছে। আবার খুলে দেখুন।');
-        if (requireFree && /Free offer ended|Insufficient/.test(error?.message ?? '')) throw new Error('ফ্রি অফার শেষ হয়েছে। কল পাঠানো হয়নি।');
-        if (listenerId && error?.message.includes('No listener available')) throw new Error('শ্রোতা এখন কল নিতে পারবেন না।');
+        if (requireFree && /Free offer ended|Insufficient/.test(error?.message ?? '')) throw new Error('ফ্রি অফার শেষ হয়েছে। সেশনের অনুরোধ পাঠানো হয়নি।');
+        if (listenerId && error?.message.includes('No listener available')) throw new Error('শ্রোতা এখন সেশন নিতে পারবেন না।');
         throw new Error(error?.message.includes('Insufficient') ? 'ব্যালেন্স যথেষ্ট নয়।' : 'সেশন পাঠানো যায়নি। আবার চেষ্টা করুন।');
       }
-      setState({ requestId: data, status: listenerId ? 'শ্রোতার কাছে কল পাঠানো হয়েছে…' : 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…' });
+      setState({ requestId: data, status: listenerId ? 'শ্রোতার কাছে সেশনের অনুরোধ পাঠানো হয়েছে…' : 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…' });
     } catch (err) {
       setState({ busy: false, media: null, status: err instanceof Error ? err.message : 'সেশন শুরু হয়নি।' });
     } finally {
@@ -389,7 +389,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         if (refreshed.error || !access || isStopped()) throw new Error('লগইন যাচাই করা যায়নি। আবার চেষ্টা করুন।');
         response = await request(access);
       }
-      if (!response.ok) throw new Error('কলের সংযোগ পাওয়া যায়নি। আবার চেষ্টা করুন।');
+      if (!response.ok) throw new Error('সেশনের সংযোগ পাওয়া যায়নি। আবার চেষ্টা করুন।');
       return (await response.json()) as ProviderResponse;
     };
 
