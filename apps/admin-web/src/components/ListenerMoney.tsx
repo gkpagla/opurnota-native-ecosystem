@@ -52,6 +52,10 @@ export function ListenerMoneySummary({ userId, nickname, phone, active, verified
 
 interface Row { at: string; paisa: number; label: string }
 
+
+/** Stored ledger notes keep the old word "কল"; show "সেশন" on screen only (stored rows and server matching stay as they are). */
+const sessionWords = (s: string) => s.replace(/কল চার্জ/g, 'সেশন চার্জ').replace(/কল থেকে আয়/g, 'সেশন থেকে আয়').replace(/ভিডিও কল চ্যাট মেসেজ/g, 'ভিডিও সেশন চ্যাট মেসেজ');
+
 export function ListenerMoneyHistory({ userId, card, onBack }: { userId: string; card: MoneyCard; onBack: () => void }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(true);
@@ -74,7 +78,7 @@ export function ListenerMoneyHistory({ userId, card, onBack }: { userId: string;
         <ul className="mt-2 divide-y divide-line">
           {rows.map((r, i) => (
             <li key={i} className="flex items-center gap-3 py-2 text-sm">
-              <div className="min-w-0 flex-1"><p className="truncate font-semibold">{r.label || MONEY_TITLES[card]}</p><p className="text-[11px] text-ink-soft">{dhakaTime(r.at)}</p></div>
+              <div className="min-w-0 flex-1"><p className="truncate font-semibold">{sessionWords(r.label) || MONEY_TITLES[card]}</p><p className="text-[11px] text-ink-soft">{dhakaTime(r.at)}</p></div>
               <span className={`font-bold tabular-nums ${card === 'pending' ? 'text-amber-700' : card === 'paid' ? 'text-green-700' : r.paisa < 0 ? 'text-red-700' : 'text-green-700'}`}>{card === 'pending' || card === 'paid' ? '' : r.paisa < 0 ? '−' : '+'}{taka(Math.abs(r.paisa))}</span>
             </li>
           ))}

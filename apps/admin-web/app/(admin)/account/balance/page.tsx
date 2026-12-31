@@ -10,6 +10,9 @@ import { addDays } from '@/src/lib/finance';
 import { Button, Notice, cx } from '@/src/ui/primitives';
 import { usePeriodData } from '../_use';
 
+const sessionWords = (s: string | null) => (s ?? '').replace(/কল চার্জ/g, 'সেশন চার্জ').replace(/কল থেকে আয়/g, 'সেশন থেকে আয়').replace(/ভিডিও কল চ্যাট মেসেজ/g, 'ভিডিও সেশন চ্যাট মেসেজ');
+
+
 export default function Page() {
   return <RequirePermission permission="finance.read"><Balance /></RequirePermission>;
 }
@@ -98,7 +101,7 @@ function Balance() {
           {visible.map((r) => (
             <div key={r.id} className="grid gap-2 border-t border-line px-3.5 py-3 first:border-t-0">
               <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{r.nickname ?? 'User'}</p><p className="text-xs text-ink-soft">{dhakaTime(r.created_at)}</p><p className="truncate text-xs text-ink-soft">{r.note}</p></div>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-ink">{r.nickname ?? 'User'}</p><p className="text-xs text-ink-soft">{dhakaTime(r.created_at)}</p><p className="truncate text-xs text-ink-soft">{sessionWords(r.note)}</p></div>
                 <p className="text-sm font-bold tabular-nums">{taka(r.paisa)}</p>
               </div>
               <div className="flex gap-1.5" role="group" aria-label="Tag">
