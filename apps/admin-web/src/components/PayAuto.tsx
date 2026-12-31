@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
@@ -16,7 +17,7 @@ type Data = {
   held: Held[]; orphans: Held[];
 };
 const M: Record<string, string> = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' };
-const NOTE: Record<string, string> = { 'over limit': 'সীমার বেশি', 'time mismatch': 'সময় মেলেনি', 'balance mismatch': 'ব্যালেন্স মেলেনি', 'auto off': 'অটো বন্ধ ছিল' };
+const NOTE: Record<string, string> = { 'over limit': 'সীমার বেশি', 'time mismatch': 'সময় মেলেনি', 'balance mismatch': 'ব্যালেন্স মেলেনি', 'auto off': 'অটো বন্ধ ছিল', 'before phone start': 'ফোন চালুর আগের SMS', 'possible already added': 'হয়তো আগেই যোগ হয়েছে', 'sender number differs': 'প্রেরকের নম্বর মেলেনি', 'already credited via notification': 'নোটিফিকেশনে যোগ হয়ে গেছে', 'id differs from credited payment': 'যোগ হওয়া পেমেন্টের আইডি আলাদা', 'request already processed': 'রিকোয়েস্ট আগেই শেষ' };
 const REASON = 'Admin অটো পেমেন্ট পেজ';
 
 export function PayAuto() {
@@ -109,7 +110,7 @@ function Page() {
       {token && <Notice tone="warn" title="ফোনে এই কোডটি বসান (এটি আর দেখা যাবে না)"><code className="break-all select-all">{token}</code></Notice>}
     </Card>
     <Card className="grid gap-2">
-      <h2 className="font-bold">আজকের অটো যোগ</h2>
+      <Link href="/pay-auto/today" className="flex items-center justify-between"><h2 className="font-bold">আজকের অটো যোগ</h2><span className="text-sm font-bold text-primary-ink">বিস্তারিত ›</span></Link>
       {!d?.today.length && <p className="text-sm text-ink-soft">আজ এখনো কিছু নেই।</p>}
       {d?.today.map(t => <div key={t.method} className="flex justify-between py-1"><span>{M[t.method]}</span><b>{taka(t.total)} ({t.n}টি)</b></div>)}
     </Card>
