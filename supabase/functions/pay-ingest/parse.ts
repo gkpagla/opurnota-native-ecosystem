@@ -1,0 +1,41 @@
+// Pure SMS parsing for bKash / Rocket / Nagad. No Deno or network here so it can be unit-tested.
+// Formats below come from real samples (bKash, Rocket, Nagad).
+export type Parsed = { method: 'bkash' | 'nagad' | 'rocket'; kind: 'payment' | 'balance'; trx?: string; paisa?: number; balance?: number; timeMs?: number };
+
+const money = (s: string) => Math.round(parseFloat(s.replace(/,/g, '')) * 100);
+const MON: Record<string, number> = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
+// Dhaka is UTC+6 all year (no daylight saving).
+const dhaka = (y: number, mo: number, d: number, h: number, mi: number, s = 0) => {
+  const t = Date.UTC(y, mo - 1, d, h - 6, mi, s);
+  return Number.isFinite(t) && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? t : undefined;
+};
+/** O and 0 look alike in IDs: both sides (SMS and what the user types) are compared in this form. */
+export const canon = (id: string) => id.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0');
+
+export function parseSms(from: string, text: string): Parsed | null {
+  const f = from.trim().toLowerCase(); const t = text.replace(/\s+/g, ' ').trim();
+  if (f === 'bkash') {
+    const bal = t.match(/^.*Balance\s+Tk\s*([\d,]+(?:\.\d+)?)/i);   // greedy prefix = LAST balance in the text
+    // Anchored at both ends. Anything between the number and "Fee" (a sender's Ref) is ignored; the fixed tail decides.
+    const pay = t.match(/^You have received Tk\s*([\d,]+(?:\.\d+)?)\s+from\s+\+?\d{8,15}\b.*\sFee Tk\s*[\d,.]+\.\s*Balance Tk\s*([\d,]+(?:\.\d+)?)\.\s*TrxID\s+([A-Z0-9]{6,20})\s+at\s+(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/i);
+    if (pay) return { method: 'bkash', kind: 'payment', paisa: money(pay[1]!), trx: canon(pay[3]!), balance: money(pay[2]!), timeMs: dhaka(+pay[6]!, +pay[5]!, +pay[4]!, +pay[7]!, +pay[8]!) };
+    return bal ? { method: 'bkash', kind: 'balance', balance: money(bal[1]!) } : null;   // sent / cash-out etc: balance only, never a payment
+  }
+  if (f === '16216' || f === 'rocket') {
+    const bal = t.match(/^.*Balance:?\s*Tk\s*([\d,]+(?:\.\d+)?)/i);
+    const pay = t.match(/^Tk\s*([\d,]+(?:\.\d+)?)\s+received\s+from\b.*Fee:\s*Tk\s*[\d,.]*,?\s*Your A\/C Balance:\s*Tk\s*([\d,]+(?:\.\d+)?)\s+Txn\s*Id:?\s*(\d{6,20})\s+Date:?\s*(\d{1,2})-([A-Z]{3})-(\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})\s*(am|pm)\.?(?:\s*Download\s+\S+)?$/i);
+    if (pay) {
+      let h = +pay[7]! % 12; if (pay[10]!.toLowerCase() === 'pm') h += 12;
+      return { method: 'rocket', kind: 'payment', paisa: money(pay[1]!), trx: canon(pay[3]!), balance: money(pay[2]!), timeMs: dhaka(2000 + +pay[6]!, MON[pay[5]!.toUpperCase()] ?? 0, +pay[4]!, h, +pay[8]!, +pay[9]!) };
+    }
+    return bal ? { method: 'rocket', kind: 'balance', balance: money(bal[1]!) } : null;  // interest credit, sent, etc.
+  }
+  if (f === 'nagad') {
+    const bal = t.match(/^.*Balance:?\s*Tk\s*([\d,]+(?:\.\d+)?)/i);
+    // Ref (typed by the sender, any text or N/A) sits between Sender and TxnID: ignored; greedy + end anchor = real tail wins.
+    const pay = t.match(/^Money Received\.?\s*Amount:?\s*Tk\s*([\d,]+(?:\.\d+)?)\s+Sender:?\s*\+?\d{8,15}\b.*\sTxn\s*ID:?\s*([A-Z0-9]{6,20})\s+Balance:?\s*Tk\s*([\d,]+(?:\.\d+)?)\s+(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/i);
+    if (pay) return { method: 'nagad', kind: 'payment', paisa: money(pay[1]!), trx: canon(pay[2]!), balance: money(pay[3]!), timeMs: dhaka(+pay[6]!, +pay[5]!, +pay[4]!, +pay[7]!, +pay[8]!) };
+    return bal ? { method: 'nagad', kind: 'balance', balance: money(bal[1]!) } : null;
+  }
+  return null;
+}
