@@ -8,6 +8,7 @@ import type {
 import {
   createBackendApiClient,
   createLiveRpcAdapter,
+  sessionUserMessage,
 } from '@opurnota/shared-core';
 
 export type CallPhase =
@@ -129,7 +130,7 @@ export class NativeCallController {
     const { data: callId, error } = await this.deps.rpc.startCall(params);
     if (error || !callId) {
       this.setState({ phase: 'idle', media: null, errorMessage: error?.message ?? 'সেশন শুরু করা যায়নি।' });
-      throw new Error(error?.message ?? 'Failed to start session.');
+      throw new Error(sessionUserMessage(error?.message, 'Failed to start session.'));
     }
 
     this.setState({ callId });
