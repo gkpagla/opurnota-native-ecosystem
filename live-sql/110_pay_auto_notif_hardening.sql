@@ -1,4 +1,4 @@
--- 110 Safer notification credit: close time window, flags, hand approval uses notification, alerts, one-off fix. Run after 109.
+-- 110 Safer notification credit (merged, final): 10-minute window, sibling warning, hand approval uses the notification, holds only on real evidence (never just because a Nagad SMS did not come), late-notification info, one-off fix. Run after 109.
 create table if not exists pay_auto.user_flags(user_id uuid primary key, level text not null check(level in('notif_wait','manual')), reason text, at timestamptz not null default now());
 alter table pay_auto.user_flags enable row level security;
 create or replace function pay_auto.credit_notif(p_notif bigint,p_req uuid) returns void
@@ -164,18 +164,13 @@ begin
   for nid in select id from pay_auto.notifs where status='new' and received_at>now()-interval '6 hours' loop
     if pay_auto.try_match_notif(nid)='credited' then c:=c+1; end if;
   end loop;
-  -- sweep: credited by notification but the SMS with that ID never came, and users with several IDs that never matched
+  -- sweep: only real evidence holds a user. A missing Nagad SMS alone is NOT evidence (Nagad SMS often never comes).
+  -- Evidence: 3 or more submitted IDs, older than 2 hours, for which neither an SMS nor a matching notification ever arrived.
   insert into pay_auto.user_flags(user_id,level,reason)
-    select r.user_id,'notif_wait','credited by notification, SMS with that ID never arrived' from public.cash_requests r
-     where r.auto_state in('credited_notif') and r.reviewed_at<now()-interval '45 minutes' and r.reviewed_at>now()-interval '3 days'
-       and not exists(select 1 from pay_auto.sms x where x.request_id=r.id or (x.method=r.trx_method and x.trx_id=r.trx_id))
-    on conflict(user_id) do nothing;
-  update public.cash_requests r set auto_state='unconfirmed' where r.auto_state='credited_notif' and r.reviewed_at<now()-interval '45 minutes' and r.reviewed_at>now()-interval '3 days'
-     and not exists(select 1 from pay_auto.sms x where x.request_id=r.id or (x.method=r.trx_method and x.trx_id=r.trx_id));
-  insert into pay_auto.user_flags(user_id,level,reason)
-    select q.user_id,'manual','3 or more IDs never matched an SMS in 24h' from public.cash_requests q
-     where q.kind='deposit' and q.status='pending' and q.trx_id is not null and q.trx_at between now()-interval '24 hours' and now()-interval '30 minutes'
+    select q.user_id,'manual','3 or more IDs with no SMS and no notification in 24h' from public.cash_requests q
+     where q.kind='deposit' and q.status='pending' and q.trx_id is not null and q.trx_at between now()-interval '24 hours' and now()-interval '2 hours'
        and not exists(select 1 from pay_auto.sms x where x.method=q.trx_method and x.trx_id=q.trx_id)
+       and not exists(select 1 from pay_auto.notifs y where y.method=q.trx_method and y.from_number=q.from_number and y.paisa=q.paisa and y.notif_time>q.trx_at-interval '10 minutes')
      group by q.user_id having count(*)>=3
     on conflict(user_id) do update set level='manual',reason=excluded.reason;
   return jsonb_build_object('saved',n,'credited',c,
@@ -193,8 +188,8 @@ begin perform admin_core.require('payouts.read');
    'held',(select coalesce(jsonb_agg(h order by (h->>'at') desc),'[]') from (
       select jsonb_build_object('sms_id',id,'method',method,'trx',trx_id,'paisa',paisa,'note',note,'request_id',request_id,'at',sms_time) h from pay_auto.sms where status in('review','suspect')
       union all select jsonb_build_object('sms_id',null,'method',method,'trx',from_number,'paisa',paisa,'note',note,'request_id',request_id,'at',notif_time) from pay_auto.notifs where status in('review','suspect')
-      union all select jsonb_build_object('sms_id',null,'method',r.trx_method,'trx',r.trx_id,'paisa',r.paisa,'note',case r.auto_state when 'unconfirmed' then 'credited via notification, SMS never confirmed' else 'id differs from credited payment' end,'request_id',r.id,'at',r.reviewed_at)
-         from public.cash_requests r where r.auto_state in('unconfirmed','id_mismatch') and r.reviewed_at>now()-interval '7 days') z),
+      union all select jsonb_build_object('sms_id',null,'method',r.trx_method,'trx',r.trx_id,'paisa',r.paisa,'note','id differs from credited payment','request_id',r.id,'at',r.reviewed_at)
+         from public.cash_requests r where r.auto_state='id_mismatch' and r.reviewed_at>now()-interval '7 days') z),
    'orphans',(select coalesce(jsonb_agg(jsonb_build_object('sms_id',id,'method',method,'trx',trx_id,'paisa',paisa,'at',sms_time) order by id desc),'[]') from (select * from pay_auto.sms where status='unmatched' order by id desc limit 50) o));
 end $$;
 create or replace function public.admin_pay_auto_pending() returns jsonb
@@ -228,9 +223,10 @@ begin
         if found then
           arrived:='yes';
           select count(*) into c from public.cash_requests q where q.kind='deposit' and q.status='pending' and q.id<>r.id and q.trx_method=r.trx_method and q.from_number=r.from_number and q.paisa=r.paisa;
-          reason:=case when n.note='before phone start' then 'before_phone' when n.note='possible already added' then 'possible_added'
+          reason:=case when n.notif_time not between coalesce(r.trx_at,r.created_at)-interval '10 minutes' and coalesce(r.trx_at,r.created_at)+interval '10 minutes' then 'late_notif'
+                  when n.note='before phone start' then 'before_phone' when n.note='possible already added' then 'possible_added'
                   when c>0 then 'two_same' when not auto_on then 'auto_off' when n.paisa>nlim then 'over_notif_limit' when apr and n.paisa>lim then 'over_limit' else 'notif_waiting' end;
-          detail:='নগদ নোটিফিকেশন এসেছে: '||(n.paisa/100)||' টাকা';
+          detail:='টাকা এসেছে '||to_char(n.notif_time at time zone 'Asia/Dhaka','HH12:MI AM, DD/MM')||' ('||(n.paisa/100)||' টাকা, নগদ নোটিফিকেশন)';
         else
           -- same amount arrived under another method or number? (possibility only)
           select 'nagad '||coalesce(y.from_number,''),y.paisa into detail,c from pay_auto.notifs y where y.paisa=r.paisa and y.status in('new','review','suspect') and y.request_id is null
