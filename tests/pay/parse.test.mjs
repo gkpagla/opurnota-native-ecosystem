@@ -71,3 +71,8 @@ test('nagad sms sender number', () => {
   const r = parseSms('NAGAD', 'Money Received. Amount: Tk 50.00 Sender: 01715527599 Ref: N/A TxnID: 76KRCY6A Balance: Tk 100.00 31/12/2026 23:01');
   assert.equal(r?.sender, '01715527599');
 });
+
+test('sender number: bKash full number, Rocket last digits', () => {
+  assert.equal(parseSms('bKash', bk('100.00', '500.00', 'AAA1BBB2CC', '31/12/2026 13:22').replace('01700000000', '01811112222'))?.sender, '01811112222');
+  assert.equal(parseSms('16216', rk('100.00', '0', '200.00', '7316200198', '30-DEC-26 07:04:15 pm'))?.tail, '240');
+});
