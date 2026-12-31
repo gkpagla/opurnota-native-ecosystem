@@ -12,7 +12,7 @@ import { ReasonDialog } from '@/src/ui/ReasonDialog';
 interface Web { ip: string | null; info: { model?: string; os?: string; browser?: string; city?: string; region?: string; country?: string; net?: string } | null }
 interface Acct {
   id: string; nickname: string; phone: string | null; role: 'a' | 'b'; joined: string; platform: string; first_seen: string; last_seen: string; seen_count: number;
-  balance: number; added: number; free_seconds: number; free_days: number; free_off: boolean; blocked: boolean; closed: boolean;
+  balance: number; added: number; daily_seconds: number; daily_days: number; daily_cost: number; offer_seconds: number; offer_cost: number; free_off: boolean; blocked: boolean; closed: boolean;
   rejected_deposits: number; chat_violations: number; chat_suspensions: number; reports: number; blocks_received: number;
   ip: string | null; agent: string | null; web: Web | null;
 }
@@ -80,7 +80,7 @@ export function CheckPointInner() {
   const title = !pending ? '' : pending.t === 'free' ? (pending.off ? 'ফ্রি মিনিট বন্ধ করবেন?' : 'ফ্রি মিনিট চালু করবেন?')
     : pending.t === 'block' ? (pending.blocked ? 'অ্যাকাউন্ট ব্লক করবেন?' : 'অ্যাকাউন্ট আনব্লক করবেন?')
     : pending.t === 'ok' ? (pending.ok ? 'এই ফোন "ঠিক আছে" দেবেন?' : '"ঠিক আছে" তুলে নেবেন?') : 'নোট লিখুন';
-  const summary = !pending ? null : pending.t === 'free' ? <>{pending.users.map(u => u.nickname).join(', ')}{pending.off ? ' — আজ থেকে প্রতিদিনের ফ্রি মিনিট পাবে না। টাকা দিয়ে সেশন করতে পারবে।' : ' — ফ্রি মিনিট আগামীকাল থেকে আবার পাবে।'}</>
+  const summary = !pending ? null : pending.t === 'free' ? <>{pending.users.map(u => u.nickname).join(', ')}{pending.off ? ' — রোজকার ফ্রি মিনিট পাবে না (অ্যাডমিনের ফ্রি অফার বন্ধ হবে না)। টাকা দিয়ে সেশন করতে পারবে।' : ' — ফ্রি মিনিট আগামীকাল থেকে আবার পাবে।'}</>
     : pending.t === 'block' ? <>{pending.user.nickname}{pending.blocked ? ' — লগইন থাকলেও সেশন, চ্যাট, সবই আটকে যাবে।' : ' — আবার সব চালু হবে।'}</>
     : pending.t === 'ok' ? <>{pending.ok ? 'এই ফোন আর সন্দেহের তালিকায় আসবে না। কিছু আটকাবে না।' : 'ফোনটি আবার সন্দেহের তালিকায় ফিরবে।'}</> : <>নোটটি এই ফোনের ইতিহাসে থাকবে।</>;
 
@@ -128,21 +128,24 @@ export function CheckPointInner() {
               </div>
               <p className="text-xs text-ink-soft">{u.phone ?? '—'} · খুলেছে {dhakaTime(u.joined)}</p>
               <p className="text-xs text-ink-soft">ফোনে প্রথম {dhakaTime(u.first_seen)} · শেষ {dhakaTime(u.last_seen)} · {u.platform}</p>
-              <p className="text-xs">ব্যালেন্স <b>{taka(u.balance)}</b> · মোট যোগ <b>{taka(u.added)}</b> · ফ্রি নিয়েছে <b>{mins(u.free_seconds)}</b> ({u.free_days} দিন)</p>
+              <p className="text-xs">ব্যালেন্স <b>{taka(u.balance)}</b> · মোট যোগ <b>{taka(u.added)}</b></p>
+              <p className="text-xs">রোজকার ফ্রি মিনিট: <b>{mins(u.daily_seconds)}</b> ({u.daily_days} দিন) · শ্রোতাকে দেওয়া হয়েছে {taka(u.daily_cost)}</p>
+              <p className="text-xs">অ্যাডমিনের ফ্রি অফার: <b>{mins(u.offer_seconds)}</b> · শ্রোতাকে দেওয়া হয়েছে {taka(u.offer_cost)}</p>
               {(u.ip || u.web?.ip) && <p className="text-xs text-ink-soft">IP {u.web?.ip ?? u.ip}{area(u.web) ? ` · আনুমানিক এলাকা: ${area(u.web)}` : ''}{u.web?.info?.model ? ` · ${u.web.info.model}` : ''}</p>}
               <p className="text-xs text-ink-soft">
                 {[u.rejected_deposits ? `ভুল/বাতিল ট্রানজেকশন ${u.rejected_deposits}` : '', u.chat_violations ? `চ্যাট নিয়ম ভাঙা ${u.chat_violations}` : '', u.chat_suspensions ? `চ্যাট বন্ধ ${u.chat_suspensions} বার` : '',
                   u.reports ? `রিপোর্ট ${u.reports}` : '', u.blocks_received ? `ব্লক খেয়েছে ${u.blocks_received}` : ''].filter(Boolean).join(' · ') || 'কোনো অভিযোগ নেই'}
               </p>
               <div className="mt-1 grid gap-2">
-                <label className="flex items-center justify-between gap-2 text-xs font-semibold">ফ্রি মিনিট চালু
+                <label className="flex items-center justify-between gap-2 text-xs font-semibold">রোজকার ফ্রি মিনিট চালু
                   <Switch label="ফ্রি মিনিট" checked={!u.free_off} onChange={v => { setDone(''); setError(''); setPending({ t: 'free', hash: p.device_hash, users: [u], off: !v }); }} /></label>
                 <label className="flex items-center justify-between gap-2 text-xs font-semibold">অ্যাকাউন্ট ব্লক
                   <Switch label="ব্লক" checked={u.blocked} onChange={v => { setDone(''); setError(''); setPending({ t: 'block', hash: p.device_hash, user: u, blocked: v }); }} /></label>
               </div>
             </div>)}
             <div className="grid gap-2 rounded-xl border border-line p-3">
-              <label className="flex items-center justify-between gap-2 text-xs font-semibold">এই ফোনের সবার ফ্রি মিনিট চালু
+              <p className="text-xs text-ink-soft">ফ্রি বন্ধ করলে শুধু রোজকার ১ মিনিটের ফ্রি বন্ধ হয়। অ্যাডমিনের ফ্রি অফার (Guest ফ্রি মোড) বন্ধ হয় না, সেটা সবার জন্য আলাদা চলে।</p>
+              <label className="flex items-center justify-between gap-2 text-xs font-semibold">এই ফোনের সবার রোজকার ফ্রি মিনিট চালু
                 <Switch label="সবার ফ্রি মিনিট" checked={on.length === p.users.length} onChange={v => { setDone(''); setError(''); setPending({ t: 'free', hash: p.device_hash, users: v ? p.users.filter(u => u.free_off) : on, off: !v }); }} /></label>
               <label className="flex items-center justify-between gap-2 text-xs font-semibold">এই ফোন "ঠিক আছে"
                 <Switch label="ঠিক আছে" checked={p.ok} onChange={v => { setDone(''); setError(''); setPending({ t: 'ok', hash: p.device_hash, ok: v }); }} /></label>

@@ -5,8 +5,8 @@
 --  * Admin actions: free minute off/on (one account or all accounts of a phone), block/unblock (the existing block system),
 --    "Thik ache" mark for a phone, note. Each is written to support_private.checkpoint_events and to the admin audit log.
 --  * Free off: no session/billing function changes. A trigger on daily_free_usage sets the day's row to "60 s used" only for
---    accounts on the free-off list; turning it off also sets today's row to 60 now. Admin free offers are NOT affected.
---    Turning free back on: the free minute returns from the next Dhaka day. Accounts not on the list behave exactly as before.
+--    accounts on the free-off list; turning it off also sets today's row and the next 60 days to 60 (so the start check refuses, no ringing). Admin free offers are NOT affected.
+--    Turning free back on: future marker rows are removed; the free minute returns from the next Dhaka day (today's row is kept, it may be real use). Accounts not on the list behave exactly as before.
 --  * account_guard.settings.block_over_device_limit is not touched (stays false).
 begin;
 
@@ -67,11 +67,16 @@ begin
       max(last_seen) last_seen, min(first_seen) first_seen, bool_or(joined > now() - interval '7 days') has_new
     from dev group by device_hash having count(distinct user_id) > 1
   ), dfree as (
-    select m.device_hash, count(*) filter (where c >= 2) days_double, count(*) filter (where c >= 2 and usage_date = today) today_double
-    from multi m join lateral (
-      select u.usage_date, count(distinct u.user_id) c from dev d join public.daily_free_usage u on u.user_id = d.user_id and u.used_seconds > 0
-      where d.device_hash = m.device_hash group by u.usage_date) x on true
-    group by m.device_hash
+    -- days on which 2+ accounts of the phone really got the daily free minute (from finished calls, not from the 60 s marker rows)
+    select x.device_hash, count(*) filter (where x.c >= 2) days_double, count(*) filter (where x.c >= 2 and x.day = today) today_double
+    from (
+      select m.device_hash, (d.media_at at time zone 'Asia/Dhaka')::date as day, count(distinct d.caller_id) c
+      from multi m join dev v on v.device_hash = m.device_hash
+      join public.cash_dispatches d on d.caller_id = v.user_id and d.state = 'closed' and d.fs_session_id is null and d.free_offer_id is null
+        and d.media_at is not null and coalesce(d.free_seconds, 0) > 0 and d.media_at >= now() - interval '90 days'
+        and least(d.closed_at, d.stop_at) > d.media_at
+      group by 1, 2) x
+    group by x.device_hash
   ), shown as (
     select m.*, coalesce(df.days_double, 0) days_double, coalesce(df.today_double, 0) today_double, (o.device_hash is not null) is_ok, o.reason ok_reason
     from multi m left join dfree df using (device_hash) left join support_private.checkpoint_ok o using (device_hash)
@@ -96,8 +101,7 @@ begin
             'platform', d.platform, 'first_seen', d.first_seen, 'last_seen', d.last_seen, 'seen_count', d.seen_count,
             'balance', coalesce(w.balance_paisa, 0),
             'added', coalesce((select sum(r.paisa) from public.cash_requests r where r.user_id = p.id and r.kind = 'deposit' and r.status = 'approved'), 0),
-            'free_seconds', coalesce((select sum(u.used_seconds) from public.daily_free_usage u where u.user_id = p.id), 0),
-            'free_days', coalesce((select count(*) from public.daily_free_usage u where u.user_id = p.id and u.used_seconds > 0), 0),
+            'daily_seconds', fr.ds, 'daily_days', fr.dd, 'daily_cost', fr.dc, 'offer_seconds', fr.os, 'offer_cost', fr.oc,
             'free_off', exists (select 1 from support_private.checkpoint_free_off f where f.user_id = p.id),
             'blocked', coalesce((select t.blocked from public.support_threads t where t.user_id = p.id), false),
             'closed', exists (select 1 from support_private.closed_accounts c where c.user_id = p.id),
@@ -111,6 +115,19 @@ begin
             'web', (select jsonb_build_object('ip', wd.ip, 'info', wd.info) from webvisitor.devices wd where wd.user_id = p.id order by wd.day desc limit 1)
           ) order by d.last_seen desc)
           from dev d join public.profiles p on p.id = d.user_id left join public.cash_wallets w on w.user_id = p.id
+          cross join lateral (
+            select coalesce(sum(case when c.free_offer_id is null then least(c.el, coalesce(c.free_seconds, 0)) end), 0)::int ds,
+                   count(distinct c.day) filter (where c.free_offer_id is null and least(c.el, coalesce(c.free_seconds, 0)) > 0)::int dd,
+                   coalesce(sum(case when c.free_offer_id is null then c.cost end), 0)::bigint dc,
+                   coalesce(sum(case when c.free_offer_id is not null then coalesce(c.free_offer_seconds, c.el) end), 0)::int os,
+                   coalesce(sum(case when c.free_offer_id is not null then c.cost end), 0)::bigint oc
+            from (select y.*, mainacct.free_cost_of(y.id) cost from (
+              select q.id, q.free_offer_id, q.free_seconds, q.free_offer_seconds, (q.media_at at time zone 'Asia/Dhaka')::date as day,
+                     greatest(0, floor(extract(epoch from least(q.closed_at, q.stop_at) - q.media_at))::int) el
+              from public.cash_dispatches q
+              where q.caller_id = p.id and q.state = 'closed' and q.fs_session_id is null and q.media_at is not null
+                and (q.free_offer_id is not null or coalesce(q.free_seconds, 0) > 0)) y) c
+          ) fr
           where d.device_hash = pg.device_hash),
         'events', coalesce((select jsonb_agg(jsonb_build_object('kind', e.kind, 'detail', e.detail, 'user_id', e.user_id, 'by', coalesce(a.nickname, 'Admin'), 'at', e.at) order by e.at desc)
           from (select * from support_private.checkpoint_events x where x.device_hash = pg.device_hash order by x.at desc limit 8) e
@@ -130,10 +147,13 @@ begin
     if not exists (select 1 from account_guard.device_signals s where s.device_hash = p_hash and s.user_id = u) then continue; end if;
     if p_off then
       insert into support_private.checkpoint_free_off(user_id, reason, set_by) values (u, r, actor) on conflict (user_id) do nothing;
-      insert into public.daily_free_usage(user_id, usage_date, used_seconds) values (u, (now() at time zone 'Asia/Dhaka')::date, 60)
+      -- today and the next 60 days start as "free minute used", so a Guest with no balance is refused at the start instead of ringing Listeners.
+      insert into public.daily_free_usage(user_id, usage_date, used_seconds)
+        select u, g::date, 60 from generate_series((now() at time zone 'Asia/Dhaka')::date, (now() at time zone 'Asia/Dhaka')::date + 60, interval '1 day') g
         on conflict (user_id, usage_date) do update set used_seconds = greatest(public.daily_free_usage.used_seconds, 60), updated_at = now();
     else
       delete from support_private.checkpoint_free_off where user_id = u;
+      delete from public.daily_free_usage where user_id = u and usage_date > (now() at time zone 'Asia/Dhaka')::date and used_seconds = 60;
     end if;
     get diagnostics n = row_count;
     insert into support_private.checkpoint_events(device_hash, user_id, kind, detail, by_user) values (p_hash, u, case when p_off then 'free_off' else 'free_on' end, r, actor);
