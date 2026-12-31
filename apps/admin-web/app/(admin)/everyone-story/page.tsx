@@ -295,7 +295,16 @@ function Allowance() {
     if (next !== undefined) setOnMsg(next ? 'গেস্টদের গ্রুপ চ্যাট চালু হয়েছে।' : 'গেস্টদের গ্রুপ চ্যাট বন্ধ হয়েছে।');
   }
 
-  useEffect(() => { void sync(); void toggle(); void toggleGuest(); }, []);
+  const [adminOnly, setAdminOnly] = useState<boolean | null>(null);
+  async function toggleAdminOnly(next?: boolean) {
+    setOnMsg('');
+    const { data, error } = await getSupabase().rpc('admin_story_admin_only', { p_enabled: next ?? null });
+    if (error) { setOnMsg('সুইচ বদলানো যায়নি।'); return; }
+    setAdminOnly(Boolean(data));
+    if (next !== undefined) setOnMsg(next ? 'এখন শুধু অ্যাডমিন মেসেজ দিতে পারবেন।' : 'সবাই আবার মেসেজ দিতে পারবে।');
+  }
+
+  useEffect(() => { void sync(); void toggle(); void toggleGuest(); void toggleAdminOnly(); }, []);
 
   return (
     <>
@@ -314,6 +323,13 @@ function Allowance() {
             <p className="text-sm text-ink-soft">বন্ধ করলে গেস্ট হোমে গ্রুপ চ্যাট দেখাবে না ও মেসেজ দিতে পারবে না। শ্রোতাদের চলবে।</p>
           </div>
           <Switch label="গেস্টদের গ্রুপ চ্যাট" checked={guestOn === true} disabled={guestOn === null} onChange={next => void toggleGuest(next)} />
+        </div>
+        <div className="flex items-center justify-between gap-4 border-t border-line pt-3">
+          <div>
+            <p className="font-semibold text-ink">শুধু অ্যাডমিন লিখবে</p>
+            <p className="text-sm text-ink-soft">চালু করলে শ্রোতা ও গেস্ট শুধু দেখতে পারবে, মেসেজ দিতে পারবে না। অ্যাডমিন লিখতে পারবে।</p>
+          </div>
+          <Switch label="শুধু অ্যাডমিন লিখবে" checked={adminOnly === true} disabled={adminOnly === null} onChange={next => void toggleAdminOnly(next)} />
         </div>
         {onMsg && <Notice tone={onMsg.includes('যায়নি') ? 'danger' : 'ok'}>{onMsg}</Notice>}
       </Card>
