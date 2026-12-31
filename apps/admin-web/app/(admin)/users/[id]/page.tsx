@@ -249,10 +249,10 @@ function UserDetail() {
           {user.role === 'b' && can('users.manage') && <ListenerCallSwitches key={'lcs' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('users.manage') && <UserBlocks key={'blk' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('support.manage') && <CallChatHistory key={'cch' + user.id} userId={user.id} />}
-          {user.role !== 'admin' && <ListenerLocation key={user.id} userId={user.id} />}
+          {user.role !== 'admin' && <ListenerLocation key={'loc' + user.id} userId={user.id} />}
           {user.role !== 'admin' && can('support.manage') && <ScreenShareCard key={'call' + user.id} userId={user.id} kind="call" />}
           {user.role !== 'admin' && can('support.manage') && <ScreenShareCard key={'ss' + user.id} userId={user.id} />}
-          {user.role !== 'admin' && <UserSupportChat key={user.id} userId={user.id} allowTemporaryPayment={user.role === 'a'} />}
+          {user.role !== 'admin' && <UserSupportChat key={'chat' + user.id} userId={user.id} allowTemporaryPayment={user.role === 'a'} />}
           <ReasonDialog
             reasons={pending === "suspend" ? ["ব্যবহারের নীতি লঙ্ঘন", "অ্যাকাউন্টের নিরাপত্তা যাচাই"] : pending === "unsuspend" ? ["পর্যালোচনা সম্পন্ন", "সাময়িক নিষেধাজ্ঞা শেষ"] : pending === "verify" ? ["পরিচয় যাচাই করা হয়েছে"] : ["যাচাইয়ের তথ্য সংশোধন দরকার", "পরিচয়ের তথ্য মেলেনি"]}
             open={pending !== null}
