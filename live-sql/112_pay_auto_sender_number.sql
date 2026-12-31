@@ -2,8 +2,10 @@
 alter table pay_auto.sms add column if not exists sender_tail text;
 insert into pay_auto.settings(key,value) values('number_required_since',to_jsonb(now()::text)) on conflict(key) do nothing;
 create or replace function pay_auto.rocket_ok(f text,tail text) returns boolean language sql immutable set search_path='' as $$
-  -- Rocket SMS shows only 3 digits (A/C:***240): the last 3 of the number typed, or, when the typed 11-digit number has no check digit, its last 2 digits against the first 2 of the 3
-  select right(regexp_replace(coalesce(f,''),'[^0-9]','','g'),3)=tail or (length(regexp_replace(coalesce(f,''),'[^0-9]','','g'))=11 and right(regexp_replace(coalesce(f,''),'[^0-9]','','g'),2)=left(tail,2)) $$;
+  -- Rocket SMS shows 3 digits (A/C:***996) = the last 2 digits of the phone number + Rocket's check digit.
+  -- 11-digit number: its last 2 digits must equal the first 2 of the tail. 12-digit Rocket number (with check digit): all 3 must match.
+  select case length(d) when 11 then right(d,2)=left(tail,2) when 12 then right(d,3)=tail else false end
+  from (select regexp_replace(coalesce(f,''),'[^0-9]','','g') d) x $$;
 create or replace function pay_auto.try_match(p_sms bigint) returns text
 language plpgsql security definer set search_path='' as $$
 declare s pay_auto.sms%rowtype; r public.cash_requests%rowtype; lim bigint; why text; other uuid;
