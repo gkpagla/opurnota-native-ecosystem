@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BusyNoticeCard } from './BusyNoticeCard';
 import { AfterCallCard } from '../safety/SafetyPanels';
-import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
+import { Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { callNative } from '@opurnota/call-native';
 import { RtcSurfaceView } from 'react-native-agora';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -305,10 +305,12 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
             <RoundButton label="সেশন শেষ করুন" danger onPress={() => void call.finish(true)} />
           </View>
         ) : showAfter && state.lastPeer ? (
-          <View style={{ flex: 1, justifyContent: 'center' }}>
-            <AfterCallCard key={state.lastPeer} peerId={state.lastPeer} sessionId={state.lastSession} paidSeconds={state.lastPaid}
-              role={role === 'a' ? 'guest' : 'listener'} onClose={() => setDismissedFor(state.lastPeer)} />
-          </View>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+              <AfterCallCard key={state.lastPeer} peerId={state.lastPeer} sessionId={state.lastSession} paidSeconds={state.lastPaid}
+                role={role === 'a' ? 'guest' : 'listener'} onClose={() => setDismissedFor(state.lastPeer)} />
+            </ScrollView>
+          </KeyboardAvoidingView>
         ) : null}
         {role === 'a' && (waiting || connecting) ? (
           <WaitingScreen phase={waiting ? 'waiting' : 'connecting'} media={state.media === 'video' ? 'video' : 'audio'} status={state.status} requestId={state.requestId}

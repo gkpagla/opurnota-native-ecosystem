@@ -8,7 +8,7 @@ import { useSignedIn } from '../auth';
 import { formatDate, formatDateTime } from '../format';
 import { colors } from '../theme';
 import { Banner, Button, Card, Chip, ChipRow, Field, H2, P } from '../ui';
-import { safetyApi, type RateableSessionRow } from './api';
+import { BLOCK_REASON_CHOICES, safetyApi, type BlockReasonCode, type RateableSessionRow } from './api';
 import { chatApi } from '../chat/api';
 import { useChatOn } from '../chat/ChatScreens';
 
@@ -94,6 +94,8 @@ export function ReportBlockCard({ user, session, onBlocked }: {
   const [blkAudio, setBlkAudio] = useState(true);
   const [blkVideo, setBlkVideo] = useState(true);
   const [blkChat, setBlkChat] = useState(false);
+  const [reasonCode, setReasonCode] = useState<BlockReasonCode>('none');
+  const [reasonNote, setReasonNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -121,8 +123,7 @@ export function ReportBlockCard({ user, session, onBlocked }: {
     setBusy(true); setError(null);
     try {
       if (!blkAudio && !blkVideo && !(chatOn && blkChat)) { setError('অন্তত একটি ব্লক বেছে নিন।'); setBusy(false); return; }
-      if (blkAudio || blkVideo) await safetyApi.setCallBlock(supabase, user.id, blkAudio, blkVideo);
-      if (chatOn && blkChat) await chatApi.setMessageBlock(supabase, user.id, true);
+      await safetyApi.blockWithReason(supabase, user.id, { audio: blkAudio, video: blkVideo, chat: chatOn && blkChat, code: reasonCode, note: reasonNote });
       const parts = [blkAudio && 'অডিও সেশন', blkVideo && 'ভিডিও সেশন', chatOn && blkChat && 'চ্যাট'].filter(Boolean).join(', ');
       setMessage(`${user.nickname}-এর জন্য ব্লক করা হয়েছে: ${parts}। বাকিগুলো আগের মতো চলবে।`);
       setMode('idle');
@@ -176,6 +177,7 @@ export function ReportBlockCard({ user, session, onBlocked }: {
             <Chip label={blkVideo ? '✓ ভিডিও সেশন' : 'ভিডিও সেশন'} active={blkVideo} onPress={() => setBlkVideo((v) => !v)} />
             {chatOn ? <Chip label={blkChat ? '✓ চ্যাট' : 'চ্যাট'} active={blkChat} onPress={() => setBlkChat((v) => !v)} /> : null}
           </ChipRow>
+          <BlockReasonPicker code={reasonCode} onCode={setReasonCode} note={reasonNote} onNote={setReasonNote} />
           {error && <Banner text={error} />}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button style={{ flex: 1 }} variant="ghost" label="বাতিল" onPress={() => { setMode('idle'); setError(null); }} />
@@ -293,22 +295,40 @@ export function AfterCallCard({ peerId, sessionId, paidSeconds, role, onClose }:
         </>
       )}
       {error ? <Banner text={error} /> : null}
-      <QuickCallBlock userId={peerId} onDone={() => setBlocked(true)} label={guest ? 'উনার কাছে আর সেশনের অনুরোধ না যাক' : 'উনার আর সেশনের অনুরোধ না আসুক'}
+      <QuickCallBlock userId={peerId} onDone={() => setBlocked(true)} label={guest ? 'উনার কাছে আর সেশনের অনুরোধ না যাক' : 'উনার আর সেশনের অনুরোধ না আসুক'} light
+        intro={guest ? 'এই শ্রোতার কাছে আর সেশনের অনুরোধ যাবে না' : 'এই গেস্টের কাছ থেকে আর সেশনের অনুরোধ আসবে না'}
         doneText={guest ? 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর সেশনের অনুরোধ যাবে না।' : 'ব্লক করা হয়েছে। উনার আর সেশনের অনুরোধ আপনার কাছে আসবে না।'} />
     </View>
   );
 }
 
-/** One-tap "no more random calls to this Listener" (audio + video). Chat is not touched. Unblock: Rating & block list. */
-export function QuickCallBlock({ userId, label = 'আর সেশন না যাক', doneText = 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর সেশনের অনুরোধ যাবে না।', onDone }: { userId: string; label?: string; doneText?: string; onDone?: () => void }) {
+/** Optional reason for a block. Nothing chosen = block without a reason. Stacked buttons (narrow-column safe). */
+function BlockReasonPicker({ code, onCode, note, onNote, light = false }: { code: BlockReasonCode; onCode: (c: BlockReasonCode) => void; note: string; onNote: (t: string) => void; light?: boolean }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <P soft={!light} light={light} small>কারণ (ঐচ্ছিক) — না দিলেও ব্লক হবে</P>
+      {BLOCK_REASON_CHOICES.map((r) => (
+        <Button key={r.code} variant={code === r.code ? 'primary' : 'outline'} label={(code === r.code ? '✓ ' : '') + r.label} onPress={() => onCode(code === r.code ? 'none' : r.code)} />
+      ))}
+      <Field label="নিজের কথায় লিখুন (শুধু অ্যাডমিন দেখবেন)" value={note} onChangeText={onNote} maxLength={300} multiline />
+      <P soft={!light} light={light} small>নির্বাচিত কারণ ওনাকে জানানো হবে। হাতে লেখা কথা ওনাকে জানানো হবে না।</P>
+    </View>
+  );
+}
+
+/** "No more session requests" block (audio + video; chat is not touched). First tap opens the optional reason, then confirm. */
+export function QuickCallBlock({ userId, label = 'আর সেশন না যাক', intro = 'এই শ্রোতার কাছে আর সেশনের অনুরোধ যাবে না', doneText = 'ব্লক করা হয়েছে। এই শ্রোতার কাছে আর সেশনের অনুরোধ যাবে না।', onDone, light = false }: { userId: string; label?: string; intro?: string; doneText?: string; onDone?: () => void; light?: boolean }) {
   const { supabase } = useSignedIn();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState<BlockReasonCode>('none');
+  const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   async function go() {
     setBusy(true); setError(null);
     try {
-      await safetyApi.setCallBlock(supabase, userId, true, true);
+      await safetyApi.blockWithReason(supabase, userId, { audio: true, video: true, chat: false, code, note });
       setDone(true);
       onDone?.();
     } catch (e) {
@@ -318,10 +338,14 @@ export function QuickCallBlock({ userId, label = 'আর সেশন না য
     }
   }
   if (done) return <P soft small>{`${doneText} পরে "রেটিং ও ব্লক তালিকা" থেকে খুলতে পারবেন।`}</P>;
+  if (!open) return <Button variant="danger" label={label} onPress={() => setOpen(true)} />;
   return (
-    <View style={{ gap: 6 }}>
-      <Button variant="danger" label={label} busy={busy} onPress={() => void go()} />
+    <View style={{ gap: 8 }}>
+      <P light={light} bold>{intro}</P>
+      <BlockReasonPicker code={code} onCode={setCode} note={note} onNote={setNote} light={light} />
       {error ? <Banner text={error} /> : null}
+      <Button variant="danger" label="ব্লক করুন" busy={busy} onPress={() => void go()} />
+      <Button variant="ghost" label="বাতিল" onPress={() => { setOpen(false); setError(null); }} />
     </View>
   );
 }
