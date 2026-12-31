@@ -29,5 +29,6 @@ object Api {
     if (r.optInt("credited") > 0) Notify.show(c, "✅ টাকা যোগ হয়েছে", "${r.optInt("credited")}টি পেমেন্ট ইউজারের ওয়ালেটে যোগ হয়েছে", 2)
     return q.length() <= n || flush(c)
   }
-  fun ping(c: Context): Boolean = post(c, JSONObject().put("action", "ping")) != null
+  /** Returns number of users waiting for an SMS (-1 = failed). Used to check faster only while someone waits. */
+  fun ping(c: Context): Int = post(c, JSONObject().put("action", "ping"))?.optInt("waiting", 0) ?: -1
 }

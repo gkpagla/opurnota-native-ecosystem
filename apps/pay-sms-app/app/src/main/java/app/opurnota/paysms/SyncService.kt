@@ -20,15 +20,15 @@ class SyncService : Service() {
     return START_STICKY
   }
   private fun loop() {
-    var tick = 0
+    var tick = 0; var waiting = 0
     while (running) {
       try {
-        if (tick % 6 == 0) rescan()
-        Api.flush(this); Api.ping(this)
+        if (waiting > 0 || tick % 6 == 0) rescan()
+        Api.flush(this); waiting = maxOf(Api.ping(this), 0)
         getSystemService(android.app.NotificationManager::class.java).notify(1, Notify.keep(this))
       } catch (_: Exception) {}
       tick++
-      try { Thread.sleep(300_000) } catch (_: InterruptedException) {}
+      try { Thread.sleep(if (waiting > 0) 30_000L else 300_000L) } catch (_: InterruptedException) {}
     }
   }
   /** Catch-up: last 24 h of the allowed senders. The server ignores anything it already has. */

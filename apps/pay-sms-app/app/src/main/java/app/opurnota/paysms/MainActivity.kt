@@ -37,7 +37,7 @@ class MainActivity : Activity() {
       if (!pm.isIgnoringBatteryOptimizations(packageName)) startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
     })
     col.addView(mk("টেস্ট করুন") {
-      Thread { val ok = Api.ping(this); runOnUiThread { Toast.makeText(this, if (ok) "✅ সার্ভারের সাথে যুক্ত" else "❌ যুক্ত হয়নি: কোড বা ইন্টারনেট দেখুন", Toast.LENGTH_LONG).show() } }.start()
+      Thread { val ok = Api.ping(this) >= 0; runOnUiThread { Toast.makeText(this, if (ok) "✅ সার্ভারের সাথে যুক্ত" else "❌ যুক্ত হয়নি: কোড বা ইন্টারনেট দেখুন", Toast.LENGTH_LONG).show() } }.start()
     })
     col.addView(status)
     setContentView(ScrollView(this).apply { addView(col) })
