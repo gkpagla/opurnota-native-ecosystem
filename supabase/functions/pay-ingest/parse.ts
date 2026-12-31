@@ -1,6 +1,6 @@
 // Pure SMS parsing for bKash / Rocket / Nagad. No Deno or network here so it can be unit-tested.
 // Formats below come from real samples (bKash, Rocket, Nagad).
-export type Parsed = { method: 'bkash' | 'nagad' | 'rocket'; kind: 'payment' | 'balance'; trx?: string; paisa?: number; balance?: number; timeMs?: number };
+export type Parsed = { method: 'bkash' | 'nagad' | 'rocket'; kind: 'payment' | 'balance'; trx?: string; paisa?: number; sender?: string; balance?: number; timeMs?: number };
 
 const money = (s: string) => Math.round(parseFloat(s.replace(/,/g, '')) * 100);
 const MON: Record<string, number> = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
@@ -33,9 +33,24 @@ export function parseSms(from: string, text: string): Parsed | null {
   if (f === 'nagad') {
     const bal = t.match(/^.*Balance:?\s*Tk\s*([\d,]+(?:\.\d+)?)/i);
     // Ref (typed by the sender, any text or N/A) sits between Sender and TxnID: ignored; greedy + end anchor = real tail wins.
-    const pay = t.match(/^Money Received\.?\s*Amount:?\s*Tk\s*([\d,]+(?:\.\d+)?)\s+Sender:?\s*\+?\d{8,15}\b.*\sTxn\s*ID:?\s*([A-Z0-9]{6,20})\s+Balance:?\s*Tk\s*([\d,]+(?:\.\d+)?)\s+(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/i);
-    if (pay) return { method: 'nagad', kind: 'payment', paisa: money(pay[1]!), trx: canon(pay[2]!), balance: money(pay[3]!), timeMs: dhaka(+pay[6]!, +pay[5]!, +pay[4]!, +pay[7]!, +pay[8]!) };
+    const pay = t.match(/^Money Received\.?\s*Amount:?\s*Tk\s*([\d,]+(?:\.\d+)?)\s+Sender:?\s*\+?(\d{8,15})\b.*\sTxn\s*ID:?\s*([A-Z0-9]{6,20})\s+Balance:?\s*Tk\s*([\d,]+(?:\.\d+)?)\s+(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/i);
+    if (pay) return { method: 'nagad', kind: 'payment', paisa: money(pay[1]!), sender: pay[2]!, trx: canon(pay[3]!), balance: money(pay[4]!), timeMs: dhaka(+pay[7]!, +pay[6]!, +pay[5]!, +pay[8]!, +pay[9]!) };
     return bal ? { method: 'nagad', kind: 'balance', balance: money(bal[1]!) } : null;
   }
   return null;
+}
+
+/** Nagad app notification ("রিসিভড মানি" / "টাকার পরিমাণ: 50 টাকা, অ্যাকাউন্ট: 01715-527599"). Only the real Nagad package is accepted. */
+export const NAGAD_PKG = 'com.konasl.nagad';
+const bn = (t: string) => t.replace(/[০-৯]/g, (c) => String('০১২৩৪৫৬৭৮৯'.indexOf(c)));
+export function parseNagadNotif(pkg: string, text: string): { paisa: number; number: string } | null {
+  if (pkg.trim() !== NAGAD_PKG) return null;
+  const t = bn(text.replace(/\s+/g, ' ')).trim();
+  if (!/রিসিভড মানি|received money/i.test(t)) return null;          // only money-in notifications
+  const a = t.match(/টাকার পরিমাণ:?\s*([\d,]+(?:\.\d+)?)\s*টাকা/);
+  const n = t.match(/অ্যাকাউন্ট:?\s*\+?([\d\- ]{10,18})/);
+  if (!a || !n) return null;
+  let d = n[1]!.replace(/\D/g, ''); if (d.startsWith('880')) d = d.slice(2); if (d.length === 10 && d[0] === '1') d = '0' + d;
+  if (!/^01\d{9}$/.test(d)) return null;
+  const paisa = money(a[1]!); return paisa > 0 ? { paisa, number: d } : null;
 }

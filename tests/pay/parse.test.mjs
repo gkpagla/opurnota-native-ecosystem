@@ -58,3 +58,16 @@ test('bKash message with no Ref still parses; text after the date is rejected', 
   assert.equal(parseSms('bKash', 'You have received Tk 5.00 from 01700000000. Fee Tk 0.00. Balance Tk 9.00. TrxID ABCDEF12 at 31/12/2026 13:22').kind, 'payment');
   assert.equal(parseSms('bKash', 'You have received Tk 5.00 from 01700000000. Fee Tk 0.00. Balance Tk 9.00. TrxID ABCDEF12 at 31/12/2026 13:22 extra').kind, 'balance');
 });
+
+import { parseNagadNotif, NAGAD_PKG } from '../../supabase/functions/pay-ingest/parse.ts';
+test('nagad notification', () => {
+  const t = 'রিসিভড মানি\nটাকার পরিমাণ: 50 টাকা, অ্যাকাউন্ট: 01715-527599';
+  assert.deepEqual(parseNagadNotif(NAGAD_PKG, t), { paisa: 5000, number: '01715527599' });
+  assert.deepEqual(parseNagadNotif(NAGAD_PKG, 'রিসিভড মানি টাকার পরিমাণ: ১,২৫০ টাকা, অ্যাকাউন্ট: ০১৭১৫-৫২৭৫৯৯'), { paisa: 125000, number: '01715527599' });
+  assert.equal(parseNagadNotif('com.evil.app', t), null);
+  assert.equal(parseNagadNotif(NAGAD_PKG, 'সেন্ড মানি টাকার পরিমাণ: 50 টাকা, অ্যাকাউন্ট: 01715-527599'), null);
+});
+test('nagad sms sender number', () => {
+  const r = parseSms('NAGAD', 'Money Received. Amount: Tk 50.00 Sender: 01715527599 Ref: N/A TxnID: 76KRCY6A Balance: Tk 100.00 31/12/2026 23:01');
+  assert.equal(r?.sender, '01715527599');
+});

@@ -3,7 +3,7 @@
 // The phone sends RAW text; all parsing is here (parse.ts, tested against real samples), so a format fix needs no new APK.
 // Anything that does not parse is ignored and never credits. Built-in secrets only: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { parseSms } from './parse.ts';
+import { parseSms, parseNagadNotif, NAGAD_PKG } from './parse.ts';
 
 const hex = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
@@ -17,11 +17,16 @@ Deno.serve(async (req) => {
   const items: unknown[] = [];
   for (const m of (body.items ?? []).slice(0, 50)) {
     const from = String(m.from ?? '').slice(0, 40); const text = String(m.body ?? '').slice(0, 800);
+    if (from === NAGAD_PKG) {     // app notification (title + text sent by the phone app)
+      const q = parseNagadNotif(from, text);
+      if (q) items.push({ type: 'notif', method: 'nagad', paisa: q.paisa, from_number: q.number, raw: text, time: new Date(Number(m.at) || Date.now()).toISOString() });
+      continue;
+    }
     const p = parseSms(from, text);
     if (!p) continue;
     const deviceTime = new Date(Number(m.at) || Date.now()).toISOString();
     if (p.kind === 'payment' && p.trx && p.paisa) {
-      items.push({ type: 'pay', method: p.method, trx: p.trx, paisa: p.paisa, balance: p.balance != null ? String(p.balance) : '', from, raw: text, time: new Date(p.timeMs ?? (Number(m.at) || Date.now())).toISOString() });
+      items.push({ type: 'pay', method: p.method, trx: p.trx, paisa: p.paisa, balance: p.balance != null ? String(p.balance) : '', sender_no: p.sender ?? '', from, raw: text, time: new Date(p.timeMs ?? (Number(m.at) || Date.now())).toISOString() });
     } else if (p.kind === 'balance' && p.balance != null) {
       items.push({ type: 'bal', method: p.method, balance: String(p.balance), time: deviceTime });
     }
