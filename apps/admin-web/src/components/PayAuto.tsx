@@ -9,7 +9,7 @@ import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select, Switch } from '@/src/ui/primitives';
 
 type Num = { id: string; method: string; number: string; on: boolean };
-type Held = { sms_id: number; method: string; trx: string; paisa: number; note: string | null; request_id: string | null; at: string };
+type Held = { sms_id: number | null; method: string; trx: string; paisa: number; note: string | null; request_id: string | null; at: string };
 type Data = {
   settings: { auto_enabled: boolean; approval_on: boolean; approval_limit_paisa: number };
   devices: { id: string; label: string; last_seen: string | null; active: boolean }[];
@@ -17,7 +17,7 @@ type Data = {
   held: Held[]; orphans: Held[];
 };
 const M: Record<string, string> = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' };
-const NOTE: Record<string, string> = { 'over limit': 'সীমার বেশি', 'time mismatch': 'সময় মেলেনি', 'balance mismatch': 'ব্যালেন্স মেলেনি', 'auto off': 'অটো বন্ধ ছিল', 'before phone start': 'ফোন চালুর আগের SMS', 'possible already added': 'হয়তো আগেই যোগ হয়েছে', 'sender number differs': 'প্রেরকের নম্বর মেলেনি', 'already credited via notification': 'নোটিফিকেশনে যোগ হয়ে গেছে', 'id differs from credited payment': 'যোগ হওয়া পেমেন্টের আইডি আলাদা', 'request already processed': 'রিকোয়েস্ট আগেই শেষ' };
+const NOTE: Record<string, string> = { 'over limit': 'সীমার বেশি', 'time mismatch': 'সময় মেলেনি', 'balance mismatch': 'ব্যালেন্স মেলেনি', 'auto off': 'অটো বন্ধ ছিল', 'before phone start': 'ফোন চালুর আগের SMS', 'possible already added': 'হয়তো আগেই যোগ হয়েছে', 'sender number differs': 'প্রেরকের নম্বর মেলেনি', 'already credited via notification': 'নোটিফিকেশনে যোগ হয়ে গেছে', 'id differs from credited payment': 'যোগ হওয়া পেমেন্টের আইডি আলাদা', 'request already processed': 'রিকোয়েস্ট আগেই শেষ', 'credited via notification, SMS never confirmed': 'নোটিফিকেশনে যোগ হয়েছে, কিন্তু সেই আইডির SMS আজও আসেনি', 'sibling credited': 'একই অঙ্কের আরেক রিকোয়েস্টে যোগ হয়ে গেছে', 'user needs approval': 'এই ইউজারের পেমেন্ট হাতে অনুমোদন লাগবে' };
 const REASON = 'Admin অটো পেমেন্ট পেজ';
 
 export function PayAuto() {
@@ -117,9 +117,9 @@ function Page() {
     </Card>
     {!!d?.held.length && <Card className="grid gap-2">
       <h2 className="font-bold">আপনার অনুমোদনের অপেক্ষায়</h2>
-      {d.held.map(h => <div key={h.sms_id} className="flex items-center justify-between gap-2 border-b border-line py-2">
+      {d.held.map((h, i) => <div key={`${h.sms_id ?? 'n'}-${i}`} className="flex items-center justify-between gap-2 border-b border-line py-2">
         <span>{M[h.method]} · {h.trx}<br /><small>{taka(h.paisa)} · {NOTE[h.note ?? ''] ?? h.note} · {dhakaTime(h.at)}</small></span>
-        {edit && h.request_id && <Button type="button" disabled={busy} onClick={() => void approve(h.sms_id)}>অ্যাপ্রুভ</Button>}</div>)}
+        {edit && h.request_id && h.sms_id !== null && <Button type="button" disabled={busy} onClick={() => void approve(h.sms_id!)}>অ্যাপ্রুভ</Button>}</div>)}
     </Card>}
     {!!d?.orphans.length && <Card className="grid gap-2">
       <h2 className="font-bold">আইডি ছাড়া আসা টাকা</h2>
