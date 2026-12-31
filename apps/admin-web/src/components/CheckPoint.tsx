@@ -9,7 +9,7 @@ import { Badge, Button, Card, EmptyState, Notice, Stat, Switch } from '@/src/ui/
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
 
 /** public.admin_checkpoint_* (live-sql/114_checkpoint.sql). Phones with more than one account. Nothing here acts by itself: every change is an admin tap. */
-interface Web { ip: string | null; info: { model?: string; os?: string; browser?: string; city?: string; region?: string; country?: string; net?: string } | null }
+interface Web { ip: string | null; fp?: string | null; info: { model?: string; os?: string; browser?: string; city?: string; region?: string; country?: string; net?: string } | null }
 interface Acct {
   id: string; nickname: string; phone: string | null; role: 'a' | 'b'; joined: string; platform: string; first_seen: string; last_seen: string; seen_count: number;
   balance: number; added: number; daily_seconds: number; daily_days: number; daily_cost: number; offer_seconds: number; offer_cost: number; free_off: boolean; blocked: boolean; closed: boolean;
@@ -120,7 +120,9 @@ export function CheckPointInner() {
         return <Card key={p.device_hash} className="grid gap-2 !p-4 text-sm">
           <div className="grid gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <b className="text-ink">ফোন {p.device_hash.slice(0, 6)} · {p.accounts}টি অ্যাকাউন্ট</b>
+              <b className="text-base text-ink">ফোন ছাপ {p.device_hash.slice(0, 8)}</b>
+              {(() => { const m = p.users.find(u => u.web?.info?.model)?.web?.info?.model; return m ? <span className="text-xs text-ink-soft">{m}</span> : null; })()}
+              <Badge>{p.accounts}টি অ্যাকাউন্ট</Badge>
               {p.today_double_free > 0 && <Badge tone="danger">আজ দুবার ফ্রি</Badge>}
               {p.has_guest && p.has_listener && <Badge tone="warn">গেস্ট + শ্রোতা</Badge>}
               {p.ok && <Badge tone="ok">ঠিক আছে</Badge>}
@@ -134,7 +136,21 @@ export function CheckPointInner() {
                 </Link>
               </li>)}
             </ul>
-            <span className="text-xs text-ink-soft">শেষবার এসেছে {dhakaTime(p.last_seen)}{p.days_double_free > 0 ? ` · মোট ${p.days_double_free} দিন একাধিক জন ফ্রি নিয়েছে` : ''}</span>
+            {(() => {
+              const sum = (f: (u: Acct) => number) => p.users.reduce((a, u) => a + f(u), 0);
+              const items = [
+                p.days_double_free ? `${p.days_double_free} দিন একাধিক জন রোজকার ফ্রি নিয়েছে` : '',
+                sum(u => u.daily_seconds) ? `রোজকার ফ্রি মোট ${mins(sum(u => u.daily_seconds))}` : '',
+                sum(u => u.offer_seconds) ? `অ্যাডমিনের ফ্রি অফার মোট ${mins(sum(u => u.offer_seconds))}` : '',
+                sum(u => u.rejected_deposits) ? `ভুল/বাতিল ট্রানজেকশন ${sum(u => u.rejected_deposits)}` : '',
+                sum(u => u.chat_violations) ? `চ্যাট নিয়ম ভাঙা ${sum(u => u.chat_violations)}` : '',
+                sum(u => u.chat_suspensions) ? `চ্যাট বন্ধ ${sum(u => u.chat_suspensions)} বার` : '',
+                sum(u => u.reports) ? `রিপোর্ট ${sum(u => u.reports)}` : '',
+                sum(u => u.blocks_received) ? `ব্লক খেয়েছে ${sum(u => u.blocks_received)}` : '',
+              ].filter(Boolean);
+              return <p className="rounded-lg border border-line px-3 py-2 text-xs text-ink-soft">{items.length ? items.join(' · ') : 'কোনো অভিযোগ বা ফ্রি ব্যবহার নেই'}</p>;
+            })()}
+            <span className="text-xs text-ink-soft">শেষবার এসেছে {dhakaTime(p.last_seen)}</span>
             <Button variant="secondary" onClick={() => setOpen(isOpen ? null : p.device_hash)} aria-expanded={isOpen}>{isOpen ? 'বিস্তারিত বন্ধ করুন' : 'বিস্তারিত ও কাজ'}</Button>
           </div>
           {isOpen && <div className="grid gap-3">
@@ -150,6 +166,7 @@ export function CheckPointInner() {
               <p className="text-xs">ব্যালেন্স <b>{taka(u.balance)}</b> · মোট যোগ <b>{taka(u.added)}</b></p>
               <p className="text-xs">রোজকার ফ্রি মিনিট: <b>{mins(u.daily_seconds)}</b> ({u.daily_days} দিন) · শ্রোতাকে দেওয়া হয়েছে {taka(u.daily_cost)}</p>
               <p className="text-xs">অ্যাডমিনের ফ্রি অফার: <b>{mins(u.offer_seconds)}</b> · শ্রোতাকে দেওয়া হয়েছে {taka(u.offer_cost)}</p>
+              {u.web?.fp && <p className="text-xs text-ink-soft">ওয়েব ফোন ছাপ (অতিথি পেজের) {u.web.fp.slice(0, 8)} — এটা উপরের ফোন ছাপ থেকে আলাদা পদ্ধতির নম্বর।</p>}
               {(u.ip || u.web?.ip) && <p className="text-xs text-ink-soft">IP {u.web?.ip ?? u.ip}{area(u.web) ? ` · আনুমানিক এলাকা: ${area(u.web)}` : ''}{u.web?.info?.model ? ` · ${u.web.info.model}` : ''}</p>}
               <p className="text-xs text-ink-soft">
                 {[u.rejected_deposits ? `ভুল/বাতিল ট্রানজেকশন ${u.rejected_deposits}` : '', u.chat_violations ? `চ্যাট নিয়ম ভাঙা ${u.chat_violations}` : '', u.chat_suspensions ? `চ্যাট বন্ধ ${u.chat_suspensions} বার` : '',

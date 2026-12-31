@@ -112,7 +112,7 @@ begin
             'blocks_received', (select count(*) from safety.user_blocks b where b.blocked_id = p.id),
             'ip', (select host(s.ip) from auth.sessions s where s.user_id = p.id order by coalesce(s.refreshed_at, s.updated_at, s.created_at) desc limit 1),
             'agent', (select left(s.user_agent, 120) from auth.sessions s where s.user_id = p.id order by coalesce(s.refreshed_at, s.updated_at, s.created_at) desc limit 1),
-            'web', (select jsonb_build_object('ip', wd.ip, 'info', wd.info) from webvisitor.devices wd where wd.user_id = p.id order by wd.day desc limit 1)
+            'web', (select jsonb_build_object('ip', wd.ip, 'fp', wd.fp, 'info', wd.info) from webvisitor.devices wd where wd.user_id = p.id order by wd.day desc limit 1)
           ) order by d.last_seen desc)
           from dev d join public.profiles p on p.id = d.user_id left join public.cash_wallets w on w.user_id = p.id
           cross join lateral (
