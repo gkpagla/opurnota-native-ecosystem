@@ -24,7 +24,9 @@ class SyncService : Service() {
     while (running) {
       try {
         if (waiting > 0 || tick % 6 == 0) rescan()
-        Api.flush(this); waiting = maxOf(Api.ping(this), 0)
+        Api.flush(this); val w = maxOf(Api.ping(this), 0)
+        if (w > waiting) Notify.show(this, "🔔 নতুন ট্রানজেকশন আইডি জমা", "$w জন SMS-এর অপেক্ষায়। ইনবক্স দেখা হচ্ছে।", 3)
+        waiting = w
         getSystemService(android.app.NotificationManager::class.java).notify(1, Notify.keep(this))
       } catch (_: Exception) {}
       tick++
