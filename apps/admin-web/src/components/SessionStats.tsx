@@ -7,6 +7,7 @@ import {
   loadSessionRows, minutes, minutesLabel, rangeFor, STAT_KINDS, STAT_TITLES, todayDhaka, useSessionStats,
   type Period, type SessionRow, type SessionStats, type StatKind,
 } from '@/src/lib/session-stats';
+import { RefreshControl } from '@/src/components/RefreshControl';
 import { BusyHoursBox } from '@/src/components/BusyHours';
 import { Button, Card, EmptyState, Input, PageHeader, Stat } from '@/src/ui/primitives';
 
@@ -66,7 +67,7 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
   const [from, setFrom] = useState(today.slice(0, 8) + '01');
   const [to, setTo] = useState(today);
   const range = rangeFor(period, from, to);
-  const { data, error, loading, refresh } = useSessionStats(range);
+  const { data, error, loading, refresh, updatedAt } = useSessionStats(range);
   const [rows, setRows] = useState<SessionRow[]>([]);
   const [total, setTotal] = useState(0);
   const [listBusy, setListBusy] = useState(true);
@@ -108,7 +109,6 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
       <PageHeader title={STAT_TITLES[kind]} description="Totals load when you open or refresh this page" />
       <div className="flex items-center justify-between">
         <Link href="/" className="text-sm font-semibold text-primary-ink">← Dashboard</Link>
-        <Button type="button" variant="secondary" onClick={reload}>Refresh</Button>
       </div>
       <Card>
         <div role="group" aria-label="Period" className="mb-4 flex flex-wrap gap-2">
@@ -129,7 +129,7 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
           </div>
         )}
         {range && <p className="mb-3 text-xs text-ink-soft">{range.from ? (range.from === range.to ? fmtDate(range.from) : `${fmtDate(range.from)} – ${fmtDate(range.to!)}`) : 'All time'} · Dhaka time</p>}
-        {error ? <p role="alert" className="text-danger-ink">Could not load totals. Try Refresh.</p> : loading && !data ? <p role="status">Loading…</p> : data && (
+        {error && !data ? <p role="alert" className="text-danger-ink">Could not load totals. Try Refresh.</p> : loading && !data ? <p role="status">Loading…</p> : data && (
           isBonus ? (
             <div className="grid grid-cols-2 gap-3">
               <Stat label="Total bonus & task" value={taka(data.bonus.paisa)} />
@@ -156,6 +156,7 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
           )
         )}
         <p className="mt-3 text-xs text-ink-soft">{NOTES[kind]}</p>
+        <RefreshControl loading={loading || listBusy} updatedAt={updatedAt} failed={error || listError} onRefresh={reload} />
       </Card>
       <Card>
         <h3 className="mb-3 text-lg font-bold">{isBonus ? 'Rewards' : 'Sessions'}{data || rows.length ? ` (${total})` : ''}</h3>

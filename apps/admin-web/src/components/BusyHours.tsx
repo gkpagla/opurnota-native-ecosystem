@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { taka } from '@/src/lib/format';
 import { hourName, hourTick, useBusyHours, type BusyType } from '@/src/lib/busy-hours';
+import { RefreshControl } from '@/src/components/RefreshControl';
 import { todayDhaka, type Period } from '@/src/lib/session-stats';
 
 const PERIODS: Array<[Period, string]> = [['today', 'Today'], ['monthly', 'Monthly'], ['custom', 'Custom'], ['all', 'All']];
@@ -17,7 +18,7 @@ export function BusyHoursBox() {
   const [from, setFrom] = useState(today.slice(0, 8) + '01');
   const [to, setTo] = useState(today);
   const [picked, setPicked] = useState<number | null>(null);
-  const { data, error, loading, refresh } = useBusyHours(period, from, to, type);
+  const { data, error, loading, refresh, updatedAt } = useBusyHours(period, from, to, type);
   const avg = period !== 'today';
   const days = avg && data ? Math.max(1, data.days) : 1;
   const mins = (s: number) => s / 60 / days;
@@ -29,7 +30,7 @@ export function BusyHoursBox() {
   return (
     <div className="mt-4 rounded-2xl border border-line bg-surface-2 p-3">
       <h3 className="text-base font-bold">Busy hours</h3>
-      {error ? <p role="alert" className="mt-2 text-sm text-danger-ink">Busy hours are not available yet.</p> : !data && loading ? <p role="status" className="mt-2 text-sm">Loading…</p> : data && (
+      {error && !data ? <p role="alert" className="mt-2 text-sm text-danger-ink">Busy hours are not available yet.</p> : !data && loading ? <p role="status" className="mt-2 text-sm">Loading…</p> : data && (
         <>
           <p className="mt-1 text-sm font-bold text-[#F97316]">{best ? `Busiest: ${hourName(best.h)} · ${fmt(mins(best.seconds))} ${unit}` : 'No sessions in this period'}</p>
           {sel && (
@@ -69,8 +70,8 @@ export function BusyHoursBox() {
       <div role="group" aria-label="Session type" className="mt-2 flex flex-wrap gap-2">
         {TYPES.map(([v, l]) => <button key={v} type="button" aria-pressed={type === v} onClick={() => { setType(v); setPicked(null); }} className={chip(type === v)}>{l}</button>)}
       </div>
-      <p className="mt-2 text-xs text-ink-soft">Dhaka time · {period === 'today' ? 'updates every 5 min while this page is open · ' : ''}
-        <button type="button" onClick={() => void refresh()} className="font-semibold text-primary-ink">Refresh</button></p>
+      <p className="mt-2 text-xs text-ink-soft">Dhaka time{period === 'today' ? ' · updates every 5 min while this page is open' : ''}</p>
+      <RefreshControl loading={loading} updatedAt={updatedAt} failed={error} onRefresh={() => void refresh()} />
     </div>
   );
 }

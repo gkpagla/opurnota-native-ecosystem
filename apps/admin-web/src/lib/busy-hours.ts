@@ -26,17 +26,18 @@ export function useBusyHours(period: Period, from: string, to: string, type: Bus
   const [data, setData] = useState<BusyData | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const ticket = useRef(0);
   const last = useRef(0);
   const refresh = useCallback(async () => {
-    if (!range) { setData(null); setLoading(false); return; }
+    if (!range) { setData(null); setError(false); setLoading(false); return; }
     const mine = ++ticket.current;
     setLoading(true);
     try {
       const { data: result, error: failure } = await getSupabase().rpc('admin_busy_hours', { p_from: range.from, p_to: range.to, p_kind: type });
       if (mine !== ticket.current) return;
-      if (failure || !result || !Array.isArray(result.hours)) { setError(true); setData(null); } else { setError(false); setData(result as BusyData); last.current = Date.now(); }
-    } catch { if (mine === ticket.current) { setError(true); setData(null); } }
+      if (failure || !result || !Array.isArray(result.hours)) { setError(true); } else { setError(false); setData(result as BusyData); setUpdatedAt(new Date()); last.current = Date.now(); }
+    } catch { if (mine === ticket.current) setError(true); }
     finally { if (mine === ticket.current) setLoading(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -48,5 +49,5 @@ export function useBusyHours(period: Period, from: string, to: string, type: Bus
     document.addEventListener('visibilitychange', tick);
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
   }, [period, refresh]);
-  return { data, error, loading, refresh };
+  return { data, error, loading, refresh, updatedAt };
 }
