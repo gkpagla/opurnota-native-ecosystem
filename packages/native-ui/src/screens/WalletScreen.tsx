@@ -10,6 +10,7 @@ import { randomId } from '../supabase';
 import { colors } from '../theme';
 import { Banner, Button, Card, Chip, ChipRow, Field, H2, LinkText, P, Row, Screen } from '../ui';
 import { ListenerEarnings } from './ListenerEarnings';
+import { PayAutoCard, type PayNumber } from './PayAutoCard';
 import { SupportChat } from './SupportScreen';
 
 type Request = { id: string; paisa: number; status: string; created_at: string; ref: string | null; due_on: string | null };
@@ -47,6 +48,15 @@ export function WalletScreen() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const attempt = useRef<{ key: string; id: string } | undefined>(undefined);
+  // Auto payment (admin switch). Any error or OFF = the old add-money card below, unchanged.
+  const [payAuto, setPayAuto] = useState<PayNumber[]>([]);
+  useEffect(() => {
+    if (listener) return;
+    void Promise.resolve(supabase.rpc('pay_auto_public')).then(({ data }) => {
+      const d = data as { enabled?: boolean; numbers?: PayNumber[] } | null;
+      setPayAuto(d?.enabled && Array.isArray(d.numbers) ? d.numbers : []);
+    }, () => setPayAuto([]));
+  }, [listener, supabase]);
 
   const paisa = parseTaka(amount);
   const validWithdrawal = listener && paisa !== null && paisa >= 10000 && paisa <= 100000000;
@@ -146,7 +156,8 @@ export function WalletScreen() {
       </Card>
       {loadError && <ListState state="error" title="ওয়ালেটের তথ্য লোড করা যায়নি" onRetry={() => void refresh()} />}
 
-      <Card>
+      {!listener && payAuto.length > 0 && <PayAutoCard numbers={payAuto} onDone={() => void load()} />}
+      {(listener || payAuto.length === 0) && <Card>
         <H2>{listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</H2>
         <P soft small>রিকোয়েস্ট সরাসরি অ্যাডমিন লাইভ চ্যাটে যাবে</P>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -168,7 +179,7 @@ export function WalletScreen() {
         )}
         <Button label={listener ? 'উত্তোলনের রিকোয়েস্ট পাঠান' : 'অ্যাডমিনের সাথে পেমেন্ট চ্যাট খুলুন'} onPress={() => void submit()} busy={busy} />
         {error ? <Banner text={error} /> : null}
-      </Card>
+      </Card>}
 
       {listener && (
         <Card>
