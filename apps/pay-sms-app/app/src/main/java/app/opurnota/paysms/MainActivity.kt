@@ -23,7 +23,8 @@ class MainActivity : Activity() {
     val code = EditText(this).apply { hint = "ফোনের কোড (অ্যাডমিন পেজ থেকে)"; setText(Store.token(this@MainActivity)); setSingleLine() }
     val url = EditText(this).apply { setText(Store.url(this@MainActivity)); setSingleLine(); textSize = 12f }
     col.addView(code); col.addView(url)
-    val status = text(Store.status(this), 14f)
+    val status = text(Store.diag(this) + "\n" + Store.status(this), 14f)
+    val perm = text("", 14f, true)
     fun mk(label: String, f: () -> Unit) = Button(this).apply { text = label; setOnClickListener { f() } }
     col.addView(mk("সেভ করে চালু করুন") {
       Store.save(this, url.text.toString(), code.text.toString())
@@ -39,7 +40,15 @@ class MainActivity : Activity() {
     col.addView(mk("টেস্ট করুন") {
       Thread { val ok = Api.ping(this) >= 0; runOnUiThread { Toast.makeText(this, if (ok) "✅ সার্ভারের সাথে যুক্ত" else "❌ যুক্ত হয়নি: কোড বা ইন্টারনেট দেখুন", Toast.LENGTH_LONG).show() } }.start()
     })
-    col.addView(status)
+    col.addView(perm); col.addView(status)
+    fun refresh() {
+      val ok = checkSelfPermission(Manifest.permission.READ_SMS) == 0 && checkSelfPermission(Manifest.permission.RECEIVE_SMS) == 0
+      perm.text = if (ok) "✅ SMS অনুমতি আছে" else "⚠ SMS অনুমতি নেই — নিচের বোতাম চাপুন"
+      status.text = Store.diag(this) + "\n" + Store.status(this)
+    }
+    col.addView(mk("অ্যাপের অনুমতি খুলুন (SMS = Allow)") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) })
+    refresh()
+    window.decorView.postDelayed(object : Runnable { override fun run() { refresh(); window.decorView.postDelayed(this, 3000) } }, 3000)
     setContentView(ScrollView(this).apply { addView(col) })
     if (Store.token(this).length >= 20) SyncService.start(this)
   }

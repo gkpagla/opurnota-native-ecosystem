@@ -35,12 +35,13 @@ class SyncService : Service() {
   }
   /** Catch-up: last 24 h of the allowed senders. The server ignores anything it already has. */
   private fun rescan() {
-    if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_SMS) != 0) return
+    if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_SMS) != 0) { Store.setDiag(this, "⚠ SMS পড়ার অনুমতি নেই"); return }
     val since = maxOf(Store.lastScan(this), System.currentTimeMillis() - 86_400_000L)
     val cur = contentResolver.query(Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date"), "date > ?", arrayOf(since.toString()), "date ASC") ?: return
     var last = since
     cur.use { while (it.moveToNext()) { val a = it.getString(0); if (Store.allowed(a)) { Store.push(this, a ?: "", it.getString(1) ?: "", it.getLong(2)); last = maxOf(last, it.getLong(2)) } } }
     Store.setLastScan(this, last)
+    Store.setDiag(this, "ইনবক্স দেখা হয়েছে: " + java.text.SimpleDateFormat("hh:mm a").format(java.util.Date()) + " · bKash/Nagad/Rocket SMS: " + Store.queue(this).length() + " টি পাঠানোর অপেক্ষায়")
   }
   override fun onDestroy() { running = false; super.onDestroy() }
   companion object { fun start(c: Context) { try { ContextCompat.startForegroundService(c, Intent(c, SyncService::class.java)) } catch (_: Exception) {} } }

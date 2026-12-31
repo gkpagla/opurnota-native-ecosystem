@@ -13,6 +13,8 @@ object Store {
   fun save(c: Context, url: String, token: String) = p(c).edit().putString("url", url.trim()).putString("token", token.trim()).apply()
   fun status(c: Context) = p(c).getString("status", "এখনো কিছু পাঠানো হয়নি")!!
   fun setStatus(c: Context, s: String) = p(c).edit().putString("status", s).apply()
+  fun diag(c: Context) = p(c).getString("diag", "")!!
+  fun setDiag(c: Context, s: String) = p(c).edit().putString("diag", s).apply()
   fun lastScan(c: Context) = p(c).getLong("scan", 0L)
   fun setLastScan(c: Context, t: Long) = p(c).edit().putLong("scan", t).apply()
 

@@ -17,7 +17,7 @@ object Notify {
   }
   fun keep(c: Context): Notification { ensure(c)
     return NotificationCompat.Builder(c, "keep").setSmallIcon(android.R.drawable.stat_notify_sync)
-      .setContentTitle("Opurnota SMS রিসিভার চালু").setContentText(Store.status(c)).setOngoing(true).build() }
+      .setContentTitle("Opurnota SMS রিসিভার চালু").setContentText((Store.diag(c) + " | " + Store.status(c)).trim(' ', '|')).setOngoing(true).build() }
   fun show(c: Context, title: String, text: String, id: Int) { ensure(c)
     val n = NotificationCompat.Builder(c, "money").setSmallIcon(android.R.drawable.stat_notify_chat)
       .setContentTitle(title).setContentText(text).setDefaults(Notification.DEFAULT_ALL).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
