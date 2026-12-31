@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
     for (const [method, f] of Object.entries(formats)) {
       if (!new RegExp(f.sender, 'i').test(from)) continue;
       const a = text.match(new RegExp(f.amount, 'i')); const t = text.match(new RegExp(f.trx, 'i'));
-      if (!a || !t) continue;
+      if (!a || !t || !/receiv/i.test(text)) continue; // only money-IN messages are ever used
       const bal = f.balance ? text.match(new RegExp(f.balance, 'i')) : null;
       items.push({ method, trx: t[1].toUpperCase(), paisa: toPaisa(a[1]), balance: bal ? String(toPaisa(bal[1])) : '', from, raw: text, time: new Date(Number(m.at) || Date.now()).toISOString() });
       break;
