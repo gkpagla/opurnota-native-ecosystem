@@ -131,6 +131,8 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
   const [payMinutes, setPayMinutes] = useState<number | null>(null);
   const call = useAdminCall(userId);
   const lastRead = useRef('');
+  const currentUser = useRef(userId);
+  currentUser.current = userId;
   const [sheet, setSheet] = useState<Msg | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
 
@@ -143,6 +145,7 @@ export function Chat({ userId, name, role, onBack }: { userId: string; name: str
       .eq('user_id', userId).order('created_at', { ascending: false }).limit(100);
     const ex = new Map(((extra ?? []) as Array<{ id: string; media_kind: 'image' | 'video' | null; media_key: string | null; media_thumb: string | null; seen_at: string | null }>).map((x) => [x.id, x]));
     latest.forEach((m) => { const x = ex.get(m.id); if (x) { m.media_kind = x.media_kind; m.media_key = x.media_key; m.media_thumb = x.media_thumb; m.msg_seen_at = x.seen_at; } });
+    if (currentUser.current !== userId) return; // late answer for a previous chat
     setError('');
     setMsgs((prev) => {
       const map = new Map(prev.map((m) => [m.id, m]));

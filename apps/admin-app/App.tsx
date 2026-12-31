@@ -106,7 +106,7 @@ function Shell() {
             onChat={(p) => { setProfileId(null); setTab('chat'); setOpen(p); }} />
         )}
         {active === 'chat' && (open
-          ? <Chat userId={open.id} name={open.name} role={open.role} onBack={() => setOpen(null)} />
+          ? <Chat key={open.id} userId={open.id} name={open.name} role={open.role} onBack={() => setOpen(null)} />
           : <Inbox onOpen={(t: Thread) => setOpen({ id: t.user_id, name: t.nickname, role: t.role })} />)}
         {active === 'money' && <Money data={money} />}
         {active === 'me' && (
