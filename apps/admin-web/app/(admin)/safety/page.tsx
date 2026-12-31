@@ -32,6 +32,11 @@ interface ReportRow {
   review_status: ReviewStatus;
   review_note: string | null;
   reviewed_at: string | null;
+  reporter_joined_at: string | null;
+  sessions_between: number;
+  last_session_at: string | null;
+  last_session_minutes: number | null;
+  messages_between: number;
 }
 
 interface QueueRow {
@@ -216,6 +221,15 @@ function Reports({ onMissing }: { onMissing: () => void }) {
               {row.session_kind && (
                 <p className="text-xs text-ink-soft">Session: {row.session_kind === 'instant' ? "Instant session" : "Booking"} · {row.session_id}</p>
               )}
+              <div className="grid gap-0.5 rounded-lg bg-surface p-2 text-xs text-ink-soft">
+                <p>Reporter account opened: {row.reporter_joined_at ? dhakaTime(row.reporter_joined_at) : 'unknown'}</p>
+                <p>
+                  Session between them: {(row.sessions_between ?? 0) === 0
+                    ? 'none'
+                    : `${row.sessions_between} (last ${row.last_session_at ? dhakaTime(row.last_session_at) : ''}, ${row.last_session_minutes ?? 0} min)`}
+                </p>
+                <p>Messages between them: {(row.messages_between ?? 0) === 0 ? 'none' : row.messages_between}</p>
+              </div>
               {row.review_note && (
                 <p className="text-xs text-ink-soft">Admin note ({row.reviewed_at ? dhakaTime(row.reviewed_at) : ''}): {row.review_note}</p>
               )}
