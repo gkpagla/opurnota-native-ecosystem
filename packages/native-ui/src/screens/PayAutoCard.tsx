@@ -33,7 +33,7 @@ async function readTrxFromImage(file: File): Promise<string | null> {
 export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone: () => void }) {
   const { supabase } = useSignedIn();
   const methods = Array.from(new Set(numbers.map((n) => n.method)));
-  const [method, setMethod] = useState<PayNumber['method']>(methods[0] ?? 'bkash');
+  const [method, setMethod] = useState<PayNumber['method'] | ''>(methods.length === 1 ? methods[0]! : '');   // never preselected when there is a choice
   const [amount, setAmount] = useState('');
   const [trx, setTrx] = useState('');
   const [from, setFrom] = useState('');
@@ -64,6 +64,9 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     const id = trx.trim().toUpperCase();
     if (value === null || value < 1 || value > 100000000) { setError('টাকার পরিমাণ সঠিকভাবে লিখুন।'); return; }
     if (!/^[A-Z0-9]{6,20}$/.test(id)) { setError('ট্রানজেকশন আইডি সঠিকভাবে লিখুন (ইংরেজি অক্ষর ও সংখ্যা)।'); return; }
+    if (!method) { setError('আগে ওপরে থেকে কোন মাধ্যমে টাকা পাঠিয়েছেন (বিকাশ / নগদ / রকেট) তা বেছে নিন।'); return; }
+    const shape: PayNumber['method'] | '' = /^\d+$/.test(id) ? 'rocket' : id.length === 8 ? 'nagad' : id.length === 10 ? 'bkash' : '';
+    if (shape && shape !== method) { setError(`এই আইডি দেখে ${names[shape]}-এর মনে হচ্ছে, কিন্তু আপনি ${names[method]} বেছেছেন। সঠিক মাধ্যম বেছে নিন।`); return; }
     const num = from.replace(/[০-৯]/g, (c) => String('০১২৩৪৫৬৭৮৯'.indexOf(c))).replace(/\D/g, '').replace(/^88/, '');
     if (method === 'nagad' && !/^01\d{9}$/.test(num)) { setError('নগদের ক্ষেত্রে যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটি সঠিকভাবে লিখুন (১১ সংখ্যা)।'); return; }
     attempt.current ??= randomId();
@@ -109,13 +112,14 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
       <Banner tone="info" text="সাধারণত আইডি দেওয়ার ৫ মিনিটের মধ্যে টাকা যোগ হয়। SMS আসতে কখনও দেরি হয়।" />
     </Card>
   );
-  const mine = numbers.filter((n) => n.method === method);
+  const mine = method ? numbers.filter((n) => n.method === method) : [];
   return (
     <Card>
       <H2>টাকা যোগ করুন</H2>
       <P bold>১. মাধ্যম বেছে নিন</P>
       <View style={{ flexDirection: 'row', gap: 8 }}>{methods.map((m) => <Chip key={m} label={names[m]} active={method === m} onPress={() => setMethod(m)} />)}</View>
       <P bold>২. এই নাম্বারে Send Money করুন</P>
+      {!method && <P>আগে মাধ্যম বেছে নিন, তারপর নম্বর দেখা যাবে।</P>}
       {mine.map((n) => <Text key={n.number} selectable style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>{n.number}</Text>)}
       <Field label="কত টাকা পাঠিয়েছেন" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="১০০" />
       <P bold>৩. ট্রানজেকশন আইডি লিখুন</P>
