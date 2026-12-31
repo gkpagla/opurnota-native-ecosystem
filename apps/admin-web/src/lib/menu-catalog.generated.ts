@@ -12,7 +12,7 @@ export const CATEGORIES = [
 ] as const;
 
 export const MENUS: MenuDef[] = [
-  { id: 'users', label: 'Users & Listeners', category: 'users', hasEdit: true, legacyRead: ['users.read'], legacyEdit: ['users.manage'], routes: ['/users', '/live'] },
+  { id: 'users', label: 'Users & Listeners', category: 'users', hasEdit: true, legacyRead: ['users.read'], legacyEdit: ['users.manage'], routes: ['/users', '/live', '/checkpoint'] },
   { id: 'safety', label: 'Reports & Safety', category: 'users', hasEdit: true, legacyRead: ['users.read'], legacyEdit: ['users.manage'], routes: ['/safety'] },
   { id: 'webguests', label: 'অতিথি', category: 'users', hasEdit: false, legacyRead: ['users.read'], legacyEdit: [], routes: ['/web-guests'] },
   { id: 'feedback', label: 'Session feedback', category: 'users', hasEdit: false, legacyRead: ['users.read'], legacyEdit: [], routes: ['/call-feedback'] },
