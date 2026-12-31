@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BOOKING_RULES, connectedSecondsInWindow, extensionOffer, sessionPhase,
   type AvailabilitySlot, type Booking, type BookingSettlement, type SessionEndCause,
+  sessionUserMessage,
 } from '@opurnota/shared-core';
 import { AgoraSession, ensureCallPermissions } from '../call/agora';
 import { useSignedIn } from '../auth';
@@ -76,7 +77,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
     const both = joined.me !== null && joined.other !== null ? Math.max(joined.me, joined.other) : null;
     const connected = both === null ? 0 : connectedSecondsInWindow(booking, [{ from: both, to: endedAt ?? booking.endsAt }]);
     try { setResult(await adapter.finish(booking.id, { endedAt, cause, connectedSeconds: connected })); }
-    catch (e) { setError(e instanceof Error ? e.message : 'সেশন শেষ করা যায়নি।'); finishing.current = false; }
+    catch (e) { setError(sessionUserMessage(e instanceof Error ? e.message : '', 'সেশন শেষ করা যায়নি।')); finishing.current = false; }
   }, [adapter, booking, joined]);
 
   // Server mode: heartbeat every 10 s after joining. The server measures connected time and may settle.
@@ -93,7 +94,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
         setServerConnected(h.connectedSeconds);
         if (h.connectedSeconds > 0) setJoined((j) => ({ ...j, other: j.other ?? Date.now() }));
         if (h.settlement) setResult(h.settlement);
-      } catch (e) { if (!stop) setError(e instanceof Error ? e.message : 'সংযোগে সমস্যা হচ্ছে।'); }
+      } catch (e) { if (!stop) setError(sessionUserMessage(e instanceof Error ? e.message : '', 'সংযোগে সমস্যা হচ্ছে।')); }
     };
     const t = setInterval(() => void beat(), 10_000);
     return () => { stop = true; clearInterval(t); };
@@ -170,12 +171,12 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
         setRemoteUid(rtc.current.remoteUid);
       } catch (e) {
         rtc.current?.leave(); rtc.current = null;
-        if (!disposed.current) setError(e instanceof Error ? e.message : 'যোগ দেওয়া যায়নি।');
+        if (!disposed.current) setError(sessionUserMessage(e instanceof Error ? e.message : '', 'যোগ দেওয়া যায়নি।'));
       } finally { starting.current = false; }
       return;
     }
     try { await adapter.markJoined(booking.id, guest ? 'guest' : 'listener', t); }
-    catch (e) { setError(e instanceof Error ? e.message : 'যোগ দেওয়া যায়নি।'); return; }
+    catch (e) { setError(sessionUserMessage(e instanceof Error ? e.message : '', 'যোগ দেওয়া যায়নি।')); return; }
     setJoined((j) => ({ ...j, me: j.me ?? t }));
   };
   const demoOtherJoins = async () => {
@@ -186,7 +187,7 @@ export function BookingSessionScreen({ bookingId }: { bookingId: string }) {
   const extend = async () => {
     setError('');
     try { setBooking(await adapter.extend(profile.id, booking.id)); setNotice(`${count(BOOKING_RULES.extensionMinutes)} মিনিট বাড়ানো হয়েছে।`); await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : 'সময় বাড়ানো যায়নি।'); }
+    catch (e) { setError(sessionUserMessage(e instanceof Error ? e.message : '', 'সময় বাড়ানো যায়নি।')); }
   };
 
   if (result) {

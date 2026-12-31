@@ -3,7 +3,7 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { useSignedIn } from '../auth';
 import { useNav } from '../nav';
 import { colors } from '../theme';
-import { taka, formatDateTime } from '../format';
+import { taka, formatDateTime, sessionLabel } from '../format';
 import { Button, Card, Loading, P, Screen } from '../ui';
 
 export type MoneyCard = 'balance' | 'earned' | 'sms' | 'pending' | 'paid';
@@ -87,7 +87,7 @@ export function MoneyHistoryScreen({ card }: { card: MoneyCard }) {
         {rows.map((r, i) => (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: colors.border }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>{r.label || TITLES[card]}</Text>
+              <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>{sessionLabel(r.label) || TITLES[card]}</Text>
               <Text style={{ color: colors.textSoft, fontSize: 11 }}>{formatDateTime(r.at)}</Text>
             </View>
             <Text style={{ color: card === 'pending' ? colors.amber : card === 'paid' ? colors.green : r.paisa < 0 ? colors.red : colors.green, fontWeight: '800' }}>{card === 'pending' || card === 'paid' ? '' : r.paisa < 0 ? '−' : '+'}{taka(Math.abs(r.paisa))}</Text>

@@ -45,3 +45,5 @@ export const ledgerKinds: Record<string, string> = {
   withdrawal: 'উত্তোলন', refund: 'টাকা ফেরত', bonus: 'মাসিক উপহার',
 };
 
+/** Stored ledger notes keep the old word "কল"; show "সেশন" on screen only (stored rows and server matching stay as they are). */
+export const sessionLabel = (s: string) => s.replace(/কল চার্জ/g, 'সেশন চার্জ').replace(/কল থেকে আয়/g, 'সেশন থেকে আয়').replace(/ভিডিও কল চ্যাট মেসেজ/g, 'ভিডিও সেশন চ্যাট মেসেজ');
