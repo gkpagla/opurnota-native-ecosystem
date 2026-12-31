@@ -78,6 +78,8 @@ function ListenerLocation({ userId }: { userId: string }) {
 }
 
 function UserDetail() {
+  const [fromCheckpoint, setFromCheckpoint] = useState(false);
+  useEffect(() => { setFromCheckpoint(new URLSearchParams(window.location.search).get('from') === 'checkpoint'); }, []);
   const { id } = useParams<{ id: string }>();
   const { can } = useAdminSession();
   const [user, setUser] = useState<UserProfile | null | undefined>(undefined);
@@ -122,8 +124,8 @@ function UserDetail() {
 
   return (
     <>
-      <Link href="/users" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-primary-ink">
-        <ChevronLeft size={16} /> User list
+      <Link href={fromCheckpoint ? '/checkpoint' : '/users'} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-primary-ink">
+        <ChevronLeft size={16} /> {fromCheckpoint ? 'চেক পয়েন্ট' : 'User list'}
       </Link>
       {user === undefined ? (
         <p role="status" className="text-sm text-ink-soft">Loading…</p>

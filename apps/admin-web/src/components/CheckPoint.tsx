@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RequirePermission } from './AdminShell';
 import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
@@ -42,12 +42,21 @@ export function CheckPoint() {
 }
 
 export function CheckPointInner() {
-  const [filter, setFilter] = useState<Filter>('all');
-  const [offset, setOffset] = useState(0);
+  // Remembers filter, page, open card and scroll while an admin visits a profile, so Back lands on the same place.
+  const saved = useRef<{ filter: Filter; offset: number; open: string | null; y: number } | null>(null);
+  if (saved.current === null && typeof window !== 'undefined') {
+    try { saved.current = JSON.parse(window.sessionStorage.getItem('checkpoint-state') ?? 'null'); } catch { /* ignore */ }
+    saved.current ??= { filter: 'all', offset: 0, open: null, y: 0 };
+  }
+  const [filter, setFilter] = useState<Filter>(saved.current?.filter ?? 'all');
+  const [offset, setOffset] = useState(saved.current?.offset ?? 0);
   const [tick, setTick] = useState(0);
   const [data, setData] = useState<Result | null>(null);
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(saved.current?.open ?? null);
+  const restored = useRef(false);
+  useEffect(() => { if (data && !restored.current) { restored.current = true; const y = saved.current?.y ?? 0; if (y) setTimeout(() => window.scrollTo(0, y), 50); } }, [data]);
+  const remember = () => window.sessionStorage.setItem('checkpoint-state', JSON.stringify({ filter, offset, open, y: window.scrollY }));
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -109,19 +118,29 @@ export function CheckPointInner() {
         const isOpen = open === p.device_hash;
         const on = p.users.filter(u => !u.free_off);
         return <Card key={p.device_hash} className="grid gap-2 !p-4 text-sm">
-          <button type="button" className="grid gap-1 text-left" onClick={() => setOpen(isOpen ? null : p.device_hash)} aria-expanded={isOpen}>
+          <div className="grid gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <b className="text-ink">ফোন {p.device_hash.slice(0, 6)} · {p.accounts}টি অ্যাকাউন্ট</b>
               {p.today_double_free > 0 && <Badge tone="danger">আজ দুবার ফ্রি</Badge>}
               {p.has_guest && p.has_listener && <Badge tone="warn">গেস্ট + শ্রোতা</Badge>}
               {p.ok && <Badge tone="ok">ঠিক আছে</Badge>}
             </div>
+            <ul className="grid gap-1">
+              {p.users.map(u => <li key={u.id}>
+                <Link href={`/users/${u.id}?from=checkpoint`} onClick={remember} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 font-semibold text-primary-ink">
+                  <span className="underline">{u.nickname || 'ইউজার'}</span>
+                  <span className="text-xs font-normal text-ink-soft">{u.role === 'b' ? 'শ্রোতা' : 'গেস্ট'} · {u.phone ?? '—'}</span>
+                  {u.blocked && <Badge tone="danger">ব্লক</Badge>}
+                </Link>
+              </li>)}
+            </ul>
             <span className="text-xs text-ink-soft">শেষবার এসেছে {dhakaTime(p.last_seen)}{p.days_double_free > 0 ? ` · মোট ${p.days_double_free} দিন একাধিক জন ফ্রি নিয়েছে` : ''}</span>
-          </button>
+            <Button variant="secondary" onClick={() => setOpen(isOpen ? null : p.device_hash)} aria-expanded={isOpen}>{isOpen ? 'বিস্তারিত বন্ধ করুন' : 'বিস্তারিত ও কাজ'}</Button>
+          </div>
           {isOpen && <div className="grid gap-3">
             {p.users.map(u => <div key={u.id} className="grid gap-1 rounded-xl bg-surface-2 p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/users/${u.id}`} className="font-bold text-primary-ink underline">{u.nickname || 'ইউজার'}</Link>
+                <Link href={`/users/${u.id}?from=checkpoint`} onClick={remember} className="font-bold text-primary-ink underline">{u.nickname || 'ইউজার'}</Link>
                 <Badge>{u.role === 'b' ? 'শ্রোতা' : 'গেস্ট'}</Badge>
                 {u.blocked && <Badge tone="danger">ব্লক</Badge>}
                 {u.closed && <Badge tone="danger">বন্ধ অ্যাকাউন্ট</Badge>}
