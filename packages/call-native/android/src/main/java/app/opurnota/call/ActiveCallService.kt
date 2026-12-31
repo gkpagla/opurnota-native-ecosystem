@@ -45,14 +45,14 @@ class ActiveCallService : Service() {
     callId = intent.getStringExtra("callId")
     if (callId != null) startBeat()
     val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    nm.createNotificationChannel(NotificationChannel("opurnota_active_call", "চলমান কল", NotificationManager.IMPORTANCE_LOW).apply {
+    nm.createNotificationChannel(NotificationChannel("opurnota_active_call", "চলমান সেশন", NotificationManager.IMPORTANCE_LOW).apply {
       setSound(null, null); enableVibration(false)
     })
     val launch = packageManager.getLaunchIntentForPackage(packageName)
     val pi = launch?.let { PendingIntent.getActivity(this, 74, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
     val n = NotificationCompat.Builder(this, "opurnota_active_call")
-      .setSmallIcon(R.drawable.ic_opurnota_notification).setContentTitle("কল চলছে")
-      .setContentText("কলে ফিরতে এখানে চাপুন").setContentIntent(pi).setOngoing(true).setSilent(true).build()
+      .setSmallIcon(R.drawable.ic_opurnota_notification).setContentTitle("সেশন চলছে")
+      .setContentText("সেশনে ফিরতে এখানে চাপুন").setContentIntent(pi).setOngoing(true).setSilent(true).build()
     val type = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
       (if (intent.getBooleanExtra("video", false)) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0) else 0
     try { ServiceCompat.startForeground(this, 7304, n, type) }
