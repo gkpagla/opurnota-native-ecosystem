@@ -25,11 +25,18 @@ export function useChatOn() {
   return v3.flag('chat.paid_messages');
 }
 
+/** Run `fn`; if it throws, try again a few times (3 s apart). A single failed read must not hide the chat header icons for the whole visit. */
+async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i += 1) {
+    try { return await fn(); } catch (e) { if (i >= tries) throw e; await new Promise((r) => setTimeout(r, 3000)); }
+  }
+}
+
 function useChatStatus(on = true) {
   const { supabase } = useSignedIn();
   const [status, setStatus] = useState<ChatStatus | null>(null);
   const reload = useCallback(async () => {
-    try { setStatus(await chatApi.status(supabase)); } catch { /* keep last */ }
+    try { setStatus(await withRetry(() => chatApi.status(supabase))); } catch { /* keep last */ }
   }, [supabase]);
   useEffect(() => {
     if (!on) return;
@@ -240,7 +247,7 @@ export function ChatThreadScreen({ conversationId, otherId, nickname }: { conver
   const scroller = useRef<ScrollViewInstance>(null);
 
   const loadConv = useCallback(async () => {
-    try { setConv((await chatApi.conversations(supabase)).find((r) => r.conversation_id === conversationId) ?? null); } catch { /* keep */ }
+    try { setConv((await withRetry(() => chatApi.conversations(supabase))).find((r) => r.conversation_id === conversationId) ?? null); } catch { /* keep */ }
   }, [supabase, conversationId]);
 
   const load = useCallback(async () => {

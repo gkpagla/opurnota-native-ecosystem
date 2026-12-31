@@ -189,12 +189,16 @@ export function CallProvider({ children }: { children: ReactNode }) {
   // Guest: live call rates (customer_paisa), refreshed on change.
   useEffect(() => {
     if (role !== 'caller') return;
-    const load = () => void supabase.from('cash_rates').select('media,customer_paisa').then(({ data }) => {
-      if (data) setRates(Object.fromEntries((data as { media: MediaKind; customer_paisa: number }[]).map((r) => [r.media, Number(r.customer_paisa)])));
+    let alive = true;
+    // A failed or empty read is tried again (3 s apart, 3 times); without rates the call buttons and chat call icons stay hidden.
+    const load = (left = 3) => void supabase.from('cash_rates').select('media,customer_paisa').then(({ data, error }) => {
+      if (!alive) return;
+      if (data && data.length) setRates(Object.fromEntries((data as { media: MediaKind; customer_paisa: number }[]).map((r) => [r.media, Number(r.customer_paisa)])));
+      else if ((error || !data?.length) && left > 1) setTimeout(() => load(left - 1), 3000);
     });
     load();
-    const channel = supabase.channel('cash-rates').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'cash_rates' }, load).subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    const channel = supabase.channel('cash-rates').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'cash_rates' }, () => load()).subscribe();
+    return () => { alive = false; void supabase.removeChannel(channel); };
   }, [supabase, role]);
 
   // Listener: follow own presence. Offers are polled and last_seen pinged (live 25 s rule) only while online,
