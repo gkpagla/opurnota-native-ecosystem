@@ -25,8 +25,8 @@ Deno.serve(async (req) => {
   const hash = await hex(token);
   let formats = DEFAULTS;
   try {
-    const { data } = await db.schema('pay_auto').from('settings').select('value').eq('key', 'formats').maybeSingle();
-    if (data?.value) formats = data.value as Record<string, Fmt>;
+    const { data } = await db.rpc('pay_auto_formats');
+    if (data) formats = data as Record<string, Fmt>;
   } catch { /* use defaults */ }
   const items: unknown[] = [];
   for (const m of (body.items ?? []).slice(0, 50)) {
@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
       break;
     }
   }
-  const { data, error } = await db.schema('pay_auto').rpc('ingest', { p_token_hash: hash, p_items: items });
+  const { data, error } = await db.rpc('pay_auto_ingest', { p_token_hash: hash, p_items: items });
   if (error) return json({ error: error.message.includes('bad device') ? 'auth' : 'server' }, error.message.includes('bad device') ? 401 : 500);
   return json({ ok: true, parsed: items.length, ...(data as object) });
 });

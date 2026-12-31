@@ -216,3 +216,11 @@ begin perform admin_core.require('payouts.read');
   return (select coalesce(jsonb_agg(jsonb_build_object('id',id,'method',method,'number',number,'on',on_) order by method,number),'[]') from pay_auto.numbers); end $$;
 revoke all on function public.admin_pay_auto_number_set(uuid,text,text,boolean,boolean,text),public.pay_auto_public(),public.admin_pay_auto_numbers() from public,anon;
 grant execute on function public.admin_pay_auto_number_set(uuid,text,text,boolean,boolean,text),public.pay_auto_public(),public.admin_pay_auto_numbers() to authenticated;
+
+-- Edge function entry points (service role only; pay_auto schema stays unexposed)
+create or replace function public.pay_auto_ingest(p_token_hash text,p_items jsonb) returns jsonb
+language sql security definer set search_path='' as $$ select pay_auto.ingest(p_token_hash,p_items) $$;
+create or replace function public.pay_auto_formats() returns jsonb
+language sql stable security definer set search_path='' as $$ select pay_auto.setting('formats') $$;
+revoke all on function public.pay_auto_ingest(text,jsonb),public.pay_auto_formats() from public,anon,authenticated;
+grant execute on function public.pay_auto_ingest(text,jsonb),public.pay_auto_formats() to service_role;
