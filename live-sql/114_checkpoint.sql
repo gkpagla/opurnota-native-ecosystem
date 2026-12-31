@@ -8,6 +8,8 @@
 --    accounts on the free-off list; turning it off also sets today's row and the next 60 days to 60 (so the start check refuses, no ringing). Admin free offers are NOT affected.
 --    Turning free back on: future marker rows are removed; the free minute returns from the next Dhaka day (today's row is kept, it may be real use). Accounts not on the list behave exactly as before.
 --  * account_guard.settings.block_over_device_limit is not touched (stays false).
+--  * Suspend a phone (admin tap, until turned off or until a date): no NEW account from it. Existing accounts are not touched. Separate trigger a0_checkpoint_suspend on auth.users
+--    (fails open) + one added check in account_guard_precheck so the app shows the usual 'device_limit' message.
 begin;
 
 create table if not exists support_private.checkpoint_free_off (
@@ -22,11 +24,21 @@ create table if not exists support_private.checkpoint_ok (
   set_by uuid,
   set_at timestamptz not null default now()
 );
+-- Phone suspended for NEW accounts (admin decision). until null = until an admin turns it off; otherwise it simply ends at that time (checked at signup, no job).
+create table if not exists support_private.checkpoint_suspended (
+  device_hash text primary key,
+  until timestamptz,
+  reason text,
+  set_by uuid,
+  set_at timestamptz not null default now()
+);
+alter table support_private.checkpoint_suspended enable row level security;
+revoke all on support_private.checkpoint_suspended from public, anon, authenticated;
 create table if not exists support_private.checkpoint_events (
   id bigint generated always as identity primary key,
   device_hash text not null,
   user_id uuid,
-  kind text not null check (kind in ('note', 'free_off', 'free_on', 'block', 'unblock', 'ok', 'unok')),
+  kind text not null check (kind in ('note', 'free_off', 'free_on', 'block', 'unblock', 'ok', 'unok', 'suspend', 'unsuspend')),
   detail text,
   by_user uuid,
   at timestamptz not null default now()
@@ -49,6 +61,60 @@ revoke all on function support_private.checkpoint_free_trg() from public, anon, 
 drop trigger if exists checkpoint_free_before_insert on public.daily_free_usage;
 create trigger checkpoint_free_before_insert before insert on public.daily_free_usage
   for each row execute function support_private.checkpoint_free_trg();
+
+-- Suspended phone: no NEW account can be opened. Separate small trigger (fires before account_guard's, its own function is untouched).
+-- Only phone-style signups (…@kothabolar.app) with a device_hash in the signup data are looked at. Web visitor accounts (…@opurnota.app) are not.
+-- If this check itself fails for any reason, the signup goes through exactly as today.
+create or replace function support_private.checkpoint_suspend_trg() returns trigger
+language plpgsql security definer set search_path to '' as $t$
+declare dh text; hit boolean := false;
+begin
+  begin
+    if account_guard.identity_from_email(new.email) is not null then
+      dh := case when (new.raw_user_meta_data->>'device_hash') ~ '^[0-9a-f]{64}$' then new.raw_user_meta_data->>'device_hash' end;
+      if dh is not null then
+        select exists (select 1 from support_private.checkpoint_suspended x where x.device_hash = dh and (x.until is null or x.until > now())) into hit;
+      end if;
+    end if;
+  exception when others then hit := false;
+  end;
+  if hit then raise exception 'device_limit' using errcode = '22023'; end if;
+  return new;
+end $t$;
+revoke all on function support_private.checkpoint_suspend_trg() from public, anon, authenticated;
+drop trigger if exists a0_checkpoint_suspend on auth.users;
+create trigger a0_checkpoint_suspend before insert on auth.users for each row execute function support_private.checkpoint_suspend_trg();
+
+-- The apps ask account_guard_precheck before signUp and show the clear message for 'device_limit' ("এই ফোন থেকে আর নতুন একাউন্ট খোলা যাবে না…").
+-- Live definition copied unchanged; ONE added check (marked) returns the same 'device_limit' for a suspended phone.
+create or replace function public.account_guard_precheck(p_identity text, p_role text, p_birth_date date, p_device_hash text default null)
+returns jsonb language plpgsql stable security definer set search_path to '' as $function$
+declare
+  r text := account_guard.norm_role(p_role);
+  kind text := account_guard.identity_kind(p_identity);
+  s account_guard.settings;
+begin
+  select * into s from account_guard.settings;
+  if kind is null then return jsonb_build_object('ok', false, 'error', 'invalid_phone'); end if;
+  if kind = 'intl' and not account_guard.flag('auth.international_phone_enabled', r) then
+    return jsonb_build_object('ok', false, 'error', 'international_disabled');
+  end if;
+  if p_birth_date is null then return jsonb_build_object('ok', false, 'error', 'birth_date_required'); end if;
+  if account_guard.under_18(p_birth_date) then return jsonb_build_object('ok', false, 'error', 'under_18'); end if;
+  if account_guard.is_registered(p_identity) then return jsonb_build_object('ok', false, 'error', 'already_registered'); end if;
+  if s.block_over_device_limit and p_device_hash ~ '^[0-9a-f]{64}$'
+     and account_guard.device_account_count(p_device_hash) >= s.max_accounts_per_device then
+    return jsonb_build_object('ok', false, 'error', 'device_limit');
+  end if;
+  begin  -- Check Point (added)
+    if p_device_hash ~ '^[0-9a-f]{64}$' and exists (select 1 from support_private.checkpoint_suspended x where x.device_hash = p_device_hash and (x.until is null or x.until > now())) then
+      return jsonb_build_object('ok', false, 'error', 'device_limit');
+    end if;
+  exception when others then null;
+  end;
+  return jsonb_build_object('ok', true, 'otp_required', account_guard.otp_active(r));
+end;
+$function$;
 
 -- Read: phones with more than one account -----------------------------------------------------------------------------
 -- p_filter: 'all' (not marked ok) | 'new' (an account made in the last 7 days) | 'mixed' (Guest + Listener) | 'ok' (marked Thik ache)
@@ -96,6 +162,7 @@ begin
       select jsonb_build_object('device_hash', pg.device_hash, 'accounts', pg.n, 'has_guest', pg.has_a, 'has_listener', pg.has_b,
         'first_seen', pg.first_seen, 'last_seen', pg.last_seen, 'days_double_free', pg.days_double, 'today_double_free', pg.today_double,
         'ok', pg.is_ok, 'ok_reason', pg.ok_reason,
+        'suspend', (select jsonb_build_object('until', x.until, 'reason', x.reason) from support_private.checkpoint_suspended x where x.device_hash = pg.device_hash and (x.until is null or x.until > now())),
         'users', (select jsonb_agg(jsonb_build_object(
             'id', p.id, 'nickname', p.nickname, 'phone', p.phone, 'role', p.role, 'joined', p.created_at,
             'platform', d.platform, 'first_seen', d.first_seen, 'last_seen', d.last_seen, 'seen_count', d.seen_count,
@@ -189,6 +256,25 @@ begin
   perform admin_core.write_audit(actor, case when p_ok then 'checkpoint.ok' else 'checkpoint.unok' end, 'device', left(p_hash, 12), 'Check Point: phone marked ' || case when p_ok then 'OK' else 'not OK' end, null, jsonb_build_object('reason', r), 'rpc');
 end $f$;
 
+create or replace function public.admin_checkpoint_suspend(p_hash text, p_on boolean, p_until timestamptz, p_reason text)
+returns void language plpgsql security definer set search_path = '' as $f$
+declare actor uuid := admin_core.require('users.manage'); r text := nullif(btrim(p_reason), '');
+begin
+  if p_on is null or r is null or char_length(r) > 300 or p_hash !~ '^[0-9a-f]{64}$' then raise exception 'Invalid request' using errcode = '22023'; end if;
+  if not exists (select 1 from account_guard.device_signals s where s.device_hash = p_hash) then raise exception 'Phone not found'; end if;
+  if p_on then
+    if p_until is not null and (p_until <= now() or p_until > now() + interval '3 years') then raise exception 'Invalid period' using errcode = '22023'; end if;
+    insert into support_private.checkpoint_suspended(device_hash, until, reason, set_by) values (p_hash, p_until, r, actor)
+    on conflict (device_hash) do update set until = excluded.until, reason = excluded.reason, set_by = excluded.set_by, set_at = now();
+  else
+    delete from support_private.checkpoint_suspended where device_hash = p_hash;
+  end if;
+  insert into support_private.checkpoint_events(device_hash, kind, detail, by_user)
+    values (p_hash, case when p_on then 'suspend' else 'unsuspend' end, r || case when p_on and p_until is not null then ' (শেষ: ' || to_char(p_until at time zone 'Asia/Dhaka', 'DD Mon YYYY HH12:MI AM') || ')' else '' end, actor);
+  perform admin_core.write_audit(actor, case when p_on then 'checkpoint.suspend' else 'checkpoint.unsuspend' end, 'device', left(p_hash, 12), 'Check Point: new accounts from this phone ' || case when p_on then 'suspended' else 'allowed again' end, null,
+    jsonb_build_object('reason', r, 'until', p_until), 'rpc');
+end $f$;
+
 create or replace function public.admin_checkpoint_note(p_hash text, p_note text)
 returns void language plpgsql security definer set search_path = '' as $f$
 declare actor uuid := admin_core.require('users.manage'); r text := nullif(btrim(p_note), '');
@@ -205,11 +291,12 @@ insert into admin_core.menu_map (fn, menu, is_write, need_perm) values
   ('admin_checkpoint_free', 'users', true, false),
   ('admin_checkpoint_block', 'users', true, false),
   ('admin_checkpoint_ok', 'users', true, false),
-  ('admin_checkpoint_note', 'users', true, false)
+  ('admin_checkpoint_note', 'users', true, false),
+  ('admin_checkpoint_suspend', 'users', true, false)
 on conflict do nothing;
 
 revoke all on function public.admin_checkpoint_list(text, integer), public.admin_checkpoint_free(text, uuid[], boolean, text),
-  public.admin_checkpoint_block(text, uuid, boolean, text), public.admin_checkpoint_ok(text, boolean, text), public.admin_checkpoint_note(text, text) from public, anon;
+  public.admin_checkpoint_block(text, uuid, boolean, text), public.admin_checkpoint_ok(text, boolean, text), public.admin_checkpoint_note(text, text), public.admin_checkpoint_suspend(text, boolean, timestamptz, text) from public, anon;
 grant execute on function public.admin_checkpoint_list(text, integer), public.admin_checkpoint_free(text, uuid[], boolean, text),
-  public.admin_checkpoint_block(text, uuid, boolean, text), public.admin_checkpoint_ok(text, boolean, text), public.admin_checkpoint_note(text, text) to authenticated;
+  public.admin_checkpoint_block(text, uuid, boolean, text), public.admin_checkpoint_ok(text, boolean, text), public.admin_checkpoint_note(text, text), public.admin_checkpoint_suspend(text, boolean, timestamptz, text) to authenticated;
 commit;

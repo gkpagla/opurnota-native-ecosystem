@@ -19,19 +19,20 @@ interface Acct {
 interface Ev { kind: string; detail: string | null; user_id: string | null; by: string; at: string }
 interface Phone {
   device_hash: string; accounts: number; has_guest: boolean; has_listener: boolean; first_seen: string; last_seen: string;
-  days_double_free: number; today_double_free: number; ok: boolean; ok_reason: string | null; users: Acct[]; events: Ev[];
+  days_double_free: number; today_double_free: number; suspend: { until: string | null; reason: string | null } | null; ok: boolean; ok_reason: string | null; users: Acct[]; events: Ev[];
 }
 interface Result { summary: { phones: number; accounts: number; double_free_today: number; ok_phones: number }; has_more: boolean; phones: Phone[] }
 type Filter = 'all' | 'new' | 'mixed' | 'ok';
 const FILTERS: Array<[Filter, string]> = [['all', 'সব'], ['new', 'নতুন'], ['mixed', 'গেস্ট + শ্রোতা'], ['ok', 'দেখা হয়েছে']];
 const PAGE = 30;
-const EV: Record<string, string> = { note: 'নোট', free_off: 'ফ্রি বন্ধ', free_on: 'ফ্রি চালু', block: 'ব্লক', unblock: 'আনব্লক', ok: '"ঠিক আছে" দেওয়া', unok: '"ঠিক আছে" তোলা' };
+const EV: Record<string, string> = { note: 'নোট', free_off: 'ফ্রি বন্ধ', free_on: 'ফ্রি চালু', block: 'ব্লক', unblock: 'আনব্লক', ok: '"ঠিক আছে" দেওয়া', unok: '"ঠিক আছে" তোলা', suspend: 'নতুন অ্যাকাউন্ট বন্ধ', unsuspend: 'নতুন অ্যাকাউন্ট আবার চালু' };
 const REASONS = ['পরিবারের ফোন', 'আমাদের টেস্ট ফোন', 'একই ফোনে একাধিক ফ্রি নিয়েছে'] as const;
 
 type Pending =
   | { t: 'free'; hash: string; users: Acct[]; off: boolean }
   | { t: 'block'; hash: string; user: Acct; blocked: boolean }
   | { t: 'ok'; hash: string; ok: boolean }
+  | { t: 'suspend'; hash: string; on: boolean; until: string | null; label: string }
   | { t: 'note'; hash: string };
 
 const mins = (s: number) => `${Math.floor(s / 60)} মি ${s % 60} সে`;
@@ -59,6 +60,8 @@ export function CheckPointInner() {
   const remember = () => window.sessionStorage.setItem('checkpoint-state', JSON.stringify({ filter, offset, open, y: window.scrollY }));
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
+  const [period, setPeriod] = useState<Record<string, string>>({}); // per phone: '' = until I turn it off, '1' | '7' | '30' days, or a date YYYY-MM-DD
+  const periodOf = (h: string) => period[h] ?? '';
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
 
@@ -79,6 +82,7 @@ export function CheckPointInner() {
     const sb = getSupabase();
     const r = pending.t === 'free' ? await sb.rpc('admin_checkpoint_free', { p_hash: pending.hash, p_users: pending.users.map(u => u.id), p_off: pending.off, p_reason: reason })
       : pending.t === 'block' ? await sb.rpc('admin_checkpoint_block', { p_hash: pending.hash, p_user: pending.user.id, p_blocked: pending.blocked, p_reason: reason })
+      : pending.t === 'suspend' ? await sb.rpc('admin_checkpoint_suspend', { p_hash: pending.hash, p_on: pending.on, p_until: pending.until, p_reason: reason })
       : pending.t === 'ok' ? await sb.rpc('admin_checkpoint_ok', { p_hash: pending.hash, p_ok: pending.ok, p_reason: reason })
       : await sb.rpc('admin_checkpoint_note', { p_hash: pending.hash, p_note: reason });
     setBusy(false);
@@ -88,9 +92,11 @@ export function CheckPointInner() {
 
   const title = !pending ? '' : pending.t === 'free' ? (pending.off ? 'ফ্রি মিনিট বন্ধ করবেন?' : 'ফ্রি মিনিট চালু করবেন?')
     : pending.t === 'block' ? (pending.blocked ? 'অ্যাকাউন্ট ব্লক করবেন?' : 'অ্যাকাউন্ট আনব্লক করবেন?')
+    : pending.t === 'suspend' ? (pending.on ? 'এই ফোন থেকে নতুন অ্যাকাউন্ট বন্ধ করবেন?' : 'এই ফোন থেকে নতুন অ্যাকাউন্ট আবার চালু করবেন?')
     : pending.t === 'ok' ? (pending.ok ? 'এই ফোন "ঠিক আছে" দেবেন?' : '"ঠিক আছে" তুলে নেবেন?') : 'নোট লিখুন';
   const summary = !pending ? null : pending.t === 'free' ? <>{pending.users.map(u => u.nickname).join(', ')}{pending.off ? ' — রোজকার ফ্রি মিনিট পাবে না (অ্যাডমিনের ফ্রি অফার বন্ধ হবে না)। টাকা দিয়ে সেশন করতে পারবে।' : ' — ফ্রি মিনিট আগামীকাল থেকে আবার পাবে।'}</>
     : pending.t === 'block' ? <>{pending.user.nickname}{pending.blocked ? ' — লগইন থাকলেও সেশন, চ্যাট, সবই আটকে যাবে।' : ' — আবার সব চালু হবে।'}</>
+    : pending.t === 'suspend' ? <>{pending.on ? `এই ফোন থেকে কেউ নতুন অ্যাকাউন্ট খুলতে পারবে না (${pending.label})। আগের অ্যাকাউন্ট যেমন আছে তেমনই থাকবে।` : 'এই ফোন থেকে আবার নতুন অ্যাকাউন্ট খোলা যাবে।'}</>
     : pending.t === 'ok' ? <>{pending.ok ? 'এই ফোন আর সন্দেহের তালিকায় আসবে না। কিছু আটকাবে না।' : 'ফোনটি আবার সন্দেহের তালিকায় ফিরবে।'}</> : <>নোটটি এই ফোনের ইতিহাসে থাকবে।</>;
 
   return <div className="mx-auto grid max-w-xl gap-3">
@@ -126,6 +132,7 @@ export function CheckPointInner() {
               {p.today_double_free > 0 && <Badge tone="danger">আজ দুবার ফ্রি</Badge>}
               {p.has_guest && p.has_listener && <Badge tone="warn">গেস্ট + শ্রোতা</Badge>}
               {p.ok && <Badge tone="ok">ঠিক আছে</Badge>}
+              {p.suspend && <Badge tone="danger">{p.suspend.until ? `নতুন অ্যাকাউন্ট বন্ধ · ${dhakaTime(p.suspend.until)} পর্যন্ত` : 'নতুন অ্যাকাউন্ট বন্ধ'}</Badge>}
             </div>
             <ul className="grid gap-1">
               {p.users.map(u => <li key={u.id}>
@@ -183,6 +190,23 @@ export function CheckPointInner() {
               <p className="text-xs text-ink-soft">ফ্রি বন্ধ করলে শুধু রোজকার ১ মিনিটের ফ্রি বন্ধ হয়। অ্যাডমিনের ফ্রি অফার (Guest ফ্রি মোড) বন্ধ হয় না, সেটা সবার জন্য আলাদা চলে।</p>
               <label className="flex items-center justify-between gap-2 text-xs font-semibold">এই ফোনের সবার রোজকার ফ্রি মিনিট চালু
                 <Switch label="সবার ফ্রি মিনিট" checked={on.length === p.users.length} onChange={v => { setDone(''); setError(''); setPending({ t: 'free', hash: p.device_hash, users: v ? p.users.filter(u => u.free_off) : on, off: !v }); }} /></label>
+              <div className="grid gap-2 rounded-xl bg-surface-2 p-3">
+                <label className="flex items-center justify-between gap-2 text-xs font-semibold">এই ফোন থেকে নতুন অ্যাকাউন্ট বন্ধ (সাসপেন্ড)
+                  <Switch label="ফোন সাসপেন্ড" checked={!!p.suspend} onChange={v => {
+                    setDone(''); setError('');
+                    const per = periodOf(p.device_hash);
+                    const until = !v || per === '' ? null : /^\d+$/.test(per) ? new Date(Date.now() + Number(per) * 86400000).toISOString() : new Date(`${per}T23:59:59+06:00`).toISOString();
+                    const label = per === '' ? 'আমি না খোলা পর্যন্ত' : /^\d+$/.test(per) ? `${per} দিন` : `${per} পর্যন্ত`;
+                    setPending({ t: 'suspend', hash: p.device_hash, on: v, until, label });
+                  }} /></label>
+                {!p.suspend && <div role="group" aria-label="কত দিনের জন্য" className="flex flex-wrap items-center gap-2">
+                  {([['', 'আমি না খোলা পর্যন্ত'], ['1', '১ দিন'], ['7', '৭ দিন'], ['30', '৩০ দিন']] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={periodOf(p.device_hash) === v}
+                    onClick={() => setPeriod(x => ({ ...x, [p.device_hash]: v }))} className={`rounded-xl border px-2.5 py-1 text-xs font-semibold ${periodOf(p.device_hash) === v ? 'border-primary bg-primary/10 text-primary-ink' : 'border-line text-ink-soft'}`}>{l}</button>)}
+                  <input type="date" aria-label="নিজের তারিখ" min={new Date(Date.now() + 6 * 3600_000 + 86400000).toISOString().slice(0, 10)} value={/^\d{4}-/.test(periodOf(p.device_hash)) ? periodOf(p.device_hash) : ''}
+                    onChange={e => setPeriod(x => ({ ...x, [p.device_hash]: e.target.value }))} className="rounded-lg border border-line bg-surface px-2 py-1 text-xs text-ink" />
+                </div>}
+                <p className="text-xs text-ink-soft">চালু থাকলে এই ফোন থেকে নতুন অ্যাকাউন্ট খোলা যাবে না। আগের অ্যাকাউন্ট আলাদা সুইচে ব্লক হয়। সময় শেষ হলে নিজে থেকে খুলে যায়।</p>
+              </div>
               <label className="flex items-center justify-between gap-2 text-xs font-semibold">এই ফোন "ঠিক আছে"
                 <Switch label="ঠিক আছে" checked={p.ok} onChange={v => { setDone(''); setError(''); setPending({ t: 'ok', hash: p.device_hash, ok: v }); }} /></label>
               {p.ok && p.ok_reason && <p className="text-xs text-ink-soft">কারণ: {p.ok_reason}</p>}
