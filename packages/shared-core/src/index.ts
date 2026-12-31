@@ -4,6 +4,7 @@ export * from './identity';
 export * from './money';
 export * from './rpc';
 export * from './backend-api';
+export * from './session-errors';
 export * from './admin-controls';
 export * from './strategy-v3';
 export * from './opportunity-centre';

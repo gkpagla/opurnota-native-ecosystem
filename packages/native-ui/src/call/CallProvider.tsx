@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Vibration } from 'react-native';
-import { LIVE_CALL_TIMINGS } from '@opurnota/shared-core';
+import { LIVE_CALL_TIMINGS, sessionUserMessage } from '@opurnota/shared-core';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSignedIn } from '../auth';
 import { taka } from '../format';
@@ -341,7 +341,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       }
       setState({ requestId: data, status: listenerId ? 'শ্রোতার কাছে সেশনের অনুরোধ পাঠানো হয়েছে…' : 'প্রস্তুত শ্রোতাদের কাছে রিকোয়েস্ট পাঠানো হয়েছে…' });
     } catch (err) {
-      setState({ busy: false, media: null, status: err instanceof Error ? err.message : 'সেশন শুরু হয়নি।' });
+      setState({ busy: false, media: null, status: sessionUserMessage(err instanceof Error ? err.message : '', 'সেশন শুরু হয়নি।') });
     } finally {
       preparing.current = false;
     }
@@ -387,7 +387,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         setState({ incoming: null, busy: false, status: accept ? 'রিকোয়েস্টটি আর উপলব্ধ নেই।' : 'রিকোয়েস্ট বন্ধ করা হয়েছে।' });
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'সেশন গ্রহণ করা যায়নি।';
+      const message = sessionUserMessage(err instanceof Error ? err.message : '', 'সেশন গ্রহণ করা যায়নি।');
       setState({ busy: false, status: message, prepError: accept ? { id: offer.dispatch_id, message } : null });
     } finally {
       if (reserved) void supabase.rpc('cash_reserve_call_answer', { p_dispatch: offer.dispatch_id, p_token: token, p_release: true }).then(() => undefined, () => undefined);
@@ -605,7 +605,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         session.join();
         setState({ agoraUid: provider.uid, remoteUid: session.remoteUid, speakerOn: media === 'video' });
       } catch (err) {
-        if (!isStopped()) void finish(true, err instanceof Error ? err.message : 'সেশন সংযুক্ত হয়নি।');
+        if (!isStopped()) void finish(true, sessionUserMessage(err instanceof Error ? err.message : '', 'সেশন সংযুক্ত হয়নি।'));
       }
     })();
 
