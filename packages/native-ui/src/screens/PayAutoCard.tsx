@@ -65,6 +65,7 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     if (value === null || value < 1 || value > 100000000) { setError('টাকার পরিমাণ সঠিকভাবে লিখুন।'); return; }
     if (!/^[A-Z0-9]{6,20}$/.test(id)) { setError('ট্রানজেকশন আইডি সঠিকভাবে লিখুন (ইংরেজি অক্ষর ও সংখ্যা)।'); return; }
     if (!method) { setError('আগে ওপরে থেকে কোন মাধ্যমে টাকা পাঠিয়েছেন (বিকাশ / নগদ / রকেট) তা বেছে নিন।'); return; }
+    if (/^(\+?88)?01\d{9}$/.test(id)) { setError('এটি ফোন নম্বর, ট্রানজেকশন আইডি নয়। পেমেন্টের মেসেজে থাকা TrxID / Txn ID লিখুন।'); return; }
     const shape: PayNumber['method'] | '' = /^\d+$/.test(id) ? 'rocket' : id.length === 8 ? 'nagad' : id.length === 10 ? 'bkash' : '';
     if (shape && shape !== method) { setError(`এই আইডি দেখে ${names[shape]}-এর মনে হচ্ছে, কিন্তু আপনি ${names[method]} বেছেছেন। সঠিক মাধ্যম বেছে নিন।`); return; }
     const num = from.replace(/[০-৯]/g, (c) => String('০১২৩৪৫৬৭৮৯'.indexOf(c))).replace(/\D/g, '').replace(/^88/, '');
@@ -78,6 +79,7 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     const r = String(res.data ?? '');
     if (res.error) { setError('আইডি জমা হয়নি। আবার চেষ্টা করুন।'); return; }
     if (r === 'invalid') { setError('আইডি সঠিক নয়। দেখে আবার লিখুন।'); return; }
+    if (r === 'bad_id') { setError('এই আইডি সঠিক নয়। ফোন নম্বর নয়, মেসেজে থাকা ট্রানজেকশন আইডি দিন এবং সঠিক মাধ্যম বেছে নিন।'); return; }
     if (r === 'need_number') { setError('নগদের নম্বর দিতে হবে।'); return; }
     if (r === 'used') { setError('এই আইডি আগেই ব্যবহার হয়েছে।'); return; }
     if (r === 'locked') { setError('অনেকবার ভুল হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।'); return; }
