@@ -259,7 +259,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
               {fsInfo ? (
                 <View style={{ alignItems: 'center', gap: 8, marginTop: 6 }}>
-                  <Text style={{ color: '#F5C451', fontSize: 20, fontWeight: '900', textAlign: 'center' }}>⭐ ফুল ফ্রেন্ডলি সেশন ⭐</Text>
+                  <Text style={{ color: '#F5C451', fontSize: 20, fontWeight: '900', textAlign: 'center' }}>⭐ সেশন প্যাকেজ ⭐</Text>
                   <Text style={{ color: '#FDE68A', fontWeight: '700', textAlign: 'center' }}>এটি সাধারণ সেশন নয়</Text>
                   <View style={{ borderColor: '#F5C451', borderWidth: 1.5, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: 'rgba(245,196,81,0.12)', alignItems: 'center', gap: 2 }}>
                     <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{fsInfo.name || 'সেশন প্যাকেজ'}</Text>
