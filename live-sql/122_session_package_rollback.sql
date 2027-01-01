@@ -279,6 +279,7 @@ begin
         'online', exists (select 1 from support_private.fs_online_listeners(null) o where o = p.id)) order by (f.user_id is null), p.nickname)
       from public.profiles p left join support_private.fs_listeners f on f.user_id = p.id where p.role = 'b' and p.phone not like 'deleted:%'), '[]'::jsonb));
 end $function$;
-drop function public.fs_set_package_enabled(uuid,boolean),public.fs_package_direct_listeners(uuid),public.admin_fs_package_action(uuid,text,boolean,text),support_private.fs_online_listeners(uuid,uuid);
--- Preserve package rows, soft deletion markers and listener opt-ins for recovery.
+drop function public.admin_fs_save_package(uuid,text,integer,integer,integer,text,boolean,text,text,text),public.fs_set_package_enabled(uuid,boolean,text),public.fs_package_direct_listeners(uuid),public.admin_fs_package_action(uuid,text,boolean,text),support_private.fs_online_listeners(uuid,uuid);
+drop function support_private.fs_effective_consent(text);
+-- Preserve package rows, soft deletion markers and listener opt-ins and consent audit entries for recovery.
 commit;

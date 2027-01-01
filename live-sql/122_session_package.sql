@@ -1,5 +1,15 @@
 begin;
-alter table support_private.fs_sessions add column list_open boolean not null default false, add column deleted_at timestamptz;
+alter table support_private.fs_sessions add column list_open boolean not null default false, add column deleted_at timestamptz,
+  add column listener_consent_text text not null default '' check (char_length(listener_consent_text)<=4000),
+  add column guest_info text not null default '' check (char_length(guest_info)<=4000);
+alter table support_private.fs_log add column session_id uuid references support_private.fs_sessions(id), add column consent_text text;
+
+create function support_private.fs_effective_consent(p_text text) returns text
+language sql stable set search_path='' as $$
+  select coalesce(nullif(btrim(p_text),''), (public.fs_terms()->>'listener'),
+    E'১. এটি ভিডিও সেশন প্যাকেজ।\n২. গেস্টের সঙ্গে আন্তরিক ও সম্মানজনক আচরণ করুন।\n৩. নিয়ম বুঝে সম্মতি দিন। প্রয়োজনে সাপোর্টে যোগাযোগ করুন।\n৪. গেস্ট রিপোর্ট করলে যাচাইয়ের পর আপনার আয় ফেরত নেওয়া হতে পারে।');
+$$;
+revoke all on function support_private.fs_effective_consent(text) from public,anon,authenticated;
 create table support_private.fs_package_listeners (
   session_id uuid not null references support_private.fs_sessions(id),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -61,7 +71,7 @@ CREATE OR REPLACE FUNCTION public.fs_sessions_listener()
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-select case when public.fs_am_selected() then coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'name',s.name,'seconds',s.seconds,'listener_paisa',s.listener_paisa,'enabled',coalesce(f.enabled,false)) order by s.guest_paisa desc,s.seconds desc) from support_private.fs_sessions s left join support_private.fs_package_listeners f on f.session_id=s.id and f.user_id=auth.uid() where s.active and s.deleted_at is null),'[]'::jsonb) else '[]'::jsonb end;
+select case when public.fs_am_selected() then coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'name',s.name,'seconds',s.seconds,'listener_paisa',s.listener_paisa,'enabled',coalesce(f.enabled,false),'consent_text',support_private.fs_effective_consent(s.listener_consent_text)) order by s.guest_paisa desc,s.seconds desc) from support_private.fs_sessions s left join support_private.fs_package_listeners f on f.session_id=s.id and f.user_id=auth.uid() where s.active and s.deleted_at is null),'[]'::jsonb) else '[]'::jsonb end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.fs_sessions_public()
@@ -74,7 +84,7 @@ declare me uuid := auth.uid();
 begin
   if not exists(select 1 from public.profiles where id=me and role='a') then return '[]'::jsonb; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'name',s.name,'seconds',s.seconds,'guest_paisa',s.guest_paisa,'charge_mode',s.charge_mode,
-    'can_select', s.list_open or public.fs_can_direct(),
+    'can_select', s.list_open or public.fs_can_direct(), 'guest_info', s.guest_info,
     'online',(select count(*) from support_private.fs_online_listeners(me,s.id) l
       where not support_private.lcb_off(l,'random') or ((s.list_open or public.fs_can_direct()) and not support_private.lcb_off(l,'direct'))))
     order by s.guest_paisa,s.seconds) from support_private.fs_sessions s where s.active and s.deleted_at is null),'[]'::jsonb);
@@ -91,26 +101,37 @@ declare me uuid := auth.uid();
 begin
   if not public.fs_am_selected() or support_private.is_blocked(me) then raise exception 'Listener access required' using errcode='42501'; end if;
   if p_on is null then raise exception 'Invalid toggle'; end if;
-  insert into support_private.fs_package_listeners as f(session_id,user_id,enabled,agreed_at)
-    select id,me,p_on,case when p_on then now() end from support_private.fs_sessions where active and deleted_at is null
-    on conflict(session_id,user_id) do update set enabled=excluded.enabled,agreed_at=coalesce(excluded.agreed_at,f.agreed_at);
-  insert into support_private.fs_log(user_id,action,agreement) values(me,case when p_on then 'on' else 'off' end,case when p_on then 'v1' end);
-  return p_on;
+  if p_on then
+    -- Legacy app sends true after accepting the shared terms. Custom text requires the new app.
+    insert into support_private.fs_package_listeners as f(session_id,user_id,enabled,agreed_at)
+      select id,me,true,now() from support_private.fs_sessions
+      where active and deleted_at is null and btrim(listener_consent_text)=''
+      for share
+      on conflict(session_id,user_id) do update set enabled=true,agreed_at=excluded.agreed_at;
+    insert into support_private.fs_log(user_id,action,agreement,session_id,consent_text)
+      select me,'on','v1',s.id,support_private.fs_effective_consent('') from support_private.fs_sessions s
+      where s.active and s.deleted_at is null and btrim(s.listener_consent_text)='';
+    return (public.fs_my_state()->>'enabled')::boolean;
+  end if;
+  update support_private.fs_package_listeners set enabled=false where user_id=me and enabled;
+  insert into support_private.fs_log(user_id,action) values(me,'off');
+  return false;
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.fs_set_package_enabled(p_session uuid,p_on boolean)
+CREATE OR REPLACE FUNCTION public.fs_set_package_enabled(p_session uuid,p_on boolean,p_accepted_text text default null)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-declare me uuid := auth.uid();
+declare me uuid := auth.uid(); consent text;
 begin
   if not public.fs_am_selected() or support_private.is_blocked(me) then raise exception 'Listener access required' using errcode='42501'; end if;
   if p_on is null then raise exception 'Invalid toggle'; end if;
-  perform 1 from support_private.fs_sessions where id=p_session and active and deleted_at is null for share;
+  select support_private.fs_effective_consent(listener_consent_text) into consent from support_private.fs_sessions where id=p_session and active and deleted_at is null for share;
   if not found then raise exception 'Session unavailable'; end if;
+  if p_on and p_accepted_text is distinct from consent then raise exception 'consent_required' using errcode='22023'; end if;
   insert into support_private.fs_package_listeners as f(session_id,user_id,enabled,agreed_at)
     values(p_session,me,p_on,case when p_on then now() end)
     on conflict(session_id,user_id) do update set enabled=excluded.enabled,agreed_at=coalesce(excluded.agreed_at,f.agreed_at);
-  insert into support_private.fs_log(user_id,action,agreement) values(me,case when p_on then 'on' else 'off' end,case when p_on then 'v1' end);
+  insert into support_private.fs_log(user_id,action,agreement,session_id,consent_text) values(me,case when p_on then 'on' else 'off' end,case when p_on then 'v1' end,p_session,case when p_on then consent end);
   return p_on;
 end;
 $$;
@@ -349,8 +370,29 @@ begin
   perform admin_core.write_audit(actor,'fs_session.'||p_action,'fs_session',p_id::text,p_reason,null,jsonb_build_object('enabled',p_on),'rpc');
 end;
 $$;
-revoke all on function public.fs_set_package_enabled(uuid,boolean) from public,anon,authenticated;
-grant execute on function public.fs_set_package_enabled(uuid,boolean) to authenticated;
+CREATE OR REPLACE FUNCTION public.admin_fs_save_package(p_id uuid,p_name text,p_seconds integer,p_guest_paisa integer,p_listener_paisa integer,p_mode text,p_active boolean,p_reason text,p_listener_consent_text text,p_guest_info text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+declare actor uuid := admin_core.require('rates.manage'); rid uuid; previous jsonb; updated jsonb;
+begin
+  if p_id is not null then
+    select jsonb_build_object('listener_consent_text',s.listener_consent_text,'guest_info',s.guest_info) into previous
+    from support_private.fs_sessions s where s.id=p_id and s.deleted_at is null for update;
+  end if;
+  rid := public.admin_fs_save_session(p_id,p_name,p_seconds,p_guest_paisa,p_listener_paisa,p_mode,p_active,p_reason);
+  update support_private.fs_sessions set listener_consent_text=btrim(coalesce(p_listener_consent_text,'')),
+    guest_info=btrim(coalesce(p_guest_info,''))
+    where id=rid returning jsonb_build_object('listener_consent_text',listener_consent_text,'guest_info',guest_info) into updated;
+  if updated is distinct from previous then
+    perform admin_core.write_audit(actor,'fs_session.copy','fs_session',rid::text,p_reason,previous,updated,'rpc');
+  end if;
+  return rid;
+end;
+$$;
+revoke all on function public.admin_fs_save_package(uuid,text,integer,integer,integer,text,boolean,text,text,text) from public,anon,authenticated;
+grant execute on function public.admin_fs_save_package(uuid,text,integer,integer,integer,text,boolean,text,text,text) to authenticated;
+
+revoke all on function public.fs_set_package_enabled(uuid,boolean,text) from public,anon,authenticated;
+grant execute on function public.fs_set_package_enabled(uuid,boolean,text) to authenticated;
 revoke all on function public.fs_package_direct_listeners(uuid) from public,anon,authenticated;
 grant execute on function public.fs_package_direct_listeners(uuid) to authenticated;
 revoke all on function public.admin_fs_package_action(uuid,text,boolean,text) from public,anon,authenticated;

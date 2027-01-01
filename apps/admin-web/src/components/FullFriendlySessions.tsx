@@ -8,7 +8,7 @@ import { taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 
-export type Session = { id: string; name: string; seconds: number; guest_paisa: number; listener_paisa: number; charge_mode: 'full' | 'per_minute'; active: boolean; list_open: boolean; listeners: { id: string; nickname: string | null; online: boolean }[] };
+export type Session = { id: string; name: string; seconds: number; guest_paisa: number; listener_paisa: number; charge_mode: 'full' | 'per_minute'; active: boolean; list_open: boolean; listener_consent_text?: string; guest_info?: string; listeners: { id: string; nickname: string | null; online: boolean }[] };
 export type Listener = { id: string; nickname: string | null; selected: boolean; enabled: boolean; online: boolean };
 export type History = { log: { at: string; action: 'on' | 'off'; nickname: string | null }[]; calls: { at: string; state: string; name: string | null; mode: string | null; seconds: number; guest_paisa: number; listener_paisa: number; connected_seconds: number | null; guest: string | null; listener: string | null; charged: number; refunded: number; earned: number }[] };
 export type Overview = { sessions: Session[]; listeners: Listener[] };
@@ -26,7 +26,7 @@ function Page() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null); // session id, or 'new'
-  const [form, setForm] = useState({ name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '' });
+  const [form, setForm] = useState({ name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '', listenerConsent: '', guestInfo: '' });
   const [terms, setTerms] = useState({ listener: '', guest: '', reason: '' });
   const [termsMsg, setTermsMsg] = useState('');
   const [directN, setDirectN] = useState<number | null>(null);
@@ -46,8 +46,8 @@ function Page() {
 
   function edit(s: Session | null) {
     setEditing(s ? s.id : 'new');
-    setForm(s ? { name: s.name, minutes: String(s.seconds / 60), guest: String(s.guest_paisa / 100), listener: String(s.listener_paisa / 100), mode: s.charge_mode, active: s.active, reason: '' }
-      : { name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '' });
+    setForm(s ? { name: s.name, minutes: String(s.seconds / 60), guest: String(s.guest_paisa / 100), listener: String(s.listener_paisa / 100), mode: s.charge_mode, active: s.active, reason: '', listenerConsent: s.listener_consent_text ?? '', guestInfo: s.guest_info ?? '' }
+      : { name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '', listenerConsent: '', guestInfo: '' });
   }
   async function save() {
     const minutes = Number(form.minutes), guest = Math.round(Number(form.guest) * 100), listener = Math.round(Number(form.listener) * 100);
@@ -56,9 +56,10 @@ function Page() {
     }
     if (form.reason.trim().length < 3) { setError('কারণ লিখুন।'); return; }
     setBusy(true); setError('');
-    const { error } = await getSupabase().rpc('admin_fs_save_session', {
+    const { error } = await getSupabase().rpc('admin_fs_save_package', {
       p_id: editing === 'new' ? null : editing, p_name: form.name.trim(), p_seconds: minutes * 60, p_guest_paisa: guest,
       p_listener_paisa: listener, p_mode: form.mode, p_active: form.active, p_reason: form.reason.trim(),
+      p_listener_consent_text: form.listenerConsent, p_guest_info: form.guestInfo,
     });
     setBusy(false);
     if (error) setError('সেভ হয়নি।'); else { setEditing(null); await load(); }
@@ -135,6 +136,14 @@ function Page() {
           <Select value={form.mode} onChange={e => setForm({ ...form, mode: e.target.value })}>
             <option value="full">{modeLabel.full}</option><option value="per_minute">{modeLabel.per_minute}</option>
           </Select></label>
+        <label className="grid gap-1" htmlFor="package-consent">শ্রোতার সম্মতির লেখা
+          <textarea id="package-consent" className="min-h-32 rounded-xl border border-line bg-transparent p-2" maxLength={4000}
+            value={form.listenerConsent} onChange={e => setForm({ ...form, listenerConsent: e.target.value })} />
+        </label>
+        <label className="grid gap-1" htmlFor="package-guest-info">গেস্টের জন্য তথ্য (Info)
+          <textarea id="package-guest-info" className="min-h-32 rounded-xl border border-line bg-transparent p-2" maxLength={4000}
+            value={form.guestInfo} onChange={e => setForm({ ...form, guestInfo: e.target.value })} />
+        </label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} /> চালু</label>
         <label className="grid gap-1">কারণ<Input value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></label>
         <div className="flex gap-2"><Button type="submit" disabled={busy}>সেভ</Button><Button type="button" variant="secondary" onClick={() => setEditing(null)}>বাতিল</Button></div>
