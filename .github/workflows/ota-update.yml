@@ -60,15 +60,10 @@ jobs:
       version: ${{ steps.info.outputs.version }}
       version_code: ${{ steps.info.outputs.version_code }}
     steps:
-      - name: Verify Session Package OTA source
-        if: inputs.action == 'publish'
-        env:
-          SOURCE_REF: ${{ inputs.source_ref }}
-          TARGET_TAG: ${{ inputs.tag }}
+      - name: Only main may publish
+        if: inputs.action == 'publish' && github.ref != 'refs/heads/main'
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/ota-src/session-package-guest" ] || [ "$SOURCE_REF" != "ota-src/session-package-guest" ] || [ "$TARGET_TAG" != "guest-v1.0.4" ]; then
-            echo "::error::Session Package OTA requires its matching release branch, source and app tag."; exit 1
-          fi
+          echo "::error::Run OTA publish from the main branch."; exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
