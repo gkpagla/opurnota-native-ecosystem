@@ -346,7 +346,8 @@ export function HomeSupportCard() {
           {unread ? <View style={{ position: 'absolute', top: -6, right: -12, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
             <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{unread}</Text></View> : null}
         </View>
-        <Text style={label}>{unread ? 'নতুন মেসেজ এসেছে' : 'লাইভ চ্যাট'}</Text>
+        <Text style={label}>{unread ? 'নতুন মেসেজ এসেছে' : 'হেল্পলাইন'}</Text>
+        {unread ? null : <Text style={{ color: colors.textSoft, fontSize: 10, textAlign: 'center' as const }}>সমস্যা হলে মেসেজ করুন</Text>}
       </Pressable>
       {wa ? (
         <>

@@ -246,7 +246,7 @@ export function SupportChat({ topic = 'message', notice }: { topic?: SupportTopi
 export function SupportScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen fill title="লাইভ চ্যাট" subtitle="অ্যাডমিনের সাথে সরাসরি কথা বলুন">
+      <Screen fill title="হেল্পলাইন" subtitle="সমস্যা হলে মেসেজ করুন, অ্যাডমিন উত্তর দেবেন">
         <SupportChat />
       </Screen>
     </KeyboardAvoidingView>
