@@ -102,11 +102,11 @@ export function GuestHomeScreen({ callSlot }: { callSlot?: (rates: Partial<Recor
 
   return (
     <Screen deep title="অপূর্ণতা" subtitle={`${profile.nickname || 'বন্ধু'} • গেস্ট`} onRefresh={() => { setRefreshing(true); void refreshAll().finally(() => setRefreshing(false)); }} refreshing={refreshing}
-      right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="ওয়ালেট খুলুন" onPress={() => nav.setTab('wallet')} hitSlop={6}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(242,201,107,0.6)', paddingLeft: 12, paddingRight: 4, paddingVertical: 4 }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1.5, borderColor: 'rgba(242,201,107,0.6)', paddingLeft: 8, paddingRight: 3, paddingVertical: 3 }}>
           <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={{ color: colors.gold, fontWeight: '800', fontSize: 14 }}>{balance === null ? '৳…' : taka(balance)}</Text>
-          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.canopy, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>+</Text></View>
+          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.canopy, fontWeight: '900', fontSize: 16, lineHeight: 18 }}>+</Text></View>
         </Pressable>
         <HeaderIcon glyph={<BellIcon color={colors.white} />} label="নোটিশ বোর্ড" onPress={() => nav.push({ name: 'announcements' })} />
       </View>}>

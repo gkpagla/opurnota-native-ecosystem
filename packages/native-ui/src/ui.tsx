@@ -71,14 +71,14 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
     <ScrollCtx.Provider value={reveal}>
     <View ref={root} style={[st.screen, { paddingTop: deep ? 0 : insets.top, paddingBottom: Math.max(insets.bottom, keyboard) }]}>
       {title !== undefined && (
-        <View style={[st.header, deep && st.headerDeep, deep && { paddingTop: insets.top + 12 }]}>
+        <View style={[st.header, deep && st.headerDeep, deep && { paddingTop: insets.top + 12, gap: 6, paddingHorizontal: 12 }]}>
           {onBack && (
             <Pressable accessibilityRole="button" accessibilityLabel="পেছনে যান" onPress={onBack} hitSlop={12} style={[st.iconBtn, deep && st.iconBtnDeep]}>
               <Text style={[st.backText, deep && { color: colors.white }]}>‹</Text>
             </Pressable>
           )}
           {showMenu && nav && <MenuButton onPress={nav.openDrawer} light={deep} />}
-          {deep && !onBack ? <BrandLogo size={46} /> : null}
+          {deep && !onBack ? <BrandLogo size={40} /> : null}
           <View style={{ flex: 1, minWidth: 56 }}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} numberOfLines={1} style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
             {subtitle ? <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[st.headerSub, deep && { color: colors.mint, fontWeight: '600' }]}>{subtitle}</Text> : null}
