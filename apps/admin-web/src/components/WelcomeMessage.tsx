@@ -33,6 +33,7 @@ function Page() {
 
   async function save() {
     if (busy) return;
+    if (count > 1000) { setError('লেখা ১০০০ অক্ষরের বেশি হয়েছে। ' + (count - 1000) + ' অক্ষর কমিয়ে আবার সেভ করুন।'); return; }
     if (enabled && !body.trim()) { setError('চালু রাখতে হলে বার্তার লেখা দিন।'); return; }
     setBusy(true); setError(''); setDone('');
     const { error } = await getSupabase().rpc('admin_set_welcome_message', { p_enabled: enabled, p_body: body });
@@ -42,6 +43,7 @@ function Page() {
     await load();
   }
 
+  const count = [...body.trim()].length;
   const changed = saved && (saved.enabled !== enabled || saved.body !== body);
   const editable = can('support.manage');
   return <div className="grid gap-3">
@@ -58,10 +60,11 @@ function Page() {
         <Switch checked={enabled} onChange={setEnabled} label="স্বাগত বার্তা চালু" disabled={!editable || busy} />
       </div>
       <label className="grid gap-1.5 text-sm font-semibold">বার্তার লেখা
-        <Textarea rows={16} value={body} onChange={e => setBody(e.target.value)} disabled={!editable || busy} maxLength={3000} />
+        <Textarea rows={16} value={body} onChange={e => setBody(e.target.value)} disabled={!editable || busy} />
+        <span className={count > 1000 ? 'text-xs font-semibold text-red-600' : 'text-xs font-normal text-ink-soft'}>{count} / ১০০০ অক্ষর{count > 1000 ? ' · অনেক বড়, ছোট করুন' : ''}</span>
       </label>
       <p className="text-xs text-ink-soft">পরিবর্তন শুধু পরে রেজিস্টার করা গেস্টদের জন্য। যাদের কাছে আগেই গেছে তাদেরটা বদলাবে না। শ্রোতা ও ওয়েবসাইটের ভিজিটর পাবে না।</p>
-      {editable && <Button type="button" disabled={busy || !changed} onClick={() => void save()}>{busy ? 'সেভ হচ্ছে…' : 'সেভ করুন'}</Button>}
+      {editable && <Button type="button" disabled={busy || !changed || count > 1000} onClick={() => void save()}>{busy ? 'সেভ হচ্ছে…' : 'সেভ করুন'}</Button>}
       <p className="text-xs text-ink-soft">সর্বশেষ পরিবর্তন: {dhakaTime(saved.updatedAt)}</p>
     </Card>}
   </div>;
