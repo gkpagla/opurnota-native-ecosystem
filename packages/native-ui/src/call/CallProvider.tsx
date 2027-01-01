@@ -405,8 +405,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
       checking = true;
       heartbeat = now;
       try {
-        const { data, error } = await supabase.rpc('cash_confirm_call', { p_call: call });
+        // A stuck request must not block the next heartbeat (slow network): give up waiting after 6 s.
+        const timeout = new Promise<{ data: null; error: { message: string } }>((resolve) => setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), 6000));
+        const { data, error } = await Promise.race([supabase.rpc('cash_confirm_call', { p_call: call }), timeout]);
         if (isStopped()) return;
+        // Start the phone's call service as soon as this phone is in the call, not only after its own first reply had a deadline:
+        // it keeps beating while the screen is locked or another app is in front (JS timers pause there).
+        if (!nativeBeat) { nativeBeat = true; callNative?.setCallMediaActive(true, media === 'video', call); }
         if (error) setState({ status: 'সেশনের সংযোগ যাচাই হচ্ছে…' });
         else if (typeof data === 'string' && Number.isFinite(Date.parse(data))) {
           deadline = Date.parse(data);
@@ -481,7 +486,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             onConnected: (isConnected) => {
               connected = isConnected;
               // The phone's call service beats only while Agora is really connected: stop on a drop, resume on reconnect.
-              if (deadline !== null) {
+              if (deadline !== null || nativeBeat) {
                 const want = isConnected;
                 if (want !== nativeBeat) { nativeBeat = want; callNative?.setCallMediaActive(true, media === 'video', want ? call : null); }
               }
