@@ -88,7 +88,7 @@ function FullFriendlyCard() {
         </View>
       ))}
       {info && <PackageTextDialog title={info.name} details={`${count(info.seconds / 60)} মিনিট · ${taka(info.guest_paisa)}`}
-        text={info.guest_info ?? ''} onClose={() => setInfo(null)} />}
+        text={`${info.charge_mode === 'full' ? 'সংযোগ হলেই পুরো দাম কাটা হবে' : 'মিনিট হিসেবে কাটা হবে'}\n\n${info.guest_info ?? ''}`} onClose={() => setInfo(null)} />}
       <Modal visible={Boolean(selected)} transparent animationType="slide" onRequestClose={() => select(null)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
           {selected && (
