@@ -11,6 +11,7 @@ import { dhakaTime, ROLE_NAMES } from '@/src/lib/format';
 import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Button, Card, cx, EmptyState, Field, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
+import { useKeptState } from '@/src/lib/nav';
 
 /** Row of public.admin_safety_reports (supabase/sandbox/migrations/20261215000000_safety_rating_report_block.sql). */
 interface ReportRow {
@@ -92,7 +93,7 @@ export default function SafetyPage() {
 }
 
 function Safety() {
-  const [tab, setTab] = useState<Tab>('reports');
+  const [tab, setTab] = useKeptState<Tab>('tab', 'reports');
   const [missing, setMissing] = useState(false);
   const tabs: [Tab, string][] = [['reports', "Report list"], ['review', "Review list"], ['thresholds', 'Thresholds']];
   return (

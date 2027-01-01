@@ -15,6 +15,7 @@ import {
 } from '@/src/lib/operations';
 import { Badge, Button, Card, cx, EmptyState, Field, Input, Notice, Select } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
+import { useKeptState } from '../lib/nav';
 
 const STATUS = {
   pending: { label: "Pending", tone: 'warn' },
@@ -28,7 +29,7 @@ type Pending = { row: CashRequest; action: 'approved' | 'paid' | 'rejected'; met
 export function CashRequestQueue() {
   const { can } = useAdminSession();
   const canManage = can('payouts.manage');
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [pendingOnly, setPendingOnly] = useState(true);
   const [rows, setRows] = useState<CashRequest[] | null>(null);
   const [failed, setFailed] = useState(false);

@@ -7,6 +7,7 @@ import { RewardSettingsForm } from '@/src/components/rewards/RewardSettingsForm'
 import { TaskRewards } from '@/src/components/rewards/TaskRewards';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { cx, Notice, PageHeader } from '@/src/ui/primitives';
+import { useKeptState } from '@/src/lib/nav';
 
 const TABS = [
   { id: 'ledger', label: "Reward" },
@@ -26,7 +27,7 @@ export default function RewardsPage() {
 
 function Rewards() {
   const { can } = useAdminSession();
-  const [tab, setTab] = useState<Tab>('ledger');
+  const [tab, setTab] = useKeptState<Tab>('tab', 'ledger');
   const canManage = can('rewards.manage');
 
   return (

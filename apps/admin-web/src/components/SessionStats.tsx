@@ -10,6 +10,8 @@ import {
 import { RefreshControl } from '@/src/components/RefreshControl';
 import { BusyHoursBox } from '@/src/components/BusyHours';
 import { Button, Card, EmptyState, Input, PageHeader, Stat } from '@/src/ui/primitives';
+import { BackLink } from '../lib/nav';
+import { useKeptState } from '../lib/nav';
 
 function cardInfo(kind: StatKind, s: SessionStats | null): { value: string; hint: string } {
   if (!s) return { value: '—', hint: ' ' };
@@ -63,7 +65,7 @@ function fmtDate(value: string) {
 
 export function SessionStatDetails({ kind }: { kind: StatKind }) {
   const today = todayDhaka();
-  const [period, setPeriod] = useState<Period>('today');
+  const [period, setPeriod] = useKeptState<Period>('period', 'today');
   const [from, setFrom] = useState(today.slice(0, 8) + '01');
   const [to, setTo] = useState(today);
   const range = rangeFor(period, from, to);
@@ -108,7 +110,7 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
     <>
       <PageHeader title={STAT_TITLES[kind]} description="Totals load when you open or refresh this page" />
       <div className="flex items-center justify-between">
-        <Link href="/" className="text-sm font-semibold text-primary-ink">← Dashboard</Link>
+        <BackLink fallback="/" className="text-sm font-semibold text-primary-ink">← Dashboard</BackLink>
       </div>
       <Card>
         <div role="group" aria-label="Period" className="mb-4 flex flex-wrap gap-2">

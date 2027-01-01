@@ -27,6 +27,7 @@ import {
 import { Badge, Button, Card, cx, EmptyState, Field, Input, Notice, PageHeader, Stat } from '@/src/ui/primitives';
 import { ChatGiftCard } from '@/src/components/ChatGiftCard';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
+import { useKeptState } from '@/src/lib/nav';
 
 type Tab = 'reports' | 'suspensions' | 'violations' | 'settings';
 const TABS: { key: Tab; label: string }[] = [
@@ -57,7 +58,7 @@ function AppChat() {
   const { can } = useAdminSession();
   const canManage = can('users.manage');
   const canRates = can('rates.manage');
-  const [tab, setTab] = useState<Tab>('reports');
+  const [tab, setTab] = useKeptState<Tab>('tab', 'reports');
   const [summary, setSummary] = useState<ChatSummary | null>(null);
   const [settings, setSettings] = useState<ChatSettingsRow | null>(null);
   const [reports, setReports] = useState<ChatReportRow[] | null>(null);

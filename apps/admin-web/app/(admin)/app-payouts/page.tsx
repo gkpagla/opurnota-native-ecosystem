@@ -25,6 +25,7 @@ import {
 } from '@/src/lib/operations';
 import { Badge, Button, Card, cx, EmptyState, Field, Input, Notice, PageHeader } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
+import { useKeptState } from '@/src/lib/nav';
 
 const TABS: { status: AppPayoutStatus; label: string }[] = [
   { status: 'pending', label: "Pending" },
@@ -52,8 +53,8 @@ export default function AppPayoutsPage() {
 function AppPayouts() {
   const { can } = useAdminSession();
   const canManage = can('payouts.manage');
-  const [status, setStatus] = useState<AppPayoutStatus>('pending');
-  const [offset, setOffset] = useState(0);
+  const [status, setStatus] = useKeptState<AppPayoutStatus>('status', 'pending');
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [rows, setRows] = useState<Withdrawal[] | null>(null);
   const [total, setTotal] = useState(0);
   const [walletKyc, setWalletKyc] = useState<Map<string, boolean> | null>(null);

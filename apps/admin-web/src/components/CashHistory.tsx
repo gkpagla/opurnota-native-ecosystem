@@ -6,6 +6,8 @@ import { RequirePermission } from './AdminShell';
 import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, cx, Notice } from '@/src/ui/primitives';
+import { BackLink } from '../lib/nav';
+import { useKeptState } from '../lib/nav';
 
 type Row = { id: string; name: string; phone: string | null; paisa: number; method: string | null; trx: string | null; sender: string | null; requested: string; decided: string | null; by: string | null; how: 'auto' | 'notif' | 'hand' };
 const M: Record<string, string> = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' };
@@ -16,8 +18,8 @@ export function CashHistory() {
 }
 
 function Page() {
-  const [status, setStatus] = useState<'approved' | 'rejected'>('approved');
-  const [offset, setOffset] = useState(0);
+  const [status, setStatus] = useKeptState<'approved' | 'rejected'>('status', 'approved');
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [rows, setRows] = useState<Row[]>();
   const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
@@ -31,7 +33,7 @@ function Page() {
   useEffect(() => { void load(); }, [load]);
   return <div className="mx-auto grid max-w-xl gap-3">
     <div className="flex items-center gap-2">
-      <Link href="/payouts" aria-label="ফিরে যান" className="grid size-9 place-items-center rounded-xl bg-surface-2 text-primary-ink">‹</Link>
+      <BackLink fallback="/payouts" aria-label="ফিরে যান" className="grid size-9 place-items-center rounded-xl bg-surface-2 text-primary-ink">‹</BackLink>
       <h1 className="text-xl font-bold">ডিপোজিটের তালিকা</h1>
     </div>
     <div className="inline-flex w-fit rounded-xl border border-line bg-surface p-1">

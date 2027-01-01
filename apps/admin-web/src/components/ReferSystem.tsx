@@ -7,6 +7,7 @@ import { dhakaTime, taka } from '../lib/format';
 import { getSupabase, isMissingFunction } from '../lib/supabase';
 import { ReasonDialog } from '../ui/ReasonDialog';
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, PageHeader, Stat, Switch } from '../ui/primitives';
+import { useKeptState } from '../lib/nav';
 
 type Settings = { enabled: boolean; rate_bps: number; claim_days: number };
 type Overview = { settings: Settings; today_paisa: number; month_paisa: number; total_paisa: number; links: number; guests: number; listeners: number; errors: number };
@@ -34,7 +35,7 @@ function Panel() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [links, setLinks] = useState<LinkRow[]>([]);
   const [bonuses, setBonuses] = useState<BonusRow[]>([]);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useKeptState('search', '');
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
   const [message, setMessage] = useState('');
   const [rate, setRate] = useState('10');

@@ -7,6 +7,7 @@ import { RequirePermission } from '@/src/components/AdminShell';
 import { UserSupportChat } from '@/src/components/UserSupportChat';
 import { getSupabase } from '@/src/lib/supabase';
 import { Notice, PageHeader } from '@/src/ui/primitives';
+import { BackLink } from '@/src/lib/nav';
 
 export default function SupportConversationPage() {
   const { id } = useParams<{ id: string }>();
@@ -34,9 +35,9 @@ function Conversation({ id }: { id: string }) {
     return () => { active = false; };
   }, [id]);
   return <>
-    {!thread && <Link href="/support" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-ink">
+    {!thread && <BackLink fallback="/support" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-ink">
       ← সাপোর্ট ইনবক্সে ফিরুন
-    </Link>}
+    </BackLink>}
     <PageHeader title={thread?.nickname || 'সাপোর্ট চ্যাট'} />
     {failed ? <Notice tone="danger">চ্যাট লোড হয়নি। আবার চেষ্টা করুন।</Notice>
       : thread === undefined ? <p role="status">লোড হচ্ছে…</p>

@@ -13,6 +13,7 @@ import {
 } from '../../lib/rewards';
 import { Badge, Button, Card, cx, EmptyState, Notice, Stat } from '../../ui/primitives';
 import { ReasonDialog } from '../../ui/ReasonDialog';
+import { useKeptState } from '../../lib/nav';
 
 const FILTERS: Array<{ id: RewardStatus | null; label: string }> = [
   { id: 'held', label: "Held" },
@@ -26,7 +27,7 @@ const STATUS_TONE = { held: 'warn', released: 'ok', reversed: 'danger' } as cons
 type Pending = { kind: 'reverse'; reward: RewardRow } | { kind: 'release' };
 
 export function RewardLedger({ canManage }: { canManage: boolean }) {
-  const [filter, setFilter] = useState<RewardStatus | null>('held');
+  const [filter, setFilter] = useKeptState<RewardStatus | null>('filter', 'held');
   const [rows, setRows] = useState<RewardRow[] | null>(null);
   const [missing, setMissing] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);

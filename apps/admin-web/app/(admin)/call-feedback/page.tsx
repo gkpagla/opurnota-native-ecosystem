@@ -5,6 +5,7 @@ import { RequirePermission } from '@/src/components/AdminShell';
 import { dhakaTime, ROLE_NAMES } from '@/src/lib/format';
 import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Card, EmptyState, Field, Notice, PageHeader, Select } from '@/src/ui/primitives';
+import { useKeptState } from '@/src/lib/nav';
 
 /** Row of public.admin_call_feedback (live-sql/52_call_feedback.sql). Private: never shown to the other person, not part of any rating. */
 interface FeedbackRow {
@@ -19,7 +20,7 @@ export default function CallFeedbackPage() {
 }
 
 function CallFeedback() {
-  const [kind, setKind] = useState<'all' | 'liked' | 'disliked'>('all');
+  const [kind, setKind] = useKeptState<'all' | 'liked' | 'disliked'>('kind', 'all');
   const [rows, setRows] = useState<FeedbackRow[] | null>(null);
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
   useEffect(() => {

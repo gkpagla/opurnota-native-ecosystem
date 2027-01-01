@@ -7,6 +7,7 @@ import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Button, Card, EmptyState, Notice, Stat, Switch } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
+import { useKeptState } from '../lib/nav';
 
 /** public.admin_checkpoint_* (live-sql/114_checkpoint.sql). Phones with more than one account. Nothing here acts by itself: every change is an admin tap. */
 interface Web { ip: string | null; fp?: string | null; info: { model?: string; os?: string; browser?: string; city?: string; region?: string; country?: string; net?: string } | null }
@@ -43,21 +44,12 @@ export function CheckPoint() {
 }
 
 export function CheckPointInner() {
-  // Remembers filter, page, open card and scroll while an admin visits a profile, so Back lands on the same place.
-  const saved = useRef<{ filter: Filter; offset: number; open: string | null; y: number } | null>(null);
-  if (saved.current === null && typeof window !== 'undefined') {
-    try { saved.current = JSON.parse(window.sessionStorage.getItem('checkpoint-state') ?? 'null'); } catch { /* ignore */ }
-    saved.current ??= { filter: 'all', offset: 0, open: null, y: 0 };
-  }
-  const [filter, setFilter] = useState<Filter>(saved.current?.filter ?? 'all');
-  const [offset, setOffset] = useState(saved.current?.offset ?? 0);
+  const [filter, setFilter] = useKeptState<Filter>('filter', 'all');
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [tick, setTick] = useState(0);
   const [data, setData] = useState<Result | null>(null);
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
-  const [open, setOpen] = useState<string | null>(saved.current?.open ?? null);
-  const restored = useRef(false);
-  useEffect(() => { if (data && !restored.current) { restored.current = true; const y = saved.current?.y ?? 0; if (y) setTimeout(() => window.scrollTo(0, y), 50); } }, [data]);
-  const remember = () => window.sessionStorage.setItem('checkpoint-state', JSON.stringify({ filter, offset, open, y: window.scrollY }));
+  const [open, setOpen] = useKeptState<string | null>('open', null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [period, setPeriod] = useState<Record<string, string>>({}); // per phone: '' = until I turn it off, '1' | '7' | '30' days, or a date YYYY-MM-DD
@@ -136,7 +128,7 @@ export function CheckPointInner() {
             </div>
             <ul className="grid gap-1">
               {p.users.map(u => <li key={u.id}>
-                <Link href={`/users/${u.id}?from=checkpoint`} onClick={remember} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 font-semibold text-primary-ink">
+                <Link href={`/users/${u.id}?from=checkpoint`} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 font-semibold text-primary-ink">
                   <span className="underline">{u.nickname || 'ইউজার'}</span>
                   <span className="text-xs font-normal text-ink-soft">{u.role === 'b' ? 'শ্রোতা' : 'গেস্ট'} · {u.phone ?? '—'}</span>
                   {u.blocked && <Badge tone="danger">ব্লক</Badge>}
@@ -163,7 +155,7 @@ export function CheckPointInner() {
           {isOpen && <div className="grid gap-3">
             {p.users.map(u => <div key={u.id} className="grid gap-1 rounded-xl bg-surface-2 p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/users/${u.id}?from=checkpoint`} onClick={remember} className="font-bold text-primary-ink underline">{u.nickname || 'ইউজার'}</Link>
+                <Link href={`/users/${u.id}?from=checkpoint`} className="font-bold text-primary-ink underline">{u.nickname || 'ইউজার'}</Link>
                 <Badge>{u.role === 'b' ? 'শ্রোতা' : 'গেস্ট'}</Badge>
                 {u.blocked && <Badge tone="danger">ব্লক</Badge>}
                 {u.closed && <Badge tone="danger">বন্ধ অ্যাকাউন্ট</Badge>}

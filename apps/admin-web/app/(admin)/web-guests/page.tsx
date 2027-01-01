@@ -6,6 +6,7 @@ import { dhakaTime } from '@/src/lib/format';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { getSupabase, isMissingFunction } from '@/src/lib/supabase';
 import { Badge, Button, Card, EmptyState, Notice, PageHeader, Stat } from '@/src/ui/primitives';
+import { useKeptState } from '@/src/lib/nav';
 
 /** public.admin_web_guests (live-sql/83_web_taps_guests_split.sql). Website visitors (not registered = "অতিথি"): connected calls and taps that did not connect, in one list. */
 interface DeviceInfo { model?: string; os?: string; os_version?: string; browser?: string; browser_version?: string; screen?: string; mobile?: boolean; stuck?: string; country?: string; region?: string; city?: string; net?: string }
@@ -107,8 +108,8 @@ function WebGuests() {
   const [ask, setAsk] = useState<string | null>(null); // 'all' or a guest id waiting for "yes"
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
-  const [day, setDay] = useState<string | null>(null);
-  const [offset, setOffset] = useState(0);
+  const [day, setDay] = useKeptState<string | null>('day', null);
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [data, setData] = useState<Result | null>(null);
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
   const [tick, setTick] = useState(0);

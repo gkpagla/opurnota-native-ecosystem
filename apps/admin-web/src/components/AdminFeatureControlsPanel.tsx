@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { TargetRole } from '@opurnota/feature-flags';
+import { useKeptState } from '../lib/nav';
 import {
   DEFAULT_ADMIN_NATIVE_VALUES,
   clampRollout,
@@ -48,8 +49,8 @@ export function AdminFeatureControlsPanel({
 
   const [items, setItems] = useState<AdminFeatureControlItem[]>(initial.items);
   const [runtimeValues, setRuntimeValues] = useState<AdminNativeRuntimeValues>(initial.runtimeValues);
-  const [groupFilter, setGroupFilter] = useState<'all' | AdminControlGroup>('all');
-  const [search, setSearch] = useState('');
+  const [groupFilter, setGroupFilter] = useKeptState<'all' | AdminControlGroup>('groupFilter', 'all');
+  const [search, setSearch] = useKeptState('search', '');
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
 

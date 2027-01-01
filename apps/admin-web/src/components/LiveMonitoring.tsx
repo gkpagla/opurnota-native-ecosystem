@@ -7,6 +7,7 @@ import { useLiveMonitoring, elapsed } from '@/src/lib/live-monitoring';
 import { dhakaTime } from '@/src/lib/format';
 import { Card, PageHeader } from '@/src/ui/primitives';
 import { SessionStatCards } from '@/src/components/SessionStats';
+import { BackLink } from '../lib/nav';
 
 function LiveLabel() {
   return <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary-ink"><span className="size-2 rounded-full bg-emerald-500" />Live</span>;
@@ -57,7 +58,7 @@ export function LiveMonitoringDetails({ kind }: { kind: 'users' | 'sessions' }) 
     <>
       <PageHeader title={kind === 'users' ? 'Live Users' : 'Live Sessions'} description="Current activity · updates every 10 seconds" />
       <div className="flex items-center justify-between">
-        <Link href="/" className="text-sm font-semibold text-primary-ink">← Dashboard</Link>
+        <BackLink fallback="/" className="text-sm font-semibold text-primary-ink">← Dashboard</BackLink>
         <LiveLabel />
       </div>
       {kind === 'users' && can('notices.manage') && (

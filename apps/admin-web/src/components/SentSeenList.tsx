@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getSupabase } from '../lib/supabase';
 import { dhakaTime } from '../lib/format';
 import { Button, Card } from '../ui/primitives';
+import { useKeptState } from '../lib/nav';
 
 type Sent = { id: string; audience: string; sent_at: string; recipients: number; seen: number; body: string | null; media: 'image' | 'video' | null };
 type Person = { name: string; role: string; at?: string | null };
@@ -17,7 +18,7 @@ const WHO: Record<string, string> = { a: 'সব Guest', b: 'সব Listener', l
 export function SentSeenList({ live, refreshKey }: { live: boolean; refreshKey: number }) {
   const [rows, setRows] = useState<Sent[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useKeptState<string | null>('open', null);
   const [detail, setDetail] = useState<Detail | null>(null);
 
   const load = useCallback(async () => {

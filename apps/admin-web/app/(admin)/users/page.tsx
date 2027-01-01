@@ -7,6 +7,7 @@ import { RequirePermission } from '@/src/components/AdminShell';
 import { ROLE_NAMES, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, EmptyState, Input, PageHeader } from '@/src/ui/primitives';
+import { useKeptState } from '@/src/lib/nav';
 
 /** Row shape of the live public.admin_cash_users RPC. */
 interface UserRow {
@@ -30,10 +31,10 @@ export default function UsersPage() {
 }
 
 function UsersList() {
-  const [draft, setDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [group, setGroup] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useKeptState('search', '');
+  const [draft, setDraft] = useState(search);
+  const [group, setGroup] = useKeptState('group', '');
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [counts, setCounts] = useState<{ all: number; a: number; b: number; admin: number; visitor: number } | null>(null);

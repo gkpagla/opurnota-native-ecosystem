@@ -6,6 +6,7 @@ import { RequirePermission } from './AdminShell';
 import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Card, Notice } from '@/src/ui/primitives';
+import { BackLink } from '../lib/nav';
 
 type Row = { request_id: string; method: string; paisa: number; trx: string; sender: string | null; name: string; phone: string | null; at: string; how: 'auto' | 'admin' | 'notif' };
 const M: Record<string, string> = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' };
@@ -33,7 +34,7 @@ function Page() {
   const hand = (rows ?? []).filter(r => r.how === 'admin');
   return <div className="mx-auto grid max-w-xl gap-3">
     <div className="flex items-center gap-2">
-      <Link href="/pay-auto" aria-label="ফিরে যান" className="grid size-9 place-items-center rounded-xl bg-surface-2 text-primary-ink">‹</Link>
+      <BackLink fallback="/pay-auto" aria-label="ফিরে যান" className="grid size-9 place-items-center rounded-xl bg-surface-2 text-primary-ink">‹</BackLink>
       <h1 className="text-xl font-bold">আজকের অটো যোগ</h1>
     </div>
     {error && <Notice tone="warn">{error}</Notice>}

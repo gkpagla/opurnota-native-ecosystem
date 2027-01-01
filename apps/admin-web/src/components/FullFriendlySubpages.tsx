@@ -8,12 +8,13 @@ import { getSupabase } from '@/src/lib/supabase';
 import { useAdminSession } from '@/src/lib/admin-session';
 import { Button, Card, Input, Notice, PageHeader } from '@/src/ui/primitives';
 import type { History, Overview } from './FullFriendlySessions';
+import { BackLink } from '../lib/nav';
 
 // Sub-pages of Full Friendly Session. Data loads once on open and on the refresh button (no polling).
 function Shell({ title, description, children, load, loading, error }: { title: string; description: string; children: ReactNode; load: () => void; loading: boolean; error: string }) {
   return <RequirePermission permission="rates.read"><div className="grid gap-3">
     <PageHeader title={title} description={description} actions={<>
-      <Link href="/full-friendly-session" className="inline-flex min-h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm text-ink hover:bg-surface-2">← Full Friendly Session</Link>
+      <BackLink fallback="/full-friendly-session" className="inline-flex min-h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm text-ink hover:bg-surface-2">← Full Friendly Session</BackLink>
       <Button variant="secondary" disabled={loading} onClick={load}>{loading ? 'লোড হচ্ছে…' : 'রিফ্রেশ'}</Button>
     </>} />
     {error && <Notice tone="danger">{error}</Notice>}

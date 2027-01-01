@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useKeptState } from '../lib/nav';
 import {
   ADMIN_GROWTH_MODULES_V3,
   LISTENER_ACHIEVEMENT_TIERS,
@@ -17,7 +18,7 @@ type SectionTab = 'categories' | 'profit_guard' | 'modules' | 'tiers';
  * Safe sandbox preview mode by default; zero live financial or production DB mutations.
  */
 export function AdminGrowthMarketingPanel() {
-  const [tab, setTab] = useState<SectionTab>('categories');
+  const [tab, setTab] = useKeptState<SectionTab>('tab', 'categories');
   const [enabledCategories, setEnabledCategories] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(SERVICE_CATEGORIES_V3.map((c) => [c.id, c.defaultEnabled])),
   );

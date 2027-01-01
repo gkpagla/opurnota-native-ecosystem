@@ -7,6 +7,7 @@ import { RequirePermission } from '@/src/components/AdminShell';
 import { AdminSupportPush } from '@/src/components/AdminSupportPush';
 import { getSupabase } from '@/src/lib/supabase';
 import { Badge, Button, Card, EmptyState, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
+import { useKeptState } from '@/src/lib/nav';
 
 type Thread = { user_id: string; nickname: string; role: string; body: string; kind: string; created_at: string;
   sender: 'user' | 'admin' | 'system'; unread: number; resolved: boolean; awaiting: boolean };
@@ -26,13 +27,13 @@ export default function SupportInboxPage() {
 
 function SupportInbox() {
   const [rows, setRows] = useState<Thread[]>([]);
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [search, setSearch] = useState('');
-  const [role, setRole] = useState('');
-  const [status, setStatus] = useState('');
-  const [kind, setKind] = useState('');
+  const [search, setSearch] = useKeptState('search', '');
+  const [role, setRole] = useKeptState('role', '');
+  const [status, setStatus] = useKeptState('status', '');
+  const [kind, setKind] = useKeptState('kind', '');
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {

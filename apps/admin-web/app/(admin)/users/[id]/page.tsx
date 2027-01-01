@@ -19,6 +19,7 @@ import { dhakaTime, ROLE_NAMES, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Badge, Button, Card, Notice, PageHeader } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
+import { BackLink } from '@/src/lib/nav';
 
 /** Shape of the live public.admin_user_profile(p_user) jsonb. */
 interface UserProfile {
@@ -124,9 +125,9 @@ function UserDetail() {
 
   return (
     <>
-      <Link href={fromCheckpoint ? '/checkpoint' : '/users'} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-primary-ink">
+      <BackLink fallback={fromCheckpoint ? '/checkpoint' : '/users'} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-primary-ink">
         <ChevronLeft size={16} /> {fromCheckpoint ? 'চেক পয়েন্ট' : 'User list'}
-      </Link>
+      </BackLink>
       {user === undefined ? (
         <p role="status" className="text-sm text-ink-soft">Loading…</p>
       ) : failed || !user ? (

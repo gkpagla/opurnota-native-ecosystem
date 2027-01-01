@@ -6,6 +6,8 @@ import { RequirePermission } from '@/src/components/AdminShell';
 import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, EmptyState, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
+import { BackLink } from '@/src/lib/nav';
+import { useKeptState } from '@/src/lib/nav';
 
 const statuses: Record<string, string> = { completed: 'সম্পন্ন', not_connected: 'সংযোগ হয়নি', listener_no_show: 'শ্রোতা যোগ দেননি', both_no_show: 'কেউ যোগ দেননি', cancelled: 'বাতিল' };
 type Row = { id: string; source: string; media: string; guest_name: string | null; listener_name: string | null; started_at: string | null; ended_at: string; status: string; connected_seconds: number; billed_seconds: number | null; charge: number | null; earning: number | null; refund: number | null; end_cause: string | null };
@@ -17,13 +19,13 @@ export default function Page() {
 }
 
 function History() {
-  const [range, setRange] = useState('today');
-  const [date, setDate] = useState(() => dateInDhaka(new Date()));
-  const [search, setSearch] = useState('');
-  const [media, setMedia] = useState('');
-  const [source, setSource] = useState('');
-  const [status, setStatus] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [range, setRange] = useKeptState('range', 'today');
+  const [date, setDate] = useKeptState('date', dateInDhaka(new Date()));
+  const [search, setSearch] = useKeptState('search', '');
+  const [media, setMedia] = useKeptState('media', '');
+  const [source, setSource] = useKeptState('source', '');
+  const [status, setStatus] = useKeptState('status', '');
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -49,7 +51,7 @@ function History() {
   }, [range, date, search, media, source, status, offset]);
 
   return <div className="grid gap-3">
-    <Link href="/live/sessions" className="text-sm font-semibold text-primary-ink">← চলমান সেশনে ফিরুন</Link>
+    <BackLink fallback="/live/sessions" className="text-sm font-semibold text-primary-ink">← চলমান সেশনে ফিরুন</BackLink>
     <PageHeader title="সেশনের ইতিহাস" />
     <Input aria-label="অতিথি বা শ্রোতার নাম" placeholder="অতিথি বা শ্রোতার নাম" value={search} onChange={e => { setSearch(e.target.value); setOffset(0); }} />
     <div className="grid grid-cols-2 gap-2">

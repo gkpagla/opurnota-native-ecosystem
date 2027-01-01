@@ -6,13 +6,14 @@ import type { ReactNode } from 'react';
 import { PERIODS, type PeriodKey } from '../lib/account';
 import { dhakaToday } from '../lib/finance';
 import { cx } from '../ui/primitives';
+import { BackLink } from '../lib/nav';
 
 /** Mobile-app frame used by every Main Account page. */
 export function AppPage({ title, back, action, children }: { title: string; back?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <div className="mx-auto grid w-full max-w-md gap-3">
       <div className="flex items-center gap-2">
-        {back && <Link href={back} aria-label="Back" className="grid size-9 place-items-center rounded-xl bg-surface-2 text-primary-ink"><ChevronLeft size={18} /></Link>}
+        {back && <BackLink fallback={back} aria-label="Back" className="grid size-9 place-items-center rounded-xl bg-surface-2 text-primary-ink"><ChevronLeft size={18} /></BackLink>}
         <h1 className="flex-1 text-lg font-bold text-ink">{title}</h1>
         {action}
       </div>

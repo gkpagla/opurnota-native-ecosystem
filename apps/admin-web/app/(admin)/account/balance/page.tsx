@@ -9,6 +9,7 @@ import { dhakaTime, taka } from '@/src/lib/format';
 import { addDays } from '@/src/lib/finance';
 import { Button, Notice, cx } from '@/src/ui/primitives';
 import { usePeriodData } from '../_use';
+import { useKeptState } from '@/src/lib/nav';
 
 const sessionWords = (s: string | null) => (s ?? '').replace(/কল চার্জ/g, 'সেশন চার্জ').replace(/কল থেকে আয়/g, 'সেশন থেকে আয়').replace(/ভিডিও কল চ্যাট মেসেজ/g, 'ভিডিও সেশন চ্যাট মেসেজ');
 
@@ -27,7 +28,7 @@ function Balance() {
   const { can } = useAdminSession();
   const canTag = can('finance.export');
   const { period, setPeriod, custom, setCustom, range, data: sum, error, reload } = usePeriodData<AdjustmentSummary>('admin_account_adjustments_summary');
-  const [tab, setTab] = useState<Tab>('untagged');
+  const [tab, setTab] = useKeptState<Tab>('tab', 'untagged');
   const [rows, setRows] = useState<AdjustmentRow[]>([]);
   const [more, setMore] = useState(true);
   const [loading, setLoading] = useState(false);

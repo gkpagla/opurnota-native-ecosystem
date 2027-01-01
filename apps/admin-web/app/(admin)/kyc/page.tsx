@@ -7,6 +7,7 @@ import { dhakaTime } from '@/src/lib/format';
 import { DOC_TYPES, kycErrorText, loadKycQueue, reviewKyc, revokeKyc, type KycRow, type KycStatus } from '@/src/lib/operations';
 import { Badge, Button, Card, cx, EmptyState, Notice, PageHeader } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
+import { useKeptState } from '@/src/lib/nav';
 
 const FILTERS: Array<{ id: KycStatus; label: string }> = [
   { id: 'pending', label: "Pending" },
@@ -30,8 +31,8 @@ export default function KycPage() {
 function Kyc() {
   const { can } = useAdminSession();
   const canManage = can('kyc.manage');
-  const [status, setStatus] = useState<KycStatus>('pending');
-  const [offset, setOffset] = useState(0);
+  const [status, setStatus] = useKeptState<KycStatus>('status', 'pending');
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [rows, setRows] = useState<KycRow[] | null>(null);
   const [missing, setMissing] = useState(false);
   const [failed, setFailed] = useState(false);

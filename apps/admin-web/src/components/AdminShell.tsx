@@ -37,6 +37,7 @@ import { ViewOnlyProvider } from '../ui/view-only';
 import { adminEnvironment } from '../lib/supabase';
 import { Badge, Button, cx } from '../ui/primitives';
 import { ThemeToggle } from '../ui/theme';
+import { NavKeeper } from '../lib/nav';
 
 interface NavItem {
   href: string;
@@ -154,6 +155,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <NavKeeper />
       <aside
         className={cx(
           'fixed inset-y-0 left-0 z-40 w-64 flex-col bg-gradient-to-b from-[#0B1926] to-[#103542] p-4 text-white lg:sticky lg:top-0 lg:flex lg:h-screen',

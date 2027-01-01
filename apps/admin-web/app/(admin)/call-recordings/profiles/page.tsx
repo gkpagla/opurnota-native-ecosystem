@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { Badge, Button, Card, EmptyState, Input, Notice, PageHeader, Switch } from '@/src/ui/primitives';
 import { findProfiles, loadSettings, saveSettings, type RecordingProfile, type RecordingSettings } from '@/src/lib/call-recordings';
+import { BackLink } from '@/src/lib/nav';
 
 export default function ProfilesPage() {
   return <RequirePermission permission="settings.manage"><Profiles /></RequirePermission>;
@@ -70,7 +71,7 @@ function Profiles() {
   return (
     <>
       <PageHeader title="Selected profiles" description="Choose whose sessions are recorded."
-        actions={<Link href="/call-recordings" className="text-sm font-semibold text-primary-ink">← Back</Link>} />
+        actions={<BackLink fallback="/call-recordings" className="text-sm font-semibold text-primary-ink">← Back</BackLink>} />
       <div className="grid max-w-2xl gap-4">
         {note && <Notice tone={note.tone}>{note.text}</Notice>}
         <Card className="grid gap-3">

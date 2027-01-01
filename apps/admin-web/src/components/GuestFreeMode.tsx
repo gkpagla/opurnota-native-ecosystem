@@ -7,6 +7,8 @@ import { useAdminSession } from '@/src/lib/admin-session';
 import { dhakaTime, taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
+import { BackLink } from '../lib/nav';
+import { useKeptState } from '../lib/nav';
 
 type Offer = { id: string; mode: string; starts_at: string; ends_at: string; stopped_at: string | null; created_at?: string; daily_minutes_limit?: number | null };
 type Call = { id: string; media: string; closed_at: string; media_at: string | null; guest_name: string | null; listener_name: string | null; free_offer_seconds: number | null; earning: number };
@@ -27,7 +29,7 @@ function FreeMode({ history }: { history: boolean }) {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [dailyLimit, setDailyLimit] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useKeptState('offset', 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const request = useRef(0);
@@ -83,9 +85,9 @@ function FreeMode({ history }: { history: boolean }) {
   }
   return <div className="grid gap-3">
     <PageHeader title={history ? 'ফ্রি সেশনের ইতিহাস' : 'Guest ফ্রি মোড'} />
-    <Link href={history ? '/guest-free-mode' : '/guest-free-mode/history'} className="font-semibold text-primary-ink">
-      {history ? '← ফ্রি মোডে ফিরুন' : 'History · ফ্রি সেশনের ইতিহাস →'}
-    </Link>
+    {history
+      ? <BackLink fallback="/guest-free-mode" className="font-semibold text-primary-ink">← ফ্রি মোডে ফিরুন</BackLink>
+      : <Link href="/guest-free-mode/history" className="font-semibold text-primary-ink">History · ফ্রি সেশনের ইতিহাস →</Link>}
     {error && <Notice tone="danger">{error}</Notice>}
     {!history && <>
     <Card className="grid gap-3">

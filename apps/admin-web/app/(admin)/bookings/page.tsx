@@ -18,6 +18,7 @@ import { dhakaTime, taka } from '@/src/lib/format';
 import { adminEnvironment } from '@/src/lib/supabase';
 import { Badge, Button, Card, cx, EmptyState, Notice, PageHeader, Stat } from '@/src/ui/primitives';
 import { ReasonDialog } from '@/src/ui/ReasonDialog';
+import { useKeptState } from '@/src/lib/nav';
 
 const TABS = [
   { id: 'upcoming', label: "Upcoming" },
@@ -46,7 +47,7 @@ function Bookings() {
   const [source, setSource] = useState<AdminBookingSource>(liveBookingSource);
   const [data, setData] = useState<AdminBookingOverview | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading');
-  const [tab, setTab] = useState<Tab>('upcoming');
+  const [tab, setTab] = useKeptState<Tab>('tab', 'upcoming');
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

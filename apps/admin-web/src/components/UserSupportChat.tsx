@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useGoBack } from '../lib/nav';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAdminSession } from '../lib/admin-session';
 import { getSupabase } from '../lib/supabase';
@@ -45,7 +45,7 @@ function ChatPhoto({ path }: { path: string }) {
 }
 
 export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemporaryPayment = false }: { userId: string; expanded?: boolean; inboxHref?: string; allowTemporaryPayment?: boolean }) {
-  const router = useRouter();
+  const goBack = useGoBack(inboxHref ?? '/support');
   const { can } = useAdminSession();
   const [sheetFor, setSheetFor] = useState<Message | null>(null);
   const sendId = useRef(crypto.randomUUID());
@@ -201,7 +201,7 @@ export function UserSupportChat({ userId, expanded = false, inboxHref, allowTemp
     if (!inboxHref || returning) return;
     setReturning(true);
     try {
-      if (await markRead()) router.push(inboxHref);
+      if (await markRead()) goBack();
     } finally {
       setReturning(false);
     }

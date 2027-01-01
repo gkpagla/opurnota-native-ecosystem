@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { RequirePermission } from '@/src/components/AdminShell';
 import { Badge, Button, Card, EmptyState, Notice, PageHeader } from '@/src/ui/primitives';
 import { downloadRecording, loadRecordings, type RecordingRow } from '@/src/lib/call-recordings';
+import { BackLink } from '@/src/lib/nav';
 
 export default function ListPage() {
   return <RequirePermission permission="settings.manage"><List /></RequirePermission>;
@@ -27,7 +28,7 @@ function List() {
   return (
     <>
       <PageHeader title="Record list" description="Newest first. Files are deleted 1 hour after upload."
-        actions={<><Button variant="secondary" onClick={() => void refresh()}>Refresh</Button> <Link href="/call-recordings" className="text-sm font-semibold text-primary-ink">← Back</Link></>} />
+        actions={<><Button variant="secondary" onClick={() => void refresh()}>Refresh</Button> <BackLink fallback="/call-recordings" className="text-sm font-semibold text-primary-ink">← Back</BackLink></>} />
       <div className="grid max-w-2xl gap-3">
         {note && <Notice tone="danger">{note}</Notice>}
         {rows === null ? <EmptyState>Loading…</EmptyState> : rows.length === 0 ? <EmptyState>No recordings yet.</EmptyState> : rows.map(r => (

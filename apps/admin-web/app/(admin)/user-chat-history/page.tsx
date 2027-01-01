@@ -7,6 +7,7 @@ import { RequirePermission } from '@/src/components/AdminShell';
 import { getSupabase } from '@/src/lib/supabase';
 import { dhakaTime } from '@/src/lib/format';
 import { Button, Card, Input, PageHeader } from '@/src/ui/primitives';
+import { BackLink } from '@/src/lib/nav';
 
 interface Person {
   id: string;
@@ -109,9 +110,9 @@ function HistoryView({ query }: { query: string }) {
 
   return (
     <div className="grid min-w-0 gap-4">
-      {user && <Link className="text-sm font-semibold text-primary" href={back}>
+      {user && <BackLink className="text-sm font-semibold text-primary" fallback={back}>
         ← {peer ? 'Conversations' : 'All users'}
-      </Link>}
+      </BackLink>}
       <PageHeader title={user && data ? [data.name, data.peer].filter(Boolean).join(' · ') : 'User Chat History'}
         description={peer ? 'Read-only · Bangladesh time' : user ? 'Conversations' : 'Guests and listeners'} />
       {!user && <form action={path} method="get" className="flex gap-2">
