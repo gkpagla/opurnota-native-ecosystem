@@ -86,7 +86,7 @@ export function KycScreen() {
 }
 
 const BN_MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
-const bnNum = (n: number) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
+const bnNum = (n: number) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)] ?? d);
 /** Same rule as the server function support_private.next_payout_day (10th, 20th, 30th or month end). */
 function nextPayoutLabel(): string {
   const dhaka = new Date(Date.now() + 6 * 3600 * 1000);
