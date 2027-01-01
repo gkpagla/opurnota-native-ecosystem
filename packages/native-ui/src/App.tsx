@@ -54,7 +54,7 @@ export interface OpurnotaAppProps {
   tabs?: Partial<Record<TabKey, () => ReactNode>>;
 }
 
-const tabLabels: Record<TabKey, string> = { home: 'হোম', booking: 'বুকিং', wallet: 'ওয়ালেট', support: 'লাইভ চ্যাট', profile: 'প্রোফাইল' };
+const tabLabels: Record<TabKey, string> = { home: 'হোম', booking: 'বুকিং', wallet: 'ওয়ালেট', support: 'হেল্পলাইন', profile: 'প্রোফাইল' };
 
 /** Root component shared by the Guest and Listener apps. */
 export function OpurnotaApp(props: OpurnotaAppProps) {
@@ -266,7 +266,7 @@ function menuSections({ role, route, tab, available, bookingOn, chatOn, rewardsO
   const account: DrawerItem[] = [tabItem('profile', 'প্রোফাইল ও সেটিংস')];
   account.push({ key: 'help', label: 'সহায়তা ও সাধারণ প্রশ্ন', glyph: '?', active: route.name === 'help',
     onPress: () => { nav.setTab('home'); nav.push({ name: 'help' }); } });
-  if (has('support')) { const it = tabItem('support', 'লাইভ চ্যাট ও সাপোর্ট'); if (supportUnread) it.badge = '● ' + supportUnread + ' নতুন'; account.push(it); }
+  if (has('support')) { const it = tabItem('support', 'হেল্পলাইন'); if (supportUnread) it.badge = '● ' + supportUnread + ' নতুন'; account.push(it); }
   account.push(page('safety-center', 'রেটিং ও ব্লক তালিকা', '★'));
   account.push(page('safety', 'নিরাপত্তা নির্দেশনা', '⛨'));
   account.push(page('about', 'আমাদের সম্পর্কে', 'i'));

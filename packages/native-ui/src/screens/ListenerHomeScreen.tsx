@@ -73,7 +73,7 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const toggleFs = useCallback(async () => {
     if (fsBusy) return;
     if (fsEnabled) { void setFs(false); return; }
-    let body = '১. এটি ফুল ফ্রেন্ডলি ভিডিও সেশন।\n২. গেস্ট যেন পুরোপুরি সন্তুষ্ট হন, সেভাবে আন্তরিক থাকতে হবে।\n৩. না বুঝে অন করবেন না। দরকার হলে আগে লাইভ চ্যাট বা হোয়াটসঅ্যাপে জেনে নিন।\n৪. গেস্ট রিপোর্ট করলে যাচাই করার পর আপনার টাকা ফেরত নেওয়া হতে পারে।';
+    let body = '১. এটি ফুল ফ্রেন্ডলি ভিডিও সেশন।\n২. গেস্ট যেন পুরোপুরি সন্তুষ্ট হন, সেভাবে আন্তরিক থাকতে হবে।\n৩. না বুঝে অন করবেন না। দরকার হলে আগে হেল্পলাইন বা হোয়াটসঅ্যাপে জেনে নিন।\n৪. গেস্ট রিপোর্ট করলে যাচাই করার পর আপনার টাকা ফেরত নেওয়া হতে পারে।';
     try {
       const t = await supabase.rpc('fs_terms');
       const txt = (t.data as { listener?: string | null } | null)?.listener;
