@@ -186,7 +186,7 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
   };
 
   return (
-    <View style={{ gap: 4, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: 10 }}>
+    <View style={{ gap: 4, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: 10, paddingVertical: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, color: colors.textSoft, fontSize: 12 }}>কিছু সময় পর পর এখানে ক্লিক করুন।</Text>
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || callBusy, busy }}
@@ -195,7 +195,7 @@ export function HomeUpdateButton({ role, callBusy }: { role: AppRole; callBusy: 
           <Text style={{ color: colors.mint, fontWeight: '800', fontSize: 13 }}>{busy ? 'অপেক্ষা করুন…' : message.startsWith('আপডেট নেওয়া যায়নি') ? 'আবার চেষ্টা করুন' : 'আপডেট নিন'}</Text>
         </Pressable>
       </View>
-      {message ? <P small soft>{message}</P> : null}
+      {message ? <View style={{ paddingBottom: 8 }}><P small soft>{message}</P></View> : null}
       <UpdatingOverlay visible={busy && installing} />
     </View>
   );
@@ -335,7 +335,7 @@ export function HomeSupportCard() {
       } catch { setWa(''); setTg(''); }
     })();
   }, [supabase]);
-  const box = { flex: 1, minHeight: 56, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 6, gap: 3 };
+  const box = { flex: 1, minHeight: 56, paddingVertical: 10, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 6, gap: 3 };
   const label = { color: colors.mint, fontWeight: '800' as const, fontSize: 12, textAlign: 'center' as const };
   const line = <View style={{ width: 1, backgroundColor: colors.border, marginVertical: 8 }} />;
   return (
