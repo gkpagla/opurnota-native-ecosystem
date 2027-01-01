@@ -149,7 +149,7 @@ export function WalletScreen() {
 
       <Card>
         <H2>{listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</H2>
-        <P soft small>রিকোয়েস্ট সরাসরি অ্যাডমিন লাইভ চ্যাটে যাবে</P>
+        <P soft small>রিকোয়েস্ট সরাসরি অ্যাডমিনের হেল্পলাইনে যাবে</P>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(listener ? [100, 200, 500] : [50, 100, 200]).map((v) => (
             <Chip key={v} label={`${count(v)}৳`} active={amount === String(v)} onPress={() => setAmount(String(v))} />
@@ -215,7 +215,7 @@ export function WalletScreen() {
       <Modal visible={chat} animationType="slide" onRequestClose={() => setChat(false)}>
         <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8, paddingHorizontal: 12, gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <H2>লাইভ চ্যাট</H2>
+            <H2>হেল্পলাইন</H2>
             <Pressable accessibilityRole="button" accessibilityLabel="চ্যাট বন্ধ করুন" onPress={() => setChat(false)} hitSlop={10}>
               <Text style={{ color: colors.brandDark, fontWeight: '700' }}>বন্ধ করুন</Text>
             </Pressable>
