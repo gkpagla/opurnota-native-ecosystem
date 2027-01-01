@@ -59,7 +59,6 @@ insert into admin_core.menu_catalog (id, label, category, sort, has_edit, legacy
   ('popups','App pop-up','app',18,true,array['notices.manage']::text[],array['notices.manage']::text[],array['notices.manage']::text[],array['notices.manage']::text[]),
   ('agora','Agora','system',19,true,array['settings.manage']::text[],array['settings.manage']::text[],array[]::text[],array['settings.manage']::text[]),
   ('otp','SMS OTP','system',20,true,array['settings.manage']::text[],array['settings.manage','flags.manage']::text[],array[]::text[],array['settings.manage','flags.manage']::text[]),
-  ('recordings','Call recordings','system',21,true,array['settings.manage']::text[],array['settings.manage']::text[],array[]::text[],array['settings.manage']::text[]),
   ('maintenance','Maintenance','system',22,true,array['settings.manage']::text[],array['settings.manage']::text[],array[]::text[],array['settings.manage']::text[]),
   ('flags','Feature flags','system',23,true,array['flags.manage']::text[],array['flags.manage']::text[],array[]::text[],array['flags.manage']::text[]),
   ('policies','Terms & Policies','system',24,true,array['settings.manage']::text[],array['settings.manage']::text[],array[]::text[],array['settings.manage']::text[]),
@@ -204,12 +203,6 @@ insert into admin_core.menu_map (fn, menu, is_write, need_perm) values
   ('admin_agora_set_label','agora',true,false),
   ('admin_agora_settings','agora',true,false),
   ('admin_agora_settings_checked','agora',true,false),
-  ('admin_call_recording_download','recordings',true,false),
-  ('admin_call_recording_profiles','recordings',false,false),
-  ('admin_call_recording_settings','recordings',false,false),
-  ('admin_call_recordings_checked','recordings',false,false),
-  ('admin_recording_retention','recordings',false,false),
-  ('admin_set_call_recording_settings','recordings',true,false),
   ('admin_set_app_setting','maintenance',true,false),
   ('admin_set_support_telegram','maintenance',true,false),
   ('admin_set_support_whatsapp','maintenance',true,false),
@@ -436,20 +429,6 @@ begin
 end;
 $fn$;
 
-create or replace function public.admin_recording_retention(p_hours integer default null)
-returns integer language plpgsql security definer set search_path = '' as $fn$
-declare actor uuid := admin_core.require('settings.manage');
-begin
-  if p_hours is not null then
-    actor := admin_core.require_edit('settings.manage', 'recordings');
-    if p_hours < 1 then raise exception 'Enter a positive number of hours'; end if;
-    update call_rec.settings set retention_hours = p_hours, updated_at = now(), updated_by = actor where id;
-  end if;
-  return (select retention_hours from call_rec.settings where id);
-end;
-$fn$;
-
-create or replace function public.admin_screen_share_enabled(p_enabled boolean default null)
 returns boolean language plpgsql security definer set search_path = '' as $fn$
 declare actor uuid; cur boolean;
 begin
