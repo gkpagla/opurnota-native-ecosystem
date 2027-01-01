@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { dhakaTime, taka } from '@/src/lib/format';
 import {
   loadSessionRows, minutes, minutesLabel, rangeFor, STAT_KINDS, STAT_TITLES, todayDhaka, useSessionStats,
-  type Period, type SessionRow, type SessionStats, type StatKind,
+  type PackageStat, type Period, type SessionRow, type SessionStats, type StatKind,
 } from '@/src/lib/session-stats';
 import { RefreshControl } from '@/src/components/RefreshControl';
 import { BusyHoursBox } from '@/src/components/BusyHours';
@@ -53,7 +53,7 @@ const PERIODS: Array<[Period, string]> = [['today', 'Today'], ['monthly', 'Month
 const NOTES: Record<StatKind, string> = {
   audio: 'Includes booked sessions and free minutes. Free minutes are estimated from session start and end time.',
   video: 'Includes booked sessions and free minutes. Free minutes are estimated from session start and end time.',
-  friendly: 'Friendly sessions are counted here only, never in Audio or Video. Friendly sessions started before 25 Dec 2026 do not exist.',
+  friendly: 'Includes completed Session Package sessions in the selected period.',
   free: 'Free minutes are estimated from session start and end time, and a free session is also counted in Audio or Video. Sessions before 12 Dec 2026 may have no free mark.',
   bonus: 'Amounts are in taka, not minutes. Task rewards show ৳0 until Task rewards are paid.',
 };
@@ -71,6 +71,7 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
   const range = rangeFor(period, from, to);
   const { data, error, loading, refresh, updatedAt } = useSessionStats(range);
   const [rows, setRows] = useState<SessionRow[]>([]);
+  const [packages, setPackages] = useState<PackageStat[] | null>(null);
   const [total, setTotal] = useState(0);
   const [listBusy, setListBusy] = useState(true);
   const [listError, setListError] = useState(false);
@@ -78,11 +79,11 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
 
   useEffect(() => {
     let alive = true;
-    setRows([]); setTotal(0); setListError(false);
+    setRows([]); setPackages(null); setTotal(0); setListError(false);
     if (!range) { setListBusy(false); return; }
     setListBusy(true);
     loadSessionRows(kind, range, 0)
-      .then(r => { if (alive) { setRows(r.rows); setTotal(r.total); } })
+      .then(r => { if (alive) { setRows(r.rows); setPackages(r.packages ?? null); setTotal(r.total); } })
       .catch(() => { if (alive) setListError(true); })
       .finally(() => { if (alive) setListBusy(false); });
     return () => { alive = false; };
@@ -102,7 +103,7 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
     const end = `${value}-${String(last).padStart(2, '0')}`;
     setFrom(`${value}-01`); setTo(end > today ? today : end);
   }
-  function reload() { void refresh(); setPeriod(p => p); if (range) { setListBusy(true); loadSessionRows(kind, range, 0).then(r => { setRows(r.rows); setTotal(r.total); setListError(false); }).catch(() => setListError(true)).finally(() => setListBusy(false)); } }
+  function reload() { void refresh(); setPeriod(p => p); if (range) { setListBusy(true); loadSessionRows(kind, range, 0).then(r => { setRows(r.rows); setPackages(r.packages ?? null); setTotal(r.total); setListError(false); }).catch(() => setListError(true)).finally(() => setListBusy(false)); } }
 
   const media = kind === 'audio' || kind === 'video' || kind === 'friendly' ? data?.[kind] : null;
   const isBonus = kind === 'bonus';
@@ -160,6 +161,21 @@ export function SessionStatDetails({ kind }: { kind: StatKind }) {
         <p className="mt-3 text-xs text-ink-soft">{NOTES[kind]}</p>
         <RefreshControl loading={loading || listBusy} updatedAt={updatedAt} failed={error || listError} onRefresh={reload} />
       </Card>
+      {kind === 'friendly' && range && packages && !listError && (
+        <Card>
+          <h3 className="mb-3 text-lg font-bold">By package</h3>
+          {packages.length === 0 ? <EmptyState>No package sessions in this period.</EmptyState> : (
+            <ul className="divide-y divide-line">
+              {packages.map(item => (
+                <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                  <span className="font-semibold">{item.name}</span>
+                  <span>{item.sessions} sessions · {minutesLabel(item.seconds)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
       <Card>
         <h3 className="mb-3 text-lg font-bold">{isBonus ? 'Rewards' : 'Sessions'}{data || rows.length ? ` (${total})` : ''}</h3>
         {listError ? <p role="alert" className="text-danger-ink">Could not load the list. Try Refresh.</p>

@@ -6,7 +6,7 @@ import { getSupabase } from '@/src/lib/supabase';
 export type StatKind = 'audio' | 'video' | 'friendly' | 'free' | 'bonus';
 export const STAT_KINDS: StatKind[] = ['audio', 'video', 'friendly', 'free', 'bonus'];
 export const STAT_TITLES: Record<StatKind, string> = {
-  audio: 'Audio Session', video: 'Video Session', friendly: 'Friendly Session', free: 'Free Session', bonus: 'Bonus & Task',
+  audio: 'Audio Session', video: 'Video Session', friendly: 'Session Packages', free: 'Free Session', bonus: 'Bonus & Task',
 };
 
 export interface MediaStat {
@@ -18,6 +18,8 @@ export interface SessionStats {
   free: { seconds: number; sessions: number; guests: number; listener_paisa: number; platform_paisa: number };
   bonus: { paisa: number; count: number; refer_paisa: number; task_paisa: number };
 }
+export interface PackageStat { id: string; name: string; sessions: number; seconds: number }
+
 export interface SessionRow {
   at: string; guest_name: string | null; listener_name: string | null; kind?: string; type?: string;
   seconds?: number; free_seconds?: number; guest_paisa?: number; listener_paisa?: number;
@@ -76,7 +78,7 @@ export async function loadSessionRows(kind: StatKind, range: Range, offset: numb
     p_kind: kind, p_from: range.from, p_to: range.to, p_limit: PAGE_SIZE, p_offset: offset,
   });
   if (error || !data || !Array.isArray(data.rows)) throw new Error('load failed');
-  return data as { total: number; rows: SessionRow[] };
+  return data as { total: number; rows: SessionRow[]; packages?: PackageStat[] };
 }
 
 const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Dhaka' });
