@@ -34,16 +34,19 @@ function UsersList() {
   const [search, setSearch] = useKeptState('search', '');
   const [draft, setDraft] = useState(search);
   const [group, setGroup] = useKeptState('group', '');
+  const [region, setRegion] = useKeptState('region', '');
   const [offset, setOffset] = useKeptState('offset', 0);
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [counts, setCounts] = useState<{ all: number; a: number; b: number; admin: number; visitor: number } | null>(null);
+  const [regionCounts, setRegionCounts] = useState<{ all: number; bd: number; out: number } | null>(null);
+  const withRegion = (g: string, r: string) => (r && g !== 'visitor' ? `${g}|${r}` : g);
 
   useEffect(() => {
     let active = true;
     const count = (g: string) =>
       getSupabase()
-        .rpc('admin_cash_users', { p_search: search, p_group: g, p_offset: 0 })
+        .rpc('admin_cash_users', { p_search: search, p_group: withRegion(g, region), p_offset: 0 })
         .then(({ data }) => (Array.isArray(data) ? Number((data as UserRow[])[0]?.matching_count ?? 0) : 0));
     void Promise.all([count(''), count('a'), count('b'), count('admin'), count('visitor')]).then(([all, a, b, admin, visitor]) => {
       if (active) setCounts({ all, a, b, admin, visitor });
@@ -51,13 +54,28 @@ function UsersList() {
     return () => {
       active = false;
     };
-  }, [search]);
+  }, [search, region]);
+
+  useEffect(() => {
+    let active = true;
+    const count = (r: string) =>
+      getSupabase()
+        .rpc('admin_cash_users', { p_search: search, p_group: withRegion(group, r), p_offset: 0 })
+        .then(({ data }) => (Array.isArray(data) ? Number((data as UserRow[])[0]?.matching_count ?? 0) : 0));
+    if (group === 'visitor') { setRegionCounts(null); return; }
+    void Promise.all([count(''), count('bd'), count('out')]).then(([all, bd, out]) => {
+      if (active) setRegionCounts({ all, bd, out });
+    });
+    return () => {
+      active = false;
+    };
+  }, [search, group]);
 
   useEffect(() => {
     let active = true;
     setRows(null);
     void getSupabase()
-      .rpc('admin_cash_users', { p_search: search, p_group: group, p_offset: offset })
+      .rpc('admin_cash_users', { p_search: search, p_group: withRegion(group, region), p_offset: offset })
       .then(({ data, error }) => {
         if (!active) return;
         setFailed(Boolean(error));
@@ -66,7 +84,7 @@ function UsersList() {
     return () => {
       active = false;
     };
-  }, [search, group, offset]);
+  }, [search, group, region, offset]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,6 +111,16 @@ function UsersList() {
               </button>
             ))}
           </div>
+          {group !== 'visitor' && (
+            <div role="group" aria-label="Desh" className="flex flex-wrap gap-2">
+              {([['', 'সব', regionCounts?.all], ['bd', 'বাংলাদেশ', regionCounts?.bd], ['out', 'বিদেশ', regionCounts?.out]] as const).map(([value, label, n]) => (
+                <button key={value} type="button" aria-pressed={region === value} onClick={() => { setRegion(value); setOffset(0); }}
+                  className={`rounded-xl border px-4 py-2 text-sm font-semibold ${region === value ? 'border-primary bg-primary/10 text-primary-ink' : 'border-line text-ink-soft'}`}>
+                  {label}{n === undefined ? '' : ` (${n})`}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {rows === null ? (
           <p role="status" className="p-5 text-sm text-ink-soft">Loading…</p>

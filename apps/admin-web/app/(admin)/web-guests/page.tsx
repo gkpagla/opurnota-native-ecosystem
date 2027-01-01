@@ -110,6 +110,7 @@ function WebGuests() {
   const [done, setDone] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   const [day, setDay] = useKeptState<string | null>('day', null);
   const [offset, setOffset] = useKeptState('offset', 0);
+  const [region, setRegion] = useKeptState('region', '');
   const [data, setData] = useState<Result | null>(null);
   const [problem, setProblem] = useState<'missing' | 'failed' | null>(null);
   const [tick, setTick] = useState(0);
@@ -117,13 +118,13 @@ function WebGuests() {
   useEffect(() => {
     let alive = true;
     setData(null);
-    void getSupabase().rpc('admin_web_guests', { p_day: day, p_offset: offset }).then(({ data: d, error }) => {
+    void getSupabase().rpc('admin_web_guests', { p_day: day, p_offset: offset, p_region: region || null }).then(({ data: d, error }) => {
       if (!alive) return;
       setProblem(isMissingFunction(error) ? 'missing' : error ? 'failed' : null);
       setData(!error && d && typeof d === 'object' ? (d as Result) : null);
     });
     return () => { alive = false; };
-  }, [day, offset, tick]);
+  }, [day, offset, region, tick]);
   // One list: visitor accounts (calls that connected or stopped later) and taps that never got an account, newest first.
   type Item = { kind: 'acct'; at: string; r: GuestRow } | { kind: 'tap'; at: string; t: TapRow; i: number } | { kind: 'visit'; at: string; v: VisitRow; i: number };
   const items = useMemo<Item[]>(() => {
@@ -164,6 +165,12 @@ function WebGuests() {
         <p className="flex-1 text-center text-sm font-bold text-ink">{data ? data.day : '…'}</p>
         <Button variant="ghost" className="min-w-10 px-3" disabled={!data} onClick={() => go(1)} aria-label="পরের দিন">›</Button>
         <Button variant="ghost" onClick={() => setTick((t) => t + 1)}>রিফ্রেশ</Button>
+      </div>
+      <div role="group" aria-label="দেশ" className="mt-3 flex flex-wrap gap-2">
+        {([['', 'সব'], ['bd', 'বাংলাদেশ'], ['out', 'বিদেশ']] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={region === value} onClick={() => { setRegion(value); setOffset(0); }}
+            className={`rounded-xl border px-4 py-2 text-sm font-semibold ${region === value ? 'border-primary bg-primary/10 text-primary-ink' : 'border-line text-ink-soft'}`}>{label}</button>
+        ))}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="col-span-2"><Stat label="পেজ খুলেছে (আলাদা ব্রাউজার)" value={data ? (data.unique_opens ?? '—') : '—'} hint={data && data.opens ? `মোট ${data.opens} বার খুলেছে${data.visit_avg != null ? ` · গড় ${data.visit_avg} সেকেন্ড থেকেছে (${data.visit_known ?? 0}টির রিপোর্ট পাওয়া গেছে)` : ''}` : 'নতুন ভার্সন চালু হওয়ার পর থেকে গোনা শুরু'} /></div>
