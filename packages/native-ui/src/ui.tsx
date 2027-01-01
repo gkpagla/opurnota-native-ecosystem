@@ -72,7 +72,7 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
           )}
           {showMenu && nav && <MenuButton onPress={nav.openDrawer} light={deep} />}
           {deep && !onBack ? <BrandLogo size={46} /> : null}
-          <View style={{ flex: 1, minWidth: 72 }}>
+          <View style={{ flex: 1, minWidth: 56 }}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} numberOfLines={1} style={[st.headerTitle, deep && { color: colors.white }]}>{title}</Text>
             {subtitle ? <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[st.headerSub, deep && { color: colors.mint, fontWeight: '600' }]}>{subtitle}</Text> : null}
           </View>
