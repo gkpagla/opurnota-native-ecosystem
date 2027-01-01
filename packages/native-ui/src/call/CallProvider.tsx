@@ -47,7 +47,6 @@ export interface CallState {
   agoraUid: number | null;
   remoteUid: number | null;
   /** Admin-written text shown to BOTH people when this call is being recorded. Empty = not recorded. */
-  recordingNotice: string;
   /** Guest: shown when nobody can take the session (all busy / nobody online / nobody answered). */
   busyNotice: BusyNotice | null;
 }
@@ -71,7 +70,7 @@ export function busyNoticeFor(kind: MediaKind, list: OnlineRow[], afterRing: boo
 const initial: CallState = {
   busy: false, status: '', receipt: '', lastPeer: null, lastSession: null, lastPaid: null, media: null, requestId: null, callId: null, active: false, incoming: null,
   prepError: null, freeRemaining: null, muted: false, soundOff: false, speakerOn: false, cameraOff: false,
-  remoteVideoReady: false, agoraUid: null, remoteUid: null, recordingNotice: '', busyNotice: null,
+  remoteVideoReady: false, agoraUid: null, remoteUid: null, busyNotice: null,
 };
 
 interface CallContextValue {
@@ -139,7 +138,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     peerRef.current = null;
     setState({
       active: false, callId: null, requestId: null, incoming: null, muted: false, cameraOff: false, soundOff: false,
-      speakerOn: false, remoteVideoReady: false, freeRemaining: null, agoraUid: null, remoteUid: null, recordingNotice: '',
+      speakerOn: false, remoteVideoReady: false, freeRemaining: null, agoraUid: null, remoteUid: null,
       status: message || 'সেশন শেষ হচ্ছে…',
     });
     try {
@@ -528,50 +527,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
         if (provider.provider !== 'agora') {
           throw new Error('এই সেশনটি অ্যাপে সংযুক্ত করা যায়নি। ওয়েবসাইট থেকে সেশন শুরু করুন।');
         }
-        let recordingRequested = false;
-        const maybeRecord = async () => {
-          const endpoint = process.env.EXPO_PUBLIC_CALL_RECORDER_URL?.trim().replace(/\/+$/, '');
-          if (!endpoint || recordingRequested || !audioLive || !videoLive || isStopped()) return;
-          recordingRequested = true;
-          // Runs for the whole call, so an admin adding this person MID-call starts recording within seconds.
-          let shown = false; let recording = false; let finished = false;
-          const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-          while (!isStopped() && !finished) {
-            const { data: info } = await supabase.rpc('call_rec_notice', { p_call: call });
-            const notice = info as { enabled?: boolean; notice?: string } | null;
-            const on = Boolean(notice?.enabled && /রেকর্ড|record/i.test(notice.notice ?? ''));
-            if (on && !shown) {
-              // Fixed "recording" label + admin text on screen first; only then confirm to the server.
-              setState({ recordingNotice: notice!.notice! });
-              shown = true;
-              await sleep(2000);
-              if (isStopped()) return;
-              const { data: acked } = await supabase.rpc('call_rec_ack', { p_call: call });
-              if (acked !== true) { shown = false; setState({ recordingNotice: '' }); }
-            } else if (!on && shown) {
-              // Switched Off / person removed mid-call: hide the label and drop the phone recording.
-              setState({ recordingNotice: '' });
-              if (recording) { session.stopRecording(); finished = true; }
-              shown = false;
-            } else if (on && shown && !recording) {
-              const { data } = await supabase.auth.getSession();
-              const token = data.session?.access_token;
-              if (!token) return;
-              const result = await fetch(endpoint + '/capture', {
-                method: 'POST',
-                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ callId: call }),
-              }).catch(() => null);
-              const target = result?.ok ? await result.json().catch(() => null) as { id?: string | null } | null : null;
-              if (target?.id && !isStopped()) {
-                session.startRecording({ id: target.id, endpoint, token, slot: role === 'caller' ? 1 : 0 });
-                recording = true;
-              }
-            }
-            await sleep(shown && !recording ? 3000 : 8000);
-          }
-        };
-
         const session = new AgoraSession(
           { appId: provider.appId, token: provider.token, channel: call, uid: provider.uid, media },
           {
@@ -589,8 +544,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
               }
             },
             onAudioRoute: route => { setState({ speakerOn: route === 3 || route === 4 }); },
-            onRemoteAudio: (live) => { audioLive = live; if (live) { setState({ status: 'অডিও ও ভিডিও সংযোগ যাচাই হচ্ছে…' }); void meter(); void maybeRecord().catch(() => undefined); } },
-            onRemoteVideo: (live) => { videoLive = live || media !== 'video'; setState({ remoteVideoReady: live }); if (live) { void meter(); void maybeRecord().catch(() => undefined); } },
+            onRemoteAudio: (live) => { audioLive = live; if (live) { setState({ status: 'অডিও ও ভিডিও সংযোগ যাচাই হচ্ছে…' }); void meter(); } },
+            onRemoteVideo: (live) => { videoLive = live || media !== 'video'; setState({ remoteVideoReady: live }); if (live) { void meter(); } },
             onRemoteLeft: (quit) => {
               audioLive = false;
               if (media === 'video') videoLive = false;
