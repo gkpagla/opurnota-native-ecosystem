@@ -11,7 +11,6 @@ import createAgoraRtcEngine, {
 } from 'react-native-agora';
 import { callNative } from '@opurnota/call-native';
 
-import { LocalCallRecording, type RecordingTarget } from './local-call-recording';
 
 export type MediaKind = 'audio' | 'video';
 
@@ -60,7 +59,6 @@ export interface AgoraSessionEvents {
  */
 export class AgoraSession {
   private engine: IRtcEngine | null = null;
-  private recording: LocalCallRecording | null = null;
   readonly remoteUid: number;
 
   constructor(
@@ -115,19 +113,6 @@ export class AgoraSession {
     if (result < 0) throw new Error('সেশনে যোগ দেওয়া যায়নি। আবার চেষ্টা করুন।');
   }
 
-  startRecording(target: RecordingTarget) {
-    if (!this.engine || this.recording) return;
-    this.recording = new LocalCallRecording(this.engine, target);
-    this.recording.start(this.params.channel, this.remoteUid, this.params.media === 'video');
-  }
-
-  /** Admin switched recording off / removed this person: stop and discard this phone's file. */
-  stopRecording() {
-    const recording = this.recording;
-    this.recording = null;
-    void recording?.stop(false);
-  }
-
   renewToken(token: string) { this.engine?.renewToken(token); }
   setMuted(muted: boolean) { this.engine?.muteLocalAudioStream(muted); }
   setRemoteSoundOff(off: boolean) { this.engine?.muteAllRemoteAudioStreams(off); }
@@ -139,8 +124,6 @@ export class AgoraSession {
   switchCamera() { this.engine?.switchCamera(); }
 
   leave() {
-    const recording = this.recording;
-    this.recording = null;
     callNative?.setProximity(false);
     callNative?.setCallMediaActive(false, false);
     const engine = this.engine;
@@ -154,9 +137,6 @@ export class AgoraSession {
         // Engine already released.
       }
     };
-    if (!recording) { release(); return; }
-    // Silence our side right away, but keep the engine alive until the recorder has finished writing its file.
-    try { engine.muteLocalAudioStream(true); engine.muteLocalVideoStream(true); } catch { /* Engine already released. */ }
-    void recording.stop().then(release, release);
+    release();
   }
 }
