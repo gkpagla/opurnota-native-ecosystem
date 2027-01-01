@@ -7,7 +7,7 @@ const MAX_SIDE = 2048;
 const SHORT_SIDE = 720;
 
 export type Prepared = { kind: 'image' | 'video'; blob: Blob; w: number; h: number; thumb: Blob | null; note?: string };
-export type Usage = { cap: number; used: number; media: number; ota: number; rec: number };
+export type Usage = { cap: number; used: number; media: number; ota: number };
 
 function toBlob(canvas: HTMLCanvasElement | OffscreenCanvas, quality: number): Promise<Blob> {
   if ('convertToBlob' in canvas) return canvas.convertToBlob({ type: 'image/jpeg', quality });

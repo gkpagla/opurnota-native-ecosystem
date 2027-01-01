@@ -4,7 +4,7 @@
 // /s/sign gives a one-hour signed link only to the user the message belongs to (or an admin); /m/ never serves them.
 // Everything deletes itself after 7 days.
 interface Env {
-  MEDIA_BUCKET: R2Bucket; OTA_BUCKET: R2Bucket; REC_BUCKET: R2Bucket;
+  MEDIA_BUCKET: R2Bucket; OTA_BUCKET: R2Bucket;
   SUPABASE_URL: string; SUPABASE_ANON_KEY: string; ADMIN_ORIGIN: string;
 }
 const GB = 1024 * 1024 * 1024;
@@ -74,8 +74,8 @@ async function bucketBytes(bucket: R2Bucket): Promise<number> {
   return total;
 }
 async function usage(env: Env) {
-  const [media, ota, rec] = await Promise.all([bucketBytes(env.MEDIA_BUCKET), bucketBytes(env.OTA_BUCKET), bucketBytes(env.REC_BUCKET)]);
-  return { cap: CAP, used: media + ota + rec, media, ota, rec };
+  const [media, ota] = await Promise.all([bucketBytes(env.MEDIA_BUCKET), bucketBytes(env.OTA_BUCKET)]);
+  return { cap: CAP, used: media + ota, media, ota };
 }
 
 async function sweep(env: Env) {

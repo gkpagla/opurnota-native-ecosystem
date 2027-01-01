@@ -231,7 +231,7 @@ function AdminChat() {
       <p className="text-xs text-ink-soft">কোনো মেসেজে চাপ দিলে মুছে ফেলার অপশন আসবে।</p>
       {usage && (
         <p className="text-xs text-ink-soft">
-          R2 স্টোরেজ: {gb(usage.used)} / {gb(usage.cap)} (গ্রুপের ফাইল {gb(usage.media)}, অ্যাপ আপডেট ও APK {gb(usage.ota)}, রেকর্ডিং {gb(usage.rec)})। ৭ দিন পর গ্রুপের ফাইল নিজে মুছে যায়।
+          R2 স্টোরেজ: {gb(usage.used)} / {gb(usage.cap)} (গ্রুপের ফাইল {gb(usage.media)}, অ্যাপ আপডেট ও APK {gb(usage.ota)})। ৭ দিন পর গ্রুপের ফাইল নিজে মুছে যায়।
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
