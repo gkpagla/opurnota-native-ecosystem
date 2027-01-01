@@ -63,8 +63,9 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     return () => clearInterval(t);
   }, [req, state, check]);
 
+  const lock = useRef(false);   // blocks a fast double tap before the busy state shows
   async function submit() {
-    if (busy) return;
+    if (busy || lock.current) return;
     const value = parseTaka(amount);
     const id = trx.trim().toUpperCase();
     const bad: typeof errs = {};
@@ -88,21 +89,24 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     if (first || value === null || !method) { setError(''); if (first) setTimeout(() => scroll?.reveal(refs[first].current), 50); return; }
     if (made.current !== undefined && made.current !== value) { attempt.current = undefined; made.current = undefined; }   // amount changed after a failed try: fresh request
     attempt.current ??= randomId();
-    setBusy(true); setError('');
+    lock.current = true; setBusy(true); setError('');
+    let r = '';
+    try {
     if (made.current === undefined) {
       const r0 = await supabase.rpc('cash_request', { p_id: attempt.current, p_kind: 'deposit', p_paisa: value, p_method: null, p_account: null });
-      if (r0.error) { setBusy(false); setError('রিকোয়েস্ট পাঠানো যায়নি। আবার চেষ্টা করুন।'); return; }
+      if (r0.error) { throw new Error('req'); }
       made.current = value;
     }
     const res = await supabase.rpc('pay_submit_trx', { p_request: attempt.current, p_method: method, p_trx: id, p_from: num });
-    setBusy(false);
-    const r = String(res.data ?? '');
-    if (res.error) { setError('আইডি জমা হয়নি। আবার চেষ্টা করুন।'); return; }
+    r = String(res.data ?? '');
+    if (res.error) throw new Error('trx');
     if (r === 'invalid') { setError('আইডি সঠিক নয়। দেখে আবার লিখুন।'); return; }
     if (r === 'bad_id') { setError('এই আইডি সঠিক নয়। ফোন নম্বর নয়, মেসেজে থাকা ট্রানজেকশন আইডি দিন এবং সঠিক মাধ্যম বেছে নিন।'); return; }
     if (r === 'need_number') { setError('যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বর দিতে হবে।'); return; }
     if (r === 'used') { setError('এই আইডি আগেই ব্যবহার হয়েছে।'); return; }
     if (r === 'locked') { setError('অনেকবার ভুল হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।'); return; }
+    } catch (e) { setError((e as Error).message === 'req' ? 'রিকোয়েস্ট পাঠানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।' : 'আইডি জমা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।'); return; }
+    finally { lock.current = false; setBusy(false); }
     setReq({ id: attempt.current, at: Date.now() });
     if (r === 'credited') { setState('done'); onDone(); } else setState('waiting');
   }
