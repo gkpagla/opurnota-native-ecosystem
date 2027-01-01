@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { parseTaka } from '@opurnota/shared-core';
 import { useSignedIn } from '../auth';
 import { randomId } from '../supabase';
 import { colors } from '../theme';
-import { Banner, Button, Card, Chip, Field, H2, P } from '../ui';
+import { Banner, Button, Card, Chip, Field, H2, P, ScrollCtx } from '../ui';
 
 export type PayNumber = { method: 'bkash' | 'nagad' | 'rocket'; number: string };
 const names = { bkash: 'বিকাশ', nagad: 'নগদ', rocket: 'রকেট' } as const;
@@ -43,6 +43,11 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
   const [req, setReq] = useState<{ id: string; at: number } | undefined>();
   const [state, setState] = useState<'form' | 'waiting' | 'late' | 'done' | 'rejected'>('form');
   const attempt = useRef<string | undefined>(undefined);
+  const made = useRef<number | undefined>(undefined);   // amount (paisa) of the request already created for this attempt: a retry never creates a second, empty one
+  const scroll = useContext(ScrollCtx);
+  const [errs, setErrs] = useState<{ method?: string; amount?: string; trx?: string; from?: string }>({});
+  const refs = { method: useRef<ComponentRef<typeof View>>(null), amount: useRef<ComponentRef<typeof View>>(null), trx: useRef<ComponentRef<typeof View>>(null), from: useRef<ComponentRef<typeof View>>(null) };
+  const clear = (k: keyof typeof errs) => setErrs((e) => (e[k] ? { ...e, [k]: undefined } : e));
 
   // Check ONLY while a request is waiting and this screen is open (every 15 s, stops at done/rejected).
   const check = useCallback(async () => {
@@ -62,20 +67,33 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     if (busy) return;
     const value = parseTaka(amount);
     const id = trx.trim().toUpperCase();
-    if (value === null || value < 1 || value > 100000000) { setError('টাকার পরিমাণ সঠিকভাবে লিখুন।'); return; }
-    if (!/^[A-Z0-9]{6,20}$/.test(id)) { setError('ট্রানজেকশন আইডি সঠিকভাবে লিখুন (ইংরেজি অক্ষর ও সংখ্যা)।'); return; }
-    if (!method) { setError('আগে ওপরে থেকে কোন মাধ্যমে টাকা পাঠিয়েছেন (বিকাশ / নগদ / রকেট) তা বেছে নিন।'); return; }
-    if (/^(\+?88)?01\d{9}$/.test(id)) { setError('এটি ফোন নম্বর, ট্রানজেকশন আইডি নয়। পেমেন্টের মেসেজে থাকা TrxID / Txn ID লিখুন।'); return; }
-    const shape: PayNumber['method'] | '' = /^\d+$/.test(id) ? 'rocket' : id.length === 8 ? 'nagad' : id.length === 10 ? 'bkash' : '';
-    if (shape && shape !== method) { setError(`এই আইডি দেখে ${names[shape]}-এর মনে হচ্ছে, কিন্তু আপনি ${names[method]} বেছেছেন। সঠিক মাধ্যম বেছে নিন।`); return; }
+    const bad: typeof errs = {};
+    if (!method) bad.method = 'মাধ্যম বেছে নিন (বিকাশ / নগদ / রকেট)।';
+    if (value === null || value < 1 || value > 100000000) bad.amount = 'কত টাকা পাঠিয়েছেন তা লিখুন।';
+    if (!id) bad.trx = 'ট্রানজেকশন আইডি লিখুন।';
+    else if (!/^[A-Z0-9]{6,20}$/.test(id)) bad.trx = 'ট্রানজেকশন আইডি সঠিকভাবে লিখুন (ইংরেজি অক্ষর ও সংখ্যা)।';
+    else if (/^(\+?88)?01\d{9}$/.test(id)) bad.trx = 'এটি ফোন নম্বর, ট্রানজেকশন আইডি নয়। মেসেজে থাকা TrxID / Txn ID লিখুন।';
+    else if (method) {
+      const shape: PayNumber['method'] | '' = /^\d+$/.test(id) ? 'rocket' : id.length === 8 ? 'nagad' : id.length === 10 ? 'bkash' : '';
+      if (shape && shape !== method) bad.trx = `এই আইডি দেখে ${names[shape]}-এর মনে হচ্ছে, কিন্তু আপনি ${names[method]} বেছেছেন। সঠিক মাধ্যম বেছে নিন।`;
+    }
     let num = from.replace(/[০-৯]/g, (c) => String('০১২৩৪৫৬৭৮৯'.indexOf(c))).replace(/\D/g, '');
     if (num.length > 12 && num.startsWith('88')) num = num.slice(2);
-    const okNum = method === 'rocket' ? /^01\d{9,10}$/.test(num) : /^01\d{9}$/.test(num);   // Rocket accounts can have 12 digits
-    if (!okNum) { setError(`${names[method]}-এ যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটি সঠিকভাবে লিখুন (${method === 'rocket' ? '১১ বা ১২' : '১১'} সংখ্যা)।`); return; }
+    if (method) {
+      const okNum = method === 'rocket' ? /^01\d{9,10}$/.test(num) : /^01\d{9}$/.test(num);   // Rocket accounts can have 12 digits
+      if (!okNum) bad.from = `যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি লিখুন (${method === 'rocket' ? '১১ বা ১২' : '১১'} সংখ্যা)।`;
+    } else if (!num) bad.from = 'যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি লিখুন।';
+    setErrs(bad);
+    const first = (['method', 'amount', 'trx', 'from'] as const).find((k) => bad[k]);
+    if (first || value === null || !method) { setError(''); if (first) setTimeout(() => scroll?.reveal(refs[first].current), 50); return; }
+    if (made.current !== undefined && made.current !== value) { attempt.current = undefined; made.current = undefined; }   // amount changed after a failed try: fresh request
     attempt.current ??= randomId();
     setBusy(true); setError('');
-    const made = await supabase.rpc('cash_request', { p_id: attempt.current, p_kind: 'deposit', p_paisa: value, p_method: null, p_account: null });
-    if (made.error) { setBusy(false); setError('রিকোয়েস্ট পাঠানো যায়নি। আবার চেষ্টা করুন।'); return; }
+    if (made.current === undefined) {
+      const r0 = await supabase.rpc('cash_request', { p_id: attempt.current, p_kind: 'deposit', p_paisa: value, p_method: null, p_account: null });
+      if (r0.error) { setBusy(false); setError('রিকোয়েস্ট পাঠানো যায়নি। আবার চেষ্টা করুন।'); return; }
+      made.current = value;
+    }
     const res = await supabase.rpc('pay_submit_trx', { p_request: attempt.current, p_method: method, p_trx: id, p_from: num });
     setBusy(false);
     const r = String(res.data ?? '');
@@ -103,7 +121,7 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     };
     input.click();
   }
-  function again() { attempt.current = undefined; setReq(undefined); setTrx(''); setFrom(''); setAmount(''); setState('form'); }
+  function again() { attempt.current = undefined; made.current = undefined; setReq(undefined); setTrx(''); setFrom(''); setAmount(''); setState('form'); }
 
   if (state === 'done') return <Card><H2>✅ টাকা যোগ হয়েছে</H2><P soft>আপনার ওয়ালেটে টাকা যোগ হয়ে গেছে।</P><Button label="আরও টাকা যোগ করুন" onPress={again} /></Card>;
   if (state === 'rejected') return <Card><H2>রিকোয়েস্ট বাতিল হয়েছে</H2><P soft>সমস্যা হলে সাপোর্টে জানান।</P><Button label="আবার চেষ্টা করুন" onPress={again} /></Card>;
@@ -121,15 +139,18 @@ export function PayAutoCard({ numbers, onDone }: { numbers: PayNumber[]; onDone:
     <Card>
       <H2>টাকা যোগ করুন</H2>
       <P bold>১. মাধ্যম বেছে নিন</P>
-      <View style={{ flexDirection: 'row', gap: 8 }}>{methods.map((m) => <Chip key={m} label={names[m]} active={method === m} onPress={() => setMethod(m)} />)}</View>
+      <View ref={refs.method} style={{ gap: 6 }}>
+        <View style={[{ flexDirection: 'row', gap: 8 }, errs.method ? { borderWidth: 1, borderColor: colors.danger, borderRadius: 12, padding: 6 } : null]}>{methods.map((m) => <Chip key={m} label={names[m]} active={method === m} onPress={() => { setMethod(m); clear('method'); setErrs((e) => ({ ...e, trx: undefined, from: undefined })); }} />)}</View>
+        {errs.method ? <Text style={{ color: colors.danger, fontSize: 13 }}>{errs.method}</Text> : null}
+      </View>
       <P bold>২. এই নাম্বারে Send Money করুন</P>
       {!method && <P>আগে মাধ্যম বেছে নিন, তারপর নম্বর দেখা যাবে।</P>}
       {mine.map((n) => <Text key={n.number} selectable style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>{n.number}</Text>)}
-      <Field label="কত টাকা পাঠিয়েছেন" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="১০০" />
+      <View ref={refs.amount}><Field label="কত টাকা পাঠিয়েছেন" error={errs.amount} value={amount} onChangeText={(v) => { setAmount(v); clear('amount'); }} keyboardType="decimal-pad" placeholder="১০০" /></View>
       <P bold>৩. ট্রানজেকশন আইডি লিখুন</P>
-      <Field label="ট্রানজেকশন আইডি (TrxID)" value={trx} onChangeText={(v) => setTrx(v.toUpperCase())} autoCapitalize="characters" maxLength={20} placeholder="9K2L8M3P" />
+      <View ref={refs.trx}><Field label="ট্রানজেকশন আইডি (TrxID)" error={errs.trx} value={trx} onChangeText={(v) => { setTrx(v.toUpperCase()); clear('trx'); }} autoCapitalize="characters" maxLength={20} placeholder="9K2L8M3P" /></View>
       {method && (<>
-        <Field label={`যে ${names[method]} নম্বর থেকে টাকা পাঠিয়েছেন`} value={from} onChangeText={setFrom} keyboardType="phone-pad" maxLength={14} placeholder="01XXXXXXXXX" />
+        <View ref={refs.from}><Field label={`যে ${names[method]} নম্বর থেকে টাকা পাঠিয়েছেন`} error={errs.from} value={from} onChangeText={(v) => { setFrom(v); clear('from'); }} keyboardType="phone-pad" maxLength={14} placeholder="01XXXXXXXXX" /></View>
         <Banner tone="info" text={`${names[method]}-এ টাকা পাঠালে ট্রানজেকশন আইডির সাথে যে নম্বর থেকে টাকা পাঠিয়েছেন, সেই নম্বরটিও অবশ্যই দিতে হবে। দুটি না দিলে টাকা যোগ হবে না।`} />
       </>)}
       {Platform.OS === 'web' && <Button label={reading ? 'স্ক্রিনশট পড়া হচ্ছে…' : 'স্ক্রিনশট থেকে আইডি নিন'} onPress={() => void pick()} busy={reading} />}
