@@ -40,7 +40,7 @@ export interface CallState {
   prepError: { id: string; message: string } | null;
   freeRemaining: number | null;
   fsKnown: boolean; // the dispatch row was read, so fsLive is reliable
-  fsLive: boolean; // Full Friendly Session call (known from the dispatch row the call already reads)
+  fsLive: boolean; // সেশন প্যাকেজ call (known from the dispatch row the call already reads)
   fsRemaining: number | null; // seconds left of the fixed session
   muted: boolean;
   soundOff: boolean;
@@ -398,7 +398,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (freeEnd !== null) setState({ freeRemaining: Math.max(0, Math.ceil((freeEnd - now) / 1000)) });
       const timedOut = deadline !== null && now >= deadline;
       if (fsCall && deadline !== null) setState({ fsLive: true, fsRemaining: Math.max(0, Math.ceil((deadline - now) / 1000)) });
-      // Full Friendly Session only: warn 2 minutes before the fixed length ends it.
+      // সেশন প্যাকেজ only: warn 2 minutes before the fixed length ends it.
       if (fsCall && deadline !== null && !warned && deadline - now <= 120_000 && deadline - now > 0) { warned = true; setState({ status: 'আর ২ মিনিট বাকি। সেশন নিজে থেকে শেষ হবে।' }); }
       if ((deadline === null && now >= setupDeadline) || timedOut || (lostAt !== null && now - lostAt >= 8000)) {
         stoppedByServer = true;

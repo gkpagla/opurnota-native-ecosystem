@@ -717,3 +717,6 @@ Both apps accept enabled nonempty notices, matching the server. Checked empty, d
 
 ## Fewer chat requests (28 Dec)
 `ChatScreens.tsx`: chat_status/chat_contacts/chat_my_conversations checks run only while the app is in the foreground (and once on return), the Messages page asks status once per cycle (no second timer), same request asked twice shares one call, thread screen asks status only on open and after send. Home card and Listener online strip refresh every 30 s while home is open only. Tested in Chromium (mock server, Listener): home 30 s cadence, 0 calls while hidden, 1 refresh on return, Messages page 1 call each per 30 s. Not tested: real phone.
+
+## Session Package
+Package-scoped opt-ins, public listener list controls and soft deletion. Local PostgreSQL fixture passed for opt-in isolation, direct permissions, offers, standard accept paths and rollback. Production SQL 122, physical device and 360 px admin verification pending. Deploy from release branches only with production approval.
