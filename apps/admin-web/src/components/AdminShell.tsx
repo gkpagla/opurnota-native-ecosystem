@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  Bot,
   Banknote,
   Wallet,
   Bell,
@@ -82,6 +83,7 @@ const NAV: NavItem[] = [
   { href: '/user-chat-history', label: 'User Chat History', Icon: MessageSquareLock, menu: 'chathistory' },
   { href: '/everyone-story', label: 'সবাই মিলে গল্প', Icon: MessagesSquare, menu: 'groupchat' },
   { href: '/app-chat', label: 'App chat', Icon: MessagesSquare, menu: 'appchat' },
+  { href: '/ai-assistant', label: 'AI সহকারী', Icon: Bot, permission: 'settings.manage' },
   { href: '/audit', label: 'Audit log', Icon: ClipboardList, menu: 'audit' },
   { href: '/staff', label: 'Staff / Admin', Icon: ShieldCheck, permission: 'staff.manage' },
 ];

@@ -734,3 +734,6 @@ New admin page /checkpoint + live-sql/114 (read list + admin-only actions, no au
 
 ## Session Package
 Package-scoped opt-ins, public listener list controls and soft deletion. Local PostgreSQL fixture passed for opt-in isolation, direct permissions, offers, standard accept paths and rollback. Production SQL 122, physical device and 360 px admin verification pending. Deploy from release branches only with production approval.
+
+## 2027-01-02 AI সহকারী (admin)
+New admin page /ai-assistant (menu item before Audit log, needs settings.manage), based on claude/session-package-admin. Uses the live Supabase pieces already applied by GK's approval: tables ai_assistant_settings/jobs/reports, RPCs ai_assistant_snapshot, ai_assistant_pending_cash, ai_assistant_uninstall, edge function admin-assistant (FreeLLMAPI on Render), pg_cron job admin-ai-assistant every 10 min. Starts off; separate switches for assistant and auto mode; actions only run on the admin's Approve through the existing admin_review_cash / admin_set_user_verified / admin_set_user_blocked; Delete button drops all assistant DB objects. Source of the SQL and function: gkpagla/kotha-bolar-platform branch claude/admin-ai-assistant. Tested: npm ci, typecheck, npm test. Deployed with GK's yes.
