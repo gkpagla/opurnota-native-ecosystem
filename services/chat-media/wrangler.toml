@@ -14,10 +14,6 @@ bucket_name = "opurnota-chat-media"
 binding = "OTA_BUCKET"
 bucket_name = "opurnota-ota"
 
-[[r2_buckets]]
-binding = "REC_BUCKET"
-bucket_name = "opurnota-call-recordings"
-
 [triggers]
 crons = ["17 * * * *"]
 
