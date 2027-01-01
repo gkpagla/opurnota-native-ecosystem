@@ -79,6 +79,7 @@ const NAV: NavItem[] = [
   { href: '/safety', label: 'Reports & Safety', Icon: ShieldAlert, menu: 'safety' },
   { href: '/call-feedback', label: 'Session feedback', Icon: ThumbsUp, menu: 'feedback' },
   { href: '/support', label: 'সাপোর্ট চ্যাট', Icon: MessageCircle, menu: 'support' },
+  { href: '/support/welcome', label: 'স্বাগত বার্তা', Icon: MessageCircle, menu: 'support' },
   { href: '/user-chat-history', label: 'User Chat History', Icon: MessageSquareLock, menu: 'chathistory' },
   { href: '/everyone-story', label: 'সবাই মিলে গল্প', Icon: MessagesSquare, menu: 'groupchat' },
   { href: '/app-chat', label: 'App chat', Icon: MessagesSquare, menu: 'appchat' },

@@ -59,6 +59,7 @@ function SupportInbox() {
   return <>
     <PageHeader title="সাপোর্ট ইনবক্স" description="বার্তা, উত্তর ও পেমেন্ট রিকুয়েস্ট এক জায়গায় দেখুন।" />
     <div className="grid gap-4">
+      <Link href="/support/welcome" className="font-semibold text-primary-ink">স্বাগত বার্তা (নতুন গেস্টকে অটো মেসেজ) →</Link>
       <AdminSupportPush />
       <div className="relative">
         <Search size={18} aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft" />
