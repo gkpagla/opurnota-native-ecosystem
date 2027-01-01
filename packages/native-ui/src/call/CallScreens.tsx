@@ -1,3 +1,4 @@
+import { PackageTextDialog } from './PackageTextDialog';
 import { useCallback, useEffect, useState } from 'react';
 import { AfterCallCard } from '../safety/SafetyPanels';
 import { Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -16,13 +17,14 @@ import { VideoCallChat } from './CallChat';
 
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
 
-type FsSession = { id: string; name: string; seconds: number; guest_paisa: number; charge_mode: 'full' | 'per_minute'; online: number; can_select: boolean };
+type FsSession = { id: string; name: string; seconds: number; guest_paisa: number; charge_mode: 'full' | 'per_minute'; online: number; can_select: boolean; guest_info?: string };
 type SessionListener = { id: string; nickname: string | null };
 
 function FullFriendlyCard() {
   const { supabase } = useSignedIn();
   const { state, startCall } = useCall();
   const [packages, setPackages] = useState<FsSession[]>([]);
+  const [info, setInfo] = useState<FsSession | null>(null);
   const [selected, select] = useState<FsSession | null>(null);
   const [people, setPeople] = useState<SessionListener[]>([]);
   const [listError, setListError] = useState(false);
@@ -69,13 +71,24 @@ function FullFriendlyCard() {
     <View style={{ gap: 8 }}>
       <P light bold>সেশন প্যাকেজ</P>
       {packages.map(item => (
-        <Pressable key={item.id} accessibilityRole="button" disabled={state.busy || loading || item.online === 0}
-          onPress={() => void openPackage(item)} style={{ padding: 10, borderWidth: 1, borderColor: '#F5C451', borderRadius: 16, backgroundColor: colors.deep }}>
-          <P light bold>{item.name}</P>
-          <P light small>{count(item.seconds / 60)} মিনিট · {taka(item.guest_paisa)}</P>
-          <P light small>{count(item.online)} জন শ্রোতা প্রস্তুত</P>
-        </Pressable>
+        <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1,
+          borderColor: '#F5C451', borderRadius: 16, backgroundColor: colors.deep }}>
+          <Pressable accessibilityRole="button" disabled={state.busy || loading || item.online === 0}
+            onPress={() => void openPackage(item)} style={{ flex: 1, padding: 10 }}>
+            <P light bold>{item.name}</P>
+            <P light small>{count(item.seconds / 60)} মিনিট · {taka(item.guest_paisa)}</P>
+            <P light small>{count(item.online)} জন শ্রোতা প্রস্তুত</P>
+          </Pressable>
+          {item.guest_info?.trim() && (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${item.name} তথ্য`} onPress={() => setInfo(item)}
+              style={{ padding: 8, marginRight: 4, borderWidth: 1, borderColor: '#F5C451', borderRadius: 10 }}>
+              <P light small>Info</P>
+            </Pressable>
+          )}
+        </View>
       ))}
+      {info && <PackageTextDialog title={info.name} details={`${count(info.seconds / 60)} মিনিট · ${taka(info.guest_paisa)}`}
+        text={info.guest_info ?? ''} onClose={() => setInfo(null)} />}
       <Modal visible={Boolean(selected)} transparent animationType="slide" onRequestClose={() => select(null)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
           {selected && (
