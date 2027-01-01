@@ -5,7 +5,7 @@ import { RewardsScreen } from './screens/RewardsScreen';
 import { HelpScreen } from './screens/HelpScreen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Appearance, View } from 'react-native';
+import { AppState, Appearance, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from './auth';
 import { readNativeConfig, type AppRole } from './config';
@@ -144,7 +144,36 @@ type SignedInRoute = ReturnType<typeof useNav>['route'];
 function SignedIn({ tabs, logo, appVersion }: { tabs?: OpurnotaAppProps['tabs']; logo?: number; appVersion: string }) {
   const nav = useNav();
   const { route } = nav;
-  const { role, profile, signOut } = useApp();
+  const { role, profile, signOut, supabase } = useApp();
+  const userId = profile?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const isWeb = Platform.OS === 'web';
+    const ping = () => {
+      if (isWeb ? typeof document !== 'undefined' && document.hidden : AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      void (async () => {
+        try {
+          await supabase.rpc('record_client_usage', {
+            p_platform: isWeb ? 'web' : Platform.OS,
+            p_app_version: isWeb ? null : appVersion,
+          });
+        } catch {
+          // Activity tracking must never interrupt app usage.
+        }
+      })();
+    };
+    ping();
+    const timer = setInterval(ping, 5 * 60 * 1000);
+    const subscription = isWeb ? null : AppState.addEventListener('change', state => {
+      if (state === 'active') ping();
+    });
+    if (isWeb && typeof document !== 'undefined') document.addEventListener('visibilitychange', ping);
+    return () => {
+      clearInterval(timer);
+      subscription?.remove();
+      if (isWeb && typeof document !== 'undefined') document.removeEventListener('visibilitychange', ping);
+    };
+  }, [userId, appVersion, supabase]);
   // Booking runs on demo data until staging is approved, so it never shows in a production build.
   const bookingOn = true;
   const tab = route.name === 'tab' && (route.tab !== 'booking' || bookingOn) ? route.tab : 'home';
