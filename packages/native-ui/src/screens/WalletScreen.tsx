@@ -12,6 +12,7 @@ import { Banner, Button, Card, Chip, ChipRow, Field, H2, LinkText, P, Row, Scree
 import { ListenerMoneyCard } from './ListenerMoney';
 import { ListenerEarnings } from './ListenerEarnings';
 import { SupportChat } from './SupportScreen';
+import { WithdrawRulesCard } from '../payout/WithdrawRules';
 
 type Request = { id: string; paisa: number; status: string; created_at: string; ref: string | null; due_on: string | null };
 type Entry = { id: number; kind: string; paisa: number; created_at: string; note: string };
@@ -146,6 +147,8 @@ export function WalletScreen() {
         <P light small>{listener ? 'কথা বলে অর্জিত আপনার মোট উত্তোলনযোগ্য ব্যালেন্স' : 'সেশনের জন্য আপনার বর্তমান ব্যালেন্স'}</P>
       </Card>}
       {loadError && <ListState state="error" title="ওয়ালেটের তথ্য লোড করা যায়নি" onRetry={() => void refresh()} />}
+
+      {listener && <WithdrawRulesCard />}
 
       <Card>
         <H2>{listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</H2>

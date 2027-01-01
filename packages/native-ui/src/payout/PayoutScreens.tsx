@@ -7,6 +7,7 @@ import { useSignedIn } from '../auth';
 import { formatDateTime, taka } from '../format';
 import { useNav } from '../nav';
 import { colors } from '../theme';
+import { WithdrawRulesCard } from './WithdrawRules';
 import { Banner, Button, Card, Chip, ChipRow, Field, H2, P, Row, Screen } from '../ui';
 import {
   PAYOUT_MIN_PAISA, checkPayout, getPayoutAdapter,
@@ -167,6 +168,8 @@ export function PayoutScreen() {
           </View>
         ) : <Button label="+ অ্যাকাউন্ট যোগ করুন" variant="outline" onPress={() => setAdding({ method: 'bkash', accountName: '', accountNumber: '' })} />}
       </Card>
+
+      <WithdrawRulesCard payout />
 
       <Card>
         <H2>টাকা তুলুন</H2>
