@@ -50,12 +50,13 @@ export function WalletScreen() {
   const attempt = useRef<{ key: string; id: string } | undefined>(undefined);
   // Auto payment (admin switch). Any error or OFF = the old add-money card below, unchanged.
   const [payAuto, setPayAuto] = useState<PayNumber[]>([]);
+  const [payAutoKnown, setPayAutoKnown] = useState(false);   // until the switch is read, no request form is shown (no empty request from a half-loaded page)
   useEffect(() => {
     if (listener) return;
     void Promise.resolve(supabase.rpc('pay_auto_public')).then(({ data }) => {
       const d = data as { enabled?: boolean; numbers?: PayNumber[] } | null;
-      setPayAuto(d?.enabled && Array.isArray(d.numbers) ? d.numbers : []);
-    }, () => setPayAuto([]));
+      setPayAuto(d?.enabled && Array.isArray(d.numbers) ? d.numbers : []); setPayAutoKnown(true);
+    }, () => { setPayAuto([]); setPayAutoKnown(true); });
   }, [listener, supabase]);
 
   const paisa = parseTaka(amount);
@@ -157,7 +158,8 @@ export function WalletScreen() {
       {loadError && <ListState state="error" title="ওয়ালেটের তথ্য লোড করা যায়নি" onRetry={() => void refresh()} />}
 
       {!listener && payAuto.length > 0 && <PayAutoCard numbers={payAuto} onDone={() => void load()} />}
-      {(listener || payAuto.length === 0) && <Card>
+      {!listener && !payAutoKnown && <Card><P soft>লোড হচ্ছে…</P></Card>}
+      {(listener || (payAutoKnown && payAuto.length === 0)) && <Card>
         <H2>{listener ? 'আয় উত্তোলন' : 'টাকা যোগ করুন'}</H2>
         <P soft small>রিকোয়েস্ট সরাসরি অ্যাডমিন লাইভ চ্যাটে যাবে</P>
         <View style={{ flexDirection: 'row', gap: 8 }}>

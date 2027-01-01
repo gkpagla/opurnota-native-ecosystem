@@ -43,6 +43,9 @@ function ScreenContent({ children }: { children: ReactNode }) {
   return <Animated.View style={{ flex: 1, opacity }}>{children}</Animated.View>;
 }
 
+/** Lets a form scroll a field into view (red error fields). Provided by Screen; null elsewhere. */
+export const ScrollCtx = createContext<{ reveal: (node: { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null) => void } | null>(null);
+
 export function Screen({ title, subtitle, children, onRefresh, refreshing = false, onBack, right, fill = false, deep = false }: {
   fill?: boolean;
   title?: string;
@@ -61,7 +64,11 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
   const st = getStyles();
   const root = useRef<ComponentRef<typeof View>>(null);
   const keyboard = useKeyboardInset(root);
+  const sv = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  const reveal = useRef({ reveal: (node: { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null) => { node?.measureInWindow((_x, y) => sv.current?.scrollTo({ y: Math.max(0, offset.current + y - 140), animated: true })); } }).current;
   return (
+    <ScrollCtx.Provider value={reveal}>
     <View ref={root} style={[st.screen, { paddingTop: deep ? 0 : insets.top, paddingBottom: Math.max(insets.bottom, keyboard) }]}>
       {title !== undefined && (
         <View style={[st.header, deep && st.headerDeep, deep && { paddingTop: insets.top + 12 }]}>
@@ -80,6 +87,9 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
         </View>
       )}
       <ScreenContent>{fill ? <View style={{ flex: 1, padding: 12, paddingBottom: 12 }}>{children}</View> : <ScrollView
+        ref={sv}
+        onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={32}
         contentContainerStyle={[st.scroll, { paddingBottom: 40 }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} progressBackgroundColor={colors.card} /> : undefined}
@@ -87,6 +97,7 @@ export function Screen({ title, subtitle, children, onRefresh, refreshing = fals
         {children}
       </ScrollView>}</ScreenContent>
     </View>
+    </ScrollCtx.Provider>
   );
 }
 
