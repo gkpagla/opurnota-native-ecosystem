@@ -22,6 +22,50 @@ import { ReasonDialog } from '@/src/ui/ReasonDialog';
 import { BackLink } from '@/src/lib/nav';
 
 /** Shape of the live public.admin_user_profile(p_user) jsonb. */
+interface ClientUsage {
+  client: 'web' | 'app';
+  platform: string;
+  app_version: string | null;
+  last_used_at: string;
+}
+
+function UserClientUsage({ userId }: { userId: string }) {
+  const [usage, setUsage] = useState<ClientUsage[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const { data, error } = await getSupabase().rpc('admin_user_client_usage', { p_user: userId });
+        if (!active) return;
+        if (error || !Array.isArray(data)) setFailed(true);
+        else setUsage(data as ClientUsage[]);
+      } catch {
+        if (active) setFailed(true);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [userId]);
+
+  return (
+    <dl className="mt-4 grid gap-3 border-t border-line pt-4 text-sm">
+      {(['web', 'app'] as const).map(client => {
+        const row = usage?.find(item => item.client === client);
+        return (
+          <div key={client}>
+            <dt className="font-semibold">{client === 'web' ? 'ওয়েব' : 'অ্যাপ'}</dt>
+            <dd className="text-ink-soft">
+              {row ? <>{client === 'app' && `${row.platform === 'android' ? 'Android' : 'iOS'} · ${row.app_version ? `v${row.app_version}` : 'ভার্সন অজানা'} · `}শেষ ব্যবহার {dhakaTime(row.last_used_at)}</>
+                : failed ? 'তথ্য লোড হয়নি' : usage ? 'ব্যবহারের তথ্য নেই' : 'লোড হচ্ছে…'}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
 interface UserProfile {
   id: string;
   nickname: string;
@@ -156,6 +200,7 @@ function UserDetail() {
           />
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <Card>
+              <UserClientUsage key={user.id} userId={user.id} />
               <dl className="grid gap-4 text-sm sm:grid-cols-2">
                 {[
                   ['Group', ROLE_NAMES[user.role]],
