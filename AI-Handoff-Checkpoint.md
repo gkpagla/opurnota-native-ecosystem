@@ -675,25 +675,6 @@ Notice board, About/Safety pages and login links deployed to Cloudflare user Wor
 - Added users.manage-only search, conversation cards and paginated read-only chat and call-chat history. Checked schema and permission wiring. Local clone blocked by TLS. CI, applying live-sql/admin_user_chat_history.sql and admin deployment pending.
 - Added keyword search across saved app and in-call messages with one result per conversation, matching previews, and links to the matching message page.
 
-## Call recording test setup
-- Admin controls, private R2 downloads and timed cleanup scaffolding. Device-side audio/video capture and end-to-end test calls pending. No production rollout.
-- Admin can save a selected-user list. Capture eligibility and native failure isolation require the recorder and device tests.
-- Added selected instant-call remote stream capture on both Android devices and private R2 upload. Audio/video, failure isolation, downloads and expiry need two-phone testing before deployment.
-
-## Call recording media filter
-- Admin can choose audio calls, video calls or both. SQL 45 filters recording at capture and defaults to both for existing settings. Admin web deploy required.
-
-## Call recording notice + upload fix — 2026-12-25
-- `live-sql/46_call_recording_notice.sql` (+rollback, NOT applied): admin notice text; recording only when switch On + notice non-empty + BOTH people confirmed (call_rec_notice / call_rec_ack / call_rec_capture); call_rec_fail keeps failure reason on the row. 44/45 updates got the missing `where id` (live blocks UPDATE without WHERE).
-- Apps: notice shown on the call screen, confirm after 2 s, capture retried until both confirmed. Upload fix: engine is released only after the recorder finished writing (was released at once = empty file); upload errors go to the recording row.
-- Admin: notice box on Call Recordings. Worker: `/fail` route.
-- Tested: typecheck only. Pending: apply SQL 46, deploy worker + admin, OTA, then 2-phone test.
-
-## Call recording: scope pages + mid-call start — 2026-12-25
-- `live-sql/47_call_recording_scope.sql` (+rollback, NOT applied): all Guests / all Listeners / chosen profiles, profile finder with photo, eligibility used by notice/ack/capture. Needs 44-46.
-- Admin: /call-recordings (settings + 2 cards), /call-recordings/profiles (select all / guests / listeners / multi-select with photo cards), /call-recordings/list (record cards + download).
-- Apps: loop for the whole call (every 3-8 s): fixed red "● এই কল রেকর্ড হচ্ছে" + admin text, then confirm, then capture. Admin adding someone mid-call starts recording; switching Off hides the label and drops the phone file.
-- Tested: typecheck only.
 ## 2026-12-25 Admin Full Friendly: 3 top cards + sub-pages (Claude)
 - /full-friendly-session now shows 3 cards (live now, enabled, history) that open /live, /enabled, /history. History card moved out of the main page. No SQL: uses admin_fs_overview / admin_fs_history. Sub-pages load once + refresh button (no polling). Admin web only.
 
