@@ -101,9 +101,9 @@ export class StagingPayoutAdapter extends MockPayoutAdapter {
 export function payoutErrorText(message: string): string {
   if (message.includes('KYC required')) return 'KYC যাচাই শেষ না হলে টাকা তোলা যাবে না।';
   if (message.includes('New payout account on hold')) return 'নতুন অ্যাকাউন্টে ২৪ ঘণ্টা পর টাকা তোলা যাবে (নিরাপত্তার জন্য)।';
-  if (message.includes('Insufficient payout balance')) return 'বকেয়া বাদ দিয়ে এত টাকা তোলা যাবে না।';
-  if (message.includes('Payout amount out of range')) return 'এই পরিমাণ তোলা যাবে না (কমপক্ষে ৳১০০)।';
-  if (message.includes('Too many open payout requests')) return 'আগের রিকোয়েস্টগুলো শেষ হলে আবার চেষ্টা করুন।';
+  if (message.includes('Insufficient payout balance')) return 'ব্যালেন্সে এত টাকা নেই (বকেয়া থাকলে তা বাদ যায়)।';
+  if (message.includes('Payout amount out of range')) return 'পরিমাণ কমপক্ষে ৳১০০ এবং সর্বোচ্চ ৳৫০,০০০ হতে হবে।';
+  if (message.includes('Too many open payout requests')) return 'আপনার ৩টি রিকোয়েস্ট এখনো অপেক্ষমাণ আছে। একসাথে সর্বোচ্চ ৩টি রাখা যায়। একটি পেমেন্ট হলে বা বাতিল হলে নতুন রিকোয়েস্ট দিন।';
   if (message.includes('Payout account locked')) return 'পেমেন্ট নম্বর পরিবর্তন করতে সাপোর্টে যোগাযোগ করুন।';
   if (message.includes('Invalid payout account')) return 'অ্যাকাউন্টের তথ্য সঠিক নয়। আবার দেখে নিন।';
   if (message.includes('Account has an open payout request')) return 'এই অ্যাকাউন্টে অপেক্ষমাণ রিকোয়েস্ট আছে।';
