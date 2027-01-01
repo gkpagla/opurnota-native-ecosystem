@@ -352,4 +352,45 @@ AS $function$
                                                                                                                                                                                                             where id = p_id returning stop_at into d.stop_at;
                                                                                                                                                                                                               return d.stop_at;
                                                                                                                                                                                                               end $function$;
+CREATE OR REPLACE FUNCTION native_push.fs_ring_label(p_seconds integer, p_paisa bigint)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  with a as (select ('⭐ ফুল ফ্রেন্ডলি সেশন' || E'\n') l1,
+    (case when p_paisa % 100 = 0 then (p_paisa / 100)::text else to_char(p_paisa / 100.0, 'FM999999990.00') end) tk,
+    (p_seconds / 60)::text mn)
+  select case
+    when char_length(l1 || mn || ' মিনিট · ৳' || tk || ' পাবেন') <= 40 then l1 || mn || ' মিনিট · ৳' || tk || ' পাবেন'
+    when char_length(l1 || mn || ' মিনিট · ৳' || tk) <= 40 then l1 || mn || ' মিনিট · ৳' || tk
+    else l1 || '৳' || tk || ' পাবেন' end from a;
+$function$;
+CREATE OR REPLACE FUNCTION support_private.call_summary_dispatch()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  secs integer; spent bigint; earned bigint; kind_label text;
+begin
+  begin
+    secs := greatest(0, floor(extract(epoch from
+      least(coalesce(new.closed_at, now()), coalesce(new.stop_at, coalesce(new.closed_at, now()))) - new.media_at))::integer);
+    if new.fs_session_id is not null and new.fs_seconds is not null then secs := least(secs, new.fs_seconds); end if;
+    select greatest(0, -coalesce(sum(paisa) filter (where user_id = new.caller_id and kind in ('charge', 'refund')), 0)),
+           greatest(0, coalesce(sum(paisa) filter (where user_id = new.listener_id and kind = 'earning'), 0))
+      into spent, earned from public.cash_ledger where source = new.id;
+    kind_label := case when new.fs_session_id is not null then 'ফুল ফ্রেন্ডলি সেশন'
+                       when new.media = 'video' then 'ভিডিও সেশন' else 'অডিও সেশন' end;
+    perform support_private.call_summary_send(new.listener_id, 'call_summary:' || new.id::text || ':listener',
+      E'সেশন শেষ হয়েছে\nধরন: ' || kind_label || E'\nসময়: ' || secs || E' সেকেন্ড\nআপনার আয়: ৳' || support_private.call_summary_taka(earned));
+    perform support_private.call_summary_send(new.caller_id, 'call_summary:' || new.id::text || ':guest',
+      E'সেশন শেষ হয়েছে\nধরন: ' || kind_label || E'\nসময়: ' || ((secs + 59) / 60) || E' মিনিট\nআপনার খরচ: ৳' || support_private.call_summary_taka(spent));
+  exception when others then
+    null;
+  end;
+  return null;
+end $function$;
 commit;
