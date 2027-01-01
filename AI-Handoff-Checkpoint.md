@@ -731,3 +731,6 @@ Update (28 Dec, same PR): a tokened admin is refused by any RPC that has no menu
 
 ## 2026-12-31 Check Point (admin)
 New admin page /checkpoint + live-sql/114 (read list + admin-only actions, no auto rules). Free-off via trigger on daily_free_usage, no billing function changed. Tested: list query on live (read-only), page screenshot at 390px, tsc. Pending: GK runs SQL 114, approves deploy.
+
+## Session Package
+Package-scoped opt-ins, public listener list controls and soft deletion. Local PostgreSQL fixture passed for opt-in isolation, direct permissions, offers, standard accept paths and rollback. Production SQL 122, physical device and 360 px admin verification pending. Deploy from release branches only with production approval.

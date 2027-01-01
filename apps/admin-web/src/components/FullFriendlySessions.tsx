@@ -4,15 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
-import { dhakaTime, taka } from '@/src/lib/format';
+import { taka } from '@/src/lib/format';
 import { getSupabase } from '@/src/lib/supabase';
 import { Button, Card, Input, Notice, PageHeader, Select } from '@/src/ui/primitives';
 
-export type Session = { id: string; name: string; seconds: number; guest_paisa: number; listener_paisa: number; charge_mode: 'full' | 'per_minute'; active: boolean };
+export type Session = { id: string; name: string; seconds: number; guest_paisa: number; listener_paisa: number; charge_mode: 'full' | 'per_minute'; active: boolean; list_open: boolean; listeners: { id: string; nickname: string | null; online: boolean }[] };
 export type Listener = { id: string; nickname: string | null; selected: boolean; enabled: boolean; online: boolean };
 export type History = { log: { at: string; action: 'on' | 'off'; nickname: string | null }[]; calls: { at: string; state: string; name: string | null; mode: string | null; seconds: number; guest_paisa: number; listener_paisa: number; connected_seconds: number | null; guest: string | null; listener: string | null; charged: number; refunded: number; earned: number }[] };
 export type Overview = { sessions: Session[]; listeners: Listener[] };
-const modeLabel = { full: 'Full payment (সংযোগ হলে পুরো টাকা)', per_minute: 'Per minute (ব্যবহৃত মিনিট অনুযায়ী)' } as const;
+const modeLabel = { full: 'সংযোগ হলে পুরো টাকা', per_minute: 'ব্যবহৃত মিনিট অনুযায়ী' } as const;
 
 export function FullFriendlySessions() {
   return <RequirePermission permission="rates.read"><Page /></RequirePermission>;
@@ -27,8 +27,6 @@ function Page() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null); // session id, or 'new'
   const [form, setForm] = useState({ name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '' });
-  const [search, setSearch] = useState('');
-  const [bulkReason, setBulkReason] = useState('');
   const [terms, setTerms] = useState({ listener: '', guest: '', reason: '' });
   const [termsMsg, setTermsMsg] = useState('');
   const [directN, setDirectN] = useState<number | null>(null);
@@ -73,39 +71,32 @@ function Page() {
     setTermsMsg(error ? 'সেভ হয়নি। আবার চেষ্টা করুন।' : 'সেভ হয়েছে। এখন থেকে অ্যাপে এই লেখা দেখাবে।');
     if (!error) setTerms(v => ({ ...v, reason: '' }));
   }
-  async function toggleListener(l: Listener) {
-    const reason = window.prompt(l.selected ? 'বাদ দেওয়ার কারণ' : 'যোগ করার কারণ');
-    if (!reason || reason.trim().length < 3) { setError('কারণ অন্তত ৩ অক্ষর লিখতে হবে।'); return; }
+  async function changePackage(item: Session, action: 'active' | 'list' | 'delete') {
+    if (action === 'delete' && !window.confirm(`“${item.name}” প্যাকেজটি সরাবেন?`)) return;
+    const reason = window.prompt('পরিবর্তনের কারণ');
+    if (reason === null) return;
+    if (reason.trim().length < 3) { setError('কারণ অন্তত ৩ অক্ষর লিখুন।'); return; }
     setBusy(true);
-    const { error } = await getSupabase().rpc('admin_fs_set_listener', { p_user: l.id, p_on: !l.selected, p_reason: reason.trim() });
+    setError('');
+    const { error } = await getSupabase().rpc('admin_fs_package_action', {
+      p_id: item.id, p_action: action, p_on: action === 'list' ? !item.list_open : !item.active, p_reason: reason.trim(),
+    });
     setBusy(false);
     if (error) setError('পরিবর্তন হয়নি।'); else await load();
   }
-
-  async function setAll(on: boolean) {
-    const reason = bulkReason.trim();
-    if (reason.length < 3) { setError('আগে নিচের "কারণ" ঘরে অন্তত ৩ অক্ষর লিখুন, তারপর বাটন চাপুন।'); return; }
-    if (!window.confirm(on ? 'সব শ্রোতাকে যোগ করবেন?' : 'সব শ্রোতাকে বাদ দেবেন?')) return;
-    setBusy(true); setError('');
-    const { error } = await getSupabase().rpc('admin_fs_set_all', { p_on: on, p_reason: reason });
-    setBusy(false);
-    if (error) setError('পরিবর্তন হয়নি।'); else await load();
-  }
-  const listeners = (data?.listeners ?? []).filter(l => !search.trim() || (l.nickname ?? '').toLowerCase().includes(search.trim().toLowerCase()));
   return <div className="grid gap-3">
-    <PageHeader title="Full Friendly Session" />
+    <PageHeader title="সেশন প্যাকেজ" />
     {error && <Notice tone="danger">{error}</Notice>}
     {(() => {
-      const sel = (data?.listeners ?? []).filter(l => l.selected);
-      const enabled = sel.filter(l => l.enabled);
-      const live = enabled.filter(l => l.online);
+      const enabled = new Set((data?.sessions ?? []).flatMap(item => (item.listeners ?? []).map(person => person.id)));
+      const live = new Set((data?.sessions ?? []).flatMap(item => (item.listeners ?? []).filter(person => person.online).map(person => person.id)));
       const directCount = directN ?? 0;
       const connected = (history?.calls ?? []).filter(c => c.state === 'connected').length;
       const items = [
         { href: '/full-friendly-session/connected', icon: '📹', title: 'লাইভ কানেক্ট সেশন', value: connected, note: 'এখন যেসব সেশনে কথা চলছে, সাথে কানেক্ট ইতিহাস', tone: 'from-rose-500/15' },
         { href: '/full-friendly-session/direct', icon: '📞', title: 'সরাসরি সেশন পারমিশন', value: directCount, note: 'যে Guest শ্রোতা বেছে সেশন শুরু করতে পারবেন', tone: 'from-violet-500/15' },
-        { href: '/full-friendly-session/live', icon: '🟢', title: 'এখন লাইভ কে কে', value: live.length, note: 'চালু আছেন ও অনলাইনে', tone: 'from-emerald-500/15' },
-        { href: '/full-friendly-session/enabled', icon: '✅', title: 'কে কে চালু করেছেন', value: enabled.length, note: `নির্বাচিত ${sel.length} জনের মধ্যে`, tone: 'from-sky-500/15' },
+        { href: '/full-friendly-session/live', icon: '🟢', title: 'এখন লাইভ কে কে', value: live.size, note: 'চালু আছেন ও অনলাইনে', tone: 'from-emerald-500/15' },
+        { href: '/full-friendly-session/enabled', icon: '✅', title: 'কে কে চালু করেছেন', value: enabled.size, note: 'প্যাকেজ চালু রেখেছেন', tone: 'from-sky-500/15' },
         { href: '/full-friendly-session/history', icon: '🕘', title: 'ইতিহাস', value: history?.calls.length ?? 0, note: 'সেশন ও চালু/বন্ধের তালিকা', tone: 'from-amber-500/15' },
       ];
       return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{items.map(it => <Link key={it.href} href={it.href} className={`group rounded-3xl border border-line bg-gradient-to-br ${it.tone} to-surface p-5 shadow-card transition hover:-translate-y-0.5 hover:border-primary`}>
@@ -122,7 +113,16 @@ function Page() {
         <p className="font-semibold">{s.name} {s.active ? '' : '(বন্ধ)'}</p>
         <p className="text-sm">{s.seconds / 60} মিনিট · Guest {taka(s.guest_paisa)} · শ্রোতা পাবেন {taka(s.listener_paisa)}</p>
         <p className="text-sm">{modeLabel[s.charge_mode]}</p>
-        {manage && <Button variant="secondary" onClick={() => edit(s)}>সম্পাদনা</Button>}
+        <details className="my-2 text-sm">
+          <summary>{s.listeners?.length ?? 0} জন শ্রোতা চালু রেখেছেন</summary>
+          <ul className="mt-2 grid gap-1">{(s.listeners ?? []).map(person => <li key={person.id}>{person.nickname || 'শ্রোতা'}</li>)}</ul>
+        </details>
+        {manage && <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" disabled={busy} onClick={() => edit(s)}>সম্পাদনা</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void changePackage(s, 'active')}>{s.active ? 'বন্ধ করুন' : 'চালু করুন'}</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void changePackage(s, 'list')}>শ্রোতার তালিকা দেখাবে · {s.list_open ? 'চালু' : 'বন্ধ'}</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void changePackage(s, 'delete')}>মুছুন</Button>
+        </div>}
       </div>)}
       {data && !data.sessions.length && <p className="text-sm">এখনো কোনো সেশন নেই।</p>}
       {manage && editing === null && <Button onClick={() => edit(null)}>+ নতুন সেশন</Button>}
@@ -139,17 +139,6 @@ function Page() {
         <label className="grid gap-1">কারণ<Input value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></label>
         <div className="flex gap-2"><Button type="submit" disabled={busy}>সেভ</Button><Button type="button" variant="secondary" onClick={() => setEditing(null)}>বাতিল</Button></div>
       </form>}
-    </Card>
-    <Card className="grid gap-3">
-      <h2 className="font-bold">কোন শ্রোতারা এই সেশন পাবেন</h2>
-      <p className="text-sm text-ink-soft">একবার বাছলেই সব সেশনের কল পাবেন। পরে নতুন শ্রোতা এলে নিজে থেকে যোগ হবে না। শুধু এঁদের অ্যাপে কার্ড ও ring যাবে। নির্বাচিত: {(data?.listeners ?? []).filter(l => l.selected).length} জন, নিজে চালু করেছেন: {(data?.listeners ?? []).filter(l => l.selected && l.enabled).length} জন। শ্রোতা নিজে শর্ত মেনে চালু না করলে কল পাবেন না।</p>
-      {manage && <label className="grid gap-1">কারণ (সবাইকে যোগ/বাদ দিতে লাগবে)<Input placeholder="যেমন: সবাইকে চালু করা হলো" value={bulkReason} onChange={e => setBulkReason(e.target.value)} /></label>}
-      {manage && <div className="flex gap-2"><Button disabled={busy} onClick={() => void setAll(true)}>সবাইকে যোগ করুন</Button><Button variant="secondary" disabled={busy} onClick={() => void setAll(false)}>সবাইকে বাদ দিন</Button></div>}
-      <Input placeholder="নাম দিয়ে খুঁজুন" value={search} onChange={e => setSearch(e.target.value)} />
-      <div className="divide-y divide-line">{listeners.slice(0, 100).map(l => <div key={l.id} className="flex items-center justify-between gap-2 py-2">
-        <span>{l.nickname || 'শ্রোতা'} {l.selected ? (l.enabled ? '· চালু' : '· বন্ধ') : ''} {l.selected && l.online ? '● অনলাইন' : ''}</span>
-        {manage && <Button variant={l.selected ? 'primary' : 'secondary'} disabled={busy} onClick={() => void toggleListener(l)}>{l.selected ? 'নির্বাচিত ✓' : 'যোগ করুন'}</Button>}
-      </div>)}</div>
     </Card>
     <Card className="grid gap-3">
       <h2 className="font-bold">শর্তাবলী / নিয়ম</h2>

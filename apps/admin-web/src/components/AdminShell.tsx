@@ -57,7 +57,7 @@ const NAV: NavItem[] = [
   { href: '/checkpoint', label: 'চেক পয়েন্ট', Icon: ShieldAlert, menu: 'users' },
   { href: '/guest-free-mode', label: 'Guest ফ্রি মোড', Icon: Gift, menu: 'guestfree' },
   { href: '/rates', label: 'Rates', Icon: Tags, menu: 'rates' },
-  { href: '/full-friendly-session', label: 'Full Friendly Session', Icon: Gift, menu: 'friendly' },
+  { href: '/full-friendly-session', label: 'সেশন প্যাকেজ', Icon: Gift, menu: 'friendly' },
   { href: '/broadcast', label: 'Broadcast', Icon: Megaphone, menu: 'broadcast' },
   { href: '/app-popups', label: 'অ্যাপ পপ-আপ', Icon: Bell, menu: 'popups' },
   { href: '/notices', label: 'Notice board', Icon: Bell, menu: 'notices' },

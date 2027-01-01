@@ -10,11 +10,11 @@ import { Button, Card, Input, Notice, PageHeader } from '@/src/ui/primitives';
 import type { History, Overview } from './FullFriendlySessions';
 import { BackLink } from '../lib/nav';
 
-// Sub-pages of Full Friendly Session. Data loads once on open and on the refresh button (no polling).
+// Sub-pages of সেশন প্যাকেজ. Data loads once on open and on the refresh button (no polling).
 function Shell({ title, description, children, load, loading, error }: { title: string; description: string; children: ReactNode; load: () => void; loading: boolean; error: string }) {
   return <RequirePermission permission="rates.read"><div className="grid gap-3">
     <PageHeader title={title} description={description} actions={<>
-      <BackLink fallback="/full-friendly-session" className="inline-flex min-h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm text-ink hover:bg-surface-2">← Full Friendly Session</BackLink>
+      <BackLink fallback="/full-friendly-session" className="inline-flex min-h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm text-ink hover:bg-surface-2">← সেশন প্যাকেজ</BackLink>
       <Button variant="secondary" disabled={loading} onClick={load}>{loading ? 'লোড হচ্ছে…' : 'রিফ্রেশ'}</Button>
     </>} />
     {error && <Notice tone="danger">{error}</Notice>}
@@ -43,41 +43,30 @@ function PersonRow({ name, online, note }: { name: string; online: boolean; note
   </div>;
 }
 
-export function FullFriendlyLive() {
+function PackageListeners({ onlyOnline }: { onlyOnline: boolean }) {
   const { data, error, loading, load } = useFs('overview');
-  const list = ((data as Overview | undefined)?.listeners ?? []).filter(l => l.selected && l.enabled && l.online);
-  return <Shell title="এখন লাইভ কে কে" description="যাঁরা নির্বাচিত, নিজে চালু করেছেন এবং এই মুহূর্তে অনলাইনে আছেন।" load={load} loading={loading} error={error}>
-    <Card className="grid gap-2">
-      <h2 className="font-bold">মোট {list.length} জন লাইভ</h2>
-      {list.map(l => <PersonRow key={l.id} name={l.nickname || 'শ্রোতা'} online />)}
-      {!loading && !list.length && <p className="text-sm text-ink-soft">এই মুহূর্তে কেউ লাইভ নেই। Guest এখন "এখন কেউ নেই" দেখবে।</p>}
-    </Card>
+  const sessions = (data as Overview | undefined)?.sessions ?? [];
+  return <Shell title={onlyOnline ? 'প্রস্তুত শ্রোতা' : 'কে কে চালু করেছেন'}
+    description="প্রতি প্যাকেজের শ্রোতার তালিকা" load={load} loading={loading} error={error}>
+    {sessions.map(item => {
+      const people = (item.listeners ?? []).filter(person => !onlyOnline || person.online);
+      return <Card key={item.id} className="grid gap-2">
+        <h2 className="font-bold">{item.name} · {people.length} জন</h2>
+        {people.map(person => <PersonRow key={person.id} name={person.nickname || 'শ্রোতা'} online={person.online} />)}
+      </Card>;
+    })}
   </Shell>;
 }
 
-export function FullFriendlyEnabled() {
-  const { data, error, loading, load } = useFs('overview');
-  const list = ((data as Overview | undefined)?.listeners ?? []).filter(l => l.selected && l.enabled);
-  const waiting = ((data as Overview | undefined)?.listeners ?? []).filter(l => l.selected && !l.enabled);
-  return <Shell title="কে কে চালু করেছেন" description="যাঁরা শর্ত মেনে Full Friendly Session চালু করেছেন।" load={load} loading={loading} error={error}>
-    <Card className="grid gap-2">
-      <h2 className="font-bold">চালু করেছেন {list.length} জন</h2>
-      {list.map(l => <PersonRow key={l.id} name={l.nickname || 'শ্রোতা'} online={l.online} />)}
-      {!loading && !list.length && <p className="text-sm text-ink-soft">এখনো কেউ চালু করেননি।</p>}
-    </Card>
-    <Card className="grid gap-2">
-      <h2 className="font-bold">নির্বাচিত, কিন্তু এখনো চালু করেননি ({waiting.length} জন)</h2>
-      {waiting.map(l => <PersonRow key={l.id} name={l.nickname || 'শ্রোতা'} online={l.online} note="বন্ধ" />)}
-    </Card>
-  </Shell>;
-}
+export function FullFriendlyLive() { return <PackageListeners onlyOnline />; }
+export function FullFriendlyEnabled() { return <PackageListeners onlyOnline={false} />; }
 
 export function FullFriendlyHistory() {
   const { data, error, loading, load } = useFs('history');
   const h = data as History | undefined;
-  return <Shell title="ইতিহাস" description="Full Friendly Session এর সেশন এবং শ্রোতার চালু/বন্ধের তালিকা।" load={load} loading={loading} error={error}>
+  return <Shell title="ইতিহাস" description="সেশন প্যাকেজ এর সেশন এবং শ্রোতার চালু/বন্ধের তালিকা।" load={load} loading={loading} error={error}>
     <Card className="grid gap-3">
-      <h2 className="font-bold">সেশন কল ({h?.calls.length ?? 0})</h2>
+      <h2 className="font-bold">সেশন ({h?.calls.length ?? 0})</h2>
       <div className="grid gap-2">{(h?.calls ?? []).map((c, i) => <div key={i} className="rounded-2xl border border-line bg-surface-2 p-3 text-sm">
         <p className="font-semibold text-ink">{c.guest || 'গেস্ট'} → {c.listener || 'শ্রোতা'} · {c.name}</p>
         <p className="text-ink-soft">{dhakaTime(c.at)} · {c.state === 'closed' ? 'শেষ' : 'চলমান'} · {Math.round((c.connected_seconds ?? 0) / 60)}/{c.seconds / 60} মিনিট</p>
@@ -100,7 +89,7 @@ export function FullFriendlyConnected() {
   const live = calls.filter(c => c.state === 'connected');
   const past = calls.filter(c => c.state !== 'connected' && c.state !== 'ringing' && (c.connected_seconds ?? 0) > 0);
   const now = Date.now();
-  return <Shell title="লাইভ কানেক্ট সেশন" description="এই মুহূর্তে যেসব Full Friendly Session কানেক্ট আছে এবং আগের কানেক্ট ইতিহাস।" load={load} loading={loading} error={error}>
+  return <Shell title="লাইভ কানেক্ট সেশন" description="এই মুহূর্তে যেসব সেশন প্যাকেজ কানেক্ট আছে এবং আগের কানেক্ট ইতিহাস।" load={load} loading={loading} error={error}>
     <Card className="grid gap-3">
       <h2 className="font-bold">এখন কানেক্ট আছে ({live.length})</h2>
       <div className="grid gap-2 md:grid-cols-2">{live.map((c, i) => {
@@ -164,7 +153,7 @@ export function FullFriendlyDirect() {
     <span><span className="font-semibold text-ink">{g.nickname || 'Guest'}</span> <span className="text-sm text-ink-soft">{g.phone}</span></span>
     {manage && <Button variant={on ? 'secondary' : 'primary'} disabled={busy} onClick={() => void set(g, !on)}>{on ? 'বাদ দিন' : 'অনুমতি দিন'}</Button>}
   </div>;
-  return <Shell title="সরাসরি সেশন পারমিশন" description="এই Guest রা Full Friendly কার্ডে চালু ও অনলাইন শ্রোতাদের তালিকা দেখে একজনকে বেছে শুধু তাঁর সাথেই সেশন শুরু করতে পারবেন। বাকি Guest আগের মতো random।" load={() => void load()} loading={loading} error={error}>
+  return <Shell title="সরাসরি সেশন পারমিশন" description="এই Guest রা সেশন প্যাকেজে চালু ও অনলাইন শ্রোতাদের তালিকা দেখে একজনকে বেছে শুধু তাঁর সাথেই সেশন শুরু করতে পারবেন। বাকি Guest আগের মতো random।" load={() => void load()} loading={loading} error={error}>
     <Card className="grid gap-3">
       <h2 className="font-bold">Guest খুঁজে অনুমতি দিন</h2>
       {manage && <label className="grid gap-1">কারণ (অনুমতি দিতে/বাদ দিতে লাগবে)<Input placeholder="যেমন: VIP Guest" value={reason} onChange={e => setReason(e.target.value)} /></label>}

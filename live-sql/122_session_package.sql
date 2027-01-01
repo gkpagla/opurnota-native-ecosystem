@@ -1,0 +1,359 @@
+begin;
+alter table support_private.fs_sessions add column list_open boolean not null default false, add column deleted_at timestamptz;
+create table support_private.fs_package_listeners (
+  session_id uuid not null references support_private.fs_sessions(id),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  enabled boolean not null default false,
+  agreed_at timestamptz,
+  primary key(session_id,user_id)
+);
+alter table support_private.fs_package_listeners enable row level security;
+revoke all on support_private.fs_package_listeners from public,anon,authenticated;
+create index fs_package_listeners_user on support_private.fs_package_listeners(user_id);
+
+CREATE OR REPLACE FUNCTION support_private.fs_online_listeners(p_guest uuid, p_session uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select p.id from support_private.fs_package_listeners f
+    join public.profiles p on p.id = f.user_id and p.role = 'b'
+    join public.presence s on s.user_id = p.id
+  where f.session_id=p_session and f.enabled and s.is_online and not s.is_busy
+    and not exists (select 1 from support_private.call_answer_reservations r where r.listener_id = p.id and r.hold_until > clock_timestamp())
+    and support_private.presence_reachable(p.id, s.last_seen)
+    and not support_private.is_blocked(p.id)
+    and (p_guest is null or not safety.is_blocked_pair_media(p_guest, p.id, 'video'))
+    and not growth.on_break(p.id);
+$function$;
+
+CREATE OR REPLACE FUNCTION support_private.fs_online_listeners(p_guest uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+select distinct l from support_private.fs_sessions s cross join lateral support_private.fs_online_listeners(p_guest,s.id) l where s.active and s.deleted_at is null;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.fs_am_selected()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+select exists (select 1 from public.profiles where id=auth.uid() and role='b' and phone not like 'deleted:%');
+$function$;
+
+CREATE OR REPLACE FUNCTION public.fs_my_state()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+select jsonb_build_object('selected',public.fs_am_selected(),'enabled',exists(select 1 from support_private.fs_package_listeners f join support_private.fs_sessions s on s.id=f.session_id where f.user_id=auth.uid() and f.enabled and s.active and s.deleted_at is null));
+$function$;
+
+CREATE OR REPLACE FUNCTION public.fs_sessions_listener()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+select case when public.fs_am_selected() then coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'name',s.name,'seconds',s.seconds,'listener_paisa',s.listener_paisa,'enabled',coalesce(f.enabled,false)) order by s.guest_paisa desc,s.seconds desc) from support_private.fs_sessions s left join support_private.fs_package_listeners f on f.session_id=s.id and f.user_id=auth.uid() where s.active and s.deleted_at is null),'[]'::jsonb) else '[]'::jsonb end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.fs_sessions_public()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare me uuid := auth.uid();
+begin
+  if not exists(select 1 from public.profiles where id=me and role='a') then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'name',s.name,'seconds',s.seconds,'guest_paisa',s.guest_paisa,'charge_mode',s.charge_mode,
+    'can_select', s.list_open or public.fs_can_direct(),
+    'online',(select count(*) from support_private.fs_online_listeners(me,s.id) l
+      where not support_private.lcb_off(l,'random') or ((s.list_open or public.fs_can_direct()) and not support_private.lcb_off(l,'direct'))))
+    order by s.guest_paisa,s.seconds) from support_private.fs_sessions s where s.active and s.deleted_at is null),'[]'::jsonb);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.fs_set_enabled(p_on boolean)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare me uuid := auth.uid();
+begin
+  if not public.fs_am_selected() or support_private.is_blocked(me) then raise exception 'Listener access required' using errcode='42501'; end if;
+  if p_on is null then raise exception 'Invalid toggle'; end if;
+  insert into support_private.fs_package_listeners as f(session_id,user_id,enabled,agreed_at)
+    select id,me,p_on,case when p_on then now() end from support_private.fs_sessions where active and deleted_at is null
+    on conflict(session_id,user_id) do update set enabled=excluded.enabled,agreed_at=coalesce(excluded.agreed_at,f.agreed_at);
+  insert into support_private.fs_log(user_id,action,agreement) values(me,case when p_on then 'on' else 'off' end,case when p_on then 'v1' end);
+  return p_on;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.fs_set_package_enabled(p_session uuid,p_on boolean)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+declare me uuid := auth.uid();
+begin
+  if not public.fs_am_selected() or support_private.is_blocked(me) then raise exception 'Listener access required' using errcode='42501'; end if;
+  if p_on is null then raise exception 'Invalid toggle'; end if;
+  perform 1 from support_private.fs_sessions where id=p_session and active and deleted_at is null for share;
+  if not found then raise exception 'Session unavailable'; end if;
+  insert into support_private.fs_package_listeners as f(session_id,user_id,enabled,agreed_at)
+    values(p_session,me,p_on,case when p_on then now() end)
+    on conflict(session_id,user_id) do update set enabled=excluded.enabled,agreed_at=coalesce(excluded.agreed_at,f.agreed_at);
+  insert into support_private.fs_log(user_id,action,agreement) values(me,case when p_on then 'on' else 'off' end,case when p_on then 'v1' end);
+  return p_on;
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION public.fs_package_direct_listeners(p_session uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+declare me uuid := auth.uid();
+begin
+  if not exists(select 1 from public.profiles where id=me and role='a') or support_private.is_blocked(me) or not exists(
+    select 1 from support_private.fs_sessions s where s.id=p_session and s.active and s.deleted_at is null and (s.list_open or public.fs_can_direct())
+  ) then raise exception 'Not allowed' using errcode='42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'nickname',p.nickname) order by p.nickname,p.id)
+    from support_private.fs_online_listeners(me,p_session) l join public.profiles p on p.id=l
+    where not support_private.lcb_off(p.id,'direct')),'[]'::jsonb);
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION public.fs_direct_listeners()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare me uuid := auth.uid();
+begin
+  if not exists (select 1 from support_private.fs_direct_guests where user_id = me) then raise exception 'Not allowed' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname) order by p.nickname)
+    from support_private.fs_online_listeners(me) l join public.profiles p on p.id = l
+    where not support_private.lcb_off(p.id,'direct')), '[]'::jsonb);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.fs_start_session(p_session uuid, p_expected_guest_paisa integer)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare actor uuid := auth.uid(); s support_private.fs_sessions%rowtype; d public.cash_dispatches%rowtype; balance bigint;
+begin
+  if not exists (select 1 from public.profiles where id = actor and role = 'a') or support_private.is_blocked(actor) then
+    raise exception 'Caller access required' using errcode = '42501'; end if;
+  select * into s from support_private.fs_sessions where id = p_session and active and deleted_at is null for share;
+  if not found then raise exception 'Session unavailable'; end if;
+  if p_expected_guest_paisa is distinct from s.guest_paisa then raise exception 'Call rate changed'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(actor::text, 1));
+  perform support_private.cash_reap(actor);
+  select * into d from public.cash_dispatches where caller_id = actor and state in ('ringing', 'connected') for update;
+  if found then
+    if (d.state = 'ringing' and d.expires_at <= clock_timestamp()) or (d.state = 'connected' and
+      coalesce(d.stop_at, d.accepted_at + interval '45 seconds') <= clock_timestamp()) then
+      perform support_private.cash_close(d.id, clock_timestamp());
+    else raise exception 'A call is already active'; end if;
+  end if;
+  select balance_paisa into balance from public.cash_wallets where user_id = actor;
+  if coalesce(balance, 0) < s.guest_paisa then raise exception 'Insufficient cash balance'; end if;
+  insert into public.cash_dispatches(caller_id, media, customer_paisa, listener_paisa, fs_session_id, fs_name, fs_mode, fs_seconds, fs_guest_paisa, fs_listener_paisa)
+    values (actor, 'video', round(s.guest_paisa * 60.0 / s.seconds)::int, round(s.listener_paisa * 60.0 / s.seconds)::int,
+      s.id, s.name, s.charge_mode, s.seconds, s.guest_paisa, s.listener_paisa) returning * into d;
+  insert into public.cash_offers(dispatch_id, listener_id, caller_id, media, expires_at)
+    select d.id, l, actor, 'video', d.expires_at from support_private.fs_online_listeners(actor,s.id) l
+    where not support_private.lcb_off(l,'random');
+  if not found then raise exception 'No listener available'; end if;
+  return d.id;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.fs_start_direct(p_session uuid, p_expected_guest_paisa integer, p_listener uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare actor uuid := auth.uid(); s support_private.fs_sessions%rowtype; d public.cash_dispatches%rowtype; balance bigint;
+begin
+  if not exists (select 1 from public.profiles where id = actor and role = 'a') or support_private.is_blocked(actor) then
+    raise exception 'Caller access required' using errcode = '42501'; end if;
+  select * into s from support_private.fs_sessions where id = p_session and active and deleted_at is null for share;
+  if not found then raise exception 'Session unavailable'; end if;
+  if not (s.list_open or public.fs_can_direct()) then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if p_expected_guest_paisa is distinct from s.guest_paisa then raise exception 'Call rate changed'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(actor::text, 1));
+  perform support_private.cash_reap(actor);
+  select * into d from public.cash_dispatches where caller_id = actor and state in ('ringing', 'connected') for update;
+  if found then
+    if (d.state = 'ringing' and d.expires_at <= clock_timestamp()) or (d.state = 'connected' and
+      coalesce(d.stop_at, d.accepted_at + interval '45 seconds') <= clock_timestamp()) then
+      perform support_private.cash_close(d.id, clock_timestamp());
+    else raise exception 'A call is already active'; end if;
+  end if;
+  if support_private.lcb_off(p_listener,'direct') or not exists (select 1 from support_private.fs_online_listeners(actor,s.id) l where l = p_listener) then raise exception 'No listener available'; end if;
+  select balance_paisa into balance from public.cash_wallets where user_id = actor;
+  if coalesce(balance, 0) < s.guest_paisa then raise exception 'Insufficient cash balance'; end if;
+  insert into public.cash_dispatches(caller_id, media, customer_paisa, listener_paisa, fs_session_id, fs_name, fs_mode, fs_seconds, fs_guest_paisa, fs_listener_paisa)
+    values (actor, 'video', round(s.guest_paisa * 60.0 / s.seconds)::int, round(s.listener_paisa * 60.0 / s.seconds)::int,
+      s.id, s.name, s.charge_mode, s.seconds, s.guest_paisa, s.listener_paisa) returning * into d;
+  insert into public.cash_offers(dispatch_id, listener_id, caller_id, media, expires_at) values (d.id, p_listener, actor, 'video', d.expires_at);
+  return d.id;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.cash_answer_call(p_dispatch uuid, p_accept boolean)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE actor uuid:=auth.uid(); d public.cash_dispatches%ROWTYPE; accepted_call uuid;
+BEGIN
+  IF actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=actor AND role='b') THEN
+    RAISE EXCEPTION 'Listener access required' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO d FROM public.cash_dispatches WHERE id=p_dispatch FOR UPDATE;
+  IF NOT FOUND OR d.state<>'ringing' OR d.expires_at<=clock_timestamp() THEN RETURN NULL; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.cash_offers WHERE dispatch_id=d.id AND listener_id=actor AND state='ringing') THEN RETURN NULL; END IF;
+  IF p_accept IS DISTINCT FROM true THEN
+    UPDATE public.cash_offers SET state='closed' WHERE dispatch_id=d.id AND listener_id=actor;
+    IF NOT EXISTS(SELECT 1 FROM public.cash_offers WHERE dispatch_id=d.id AND state='ringing') THEN
+      PERFORM support_private.cash_close(d.id,clock_timestamp());
+    END IF;
+    RETURN NULL;
+  END IF;
+  IF support_private.is_blocked(actor) OR support_private.is_blocked(d.caller_id) THEN RETURN NULL; END IF;
+  UPDATE public.presence SET is_busy=true WHERE user_id=actor AND is_online AND NOT is_busy AND (CASE WHEN d.fs_session_id IS NOT NULL THEN EXISTS (SELECT 1 FROM support_private.fs_package_listeners ff WHERE ff.session_id=d.fs_session_id AND ff.user_id=actor AND ff.enabled) ELSE (CASE d.media WHEN 'audio' THEN accepts_audio WHEN 'video' THEN accepts_video ELSE false END) END) AND NOT EXISTS (SELECT 1 FROM support_private.call_answer_reservations r WHERE r.listener_id=actor AND r.hold_until>clock_timestamp() AND r.dispatch_id<>d.id) AND support_private.presence_reachable(actor,last_seen);
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  INSERT INTO public.calls(caller_id,listener_id) VALUES (d.caller_id,actor) RETURNING id INTO accepted_call;
+  UPDATE public.cash_dispatches SET state='connected',listener_id=actor,call_id=accepted_call,accepted_at=clock_timestamp() WHERE id=d.id;
+  UPDATE public.cash_offers SET state='closed' WHERE dispatch_id=d.id AND state='ringing';
+  RETURN accepted_call;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.cash_reserve_call_answer(p_dispatch uuid, p_token uuid, p_release boolean DEFAULT false)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  actor uuid := auth.uid();
+  d public.cash_dispatches%rowtype;
+begin
+  if actor is null then raise exception 'Authentication required' using errcode = '42501'; end if;
+  if not exists (select 1 from public.cash_offers where dispatch_id = p_dispatch and listener_id = actor) then return 'unavailable'; end if;
+  select * into d from public.cash_dispatches where id = p_dispatch for update;
+  if p_release then
+    delete from support_private.call_answer_reservations where dispatch_id = p_dispatch and listener_id = actor and token = p_token;
+    return 'released';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(actor::text, 2));
+  if EXISTS (SELECT 1 FROM support_private.call_answer_reservations r WHERE r.listener_id=actor AND r.hold_until>clock_timestamp() AND r.dispatch_id<>p_dispatch) then return 'held'; end if;
+  if d.listener_id is distinct from actor and d.state = 'connected' then return 'taken'; end if;
+  if d.state is distinct from 'ringing' or d.expires_at <= clock_timestamp()
+    or support_private.is_blocked(actor) or support_private.is_blocked(d.caller_id)
+    or not exists (select 1 from public.cash_offers where dispatch_id = p_dispatch and listener_id = actor and state = 'ringing')
+    or not exists (select 1 from public.presence where user_id = actor and is_online and not is_busy and (CASE WHEN d.fs_session_id IS NOT NULL THEN EXISTS (SELECT 1 FROM support_private.fs_package_listeners ff WHERE ff.session_id=d.fs_session_id AND ff.user_id=actor AND ff.enabled) ELSE (CASE d.media WHEN 'audio' THEN accepts_audio WHEN 'video' THEN accepts_video ELSE false END) END) and support_private.presence_reachable(actor,last_seen))
+  then return 'unavailable'; end if;
+
+  insert into support_private.call_answer_reservations as r (dispatch_id,listener_id,token,hold_until)
+    values (d.id, actor, p_token, least(d.expires_at, clock_timestamp() + interval '12 seconds'))
+    on conflict (dispatch_id) do update set listener_id = excluded.listener_id, token = excluded.token, hold_until = excluded.hold_until
+    where r.hold_until <= clock_timestamp();
+  if found then return 'reserved'; end if;
+  return 'held';
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.cash_incoming()
+ RETURNS SETOF cash_offers
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE actor uuid:=auth.uid();
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=actor AND role='b') THEN RETURN; END IF;
+  PERFORM support_private.cash_reap(actor);
+  RETURN QUERY SELECT o.* FROM public.cash_offers o JOIN public.presence s ON s.user_id=o.listener_id
+    WHERE o.listener_id=actor AND o.state='ringing' AND NOT safety.is_blocked_pair_media(actor, o.caller_id, o.media) AND s.is_online AND NOT s.is_busy
+    AND (CASE WHEN EXISTS (SELECT 1 FROM public.cash_dispatches fd WHERE fd.id=o.dispatch_id AND fd.fs_session_id IS NOT NULL) THEN EXISTS (SELECT 1 FROM public.cash_dispatches fd JOIN support_private.fs_package_listeners ff ON ff.session_id=fd.fs_session_id WHERE fd.id=o.dispatch_id AND ff.user_id=o.listener_id AND ff.enabled) ELSE (CASE o.media WHEN 'audio' THEN s.accepts_audio WHEN 'video' THEN s.accepts_video ELSE false END) END)
+    AND expires_at>clock_timestamp() AND NOT growth.on_break(actor) ORDER BY expires_at,dispatch_id LIMIT 1;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_fs_save_session(p_id uuid, p_name text, p_seconds integer, p_guest_paisa integer, p_listener_paisa integer, p_mode text, p_active boolean, p_reason text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          declare actor uuid := admin_core.require('rates.manage'); rid uuid := p_id;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          begin
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'reason_required'; end if;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              if p_id is null then
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  insert into support_private.fs_sessions(name, seconds, guest_paisa, listener_paisa, charge_mode, active)
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        values (btrim(p_name), p_seconds, p_guest_paisa, p_listener_paisa, p_mode, coalesce(p_active, true)) returning id into rid;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          else
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              update support_private.fs_sessions set name = btrim(p_name), seconds = p_seconds, guest_paisa = p_guest_paisa,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    listener_paisa = p_listener_paisa, charge_mode = p_mode, active = coalesce(p_active, active), updated_at = now() where id = p_id and deleted_at is null;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          end if;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            perform admin_core.write_audit(actor, 'fs_session.save', 'fs_session', rid::text, p_reason, null,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                jsonb_build_object('name', p_name, 'seconds', p_seconds, 'guest_paisa', p_guest_paisa, 'listener_paisa', p_listener_paisa, 'mode', p_mode, 'active', p_active), 'rpc');
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  return rid;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  end $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_fs_overview()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare actor uuid := admin_core.require('rates.read');
+begin
+  return jsonb_build_object('sessions',coalesce((select jsonb_agg(
+    (to_jsonb(s)-'updated_at') || jsonb_build_object('listeners',coalesce((
+      select jsonb_agg(jsonb_build_object('id',p.id,'nickname',p.nickname,'online',s.active and exists (select 1 from support_private.fs_online_listeners(null,s.id) o where o=p.id)) order by p.nickname,p.id)
+      from support_private.fs_package_listeners f join public.profiles p on p.id=f.user_id
+      where f.session_id=s.id and f.enabled and p.role='b' and p.phone not like 'deleted:%'
+    ),'[]'::jsonb)) order by s.created_at) from support_private.fs_sessions s where s.deleted_at is null),'[]'::jsonb),'listeners','[]'::jsonb);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_fs_package_action(p_id uuid,p_action text,p_on boolean,p_reason text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+declare actor uuid := admin_core.require('rates.manage');
+begin
+  if char_length(btrim(coalesce(p_reason,'')))<3 then raise exception 'reason_required'; end if;
+  case p_action
+    when 'list' then
+      update support_private.fs_sessions set list_open=p_on,updated_at=now() where id=p_id and deleted_at is null;
+    when 'active' then
+      update support_private.fs_sessions set active=p_on,updated_at=now() where id=p_id and deleted_at is null;
+    when 'delete' then
+      update support_private.fs_sessions set active=false,list_open=false,deleted_at=now(),updated_at=now() where id=p_id and deleted_at is null;
+    else raise exception 'Invalid package action';
+  end case;
+  if not found then raise exception 'not_found' using errcode='P0002'; end if;
+  perform admin_core.write_audit(actor,'fs_session.'||p_action,'fs_session',p_id::text,p_reason,null,jsonb_build_object('enabled',p_on),'rpc');
+end;
+$$;
+revoke all on function public.fs_set_package_enabled(uuid,boolean) from public,anon,authenticated;
+grant execute on function public.fs_set_package_enabled(uuid,boolean) to authenticated;
+revoke all on function public.fs_package_direct_listeners(uuid) from public,anon,authenticated;
+grant execute on function public.fs_package_direct_listeners(uuid) to authenticated;
+revoke all on function public.admin_fs_package_action(uuid,text,boolean,text) from public,anon,authenticated;
+grant execute on function public.admin_fs_package_action(uuid,text,boolean,text) to authenticated;
+revoke all on function support_private.fs_online_listeners(uuid,uuid) from public,anon,authenticated;
+commit;
