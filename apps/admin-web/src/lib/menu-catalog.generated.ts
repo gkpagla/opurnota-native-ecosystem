@@ -34,7 +34,6 @@ export const MENUS: MenuDef[] = [
   { id: 'popups', label: 'App pop-up', category: 'app', hasEdit: true, legacyRead: ['notices.manage'], legacyEdit: ['notices.manage'], routes: ['/app-popups'] },
   { id: 'agora', label: 'Agora', category: 'system', hasEdit: true, legacyRead: ['settings.manage'], legacyEdit: ['settings.manage'], routes: ['/agora'] },
   { id: 'otp', label: 'SMS OTP', category: 'system', hasEdit: true, legacyRead: ['settings.manage'], legacyEdit: ['settings.manage', 'flags.manage'], routes: ['/otp'] },
-  { id: 'recordings', label: 'Session recordings', category: 'system', hasEdit: true, legacyRead: ['settings.manage'], legacyEdit: ['settings.manage'], routes: ['/call-recordings'] },
   { id: 'maintenance', label: 'Maintenance', category: 'system', hasEdit: true, legacyRead: ['settings.manage'], legacyEdit: ['settings.manage'], routes: ['/maintenance'] },
   { id: 'flags', label: 'Feature flags', category: 'system', hasEdit: true, legacyRead: ['flags.manage'], legacyEdit: ['flags.manage'], routes: ['/flags'] },
   { id: 'policies', label: 'Terms & Policies', category: 'system', hasEdit: true, legacyRead: ['settings.manage'], legacyEdit: ['settings.manage'], routes: ['/policies'] },
