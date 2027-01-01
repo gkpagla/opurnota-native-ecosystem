@@ -18,95 +18,95 @@ import { WaitingScreen } from './WaitingScreen';
 
 const mediaName = { audio: 'অডিও সেশন', video: 'ভিডিও সেশন' } as const;
 
-type FsSession = { id: string; name: string; seconds: number; guest_paisa: number; charge_mode: 'full' | 'per_minute'; online: number };
+type FsSession = { id: string; name: string; seconds: number; guest_paisa: number; charge_mode: 'full' | 'per_minute'; online: number; can_select: boolean };
+type SessionListener = { id: string; nickname: string | null };
 
-/** Full Friendly Session card: every Guest sees it; 0 selected Listeners online = it does not call. */
 function FullFriendlyCard() {
   const { supabase } = useSignedIn();
   const { state, startCall } = useCall();
-  const [list, setList] = useState<FsSession[]>([]);
-  const [open, setOpen] = useState(false);
-  const [direct, setDirect] = useState(false);
-  const [people, setPeople] = useState<{ id: string; nickname: string | null }[]>([]);
-  const [target, setTarget] = useState<{ id: string; nickname: string | null } | null>(null);
-  const openCard = async () => {
-    setTarget(null);
-    setOpen(true);
-    if (direct) {
-      const r = await supabase.rpc('fs_direct_listeners');
-      setPeople(!r.error && Array.isArray(r.data) ? (r.data as { id: string; nickname: string | null }[]) : []);
-    }
-  };
+  const [packages, setPackages] = useState<FsSession[]>([]);
+  const [selected, select] = useState<FsSession | null>(null);
+  const [people, setPeople] = useState<SessionListener[]>([]);
+  const [listError, setListError] = useState(false);
+  const [loading, setLoading] = useState(false);
+
   const load = useCallback(async () => {
-    const d = await supabase.rpc('fs_can_direct');
-    if (!d.error) setDirect(d.data === true);
-    const { data } = await supabase.rpc('fs_sessions_public');
-    if (Array.isArray(data)) setList([...(data as FsSession[])].sort((a, b) => a.guest_paisa - b.guest_paisa));
+    const { data, error } = await supabase.rpc('fs_sessions_public');
+    if (!error && Array.isArray(data)) setPackages(data as FsSession[]);
   }, [supabase]);
   useEffect(() => {
     void load();
-    const t = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 8000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void load(); }, 8000);
+    return () => clearInterval(timer);
   }, [load]);
-  if (!list.length) return null;
-  const online = list[0]?.online ?? 0;
-  const biggest = list.reduce((a, b) => (b.guest_paisa < a.guest_paisa ? b : a), list[0]!);
-  const pick = async (s: FsSession) => {
-    setOpen(false);
-    let note = 'ব্যালেন্সে পুরো টাকা না থাকলে সেশন শুরু হবে না।';
+
+  async function openPackage(item: FsSession) {
+    select(item);
+    setPeople([]);
+    setListError(false);
+    if (!item.can_select) return;
+    setLoading(true);
     try {
-      const t = await supabase.rpc('fs_terms');
-      const txt = (t.data as { guest?: string | null } | null)?.guest;
-      if (!t.error && txt) note = txt;
-    } catch { /* default text */ }
-    Alert.alert('Full Friendly Session', `${count(Math.round(s.seconds / 60))} মিনিটের ভিডিও সেশন। দাম ${taka(s.guest_paisa)}। ${s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।'}\n\n${note}\n\nশুরু করবেন?`, [
-      { text: 'না', style: 'cancel' },
-      { text: 'শুরু করুন', onPress: () => void startCall('video', undefined, false, { id: s.id, guest_paisa: s.guest_paisa, listener: target?.id }) },
+      const { data, error } = await supabase.rpc('fs_package_direct_listeners', { p_session: item.id });
+      setListError(Boolean(error));
+      if (!error && Array.isArray(data)) setPeople(data as SessionListener[]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function confirm(item: FsSession, listener?: string) {
+    select(null);
+    const { data } = await supabase.rpc('fs_terms');
+    const terms = (data as { guest?: string | null } | null)?.guest ?? '';
+    const mode = item.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা কাটা হবে।' : 'ব্যবহৃত মিনিট অনুযায়ী টাকা কাটা হবে।';
+    Alert.alert('সেশন প্যাকেজ', `${item.name} · ${count(item.seconds / 60)} মিনিট · ${taka(item.guest_paisa)}\n${mode}\n${terms}`, [
+      { text: 'পরে', style: 'cancel' },
+      { text: 'শুরু করুন', onPress: () => void startCall('video', undefined, false, { id: item.id, guest_paisa: item.guest_paisa, listener }) },
     ]);
-  };
+  }
+
+  if (!packages.length) return null;
   return (
-    <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Full Friendly Session" disabled={state.busy || online === 0} onPress={() => void openCard()}
-        style={{ alignItems: 'center', gap: 4, backgroundColor: colors.deep, borderColor: '#F5C451', borderWidth: 1.5, borderRadius: 18, padding: 7, opacity: state.busy || online === 0 ? 0.55 : 1 }}>
-        <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(245,196,81,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
-        </View>
-        <View style={{ alignSelf: 'stretch' }}>
-          <Text style={{ textAlign: 'center', color: '#F8FAFC', fontSize: 13, fontWeight: '800' }}>{biggest.name}</Text>
-          <Text style={{ textAlign: 'center', color: '#F5C451', fontSize: 11.5, fontWeight: '700' }}>{`${count(Math.round(biggest.seconds / 60))} মিনিট • ${taka(biggest.guest_paisa)}`}{list.length > 1 ? ' • আরও অফার' : ''}</Text>
-          <Text style={{ textAlign: 'center', color: online > 0 ? '#F8FAFC' : colors.textSoft, fontSize: 11, marginTop: 1 }}>{online > 0 ? `${count(online)} জন অনলাইন` : 'এখন কেউ নেই'}</Text>
-        </View>
-      </Pressable>
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
-          <View style={{ backgroundColor: colors.deep, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
-            {direct && !target ? (
-              <>
-                <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>শ্রোতা বেছে নিন</Text>
-                {people.length === 0 ? <Text style={{ color: colors.textSoft }}>এখন কোনো শ্রোতা অনলাইনে নেই।</Text> : null}
-                {people.map((p) => (
-                  <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
-                    <Text style={{ color: '#F8FAFC', fontWeight: '800', flex: 1 }}>{p.nickname || 'শ্রোতা'}</Text>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`${p.nickname ?? 'শ্রোতা'}-এর সাথে সেশন শুরু করুন`} onPress={() => setTarget(p)} style={{ backgroundColor: '#F5C451', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
-                      <Text style={{ color: '#1B1B1B', fontWeight: '800' }}>সেশন</Text>
-                    </Pressable>
-                  </View>
-                ))}
-              </>
-            ) : <>
-            <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>{target ? `${target.nickname ?? 'শ্রোতা'} এর জন্য সেশন বেছে নিন` : 'সেশন বেছে নিন'}</Text>
-            {list.map((s) => (
-              <Pressable key={s.id} accessibilityRole="button" onPress={() => void pick(s)} style={{ borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
-                <Text style={{ color: '#F8FAFC', fontWeight: '800' }}>{s.name}</Text>
-                <Text style={{ color: '#F5C451', fontWeight: '700' }}>{count(Math.round(s.seconds / 60))} মিনিট • {taka(s.guest_paisa)}</Text>
-                <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{s.charge_mode === 'full' ? 'সংযোগ হলে পুরো টাকা' : 'ব্যবহৃত মিনিট অনুযায়ী'}</Text>
-              </Pressable>
-            ))}
-            </>}
-          </View>
+    <View style={{ gap: 8 }}>
+      <P light bold>সেশন প্যাকেজ</P>
+      {packages.map(item => (
+        <Pressable key={item.id} accessibilityRole="button" disabled={state.busy || loading || item.online === 0}
+          onPress={() => void openPackage(item)} style={{ padding: 10, borderWidth: 1, borderColor: '#F5C451', borderRadius: 16, backgroundColor: colors.deep }}>
+          <P light bold>{item.name}</P>
+          <P light small>{count(item.seconds / 60)} মিনিট · {taka(item.guest_paisa)}</P>
+          <P light small>{count(item.online)} জন শ্রোতা প্রস্তুত</P>
         </Pressable>
+      ))}
+      <Modal visible={Boolean(selected)} transparent animationType="slide" onRequestClose={() => select(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+          {selected && (
+            <ScrollView style={{ maxHeight: '75%', backgroundColor: colors.deep, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}
+              contentContainerStyle={{ padding: 20, gap: 12 }}>
+              <P light bold>{selected.name}</P>
+              <P light small>{count(selected.seconds / 60)} মিনিট · {taka(selected.guest_paisa)}</P>
+              {selected.can_select ? (
+                <>
+                  <P light small>{loading ? 'তালিকা লোড হচ্ছে…' : listError ? 'শ্রোতার তালিকা পাওয়া যায়নি।' : people.length ? 'একজন শ্রোতা বেছে নিন' : 'এখন কোনো শ্রোতা প্রস্তুত নেই।'}</P>
+                  {people.map(person => (
+                    <Pressable key={person.id} accessibilityRole="button" onPress={() => void confirm(selected, person.id)}
+                      style={{ borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
+                      <P light>{person.nickname || 'শ্রোতা'}</P>
+                    </Pressable>
+                  ))}
+                </>
+              ) : (
+                <Pressable accessibilityRole="button" onPress={() => void confirm(selected)}
+                  style={{ borderColor: '#F5C451', borderWidth: 1, borderRadius: 14, padding: 12 }}>
+                  <P light bold>সেশন শুরু করুন</P>
+                </Pressable>
+              )}
+              <Pressable accessibilityRole="button" onPress={() => select(null)}><P light>বন্ধ করুন</P></Pressable>
+            </ScrollView>
+          )}
+        </View>
       </Modal>
-    </>
+    </View>
   );
 }
 
@@ -257,7 +257,7 @@ export function CallOverlay({ role }: { role: 'a' | 'b' }) {
               <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>আয়িং সেশন</Text>
               <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '800' }}>অপূর্ণতা অতিথি</Text>
               <Text style={{ color: '#E2E8F0' }}>{mediaName[incoming.media]}</Text>
-              {fsInfo ? <Text style={{ color: '#F5C451', fontWeight: '800', textAlign: 'center' }}>{`${fsInfo.name || 'Full Friendly Session'} • ${count(Math.round(fsInfo.seconds / 60))} মিনিট • আপনি পাবেন ${taka(fsInfo.listener_paisa)}`}</Text> : null}
+              {fsInfo ? <Text style={{ color: '#F5C451', fontWeight: '800', textAlign: 'center' }}>{`${fsInfo.name || 'সেশন প্যাকেজ'} • ${count(Math.round(fsInfo.seconds / 60))} মিনিট • আপনি পাবেন ${taka(fsInfo.listener_paisa)}`}</Text> : null}
               {topic ? <Text style={{ color: colors.mintSoft, fontWeight: '700' }}>{`বিষয়: ${topic}`}</Text> : null}
               {state.prepError?.id === incoming.dispatch_id ? <Banner text={state.prepError.message} /> : null}
               {state.busy && state.status ? <Text style={{ color: '#E2E8F0' }}>{state.status}</Text> : null}

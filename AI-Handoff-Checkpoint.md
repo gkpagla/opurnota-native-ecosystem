@@ -724,3 +724,6 @@ Group chat production SQL applied. Removed room presence counter. Keep StoryRoom
 - Admin: branch claude/web-guests-admin (built on live admin base 4c9f73d, NOT on the undeployed a1ff2b5 upload fix, not main): `/web-guests` page, mobile style, reads only on open / day change / Refresh (no timer).
 - "Registered later" = a real account whose device row has the same browser ID, created after the visitor. Old rows have no model. Visitor accounts still accumulate in auth/profiles.
 - Tested: local Postgres 16 (SQL twice, reasons, rollback), admin page in Chromium at 390 px with mocked data. Not tested on live.
+
+## Session Package
+Package-scoped opt-ins, public listener list controls and soft deletion. Local PostgreSQL fixture passed for opt-in isolation, direct permissions, offers, standard accept paths and rollback. Production SQL 122, physical device and 360 px admin verification pending. Deploy from release branches only with production approval.

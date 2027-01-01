@@ -51,37 +51,60 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
   const [statusError, setStatusError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [locationShared, setLocationShared] = useState(false);
-  const [fsSelected, setFsSelected] = useState(false);
   const [fsEnabled, setFsEnabled] = useState(false);
-  const [fsShowAll, setFsShowAll] = useState(false);
   const [fsBusy, setFsBusy] = useState(false);
-  const [fsOffers, setFsOffers] = useState<{ id: string; name: string; seconds: number; listener_paisa: number }[]>([]);
-  // Full Friendly Session selection: read now, on pull-to-refresh, when the app returns to the front and every 45 s. A failed read keeps the last value.
+  const [fsOffers, setFsOffers] = useState<{ id: string; name: string; seconds: number; listener_paisa: number; enabled: boolean }[]>([]);
+  // সেশন প্যাকেজ selection: read now, on pull-to-refresh, when the app returns to the front and every 45 s. A failed read keeps the last value.
   const loadFs = useCallback(async () => {
-    const { data, error } = await supabase.rpc('fs_my_state');
-    const row = data as { selected?: boolean; enabled?: boolean } | null;
-    if (!error && row && typeof row.selected === 'boolean') { setFsSelected(row.selected); setFsEnabled(Boolean(row.enabled)); }
     const offers = await supabase.rpc('fs_sessions_listener');
-    if (!offers.error && Array.isArray(offers.data)) setFsOffers(offers.data as typeof fsOffers);
+    if (!offers.error && Array.isArray(offers.data)) {
+      const packages = offers.data as typeof fsOffers;
+      setFsOffers(packages);
+      setFsEnabled(packages.some(item => item.enabled));
+    }
   }, [supabase]);
-  const setFs = useCallback(async (on: boolean) => {
+  // Friendly is its own switch: it never changes the audio / video switches. "Online" = audio OR video OR Friendly, so turning
+  // Friendly ON from offline makes her online for Friendly only (both accepts flags off), and OFF with audio+video off makes her offline.
+  const setFs = useCallback(async (session: string, on: boolean) => {
     setFsBusy(true);
-    const { data, error } = await supabase.rpc('fs_set_enabled', { p_on: on });
+    const { data, error } = await supabase.rpc('fs_set_package_enabled', { p_session: session, p_on: on });
+    if (error) { setFsBusy(false); Alert.alert('সেশন প্যাকেজ', 'পরিবর্তন হয়নি। আবার চেষ্টা করুন।'); return; }
+    const enabled = data === true;
+    const packages = fsOffers.map(item => item.id === session ? { ...item, enabled } : item);
+    const anyEnabled = packages.some(item => item.enabled);
+    const wantOnline = anyEnabled || modes.audio || modes.video;
+    if (wantOnline !== isOnline) {
+      const patch: Record<string, unknown> = { is_online: wantOnline, last_seen: new Date().toISOString() };
+      if (wantOnline && !isOnline) { patch.accepts_audio = false; patch.accepts_video = false; }
+      const upd = await supabase.from('presence').update(patch).eq('user_id', id).eq('is_busy', false).select('user_id').maybeSingle();
+      if (upd.error || !upd.data) {
+        // Keep switch and status in step: undo the switch if the status could not follow.
+        await supabase.rpc('fs_set_package_enabled', { p_session: session, p_on: !enabled });
+        setFsBusy(false);
+        Alert.alert('সেশন প্যাকেজ', 'স্ট্যাটাস পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।');
+        return;
+      }
+      setIsOnline(wantOnline);
+      if (wantOnline && !isOnline) setModes({ audio: false, video: false });
+    }
     setFsBusy(false);
-    if (error) Alert.alert('Full Friendly Session', 'পরিবর্তন হয়নি। আবার চেষ্টা করুন।'); else setFsEnabled(data === true);
-  }, [supabase]);
-  const toggleFs = useCallback(async () => {
-    if (fsBusy) return;
-    if (fsEnabled) { void setFs(false); return; }
-    let body = '১. এটি ফুল ফ্রেন্ডলি ভিডিও সেশন।\n২. গেস্ট যেন পুরোপুরি সন্তুষ্ট হন, সেভাবে আন্তরিক থাকতে হবে।\n৩. না বুঝে অন করবেন না। দরকার হলে আগে হেল্পলাইন বা হোয়াটসঅ্যাপে জেনে নিন।\n৪. গেস্ট রিপোর্ট করলে যাচাই করার পর আপনার টাকা ফেরত নেওয়া হতে পারে।';
+    setFsOffers(packages);
+    setFsEnabled(anyEnabled);
+  }, [supabase, id, isOnline, modes.audio, modes.video, fsOffers]);
+  const toggleFs = useCallback(async (session: string, enabled: boolean) => {
+    if (fsBusy || isBusy) return;
+    if (enabled) { void setFs(session, false); return; }
+    if (!canTakeCalls) { setStatusError('অ্যাপ থেকে সেশন গ্রহণের সুবিধা পরের আপডেটে আসছে। সেশন পেতে এখন ওয়েবসাইটে প্রস্তুত হন।'); return; }
+    if (!(await ensureCallPermissions('video'))) { setStatusError('সেশন প্যাকেজ পেতে ক্যামেরা ও মাইকের অনুমতি দিন।'); return; }
+    let body = '১. এটি ভিডিও সেশন প্যাকেজ।\n২. গেস্ট যেন পুরোপুরি সন্তুষ্ট হন, সেভাবে আন্তরিক থাকতে হবে।\n৩. না বুঝে অন করবেন না। দরকার হলে আগে হেল্পলাইন বা হোয়াটসঅ্যাপে জেনে নিন।\n৪. গেস্ট রিপোর্ট করলে যাচাই করার পর আপনার টাকা ফেরত নেওয়া হতে পারে।';
     try {
       const t = await supabase.rpc('fs_terms');
       const txt = (t.data as { listener?: string | null } | null)?.listener;
       if (!t.error && txt) body = txt;
     } catch { /* default text */ }
-    Alert.alert('ফুল ফ্রেন্ডলি ভিডিও সেশন', body,
-      [{ text: 'পরে', style: 'cancel' }, { text: 'ওকে, আমি রাজি', onPress: () => void setFs(true) }]);
-  }, [fsBusy, fsEnabled, setFs, supabase]);
+    Alert.alert('ভিডিও সেশন প্যাকেজ', body,
+      [{ text: 'পরে', style: 'cancel' }, { text: 'ওকে, আমি রাজি', onPress: () => void setFs(session, true) }]);
+  }, [fsBusy, isBusy, canTakeCalls, setFs, supabase]);
   useEffect(() => {
     void loadFs();
     const timer = setInterval(() => { if (AppState.currentState === 'active') void loadFs(); }, 45_000);
@@ -315,31 +338,21 @@ export function ListenerHomeScreen({ canTakeCalls = true, callSlot }: { canTakeC
               </Pressable>);
           })}
         </View>
-        {fsSelected ? (
-          <Pressable accessibilityRole="switch" accessibilityLabel="Full Friendly Session" accessibilityState={{ checked: fsEnabled, disabled: fsBusy }} disabled={fsBusy} onPress={() => void toggleFs()}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, borderWidth: 1.5, borderColor: fsEnabled ? '#F5C451' : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', paddingHorizontal: 12, paddingVertical: 12, opacity: fsBusy ? 0.5 : 1 }}>
-            <Text style={{ color: '#F5C451', fontSize: 16 }}>★</Text>
+        {fsOffers.length > 0 && <P light bold>সেশন প্যাকেজ</P>}
+        {fsOffers.map(item => (
+          <Pressable key={item.id} accessibilityRole="switch" accessibilityLabel={item.name}
+            accessibilityState={{ checked: item.enabled, disabled: fsBusy || isBusy }}
+            disabled={fsBusy || isBusy} onPress={() => void toggleFs(item.id, item.enabled)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, borderWidth: 1,
+              borderColor: item.enabled ? '#F5C451' : colors.border, backgroundColor: 'rgba(16,53,66,0.65)', padding: 12 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>Full Friendly Session</Text>
-              {fsOffers[0] ? <Text style={{ color: '#F5C451', fontSize: 12.5, fontWeight: '800' }}>{`${fsOffers[0].name} · ${Math.round(fsOffers[0].seconds / 60)} মিনিট · আপনি পাবেন ${taka(fsOffers[0].listener_paisa)}`}{fsOffers.length > 1 ? ` (আরও ${fsOffers.length - 1}টি অফার)` : ''}</Text> : null}
-              <Text style={{ color: colors.textSoft, fontSize: 11.5 }}>{fsEnabled ? (isOnline && modes.video ? 'চালু আছে, অনলাইন থাকলে সেশনের অনুরোধ পাবেন' : 'চালু আছে। সেশন পেতে অনলাইনে থাকুন ও ভিডিও চালু রাখুন') : 'বন্ধ আছে। চালু করতে চাপুন'}</Text>
+              <Text style={{ color: '#F8FAFC', fontWeight: '800', fontSize: 14 }}>{item.name}</Text>
+              <Text style={{ color: '#F5C451', fontSize: 12 }}>{item.seconds / 60} মিনিট · আপনি পাবেন {taka(item.listener_paisa)}</Text>
+              <Text style={{ color: colors.textSoft, fontSize: 12 }}>{item.enabled ? (isOnline ? 'চালু আছে' : 'সেশন পেতে অনলাইনে থাকুন') : 'বন্ধ আছে'}</Text>
             </View>
-            <CheckCircleIcon size={20} color={fsEnabled ? '#F5C451' : colors.muted} on={fsEnabled} />
+            <CheckCircleIcon size={20} color={item.enabled ? '#F5C451' : colors.muted} on={item.enabled} />
           </Pressable>
-        ) : null}
-        {fsSelected && fsEnabled && fsOffers.length > 0 ? (
-          <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: 'rgba(16,53,66,0.45)', padding: 10, gap: 6 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="সব অফার দেখুন" onPress={() => setFsShowAll((v) => !v)}>
-              <Text style={{ color: '#F5C451', fontWeight: '800', fontSize: 13 }}>{fsShowAll ? 'অফার লুকান ▲' : `সব অফার দেখুন (${fsOffers.length}টি) ▼`}</Text>
-            </Pressable>
-            {fsShowAll ? fsOffers.map((o) => (
-              <View key={o.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={{ color: '#F8FAFC', fontSize: 12.5, flex: 1 }}>{`${o.name} · ${Math.round(o.seconds / 60)} মিনিট`}</Text>
-                <Text style={{ color: '#F5C451', fontSize: 12.5, fontWeight: '800' }}>{`আপনি পাবেন ${taka(o.listener_paisa)}`}</Text>
-              </View>
-            )) : null}
-          </View>
-        ) : null}
+        ))}
         {isOnline && !canTakeCalls && !isBusy && <Button variant="light" label="সব জায়গা থেকে অপ্রস্তুত হন" onPress={() => void goOffline()} />}
         {statusLoading ? <ListState state="loading" title="প্রস্তুতির অবস্থা দেখা হচ্ছে…" /> : statusError ? <><Banner text={statusError} /><ListState state="error" title="প্রস্তুতির অবস্থা আবার দেখুন" onRetry={() => void loadPresence()} /></> : null}
       </View>

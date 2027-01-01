@@ -447,7 +447,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       if (freeEnd !== null) setState({ freeRemaining: Math.max(0, Math.ceil((freeEnd - now) / 1000)) });
       const timedOut = deadline !== null && now >= deadline;
-      // Full Friendly Session only: warn 2 minutes before the fixed length ends it.
+      // সেশন প্যাকেজ only: warn 2 minutes before the fixed length ends it.
       if (fsCall && deadline !== null && !warned && deadline - now <= 120_000 && deadline - now > 0) { warned = true; setState({ status: 'আর ২ মিনিট বাকি। সেশন নিজে থেকে শেষ হবে।' }); }
       if ((deadline === null && now >= setupDeadline) || timedOut || (lostAt !== null && now - lostAt >= 8000)) {
         stoppedByServer = true;
