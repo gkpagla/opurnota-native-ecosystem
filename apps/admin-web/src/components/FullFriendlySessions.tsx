@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { RequirePermission } from './AdminShell';
 import { useAdminSession } from '@/src/lib/admin-session';
@@ -27,16 +27,11 @@ function Page() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null); // session id, or 'new'
   const [form, setForm] = useState({ name: '', minutes: '30', guest: '', listener: '', mode: 'full', active: true, reason: '', listenerConsent: '', guestInfo: '' });
-  const [terms, setTerms] = useState({ listener: '', guest: '', reason: '' });
-  const [termsMsg, setTermsMsg] = useState('');
   const [directN, setDirectN] = useState<number | null>(null);
-  const termsLoaded = useRef(false); // fill the boxes once; the 15 s refresh must never overwrite what is being typed
 
   const load = useCallback(async () => {
     const { data, error } = await getSupabase().rpc('admin_fs_overview');
     if (error) setError('তথ্য লোড হয়নি।'); else { setError(''); setData(data as Overview); }
-    const tr = await getSupabase().rpc('fs_terms');
-    if (!tr.error && tr.data && !termsLoaded.current) { termsLoaded.current = true; const t = tr.data as { listener?: string | null; guest?: string | null }; setTerms(v => ({ ...v, listener: t.listener ?? '', guest: t.guest ?? '' })); }
     const dl = await getSupabase().rpc('admin_fs_direct_list');
     if (!dl.error && Array.isArray(dl.data)) setDirectN(dl.data.length);
     const h = await getSupabase().rpc('admin_fs_history');
@@ -63,14 +58,6 @@ function Page() {
     });
     setBusy(false);
     if (error) setError('সেভ হয়নি।'); else { setEditing(null); await load(); }
-  }
-  async function saveTerms() {
-    if (terms.reason.trim().length < 3) { setTermsMsg('কারণ লিখুন (অন্তত ৩ অক্ষর)।'); return; }
-    setBusy(true);
-    const { error } = await getSupabase().rpc('admin_fs_save_terms', { p_listener: terms.listener, p_guest: terms.guest, p_reason: terms.reason.trim() });
-    setBusy(false);
-    setTermsMsg(error ? 'সেভ হয়নি। আবার চেষ্টা করুন।' : 'সেভ হয়েছে। এখন থেকে অ্যাপে এই লেখা দেখাবে।');
-    if (!error) setTerms(v => ({ ...v, reason: '' }));
   }
   async function changePackage(item: Session, action: 'active' | 'list' | 'delete') {
     if (action === 'delete' && !window.confirm(`“${item.name}” প্যাকেজটি সরাবেন?`)) return;
@@ -148,15 +135,6 @@ function Page() {
         <label className="grid gap-1">কারণ<Input value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></label>
         <div className="flex gap-2"><Button type="submit" disabled={busy}>সেভ</Button><Button type="button" variant="secondary" onClick={() => setEditing(null)}>বাতিল</Button></div>
       </form>}
-    </Card>
-    <Card className="grid gap-3">
-      <h2 className="font-bold">শর্তাবলী / নিয়ম</h2>
-      <p className="text-sm text-ink-soft">শ্রোতা চালু করার সময় এবং Guest সেশন শুরুর সময় এই লেখা দেখাবে। ফাঁকা রাখলে অ্যাপের আগের লেখাই চলবে।</p>
-      <label className="grid gap-1">শ্রোতার চুক্তির লেখা<textarea className="min-h-32 rounded-xl border border-line bg-transparent p-2" maxLength={1200} value={terms.listener} onChange={e => setTerms(v => ({ ...v, listener: e.target.value }))} disabled={!manage} /></label>
-      <label className="grid gap-1">Guest এর নিয়ম (দাম ও টাকা কাটার লাইনের নিচে দেখাবে)<textarea className="min-h-24 rounded-xl border border-line bg-transparent p-2" maxLength={1200} value={terms.guest} onChange={e => setTerms(v => ({ ...v, guest: e.target.value }))} disabled={!manage} /></label>
-      {manage && <><label className="grid gap-1">কারণ<Input placeholder="যেমন: নিয়ম বদলানো হলো" value={terms.reason} onChange={e => setTerms(v => ({ ...v, reason: e.target.value }))} /></label>
-      <Button disabled={busy} onClick={() => void saveTerms()}>সেভ করুন</Button></>}
-      {termsMsg && <Notice tone={termsMsg.startsWith('সেভ হয়েছে') ? 'ok' : 'danger'}>{termsMsg}</Notice>}
     </Card>
   </div>;
 }
