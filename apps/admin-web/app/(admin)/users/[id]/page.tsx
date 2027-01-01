@@ -74,6 +74,7 @@ interface UserProfile {
   avatar_url: string | null;
   language: string | null;
   registered_at: string;
+  age_years?: number | null;
   phone: string | null;
   email: string | null;
   balance: number;
@@ -205,6 +206,7 @@ function UserDetail() {
                 {[
                   ['Group', ROLE_NAMES[user.role]],
                   ['Verified', user.is_verified ? 'Haan' : 'Na'],
+                  ['বয়স', user.age_years == null ? 'তথ্য নেই' : `${user.age_years.toLocaleString('bn-BD')} বছর`],
                   ['Registration (Dhaka)', dhakaTime(user.registered_at)],
                   ['Email', user.email],
                   ['Language', user.language],
